@@ -3,7 +3,7 @@
 import { expect, test } from '@playwright/test';
 import { ESTADOS_CON_CARTA, type EventoCaso } from '@/contracts';
 import {
-  CANAL_REAL, ESPERA_MAXIMA_RECORDATORIO_S, MOTIVO_SIN_RECORDATORIO_CORTO, PERSONA, SECUENCIA_ESPERADA,
+  BUZON_DEMO, CANAL_REAL, ESPERA_MAXIMA_RECORDATORIO_S, MOTIVO_SIN_RECORDATORIO_CORTO, PERSONA, SECUENCIA_ESPERADA,
   aprobacion, aprobar, casoListo, codigoDe, crearCaso, crearCasoCrudo, firma, hastaTerminar, leer, procesar,
   responder, segundosParaElRecordatorio, sondearHasta,
 } from './apoyo/caso';
@@ -91,8 +91,7 @@ test.describe('API · caso de México con servicios falsos', () => {
       seguimiento: { respuesta: 'pendiente', respondidoEn: null },
     });
     // CA-17: el destino es el buzón de demostración, nunca la tienda.
-    expect(enviado.envio?.para).not.toBe(CANAL_REAL);
-    expect(enviado.envio?.para).not.toBe(PERSONA.correo);
+    expect(enviado.envio?.para).toBe(BUZON_DEMO);
     expect(enviado.envio?.pdfSha256).toMatch(/^[0-9a-f]{64}$/);
     expect(Date.parse(enviado.seguimiento!.programadoPara)).toBeGreaterThan(Date.parse(enviado.envio!.enviadoEn!));
 
@@ -134,22 +133,26 @@ test.describe('API · caso de México con servicios falsos', () => {
     const mitad = await sondearHasta(request, id, (_, e) => e.some(x => firma(x) === 'agente.inicio derechos'), { eventos: antes });
     expect(mitad.caso).toMatchObject({ estado: 'procesando', runId, corridas: 1, carta: null });
 
-    // …y se recarga: una página nueva llama otra vez a `procesar` y lee todo desde el principio.
-    const repetido = await procesar(request, id);
-    expect(repetido.status()).toBe(200);
-    expect(await repetido.json()).toEqual({ runId });
-
+    // …y se recarga. La página nueva encuentra el caso en `procesando`, así que NO llama a `procesar`
+    // (solo `recibido` lo dispara): recupera la misma corrida y sus eventos con una lectura completa.
     const despues = await leer(request, id);
     expect(despues.caso).toMatchObject({ estado: 'procesando', runId, corridas: 1 });
     expect(despues.eventos.length).toBeGreaterThanOrEqual(antes.length);
     expect(despues.eventos.slice(0, antes.length)).toEqual(antes); // no se borró ni se reinició nada
+    expect(despues.eventos.every(e => e.runId === runId)).toBe(true);
+
+    // Idempotencia de la API: aunque alguien repita `procesar` con la corrida viva, no inicia otra.
+    const repetido = await procesar(request, id);
+    expect(repetido.status()).toBe(200);
+    expect(await repetido.json()).toEqual({ runId });
+    expect((await leer(request, id)).caso).toMatchObject({ estado: 'procesando', runId, corridas: 1 });
 
     const { caso, eventos } = await hastaTerminar(request, id, [...despues.eventos]);
     expect(caso).toMatchObject({ estado: 'listo_para_aprobar', runId, corridas: 1 });
     expect(eventos.map(firma)).toEqual(SECUENCIA_ESPERADA); // una sola secuencia, sin eventos repetidos
     expect(eventos.every(e => e.runId === runId)).toBe(true);
 
-    // Recargar con el caso ya listo tampoco inicia otra corrida.
+    // Repetir `procesar` con el caso ya listo tampoco inicia otra corrida.
     const tarde = await procesar(request, id);
     expect(tarde.status()).toBe(200);
     expect((await leer(request, id)).caso.corridas).toBe(1);
@@ -175,8 +178,21 @@ test.describe('API · caso de México con servicios falsos', () => {
     expect([200, 409]).toContain(estados[1]);
     for (const r of [a, b]) if (r.status() === 409) expect(await codigoDe(r)).toBe('ENVIO_EN_CURSO');
 
-    const { caso: primero } = await aprobacion(a.status() === 200 ? a : b);
-    expect(primero).toMatchObject({ estado: 'enviado', envio: { correo: { estado: 'hecho', clave: `correo:${id}:v1` } } });
+    // Todas las respuestas 200 de la carrera traen el mismo envío y el mismo recordatorio.
+    const simultaneas = [];
+    for (const r of [a, b]) if (r.status() === 200) simultaneas.push(await aprobacion(r));
+    const primero = simultaneas[0]!.caso;
+    expect(primero).toMatchObject({
+      estado: 'enviado',
+      envio: { para: BUZON_DEMO, correo: { estado: 'hecho', clave: `correo:${id}:v1` } },
+    });
+    expect(primero.envio?.correo.idProveedor).toBeTruthy();
+    for (const { caso, pasos } of simultaneas) {
+      expect(caso.estado).toBe('enviado');
+      expect(caso.envio).toEqual(primero.envio);
+      expect(caso.seguimiento).toEqual(primero.seguimiento);
+      expect(pasos.every(p => p.ok)).toBe(true);
+    }
 
     // Las aprobaciones posteriores devuelven el envío existente: mismo correo, misma fecha, mismo recordatorio.
     for (let i = 0; i < 2; i += 1) {
@@ -189,7 +205,9 @@ test.describe('API · caso de México con servicios falsos', () => {
     const { caso: conOtra } = await aprobacion(await aprobar(request, id, 7));
     expect(conOtra.envio).toEqual(primero.envio);
 
-    expect((await leer(request, id)).caso.envio).toEqual(primero.envio);
+    const final = (await leer(request, id)).caso;
+    expect(final.envio).toEqual(primero.envio);
+    expect(final.seguimiento).toEqual(primero.seguimiento);
   });
 
   test('llegada la fecha, la lectura pasa sola a «toca seguimiento» (CA-07)', async ({ request }) => {

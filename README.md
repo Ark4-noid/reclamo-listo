@@ -122,7 +122,11 @@ curl -X POST $B/api/casos/<id>/seguimiento -H 'content-type: application/json' -
 | `npm run humo` | Prueba de humo **real** contra Anthropic, Upstash, Resend y ElevenLabs. Lee `.env.local`; imprime ✓, ◐ (parcial) o ✗ con el motivo por cada punto y nunca muestra valores |
 | `npm run caso -- demo/mx` | Corre el orquestador real sobre los materiales de la carpeta, con repositorio en memoria: imprime los eventos, la duración por etapa y el caso final. Sale con error si la corrida falla o pasa de 100 s. `--hoy=AAAA-MM-DD` fija el día |
 
-Las pruebas de punta a punta (`tests/e2e/`) cubren crear → el equipo trabaja → aprobar → enviado → seguimiento → escalado, la recarga a mitad de la corrida y el doble toque en «Aprobar y enviar». La primera vez hay que instalar el navegador: `npx playwright install chromium`.
+Las pruebas de punta a punta (`tests/e2e/`) cubren crear → el equipo trabaja → aprobar → enviado → seguimiento → escalado, la recarga a mitad de la corrida y el doble toque en «Aprobar y enviar».
+
+**Estado actual:** hay diez pruebas activas, todas por HTTP contra la API (`api.spec.ts`). Las cuatro de navegador (`flujo.spec.ts`) están escritas pero quedan pendientes hasta que la interfaz se integre en `main`; `npm run e2e` las informa como omitidas, no como aprobadas.
+
+La primera vez hay que instalar el navegador: `npx playwright install chromium`.
 
 - `E2E_PORT` cambia el puerto del servidor de pruebas (por defecto, 3100).
 - `E2E_REUSE=1` usa un servidor que ya esté corriendo en ese puerto. Debe tener `USE_FAKES=1`; con `FOLLOWUP_SECONDS` de 60 o menos se prueba también el cambio automático a «toca seguimiento».

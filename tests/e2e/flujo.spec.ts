@@ -5,7 +5,7 @@
 // se detecta sola (la página de inicio todavía no tiene el botón «Hacer mi reclamo»).
 import { expect, test, type Page, type Request } from '@playwright/test';
 import {
-  ESPERA_MAXIMA_RECORDATORIO_S, PERSONA, RELATO, RUTA_TICKET,
+  BUZON_DEMO, ESPERA_MAXIMA_RECORDATORIO_S, PERSONA, RELATO, RUTA_TICKET,
   aprobacion, aprobar, leer, segundosParaElRecordatorio,
 } from './apoyo/caso';
 
@@ -133,9 +133,10 @@ test.describe('Navegador · caso de México en 390 px', () => {
     // --- CA-21: recarga a mitad de la corrida ---
     const antes = await leer(page.request, id);
     expect(antes.caso).toMatchObject({ estado: 'procesando', corridas: 1 });
+    expect(llamadasProcesar, 'la página llamó una vez a procesar, con el caso en recibido').toHaveLength(1);
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Tu equipo está trabajando' })).toBeVisible();
-    // Lo ya hecho sigue a la vista después de recargar.
+    // Lo ya hecho se recupera con la lectura del caso y sigue a la vista después de recargar.
     await expect(page.getByText(/Coordinador → Derechos/)).toBeVisible();
 
     // --- Tú apruebas ---
@@ -143,7 +144,8 @@ test.describe('Navegador · caso de México en 390 px', () => {
     await expect(page.getByRole('heading', { name: 'Reclamo a Coppel' })).toBeVisible();
     const listo = await leer(page.request, id);
     expect(listo.caso, 'la recarga no duplicó la corrida').toMatchObject({ estado: 'listo_para_aprobar', corridas: 1, runId: antes.caso.runId });
-    expect((await estados(llamadasProcesar)).filter(s => s === 202), 'una sola corrida iniciada').toHaveLength(1);
+    // Con el caso en `procesando`, la página recargada no vuelve a llamar a `procesar` (05-ui.md, sección 3).
+    expect(await estados(llamadasProcesar), 'una sola llamada a procesar en todo el recorrido').toEqual([202]);
 
     await expect(page.getByText('Lo que entendimos')).toBeVisible();
     await expect(page.getByText('$8,999.00').first()).toBeVisible();
@@ -185,6 +187,7 @@ test.describe('Navegador · caso de México en 390 px', () => {
 
     // --- Enviado ---
     const destino = enviado.caso.envio!.para;
+    expect(destino).toBe(BUZON_DEMO);
     await expect(page.getByText(/Carta enviada a/)).toBeVisible();
     await expect(page.getByText(destino).first()).toBeVisible();
     await expect(page.getByText(/Te recordamos revisar si te respondieron/)).toBeVisible();

@@ -11,6 +11,9 @@ export const RUTA_TICKET = 'demo/mx/ticket-coppel.png';
 export const RELATO = readFileSync('demo/mx/relato.txt', 'utf8').trim();
 export const PERSONA = { nombre: 'Mariana Torres', correo: 'mariana@example.com' };
 
+/** Buzón que simula a la tienda: `DEMO_INBOX` en `webServer.env` de playwright.config.ts. */
+export const BUZON_DEMO = 'tienda-demo@example.com';
+
 /** Canal real de la tienda en el caso de demo. Nunca debe ser el destino del correo (CA-17). */
 export const CANAL_REAL = 'atencion@coppel.com';
 

@@ -14,7 +14,7 @@ Estado al 10-12-2026 (jueves en la noche): revisado contra `main` con `USE_FAKES
 | D-2 | m | Con servicios falsos no se puede comprobar por HTTP cuántos correos «salieron» | Las pruebas de punta a punta verifican CA-05 de forma indirecta: todas las aprobaciones devuelven el mismo `envio` (misma clave, mismo `idProveedor`, misma `enviadoEn`). El conteo directo solo existe en Vitest (`tests/api/flujo.test.ts`) | Aceptable para el MVP. El conteo real se hace en el ensayo, mirando el buzón |
 | D-3 | m | El aviso «Caso de demostración. El correo se envía a un buzón de prueba.» no tiene dueño claro | `01-guion-demo.md` pide verlo «durante todo el video» y `08-riesgos.md` lo pone en la lista antes de grabar, pero `05-ui.md` solo define el aviso «Modo demostración» en la pantalla de aprobación | Decidir si es un elemento fijo de la interfaz (paquete 2) o un rótulo que se agrega al editar el video (paquete 4) |
 | D-4 | m | `05-ui.md` no dice qué elementos son botón y cuáles enlace en varios casos («¿Ya te respondieron?», «Me respondieron, pero no me sirve», «Hacer otro reclamo», «Hacer un reclamo», «Copiar enlace») | Al escribir las pruebas contra papeles accesibles | Las pruebas buscan esos elementos por texto, no por papel. No requiere cambio |
-| D-5 | m | `npm run e2e` puede fallar antes de empezar con «Timed out waiting 60000ms from config.webServer» | Pasó una vez de tres en local, con la máquina ocupada: `next dev` tardó más de 60 s en responder. Al repetir, pasó | Agregar `timeout: 180_000` a `webServer` en `playwright.config.ts` |
+| D-5 | — | **Resuelto (PR #11).** `npm run e2e` podía fallar antes de empezar con «Timed out waiting 60000ms from config.webServer» | Pasó una vez de tres en local, con la máquina ocupada: `next dev` tardó más de 60 s en responder | El arranque ahora espera 180 s y `DEMO_INBOX` queda fijo en `tienda-demo@example.com` para las pruebas |
 
 ## Paquete 1 — Agentes y orquestador
 
@@ -33,7 +33,7 @@ Sin observaciones todavía: en `main`, `/` es el marcador de posición del paque
 - «Ver PDF», «Descargar PDF», «Ver la ley», «Ir a Concilianet» y «¿Algo está mal? Empieza de nuevo» son **enlaces**. «Descargar PDF» apunta a `/api/casos/{id}/pdf`; «Ir a Concilianet» abre en otra pestaña.
 - Los campos se encuentran por su etiqueta («Tu nombre», «Tu correo») y el cuadro del relato por su texto de guía.
 - El título del caso («Reclamo a Coppel») y los títulos de cada pantalla son encabezados.
-- Tras recargar a mitad de la corrida, la página llama otra vez a `procesar` sin iniciar otra corrida y vuelve a mostrar lo ya hecho.
+- Tras recargar a mitad de la corrida (caso en `procesando`), la página **no** vuelve a llamar a `procesar`: solo el estado `recibido` lo dispara (`05-ui.md`, sección 3). Recupera el mismo `runId` y los eventos ya emitidos con `GET /api/casos/{id}` y vuelve a mostrar lo ya hecho. En todo el recorrido hay una sola llamada a `procesar`. Que un segundo `POST` no inicie otra corrida se prueba aparte, como idempotencia de la API.
 - El segundo toque en «Aprobar y enviar» no hace una segunda llamada a la API.
 - Con el recordatorio a 15 s, la página pasa sola a «¿Te respondió Coppel?» sin recargar.
 - Nada se desborda a lo ancho en 390 px y no aparece ninguna de las palabras prohibidas.
