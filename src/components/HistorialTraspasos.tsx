@@ -1,10 +1,21 @@
 'use client';
 
 import { useState } from 'react';
+import { ArrowRight } from 'lucide-react';
+import type { AgenteId } from '@/contracts';
 import type { Traspaso } from './reductorEventos';
 import { AGENTES } from './textos';
 
 type Props = { traspasos: readonly Traspaso[] };
+
+function Quien({ agente }: { agente: AgenteId }) {
+  return (
+    <span className="inline-flex items-center gap-1 font-bold">
+      <span aria-hidden>{AGENTES[agente].icono}</span>
+      {AGENTES[agente].nombre}
+    </span>
+  );
+}
 
 export function HistorialTraspasos({ traspasos }: Props) {
   const [abierto, setAbierto] = useState<number | null>(null);
@@ -25,9 +36,13 @@ export function HistorialTraspasos({ traspasos }: Props) {
                 className={`min-h-11 w-full rounded-xl border px-3 py-2 text-left ${t.devuelta ? 'border-ambar-borde bg-ambar-suave text-ambar' : 'border-borde bg-papel'}`}
               >
                 {t.devuelta && <span className="block text-sm font-bold uppercase tracking-wide">Devuelta para corregir</span>}
-                <span className={completo ? 'block break-words' : 'block truncate'}>
-                  <span className="font-semibold">{AGENTES[t.de].nombre} → {AGENTES[t.para].nombre}:</span> {t.texto}
+                <span className="flex flex-wrap items-center gap-x-1.5">
+                  <Quien agente={t.de} />
+                  <ArrowRight aria-hidden className="size-4 shrink-0" strokeWidth={2.5} />
+                  <span className="sr-only">→</span>
+                  <Quien agente={t.para} />
                 </span>
+                <span className={`block break-words ${t.devuelta ? '' : 'text-tinta-suave'} ${completo ? '' : 'line-clamp-1'}`}>{t.texto}</span>
               </button>
             </li>
           );

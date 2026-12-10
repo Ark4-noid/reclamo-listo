@@ -5,9 +5,10 @@ import './globals.css';
 export const metadata: Metadata = {
   title: 'Reclamo Listo',
   description: 'Cuéntanos qué pasó con tu compra. Nosotros hacemos el reclamo.',
+  icons: { icon: [{ url: '/icono.svg', type: 'image/svg+xml' }] },
 };
 
-export const viewport: Viewport = { width: 'device-width', initialScale: 1 };
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#0f766e' };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

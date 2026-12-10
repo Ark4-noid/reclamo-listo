@@ -1,5 +1,7 @@
+import { Scale } from 'lucide-react';
 import type { AnalisisDerecho, NormaVista, Pais } from '@/contracts';
 import { FichaNorma } from './FichaNorma';
+import { TituloBloque } from './TituloBloque';
 import { ADVERTENCIA_GARANTIA } from './textos';
 
 type Props = { derecho: AnalisisDerecho; normas: readonly NormaVista[]; pais: Pais };
@@ -12,7 +14,7 @@ export function BloqueLey({ derecho, normas, pais }: Props) {
 
   return (
     <section className="bloque flex flex-col gap-3" aria-labelledby="titulo-ley">
-      <h2 id="titulo-ley" className="bloque-titulo">Lo que dice la ley</h2>
+      <TituloBloque id="titulo-ley" icono={Scale}>Lo que dice la ley</TituloBloque>
 
       {fuera ? (
         <p className="aviso-ambar">{derecho.motivoFueraDeAlcance ?? derecho.explicacionSimple}</p>
