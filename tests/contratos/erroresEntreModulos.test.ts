@@ -20,6 +20,7 @@ describe('errores de dominio entre copias del módulo', () => {
     expect(new Error('x') instanceof ErrorReclamo).toBe(false);
     expect(new CorridaObsoleta('caso', 'run') instanceof ErrorReclamo).toBe(false);
     expect(new ErrorReclamo('CASO_NO_EXISTE') instanceof ErrorAgente).toBe(false);
-    expect(null instanceof ErrorReclamo).toBe(false);
+    const nada: unknown = null;
+    expect(nada instanceof ErrorReclamo).toBe(false);
   });
 });
