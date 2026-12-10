@@ -5,7 +5,8 @@
 import type { Contenedor, ObtenerContenedor } from '@/contracts';
 import { crearContenedorFalso, crearOrquestadorFalso } from '@/fakes';
 import { procesarCaso } from '@/orchestrator';
-import { aprobarYEnviar, crearServicios, responderSeguimiento } from '@/services';
+import { validarCartaDeCaso } from '@/orchestrator/validadores';
+import { crearMensajero, crearServicios, opcionesMensajero, responderSeguimiento } from '@/services';
 import { obtenerEnv, obtenerEnvReal, usaFalsos } from './env';
 
 // En `next dev` cada ruta puede cargar su propia copia de este módulo:
@@ -29,7 +30,8 @@ function crear(): Contenedor {
   return {
     servicios: crearServicios(env),
     procesarCaso: env.USE_FAKE_ORCHESTRATOR ? crearOrquestadorFalso() : procesarCaso,
-    aprobarYEnviar,
+    // Defensa final antes de enviar: la carta se valida de nuevo y, si no pasa, la aprobación responde 422.
+    aprobarYEnviar: crearMensajero({ ...opcionesMensajero(env), validar: validarCartaDeCaso }).aprobarYEnviar,
     responderSeguimiento,
   };
 }
