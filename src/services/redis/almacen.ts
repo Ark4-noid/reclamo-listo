@@ -35,21 +35,25 @@ return 'ok'`,
   confirmar: `
 if ARGV[3] ~= '' and redis.call('GET', KEYS[2]) ~= ARGV[3] then return 'obsoleta' end
 if redis.call('GET', KEYS[1]) ~= ARGV[1] then return 'conflicto' end
+local resto = redis.call('PTTL', KEYS[1])
+if #ARGV > 4 and resto <= 0 then return 'obsoleta' end
 redis.call('SET', KEYS[1], ARGV[2], 'KEEPTTL')
 if #ARGV > 4 then
   for i = 5, #ARGV do redis.call('RPUSH', KEYS[3], ARGV[i]) end
-  local resto = redis.call('PTTL', KEYS[1])
-  if resto > 0 then redis.call('PEXPIRE', KEYS[3], resto) end
+  redis.call('PEXPIRE', KEYS[3], resto)
 end
 if ARGV[4] == '1' then redis.call('DEL', KEYS[2]) end
 return 'ok'`,
 
   // Agrega un evento de la corrida vigente. KEYS: candado de corrida, eventos, caso. ARGV: runId, evento.
+  // La lista de eventos nunca queda sin vencimiento: si el caso ya venció (PTTL -2) o no tiene
+  // vencimiento (-1), no se escribe y la corrida se trata como obsoleta. Lo mismo en 'confirmar'.
   evento: `
 if redis.call('GET', KEYS[1]) ~= ARGV[1] then return 'obsoleta' end
-redis.call('RPUSH', KEYS[2], ARGV[2])
 local resto = redis.call('PTTL', KEYS[3])
-if resto > 0 then redis.call('PEXPIRE', KEYS[2], resto) end
+if resto <= 0 then return 'obsoleta' end
+redis.call('RPUSH', KEYS[2], ARGV[2])
+redis.call('PEXPIRE', KEYS[2], resto)
 return 'ok'`,
 
   // Borra un candado solo si sigue siendo de quien lo tomó. KEYS: candado. ARGV: marca.

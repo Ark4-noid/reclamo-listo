@@ -321,21 +321,49 @@ describe.each(bancos)('repositorio en Redis · %s', (_nombre, crearBanco) => {
     const { id } = await b.repo.crear(nuevo);
     const otra = b.otraInstancia();
     const tomas = await Promise.all([b.repo.tomarCandadoEnvio(id), otra.tomarCandadoEnvio(id), b.repo.tomarCandadoEnvio(id)]);
-    expect(tomas.filter(Boolean)).toHaveLength(1);
-    await Promise.all([b.repo.soltarCandadoEnvio(id), otra.soltarCandadoEnvio(id)]);
+    const ganadores = tomas.filter((t): t is string => t !== null);
+    expect(ganadores).toHaveLength(1);
+    await b.repo.soltarCandadoEnvio(id, ganadores[0]!);
 
-    expect(await b.repo.tomarCandadoEnvio(id)).toBe(true);
-    expect(await otra.tomarCandadoEnvio(id)).toBe(false);
-    await otra.soltarCandadoEnvio(id); // no es suyo: no lo suelta
-    expect(await otra.tomarCandadoEnvio(id)).toBe(false);
+    const mio = await b.repo.tomarCandadoEnvio(id);
+    expect(mio).toEqual(expect.any(String));
+    expect(mio).not.toBe(ganadores[0]); // cada adquisición tiene su token
+    expect(await otra.tomarCandadoEnvio(id)).toBeNull();
+    await otra.soltarCandadoEnvio(id, 'token-de-otro'); // no es suyo: no lo suelta
+    await otra.soltarCandadoEnvio(id, ganadores[0]!);   // un token viejo tampoco
+    expect(await otra.tomarCandadoEnvio(id)).toBeNull();
 
     await b.vencerCandadoEnvio();
-    expect(await otra.tomarCandadoEnvio(id)).toBe(true);
-    await b.repo.soltarCandadoEnvio(id); // el suyo ya venció: no suelta el de la otra petición
-    expect(await b.repo.tomarCandadoEnvio(id)).toBe(false);
-    await otra.soltarCandadoEnvio(id);
-    expect(await b.repo.tomarCandadoEnvio(id)).toBe(true);
-    await b.repo.soltarCandadoEnvio(id);
+    const suyo = await otra.tomarCandadoEnvio(id);
+    expect(suyo).toEqual(expect.any(String));
+    await b.repo.soltarCandadoEnvio(id, mio!); // el suyo ya venció: no suelta el de la otra petición
+    expect(await b.repo.tomarCandadoEnvio(id)).toBeNull();
+    await otra.soltarCandadoEnvio(id, suyo!);
+    const final = await b.repo.tomarCandadoEnvio(id);
+    expect(final).toEqual(expect.any(String));
+    await b.repo.soltarCandadoEnvio(id, final!);
+  });
+
+  it('en una sola instancia: A vence, B readquiere, y el soltar de A no deja entrar a C', async () => {
+    const { repo, vencerCandadoEnvio } = crearBanco();
+    const { id } = await repo.crear(nuevo);
+    const a = await repo.tomarCandadoEnvio(id);
+    expect(a).toEqual(expect.any(String));
+    await vencerCandadoEnvio(); // A se demoró más de 60 s
+    const b = await repo.tomarCandadoEnvio(id);
+    expect(b).toEqual(expect.any(String));
+    expect(b).not.toBe(a);
+
+    await repo.soltarCandadoEnvio(id, a!); // A termina tarde y suelta con SU token
+    expect(await repo.tomarCandadoEnvio(id)).toBeNull(); // C no entra: el candado sigue siendo de B
+    await repo.soltarCandadoEnvio(id, a!); // repetirlo tampoco
+    expect(await repo.tomarCandadoEnvio(id)).toBeNull();
+
+    await repo.soltarCandadoEnvio(id, b!);
+    const c = await repo.tomarCandadoEnvio(id);
+    expect(c).toEqual(expect.any(String));
+    await repo.soltarCandadoEnvio(id, c!);
+    await expect(repo.tomarCandadoEnvio('no-existe')).rejects.toMatchObject({ codigo: 'CASO_NO_EXISTE' });
   });
 
   it('guarda la boleta y borra el audio', async () => {
@@ -385,5 +413,47 @@ describe('repositorio en Redis · claves y vencimientos', () => {
     expect(await repo.leer(id)).toBeNull();
     expect(await repo.leerEventos(id)).toEqual([]);
     expect(await repo.leerBoleta(id)).toBeNull();
+  });
+
+  it('si el caso vence durante la corrida, no queda una lista de eventos sin vencimiento', async () => {
+    let ms = T0;
+    const ahora = () => new Date(ms);
+    const almacen: AlmacenMemoria = crearAlmacenMemoria(ahora);
+    const repo = crearRepositorioRedis(almacen, { ahora });
+    const { id } = await repo.crear(nuevo);
+
+    // La corrida empieza 10 s antes de que venza el caso.
+    ms += 14 * DIA - 10_000;
+    const runId = await iniciar(repo, id);
+    await repo.agregarEvento(id, runId, { tipo: 'caso.estado', estado: 'procesando' });
+    expect(almacen.restante(`caso:${id}:eventos`)).toBe(10_000); // vence con el caso, nunca después
+
+    // El caso y sus eventos vencen; el candado de corrida (150 s) sigue vivo.
+    ms += 11_000;
+    expect(await almacen.get(`caso:${id}:candado:corrida`)).toBe(runId);
+    expect(await almacen.get(`caso:${id}`)).toBeNull();
+    await expect(repo.agregarEvento(id, runId, { tipo: 'agente.inicio', agente: 'lector', texto: 'Leyendo tu ticket' }))
+      .rejects.toBeInstanceOf(CorridaObsoleta);
+    await expect(repo.guardarEnCorrida(id, runId, { relato: null })).rejects.toMatchObject({ codigo: 'CASO_NO_EXISTE' });
+    await expect(repo.cerrarCorrida(id, runId, { estado: 'listo_para_aprobar', cambios: resultadoEjemplo() }))
+      .rejects.toMatchObject({ codigo: 'CASO_NO_EXISTE' });
+
+    // No quedó nada del caso, y lo único vivo (el candado) tiene vencimiento.
+    expect(almacen.claves()).toEqual([`caso:${id}:candado:corrida`]);
+    expect(await repo.leerEventos(id)).toEqual([]);
+    ms += 150_000;
+    expect(almacen.claves()).toEqual([]);
+  });
+
+  it('los guiones no escriben eventos sobre un caso sin vencimiento', async () => {
+    const almacen = crearAlmacenMemoria(() => new Date(T0));
+    await almacen.set('caso:x', '{}');
+    await almacen.set('caso:x:candado:corrida', 'run_1', { px: 150_000 });
+    const claves = ['caso:x', 'caso:x:candado:corrida', 'caso:x:eventos'];
+    expect(await almacen.ejecutar('evento', ['caso:x:candado:corrida', 'caso:x:eventos', 'caso:x'], ['run_1', '{}'])).toBe('obsoleta');
+    expect(await almacen.ejecutar('confirmar', claves, ['{}', '{"a":1}', 'run_1', '1', '{}'])).toBe('obsoleta');
+    expect(await almacen.get('caso:x')).toBe('{}'); // tampoco escribió el caso ni soltó el candado
+    expect(await almacen.get('caso:x:candado:corrida')).toBe('run_1');
+    expect(almacen.claves()).not.toContain('caso:x:eventos');
   });
 });

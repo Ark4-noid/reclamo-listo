@@ -101,7 +101,28 @@ describe('aprobarYEnviar', () => {
     expect(despues.pasos.every(p => p.ok)).toBe(true);
     expect(b.resend.llamadas).toHaveLength(2);
     // El candado quedó libre.
-    expect(await b.repo.tomarCandadoEnvio(id)).toBe(true);
+    expect(await b.repo.tomarCandadoEnvio(id)).toEqual(expect.any(String));
+  });
+
+  it('si el envío tarda más de 60 s y otra petición toma el candado, la primera no se lo quita al terminar', async () => {
+    const b = crearBanco();
+    const { id } = await b.casoListo();
+    let deOtra: string | null = null;
+    let primera = true;
+    b.resend.alEnviar(async () => {
+      if (!primera) return;
+      primera = false;
+      b.avanzar(61); // el candado de la primera petición venció
+      deOtra = await b.repo.tomarCandadoEnvio(id); // otra petición lo toma
+    });
+    const { caso } = await mensajero()(id, 1, b.deps);
+    expect(caso.estado).toBe('enviado');
+    expect(deOtra).toEqual(expect.any(String));
+    // La primera terminó y soltó con SU token: el candado sigue siendo de la otra.
+    expect(await b.repo.tomarCandadoEnvio(id)).toBeNull();
+    await b.repo.soltarCandadoEnvio(id, deOtra!);
+    expect(await b.repo.tomarCandadoEnvio(id)).toEqual(expect.any(String));
+    expect(cartas(b)).toHaveLength(1);
   });
 
   it('falla después del envío y antes de guardar hecho: el reintento usa la misma clave y el mismo destinatario', async () => {
@@ -217,7 +238,7 @@ describe('aprobarYEnviar', () => {
 
     expect(b.resend.llamadas).toHaveLength(0);
     expect(await b.repo.leer(id)).toMatchObject({ estado: 'listo_para_aprobar', envio: null });
-    expect(await b.repo.tomarCandadoEnvio(id)).toBe(true); // no quedó tomado
+    expect(await b.repo.tomarCandadoEnvio(id)).toEqual(expect.any(String)); // no quedó tomado
   });
 
   it('carta inválida → CARTA_NO_VALIDA (422) con problemas, sin enviar ni registrar nada', async () => {
@@ -235,8 +256,9 @@ describe('aprobarYEnviar', () => {
     expect(vistos).toEqual([{ carta: 1, hoy: '2026-12-12' }]);
     expect(b.resend.llamadas).toHaveLength(0);
     expect(await b.repo.leer(id)).toMatchObject({ estado: 'listo_para_aprobar', envio: null, seguimiento: null });
-    expect(await b.repo.tomarCandadoEnvio(id)).toBe(true);
-    await b.repo.soltarCandadoEnvio(id);
+    const libre = await b.repo.tomarCandadoEnvio(id);
+    expect(libre).toEqual(expect.any(String));
+    await b.repo.soltarCandadoEnvio(id, libre!);
 
     // Con una carta que pasa los validadores, se envía.
     expect((await mensajero({ validar: () => [] })(id, 1, b.deps)).caso.estado).toBe('enviado');

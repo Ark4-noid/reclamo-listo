@@ -120,7 +120,8 @@ export function crearMensajero(o: OpcionesMensajero): { aprobarYEnviar: AprobarY
     if (primera.yaEnviado) return { caso: primera.caso, pasos: pasosDe(primera.caso) };
 
     // Paso 2: candado de envío.
-    if (!(await deps.casos.tomarCandadoEnvio(casoId))) throw new ErrorReclamo('ENVIO_EN_CURSO');
+    const candado = await deps.casos.tomarCandadoEnvio(casoId);
+    if (candado === null) throw new ErrorReclamo('ENVIO_EN_CURSO');
     try {
       // Paso 3: el caso pudo cambiar mientras se tomaba el candado.
       const segunda = await comprobar();
@@ -239,7 +240,8 @@ export function crearMensajero(o: OpcionesMensajero): { aprobarYEnviar: AprobarY
       caso = await deps.casos.guardar(casoId, { seguimiento, estado: 'enviado' });
       return { caso, pasos: pasosDe(caso) };
     } finally {
-      await deps.casos.soltarCandadoEnvio(casoId).catch(() => undefined);
+      // Con el token de esta adquisición: si el candado venció y lo tomó otra petición, no se lo quita.
+      await deps.casos.soltarCandadoEnvio(casoId, candado).catch(() => undefined);
     }
   };
 
