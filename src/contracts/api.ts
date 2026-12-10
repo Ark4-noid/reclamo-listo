@@ -49,6 +49,9 @@ export const CasoConEventos = z.object({
   caso: Caso,
   eventos: z.array(EventoCaso),      // de la corrida vigente, con seq > desde (por defecto, todos)
   ahora: z.iso.datetime(),           // hora del servidor, para programar la lectura del seguimiento
+  // Cuándo saldría el recordatorio si la carta se aprobara ahora (misma regla que al programarlo).
+  // No nulo solo en listo_para_aprobar.
+  seguimientoPrevisto: z.iso.datetime().nullable().optional(),
 });
 export type CasoConEventos = z.infer<typeof CasoConEventos>;
 

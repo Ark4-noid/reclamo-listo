@@ -5,7 +5,7 @@ import {
   ESTADOS_ENVIADOS, ErrorReclamo, textoCarta,
   type AprobarYEnviar, type Caso, type Envio, type PasoEnvio, type ResponderSeguimiento, type Seguimiento,
 } from '@/contracts';
-import { diasEntre, fechaLarga, hoyEn, sumarDiasHabiles } from '@/lib/fechas';
+import { fechaLarga, hoyEn, instanteSeguimiento } from '@/lib/fechas';
 
 export type OpcionesMensajeroFalso = {
   buzonDemo: string;
@@ -15,7 +15,6 @@ export type OpcionesMensajeroFalso = {
   urlBase: string;
 };
 
-const MS_DIA = 86_400_000;
 
 function pasosDe(caso: Caso): PasoEnvio[] {
   const envio = caso.envio;
@@ -109,10 +108,7 @@ export function crearMensajeroFalso(o: OpcionesMensajeroFalso): { aprobarYEnviar
         seguimiento = caso.seguimiento;
       } else {
         const ahora = deps.ahora();
-        const hoy = hoyEn(caso.pais, ahora);
-        const programado = o.segundosSeguimiento
-          ? new Date(ahora.getTime() + o.segundosSeguimiento * 1000)
-          : new Date(ahora.getTime() + diasEntre(hoy, sumarDiasHabiles(hoy, 5)) * MS_DIA);
+        const programado = instanteSeguimiento(ahora, caso.pais, o.segundosSeguimiento);
         seguimiento = {
           programadoPara: programado.toISOString(),
           aviso: permitido(caso.persona.correo)
