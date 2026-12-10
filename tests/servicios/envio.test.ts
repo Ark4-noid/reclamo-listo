@@ -196,11 +196,52 @@ describe('aprobarYEnviar', () => {
     expect(caso).toMatchObject({ estado: 'enviado', envio: { correo: { estado: 'hecho', idProveedor: 're_1' } } });
   });
 
-  it('un envío que falló y se reintenta fuera de la ventana tampoco se reenvía', async () => {
+  it('rechazo definitivo de Resend y reintento pasadas 23 h: no salió nada, así que el reintento SÍ envía', async () => {
+    for (const [nombre, estado] of [['validation_error', 422], ['rate_limit_exceeded', 429], ['invalid_api_key', 403]] as const) {
+      const b = crearBanco();
+      const { id } = await b.casoListo();
+      b.resend.fallarProximo(nombre, estado);
+      expect(await codigo(mensajero()(id, 1, b.deps))).toBe('CORREO_FALLO');
+      expect(await b.repo.leer(id)).toMatchObject({ estado: 'listo_para_aprobar', envio: { correo: { estado: 'fallo', idProveedor: null } } });
+      expect(b.resend.enviados).toHaveLength(0);
+
+      b.avanzar(25 * 3600);
+      const { caso } = await mensajero()(id, 1, b.deps);
+      const reintento = new Date(T0 + 25 * 3_600_000).toISOString();
+      expect(b.resend.enviados.filter(e => e.clave.startsWith('correo:'))).toHaveLength(1); // la carta salió, una vez
+      expect(caso).toMatchObject({
+        estado: 'enviado',
+        envio: { enviadoEn: reintento, correo: { estado: 'hecho', idProveedor: 're_1', en: reintento, clave: `correo:${id}:v1` } },
+      });
+    }
+  });
+
+  it('tras un rechazo, la ventana de idempotencia cuenta desde el reintento: si ese queda incierto, no hay segunda carta', async () => {
+    const b = crearBanco();
+    const { id } = await b.casoListo();
+    b.resend.fallarProximo('validation_error', 422);
+    expect(await codigo(mensajero()(id, 1, b.deps))).toBe('CORREO_FALLO');
+
+    // 25 h después el reintento envía, pero la función muere antes de guardar «hecho».
+    b.avanzar(25 * 3600);
+    b.fallarGuardar(c => c.envio?.correo.estado === 'hecho');
+    await expect(mensajero()(id, 1, b.deps)).rejects.toThrow('la función murió');
+    const reintento = new Date(T0 + 25 * 3_600_000).toISOString();
+    expect(await b.repo.leer(id)).toMatchObject({ estado: 'listo_para_aprobar', envio: { correo: { estado: 'pendiente', en: reintento } } });
+
+    // Otras 25 h: Resend ya olvidó la clave. Incierto y fuera de la ventana → no se reenvía.
+    b.avanzar(25 * 3600);
+    const { caso } = await mensajero()(id, 1, b.deps);
+    expect(b.resend.enviados.filter(e => e.clave.startsWith('correo:'))).toHaveLength(1);
+    expect(caso).toMatchObject({ estado: 'enviado', envio: { correo: { estado: 'hecho', idProveedor: null, en: reintento } } });
+  });
+
+  it('resultado incierto (error del proveedor sin saber si llegó) y reintento pasadas 23 h: no se reenvía', async () => {
     const b = crearBanco();
     const { id } = await b.casoListo();
     b.resend.fallarProximo('application_error', 500); // no se sabe si Resend alcanzó a enviar
     expect(await codigo(mensajero()(id, 1, b.deps))).toBe('CORREO_FALLO');
+    expect(await b.repo.leer(id)).toMatchObject({ estado: 'listo_para_aprobar', envio: { correo: { estado: 'pendiente', en: new Date(T0).toISOString() } } });
     b.avanzar(24 * 3600);
     const { caso } = await mensajero()(id, 1, b.deps);
     expect(cartas(b)).toHaveLength(1);
