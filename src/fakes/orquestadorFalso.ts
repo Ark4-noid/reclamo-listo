@@ -20,22 +20,22 @@ export function crearOrquestadorFalso(opciones: OpcionesOrquestadorFalso = {}): 
       if (!caso) return;
       const hoy = hoyEn(caso.pais, deps.ahora());
 
-      // Todos los eventos salen ANTES de guardar el estado final: la página deja de sondear
-      // cuando el estado sale de `procesando`, y tras ese cambio el repositorio rechaza escrituras.
-      for (const evento of eventosEjemplo(hoy)) {
+      // Los eventos terminales (`caso.estado` final y `caso.listo`) no se emiten aquí:
+      // los agrega `cerrarCorrida`, en el mismo paso en que guarda el resultado y el estado.
+      const eventos = eventosEjemplo(hoy).filter(e => e.tipo !== 'caso.listo' && !(e.tipo === 'caso.estado' && e.estado !== 'procesando'));
+      for (const evento of eventos) {
         await esperar(pausaMs());
         await deps.casos.agregarEvento(casoId, runId, evento);
       }
-      await deps.casos.guardarEnCorrida(casoId, runId, {
-        ...resultadoEjemplo(caso.persona.nombre, hoy),
-        estado: 'listo_para_aprobar',
-        error: null,
-      });
+      await esperar(pausaMs());
       await deps.casos.borrarAudio(casoId);
+      await deps.casos.cerrarCorrida(casoId, runId, {
+        estado: 'listo_para_aprobar',
+        cambios: resultadoEjemplo(caso.persona.nombre, hoy),
+      });
     } catch (e) {
+      // Corrida obsoleta: otra tomó el caso. Cualquier otro error sube a la ruta, que cierra en error.
       if (!(e instanceof CorridaObsoleta)) throw e;
-    } finally {
-      await deps.casos.terminarCorrida(casoId, runId).catch(() => undefined);
     }
   };
 }

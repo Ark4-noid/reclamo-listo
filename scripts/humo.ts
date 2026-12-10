@@ -40,27 +40,32 @@ function motivo(e: unknown): string {
   return sanear(typeof e === 'string' ? e : JSON.stringify(e));
 }
 
-type Resultado = { punto: string; nombre: string; ok: boolean; detalle: string };
+type Estado = 'ok' | 'parcial' | 'fallo';
+type Resultado = { punto: string; nombre: string; estado: Estado; detalle: string };
+/** Una comprobación devuelve el detalle (✓) o un resultado parcial, que NO cuenta como ✓. */
+type Salida = string | { parcial: string };
+const MARCA: Record<Estado, string> = { ok: '✓', parcial: '◐', fallo: '✗' };
 const resultados: Resultado[] = [];
 
-async function comprobar(punto: string, nombre: string, variables: string[], fn: () => Promise<string>): Promise<void> {
+async function comprobar(punto: string, nombre: string, variables: string[], fn: () => Promise<Salida>): Promise<void> {
   const inicio = Date.now();
-  let ok = false;
+  let estado: Estado = 'fallo';
   let detalle: string;
   const faltan = variables.filter(v => !env(v));
   if (faltan.length > 0) {
     detalle = `falta la variable ${faltan.join(', ')}`;
   } else {
     try {
-      detalle = sanear(await fn());
-      ok = true;
+      const salida = await fn();
+      estado = typeof salida === 'string' ? 'ok' : 'parcial';
+      detalle = sanear(typeof salida === 'string' ? salida : salida.parcial);
     } catch (e) {
       detalle = motivo(e);
     }
   }
   const segundos = ((Date.now() - inicio) / 1000).toFixed(1);
-  resultados.push({ punto, nombre, ok, detalle });
-  console.log(`${ok ? '✓' : '✗'} ${punto} ${nombre} — ${detalle} (${segundos} s)`);
+  resultados.push({ punto, nombre, estado, detalle });
+  console.log(`${MARCA[estado]} ${punto} ${nombre} — ${detalle} (${segundos} s)`);
 }
 
 const anthropic = createAnthropic({ apiKey: env('ANTHROPIC_API_KEY') });
@@ -204,18 +209,26 @@ async function main(): Promise<void> {
         method: 'POST', headers: { 'xi-api-key': env('ELEVENLABS_API_KEY') }, body: cuerpo, signal: limite(60_000),
       });
       if (r.ok) {
-        const { text } = (await r.json()) as { text?: string };
-        const nota = audio.conVoz ? `texto: «${(text ?? '').slice(0, 80)}»` : 'audio de prueba sin voz (tono): solo confirma el model_id y el formato wav';
-        return `model_id=${modelId} aceptado con ${audio.nombre}; ${nota}${intentos.length ? `; rechazados: ${intentos.join(' | ')}` : ''}`;
+        const texto = (((await r.json()) as { text?: string }).text ?? '').trim();
+        const rechazados = intentos.length ? `; rechazados: ${intentos.join(' | ')}` : '';
+        if (!audio.conVoz) {
+          // Un tono sin voz no prueba la transcripción: el resultado es parcial, no ✓.
+          return {
+            parcial: `clave y model_id aceptados (${modelId}, ${audio.nombre}); transcripción sin verificar: ` +
+              `falta demo/mx/nota-de-voz.{webm,m4a,mp3,wav}. Plan B (R1, R19): relato escrito${rechazados}`,
+          };
+        }
+        if (texto.length === 0) throw new Error(`model_id=${modelId} aceptó ${audio.nombre} pero devolvió un texto vacío`);
+        return `model_id=${modelId}, ${audio.nombre} transcrito: «${texto.slice(0, 80)}»${rechazados}`;
       }
       intentos.push(`${modelId} → ${r.status} ${(await r.text()).slice(0, 120)}`);
     }
     throw new Error(intentos.join(' | '));
   });
 
-  const fallas = resultados.filter(r => !r.ok);
-  console.log(`\n${resultados.length - fallas.length} de ${resultados.length} comprobaciones en ✓.`);
-  if (fallas.length > 0) {
+  const cuenta = (e: Estado) => resultados.filter(r => r.estado === e).length;
+  console.log(`\n${cuenta('ok')} de ${resultados.length} comprobaciones en ✓ · ${cuenta('parcial')} parcial(es) ◐ · ${cuenta('fallo')} en ✗.`);
+  if (cuenta('ok') < resultados.length) {
     console.log('Planes B (docs/spec/08-riesgos.md): 1-2 → R18 · 3 → R17 · 5-6 → R14/R16 · 7 → R19/R1.');
     process.exitCode = 1;
   }

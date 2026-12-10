@@ -18,7 +18,7 @@ function crear(): Contenedor {
     const rapido = process.env.NODE_ENV === 'test';
     return crearContenedorFalso({
       buzonDemo: env.DEMO_INBOX,
-      permitidos: env.ALLOWED_RECIPIENTS.length > 0 ? env.ALLOWED_RECIPIENTS : null,
+      permitidos: env.ALLOWED_RECIPIENTS,
       segundosSeguimiento: env.FOLLOWUP_SECONDS,
       urlBase: env.NEXT_PUBLIC_BASE_URL,
       pausaMs: rapido ? () => 2 : undefined,

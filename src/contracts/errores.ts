@@ -95,7 +95,7 @@ export class ErrorAgente extends Error {
 
 /**
  * La escritura pertenece a una corrida que ya no es la vigente, o el caso ya no está en `procesando`.
- * La lanzan `guardarEnCorrida` y `agregarEvento`. `terminarCorrida` con un runId viejo no hace nada.
+ * La lanzan `guardarEnCorrida`, `agregarEvento` y `cerrarCorrida`.
  */
 export class CorridaObsoleta extends Error {
   readonly casoId: string;

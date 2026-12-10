@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CorridaObsoleta, TransicionInvalida } from '@/contracts';
-import { crearPdfSimple, crearRepositorioMemoria, casoEjemplo, resultadoEjemplo, aWinAnsi } from '@/fakes';
+import { crearPdfSimple, crearRepositorioMemoria, casoEjemplo, casoEjemploEnviado, resultadoEjemplo, aWinAnsi } from '@/fakes';
 
 const nuevo = {
   persona: { nombre: 'Mariana Torres', correo: 'mariana@example.com' },
@@ -41,20 +41,69 @@ describe('repositorio en memoria: mismos candados que el real', () => {
 
     await expect(repo.agregarEvento(id, primera.runId, { tipo: 'caso.listo' })).rejects.toBeInstanceOf(CorridaObsoleta);
     await expect(repo.guardarEnCorrida(id, primera.runId, { relato: null })).rejects.toBeInstanceOf(CorridaObsoleta);
-    await repo.terminarCorrida(id, primera.runId); // no libera el candado de la corrida vigente
+    await expect(repo.cerrarCorrida(id, primera.runId, { estado: 'listo_para_aprobar', cambios: resultadoEjemplo() }))
+      .rejects.toBeInstanceOf(CorridaObsoleta); // tampoco puede cerrar la corrida vigente
     expect(await repo.iniciarCorrida(id)).toEqual({ resultado: 'en_curso', runId: segunda.runId });
     expect(await repo.leer(id)).toMatchObject({ corridas: 2, runId: segunda.runId });
   });
 
-  it('tras guardar el estado final no se aceptan más escrituras de la corrida', async () => {
+  it('cerrarCorrida guarda resultado, estado y eventos terminales en un solo paso, y libera el candado', async () => {
     const { repo } = preparar();
     const { id } = await repo.crear(nuevo);
     const corrida = await repo.iniciarCorrida(id);
     if (corrida.resultado !== 'iniciada') throw new Error('debía iniciar');
-    await repo.guardarEnCorrida(id, corrida.runId, { ...resultadoEjemplo(), estado: 'listo_para_aprobar' });
+    await repo.agregarEvento(id, corrida.runId, { tipo: 'caso.estado', estado: 'procesando' });
+
+    const cerrado = await repo.cerrarCorrida(id, corrida.runId, { estado: 'listo_para_aprobar', cambios: resultadoEjemplo() });
+    expect(cerrado).toMatchObject({ estado: 'listo_para_aprobar', runId: corrida.runId, error: null });
+    expect(cerrado.carta).not.toBeNull();
+    const eventos = await repo.leerEventos(id);
+    expect(eventos.map(e => [e.seq, e.tipo])).toEqual([[1, 'caso.estado'], [2, 'caso.estado'], [3, 'caso.listo']]);
+    expect(eventos[1]).toMatchObject({ estado: 'listo_para_aprobar', runId: corrida.runId });
+
+    // Después del cierre no entra nada más de esa corrida: ni eventos, ni cambios, ni otro cierre.
     await expect(repo.agregarEvento(id, corrida.runId, { tipo: 'caso.listo' })).rejects.toBeInstanceOf(CorridaObsoleta);
-    await repo.terminarCorrida(id, corrida.runId);
+    await expect(repo.guardarEnCorrida(id, corrida.runId, { relato: null })).rejects.toBeInstanceOf(CorridaObsoleta);
+    await expect(repo.cerrarCorrida(id, corrida.runId, {
+      estado: 'error', error: { codigo: 'ERROR_INTERNO', mensaje: 'x', agente: null },
+    })).rejects.toBeInstanceOf(CorridaObsoleta);
+    expect((await repo.leerEventos(id)).map(e => e.tipo)).not.toContain('caso.error');
     expect(await repo.iniciarCorrida(id)).toEqual({ resultado: 'ya_lista' });
+  });
+
+  it('si el cierre falla no queda ningún evento terminal ni cambio; después se puede cerrar en error', async () => {
+    const { repo } = preparar();
+    const { id } = await repo.crear(nuevo);
+    const corrida = await repo.iniciarCorrida(id);
+    if (corrida.resultado !== 'iniciada') throw new Error('debía iniciar');
+    await repo.agregarEvento(id, corrida.runId, { tipo: 'caso.estado', estado: 'procesando' });
+
+    const incompleto = { ...resultadoEjemplo(), carta: null };
+    await expect(repo.cerrarCorrida(id, corrida.runId, { estado: 'listo_para_aprobar', cambios: incompleto })).rejects.toThrow();
+    expect(await repo.leer(id)).toMatchObject({ estado: 'procesando', hechos: null, carta: null });
+    expect((await repo.leerEventos(id)).map(e => e.tipo)).toEqual(['caso.estado']);
+    expect(await repo.iniciarCorrida(id)).toEqual({ resultado: 'en_curso', runId: corrida.runId }); // el candado sigue tomado
+
+    const error = { codigo: 'CARTA_NO_VALIDA' as const, mensaje: 'No pudimos dejar la carta en condiciones de enviarse.', agente: 'revisor' as const };
+    expect(await repo.cerrarCorrida(id, corrida.runId, { estado: 'error', error })).toMatchObject({ estado: 'error', error });
+    const eventos = await repo.leerEventos(id);
+    expect(eventos.map(e => e.tipo)).toEqual(['caso.estado', 'caso.error']);
+    expect(eventos[1]).toMatchObject({ codigo: 'CARTA_NO_VALIDA', texto: error.mensaje });
+    const reintento = await repo.iniciarCorrida(id);
+    expect(reintento.resultado).toBe('iniciada'); // el candado quedó libre
+  });
+
+  it('cerrarCorrida es la única vía para salir de procesando', async () => {
+    const { repo } = preparar();
+    const { id } = await repo.crear(nuevo);
+    const corrida = await repo.iniciarCorrida(id);
+    if (corrida.resultado !== 'iniciada') throw new Error('debía iniciar');
+    const completo = { ...resultadoEjemplo(), estado: 'listo_para_aprobar' as const };
+    await expect(repo.guardarEnCorrida(id, corrida.runId, completo)).rejects.toBeInstanceOf(TransicionInvalida);
+    await expect(repo.guardar(id, completo)).rejects.toBeInstanceOf(TransicionInvalida);
+    await expect(repo.guardar(id, { estado: 'error' })).rejects.toBeInstanceOf(TransicionInvalida);
+    expect(await repo.leer(id)).toMatchObject({ estado: 'procesando', carta: null });
+    expect(await repo.leerEventos(id)).toEqual([]);
   });
 
   it('rechaza transiciones inválidas y casos que rompen los invariantes', async () => {
@@ -65,7 +114,6 @@ describe('repositorio en memoria: mismos candados que el real', () => {
     const corrida = await repo.iniciarCorrida(id);
     if (corrida.resultado !== 'iniciada') throw new Error('debía iniciar');
     await expect(repo.guardarEnCorrida(id, corrida.runId, { estado: 'enviado' })).rejects.toBeInstanceOf(TransicionInvalida);
-    await expect(repo.guardarEnCorrida(id, corrida.runId, { estado: 'listo_para_aprobar' })).rejects.toThrow(); // sin carta
     expect(await repo.leer(id)).toMatchObject({ estado: 'procesando' });
   });
 
@@ -96,6 +144,12 @@ describe('PDF falso', () => {
     const pdf = crearPdfSimple();
     const [a, b] = await Promise.all([pdf.generar(casoEjemplo()), pdf.generar(casoEjemplo())]);
     expect(Buffer.from(a).equals(Buffer.from(b))).toBe(true);
+    // Los campos que cambian durante la aprobación no alteran el PDF.
+    const c = await pdf.generar(casoEjemploEnviado({ actualizadoEn: '2026-12-20T10:00:00.000Z' }));
+    expect(Buffer.from(c).equals(Buffer.from(a))).toBe(true);
+    const otraFecha = casoEjemplo();
+    otraFecha.carta = { ...otraFecha.carta!, fecha: '2026-12-13' };
+    expect(Buffer.from(await pdf.generar(otraFecha)).equals(Buffer.from(a))).toBe(false);
     expect(aWinAnsi('“¿Señor?” ¡Atención! — año… 😀')).toBe('"¿Señor?" ¡Atención! - año... ');
   });
 

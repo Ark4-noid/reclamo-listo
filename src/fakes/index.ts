@@ -21,10 +21,12 @@ export type ContenedorFalso = Contenedor & { correo: CorreoFalso };
 
 export function crearContenedorFalso(o: OpcionesContenedorFalso = {}): ContenedorFalso {
   const ahora = o.ahora ?? (() => new Date());
-  const correo = crearCorreoConsola({ silencioso: o.correoSilencioso });
+  const buzonDemo = o.buzonDemo ?? 'buzon-demo@reclamolisto.test';
+  const permitidos = o.permitidos ?? [];
+  const correo = crearCorreoConsola({ buzonDemo, permitidos, silencioso: o.correoSilencioso });
   const mensajero = crearMensajeroFalso({
-    buzonDemo: o.buzonDemo ?? 'buzon-demo@reclamolisto.test',
-    permitidos: o.permitidos ?? null,
+    buzonDemo,
+    permitidos,
     segundosSeguimiento: o.segundosSeguimiento,
     urlBase: o.urlBase ?? 'http://localhost:3000',
   });

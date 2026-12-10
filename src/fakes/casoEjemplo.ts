@@ -136,6 +136,7 @@ export const CARTA: Carta = {
   plazoRespuestaDiasHabiles: 5,
   normasCitadas: ['mx-art82', 'mx-art92', 'mx-art93'],
   version: 1,
+  fecha: HOY_DEMO,
   origen: 'redactor',
 };
 
@@ -175,7 +176,7 @@ export function resultadoEjemplo(nombre: string = PERSONA_EJEMPLO.nombre, hoy: F
     derecho: derechoEjemplo(hoy),
     normas: NORMAS_EJEMPLO,
     canal: CANAL,
-    carta: CARTA,
+    carta: { ...CARTA, fecha: hoy },
     revision: REVISION,
     escalamiento: escalamientoEjemplo(nombre, hoy),
   } satisfies Partial<Caso>;

@@ -5,12 +5,12 @@ import {
   ESTADOS_ENVIADOS, ErrorReclamo, textoCarta,
   type AprobarYEnviar, type Caso, type Envio, type PasoEnvio, type ResponderSeguimiento, type Seguimiento,
 } from '@/contracts';
-import { diasEntre, fechaDe, fechaLarga, hoyEn, sumarDiasHabiles } from '@/lib/fechas';
+import { diasEntre, fechaLarga, hoyEn, sumarDiasHabiles } from '@/lib/fechas';
 
 export type OpcionesMensajeroFalso = {
   buzonDemo: string;
-  /** Correos de personas que reciben copia y aviso. null = todos (solo en modo falso). */
-  permitidos: string[] | null;
+  /** Correos de personas que reciben copia y aviso (ALLOWED_RECIPIENTS). Una lista vacía sigue vacía. */
+  permitidos: string[];
   segundosSeguimiento?: number;
   urlBase: string;
 };
@@ -32,7 +32,8 @@ function pasosDe(caso: Caso): PasoEnvio[] {
 }
 
 export function crearMensajeroFalso(o: OpcionesMensajeroFalso): { aprobarYEnviar: AprobarYEnviar; responderSeguimiento: ResponderSeguimiento } {
-  const permitido = (correo: string) => o.permitidos === null || o.permitidos.includes(correo.toLowerCase());
+  const lista = new Set([o.buzonDemo, ...o.permitidos].map(c => c.trim().toLowerCase()));
+  const permitido = (correo: string) => lista.has(correo.trim().toLowerCase());
 
   const aprobarYEnviar: AprobarYEnviar = async (casoId, cartaVersion, deps) => {
     const comprobar = async (): Promise<{ caso: Caso; listo: boolean }> => {
@@ -100,41 +101,53 @@ export function crearMensajeroFalso(o: OpcionesMensajeroFalso): { aprobarYEnviar
       const envioHecho: Envio = { ...envio, correo, enviadoEn };
       caso = await deps.casos.guardar(casoId, { envio: envioHecho });
 
-      // Seguimiento: 5 días hábiles, o FOLLOWUP_SECONDS.
-      const ahora = deps.ahora();
-      const hoy = hoyEn(caso.pais, ahora);
-      const programado = o.segundosSeguimiento
-        ? new Date(ahora.getTime() + o.segundosSeguimiento * 1000)
-        : new Date(ahora.getTime() + diasEntre(hoy, sumarDiasHabiles(hoy, 5)) * MS_DIA);
-      const seguimiento: Seguimiento = {
-        programadoPara: programado.toISOString(),
-        aviso: permitido(caso.persona.correo)
-          ? { estado: 'pendiente', clave: `aviso:${casoId}`, idProveedor: null, en: null }
-          : null,
-        respuesta: 'pendiente',
-        respondidoEn: null,
-      };
-      if (seguimiento.aviso) {
-        caso = await deps.casos.guardar(casoId, { seguimiento });
+      // Seguimiento: 5 días hábiles, o FOLLOWUP_SECONDS. Si un intento anterior ya lo guardó,
+      // se reutiliza tal cual: la fecha no se recalcula en un reintento.
+      let seguimiento: Seguimiento;
+      if (caso.seguimiento) {
+        seguimiento = caso.seguimiento;
+      } else {
+        const ahora = deps.ahora();
+        const hoy = hoyEn(caso.pais, ahora);
+        const programado = o.segundosSeguimiento
+          ? new Date(ahora.getTime() + o.segundosSeguimiento * 1000)
+          : new Date(ahora.getTime() + diasEntre(hoy, sumarDiasHabiles(hoy, 5)) * MS_DIA);
+        seguimiento = {
+          programadoPara: programado.toISOString(),
+          aviso: permitido(caso.persona.correo)
+            ? { estado: 'pendiente', clave: `aviso:${casoId}`, idProveedor: null, en: null }
+            : null,
+          respuesta: 'pendiente',
+          respondidoEn: null,
+        };
+        caso = await deps.casos.guardar(casoId, { seguimiento }); // registro durable ANTES del efecto
+      }
+
+      // Aviso: uno ya hecho se salta; uno pendiente se reintenta con exactamente los mismos datos
+      // (misma clave, misma fecha, mismo texto). Uno fallido no se reintenta: no es fatal.
+      if (seguimiento.aviso?.estado === 'pendiente') {
         const tienda = caso.hechos?.tienda ?? 'la tienda';
+        let aviso = seguimiento.aviso;
         try {
           const { id } = await deps.correo.enviar({
             para: caso.persona.correo,
             asunto: `Hoy toca revisar tu reclamo a ${tienda}`,
             texto:
-              `Hola, ${caso.persona.nombre}. El ${fechaLarga(fechaDe(enviadoEn))} enviamos tu reclamo a ${tienda}. ` +
+              `Hola, ${caso.persona.nombre}. El ${fechaLarga(hoyEn(caso.pais, new Date(enviadoEn)))} enviamos tu reclamo a ${tienda}. ` +
               `Revisa tu correo: ¿te respondieron?\n\nAbrir mi reclamo: ${o.urlBase}/caso/${casoId}\n\n` +
               'Si no te respondieron, ya tenemos listo tu reclamo ante Profeco.',
-            programarPara: programado,
-            claveIdempotencia: seguimiento.aviso.clave,
+            programarPara: new Date(seguimiento.programadoPara),
+            claveIdempotencia: aviso.clave,
           });
-          seguimiento.aviso = { ...seguimiento.aviso, estado: 'hecho', idProveedor: id, en: deps.ahora().toISOString() };
+          aviso = { ...aviso, estado: 'hecho', idProveedor: id, en: deps.ahora().toISOString() };
         } catch {
-          seguimiento.aviso = { ...seguimiento.aviso, estado: 'fallo' }; // no es fatal
+          aviso = { ...aviso, estado: 'fallo' };
         }
+        seguimiento = { ...seguimiento, aviso };
+        caso = await deps.casos.guardar(casoId, { seguimiento });
       }
 
-      caso = await deps.casos.guardar(casoId, { seguimiento, estado: 'enviado' });
+      caso = await deps.casos.guardar(casoId, { estado: 'enviado' });
       return { caso, pasos: pasosDe(caso) };
     } finally {
       await deps.casos.soltarCandadoEnvio(casoId);

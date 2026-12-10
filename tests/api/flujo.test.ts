@@ -7,6 +7,7 @@ vi.mock('next/server', () => ({
   after: (tarea: () => Promise<unknown>) => { enSegundoPlano.push(tarea()); },
 }));
 
+import { createHash } from 'node:crypto';
 import { AprobarRespuesta, CasoConEventos, RespuestaError, type Caso, type EventoCaso } from '@/contracts';
 import { crearContenedorFalso, eventosEjemplo, type ContenedorFalso } from '@/fakes';
 import { reiniciarContenedor } from '@/lib/container';
@@ -26,7 +27,9 @@ let reloj: Date;
 let contenedor: ContenedorFalso;
 
 function instalar(opciones: Parameters<typeof crearContenedorFalso>[0] = {}) {
-  contenedor = crearContenedorFalso({ ahora: () => reloj, pausaMs: () => 1, correoSilencioso: true, ...opciones });
+  contenedor = crearContenedorFalso({
+    ahora: () => reloj, pausaMs: () => 1, correoSilencioso: true, permitidos: ['mariana@example.com'], ...opciones,
+  });
   (globalThis as { __reclamoListo?: unknown }).__reclamoListo = contenedor;
 }
 
@@ -67,6 +70,14 @@ async function hastaTerminar(id: string): Promise<{ caso: Caso; eventos: EventoC
   for (let i = 0; i < 500; i += 1) {
     const lectura = await sondear(id, eventos.at(-1)?.seq ?? 0);
     eventos.push(...lectura.eventos);
+    // Cierre atómico: una lectura nunca ve un evento terminal sin el resultado ya guardado.
+    if (eventos.some(e => e.tipo === 'caso.listo')) {
+      expect(lectura.caso.estado).toBe('listo_para_aprobar');
+      expect(lectura.caso.carta).not.toBeNull();
+    } else if (!eventos.some(e => e.tipo === 'caso.error')) {
+      expect(lectura.caso.estado).toBe('procesando');
+      expect(lectura.caso.carta).toBeNull();
+    }
     if (lectura.caso.estado !== 'recibido' && lectura.caso.estado !== 'procesando') return { caso: lectura.caso, eventos };
     await new Promise(r => setTimeout(r, 5));
   }
@@ -234,6 +245,152 @@ describe('flujo completo con servicios falsos', () => {
     const cuarta = await procesar(post(`/api/casos/${id}/procesar`), params(id));
     expect(cuarta.status).toBe(409);
     expect(await codigoDe(cuarta)).toBe('SIN_REINTENTOS');
+  });
+});
+
+describe('cierre atómico de la corrida', () => {
+  it('si el orquestador cierra bien y después lanza, no hay caso.error después de caso.listo', async () => {
+    const falso = contenedor.procesarCaso;
+    contenedor.procesarCaso = async (...args) => { await falso(...args); throw new Error('falla tardía'); };
+    const id = await crearCaso();
+    await procesar(post(`/api/casos/${id}/procesar`), params(id));
+    const { caso, eventos } = await hastaTerminar(id);
+    await Promise.allSettled(enSegundoPlano);
+    const finales = (await sondear(id)).eventos.map(e => e.tipo);
+    expect(finales.slice(-2)).toEqual(['caso.estado', 'caso.listo']);
+    expect(finales).not.toContain('caso.error');
+    expect(finales).toEqual(eventos.map(e => e.tipo));
+    expect((await sondear(id)).caso).toMatchObject({ estado: 'listo_para_aprobar', error: null, carta: caso.carta });
+  });
+
+  it('si el cierre falla, no queda evento terminal de éxito: la red de seguridad cierra en error', async () => {
+    contenedor.procesarCaso = async (casoId, runId, deps) => {
+      await deps.casos.agregarEvento(casoId, runId, { tipo: 'caso.estado', estado: 'procesando' });
+      // Resultado incompleto (sin carta): el cierre lanza y no escribe nada.
+      await deps.casos.cerrarCorrida(casoId, runId, { estado: 'listo_para_aprobar', cambios: {} });
+    };
+    const id = await crearCaso();
+    await procesar(post(`/api/casos/${id}/procesar`), params(id));
+    const { caso, eventos } = await hastaTerminar(id);
+    expect(eventos.map(e => e.tipo)).toEqual(['caso.estado', 'caso.error']);
+    expect(caso).toMatchObject({ estado: 'error', carta: null, error: { codigo: 'ERROR_INTERNO' } });
+  });
+});
+
+describe('correo falso: mismos destinos permitidos que el real', () => {
+  it('rechaza un «para» o un «cc» fuera de DEMO_INBOX ∪ ALLOWED_RECIPIENTS', async () => {
+    const base = { asunto: 'x', texto: 'x', claveIdempotencia: 'k1' };
+    const { correo } = contenedor;
+    await expect(correo.enviar({ ...base, para: 'atencion@coppel.com' })).rejects.toMatchObject({ codigo: 'DESTINO_NO_PERMITIDO' });
+    await expect(correo.enviar({ ...base, para: 'buzon-demo@reclamolisto.test', cc: 'otra@example.com' }))
+      .rejects.toMatchObject({ codigo: 'DESTINO_NO_PERMITIDO' });
+    expect(correo.enviados).toHaveLength(0);
+    await expect(correo.enviar({ ...base, para: 'Buzon-Demo@reclamolisto.test', cc: 'mariana@example.com' })).resolves.toEqual({ id: 'falso_1' });
+  });
+
+  it('una lista vacía sigue vacía: solo el buzón de demostración', async () => {
+    instalar({ permitidos: [] });
+    const base = { asunto: 'x', texto: 'x', claveIdempotencia: 'k1' };
+    await expect(contenedor.correo.enviar({ ...base, para: 'mariana@example.com' })).rejects.toMatchObject({ codigo: 'DESTINO_NO_PERMITIDO' });
+
+    // El flujo completo no manda copia ni aviso a la persona.
+    const id = await crearCaso();
+    await procesar(post(`/api/casos/${id}/procesar`), params(id));
+    await hastaTerminar(id);
+    const r = await aprobar(post(`/api/casos/${id}/aprobar`, { cartaVersion: 1 }), params(id));
+    expect(AprobarRespuesta.parse(await r.json()).caso).toMatchObject({
+      estado: 'enviado', envio: { copiaALaPersona: false }, seguimiento: { aviso: null },
+    });
+    expect(contenedor.correo.enviados).toHaveLength(1);
+    expect(contenedor.correo.enviados[0]).toMatchObject({ para: 'buzon-demo@reclamolisto.test', cc: undefined });
+  });
+});
+
+describe('reintentos de la aprobación', () => {
+  /** Hace fallar una vez el guardado que cumple la condición: simula que la función muere ahí. */
+  function interrumpirEn(condicion: (cambios: Partial<Caso>) => boolean) {
+    const { casos } = contenedor.servicios;
+    const guardar = casos.guardar.bind(casos);
+    let pendiente = true;
+    casos.guardar = async (id, cambios) => {
+      if (pendiente && condicion(cambios)) {
+        pendiente = false;
+        throw new Error('interrupción simulada');
+      }
+      return guardar(id, cambios);
+    };
+  }
+
+  async function listo(): Promise<string> {
+    const id = await crearCaso();
+    await procesar(post(`/api/casos/${id}/procesar`), params(id));
+    await hastaTerminar(id);
+    return id;
+  }
+
+  it('interrupción antes del guardado final: el reintento conserva la fecha del seguimiento y no repite el aviso', async () => {
+    const id = await listo();
+    interrumpirEn(c => c.estado === 'enviado');
+    expect((await aprobar(post(`/api/casos/${id}/aprobar`, { cartaVersion: 1 }), params(id))).status).toBe(500);
+    const aMedias = (await sondear(id)).caso;
+    expect(aMedias).toMatchObject({
+      estado: 'listo_para_aprobar', envio: { correo: { estado: 'hecho' } },
+      seguimiento: { programadoPara: '2026-12-18T15:00:00.000Z', aviso: { estado: 'hecho' } },
+    });
+
+    reloj = new Date('2026-12-12T15:07:00.000Z'); // reintento minutos después
+    const r = await aprobar(post(`/api/casos/${id}/aprobar`, { cartaVersion: 1 }), params(id));
+    expect(r.status).toBe(200);
+    const { caso } = AprobarRespuesta.parse(await r.json());
+    expect(caso.estado).toBe('enviado');
+    expect(caso.seguimiento).toEqual(aMedias.seguimiento);
+    expect(caso.envio).toEqual(aMedias.envio);
+    expect(contenedor.correo.intentos).toHaveLength(2); // carta y aviso, una sola vez cada uno
+    expect(contenedor.correo.enviados[1]?.programarPara?.toISOString()).toBe(caso.seguimiento?.programadoPara);
+  });
+
+  it('un aviso que quedó pendiente se reintenta con exactamente los mismos datos', async () => {
+    const id = await listo();
+    interrumpirEn(c => c.seguimiento?.aviso?.estado === 'hecho');
+    expect((await aprobar(post(`/api/casos/${id}/aprobar`, { cartaVersion: 1 }), params(id))).status).toBe(500);
+    expect((await sondear(id)).caso.seguimiento).toMatchObject({ programadoPara: '2026-12-18T15:00:00.000Z', aviso: { estado: 'pendiente' } });
+
+    reloj = new Date('2026-12-14T09:30:00.000Z'); // dos días después
+    const r = await aprobar(post(`/api/casos/${id}/aprobar`, { cartaVersion: 1 }), params(id));
+    const { caso } = AprobarRespuesta.parse(await r.json());
+    expect(caso).toMatchObject({
+      estado: 'enviado',
+      seguimiento: { programadoPara: '2026-12-18T15:00:00.000Z', aviso: { estado: 'hecho', idProveedor: 'falso_2' } },
+    });
+    const avisos = contenedor.correo.intentos.filter(m => m.claveIdempotencia === `aviso:${id}`);
+    expect(avisos).toHaveLength(2);
+    expect(avisos[1]).toEqual(avisos[0]);
+    expect(avisos[0]?.programarPara?.toISOString()).toBe('2026-12-18T15:00:00.000Z');
+    expect(contenedor.correo.enviados).toHaveLength(2); // la misma clave no envía dos veces
+  });
+
+  it('el PDF es el mismo en el adjunto, en el reintento y en una descarga posterior, aunque cambie el día', async () => {
+    const id = await listo();
+    const huella = (bytes: Uint8Array | ArrayBuffer) => createHash('sha256').update(new Uint8Array(bytes)).digest('hex');
+    const descargar = async () => huella(await (await pdf(new Request(`${BASE}/api/casos/${id}/pdf`), params(id))).arrayBuffer());
+    const antes = await descargar();
+
+    reloj = new Date('2026-12-13T02:00:00.000Z'); // se aprueba otro día
+    interrumpirEn(c => c.envio?.correo.estado === 'hecho'); // muere después de enviar y antes de guardar
+    expect((await aprobar(post(`/api/casos/${id}/aprobar`, { cartaVersion: 1 }), params(id))).status).toBe(500);
+    reloj = new Date('2026-12-14T16:00:00.000Z');
+    const r = await aprobar(post(`/api/casos/${id}/aprobar`, { cartaVersion: 1 }), params(id));
+    const { caso } = AprobarRespuesta.parse(await r.json());
+
+    const cartas = contenedor.correo.intentos.filter(m => m.claveIdempotencia === `correo:${id}:v1`);
+    expect(cartas).toHaveLength(2); // el reintento usa la misma clave y el mismo destinatario
+    expect(cartas[1]?.para).toBe(cartas[0]?.para);
+    const adjuntos = cartas.map(m => huella(m.adjuntos!.find(a => a.nombre === 'reclamo.pdf')!.bytes));
+    reloj = new Date('2026-12-22T12:00:00.000Z'); // descarga días después, ya en toca_seguimiento
+    const despues = await descargar();
+    expect((await sondear(id)).caso.estado).toBe('toca_seguimiento');
+    expect(new Set([antes, ...adjuntos, despues, caso.envio?.pdfSha256]).size).toBe(1);
+    expect(contenedor.correo.enviados.filter(c => c.adjuntos?.length)).toHaveLength(1);
   });
 });
 

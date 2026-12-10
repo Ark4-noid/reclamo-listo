@@ -177,6 +177,7 @@ export const Carta = z.object({
   plazoRespuestaDiasHabiles: z.literal(5),               // plazo que la persona SOLICITA; no es un plazo legal
   normasCitadas: z.array(NormaId).max(4),
   version: z.number().int().min(1),
+  fecha: Fecha,                                          // fecha de la carta: la fija el código al generar esta versión y no cambia
   origen: z.enum(['redactor', 'plantilla']),
 });
 export type Carta = z.infer<typeof Carta>;

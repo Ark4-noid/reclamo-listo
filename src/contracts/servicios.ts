@@ -1,6 +1,6 @@
 // Interfaces de servicios y del contenedor. Fuente: docs/spec/06-api-y-contratos.md, sección 4.
 import type { AprobarRespuesta } from './api';
-import type { Caso, NuevoCaso } from './caso';
+import type { Caso, ErrorCaso, NuevoCaso } from './caso';
 import type { EventoCaso, EventoNuevo } from './eventos';
 
 export type Archivo = { mime: string; bytes: Uint8Array };
@@ -8,6 +8,11 @@ export type Archivo = { mime: string; bytes: Uint8Array };
 export type ResultadoIniciarCorrida =
   | { resultado: 'iniciada' | 'en_curso'; runId: string }
   | { resultado: 'ya_lista' | 'sin_reintentos' };
+
+/** Cómo termina una corrida. Ver `RepositorioCasos.cerrarCorrida`. */
+export type CierreCorrida =
+  | { estado: 'listo_para_aprobar'; cambios: Partial<Caso> }
+  | { estado: 'error'; error: ErrorCaso; cambios?: Partial<Caso> };
 
 export interface RepositorioCasos {
   crear(datos: NuevoCaso): Promise<Caso>;
@@ -26,12 +31,28 @@ export interface RepositorioCasos {
 
   // Escrituras de la corrida. Lanzan CorridaObsoleta si runId no es el vigente
   // o si el estado ya no es 'procesando'. Así una corrida tardía no pisa nada.
+  // `guardarEnCorrida` NO cambia el estado: lanza TransicionInvalida si `cambios.estado` es otro.
   guardarEnCorrida(id: string, runId: string, cambios: Partial<Caso>): Promise<Caso>;
   agregarEvento(id: string, runId: string, evento: EventoNuevo): Promise<void>;
-  // Libera el candado si todavía es de esa corrida. No lanza si ya no lo es.
-  terminarCorrida(id: string, runId: string): Promise<void>;
+
+  // Cierre ATÓMICO de la corrida. Es la ÚNICA vía para salir de 'procesando'.
+  // En un solo paso: guarda los campos del resultado, cambia el estado, agrega los eventos
+  // terminales y libera el candado de corrida. Los eventos terminales los pone el repositorio:
+  //   listo_para_aprobar → `caso.estado` (listo_para_aprobar) + `caso.listo`
+  //   error              → `caso.error` con el código y el mensaje de `cierre.error`
+  // O ocurre todo o no ocurre nada: si el resultado no cumple los invariantes de `Caso`, lanza
+  // y no queda ningún evento terminal. Con un runId viejo, o si la corrida ya cerró, lanza
+  // CorridaObsoleta: no puede haber `caso.error` después de `caso.listo`, ni al revés.
+  //
+  // El orquestador real (paquete 1) DEBE terminar así, tanto en el éxito como en el error fatal,
+  // y no emitir por su cuenta `caso.listo`, `caso.error` ni el `caso.estado` final. Esto resuelve
+  // la diferencia entre 03-agentes.md §4 paso 11 (guardar y luego `caso.listo`) y
+  // 06-api-y-contratos.md §4 (ninguna escritura de la corrida fuera de 'procesando'):
+  // una lectura nunca ve `caso.listo` con estado 'procesando' ni sin carta.
+  cerrarCorrida(id: string, runId: string, cierre: CierreCorrida): Promise<Caso>;
 
   // Escrituras fuera de la corrida (Mensajero, seguimiento). Validan TRANSICIONES.
+  // No sacan un caso de 'procesando': eso solo lo hace `cerrarCorrida`.
   guardar(id: string, cambios: Partial<Caso>): Promise<Caso>;
 
   // Candado de envío (SET NX, 60 s). false si otro lo tiene.

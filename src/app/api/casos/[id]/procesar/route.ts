@@ -34,15 +34,11 @@ export function POST(peticion: Request, { params }: Parametros): Promise<Respons
           } catch (e) {
             // Red de seguridad: el orquestador no debería lanzar. Se deja el caso en error.
             console.error('[procesar] la corrida falló', e instanceof Error ? e.message : e);
-            try {
-              const texto = mensajeError('ERROR_INTERNO', caso.pais);
-              await servicios.casos.agregarEvento(id, runId, { tipo: 'caso.error', codigo: 'ERROR_INTERNO', texto });
-              await servicios.casos.guardarEnCorrida(id, runId, {
-                estado: 'error',
-                error: { codigo: 'ERROR_INTERNO', mensaje: texto, agente: null },
-              });
-            } catch { /* corrida obsoleta: otra ya tomó el caso */ }
-            await servicios.casos.terminarCorrida(id, runId).catch(() => undefined);
+            // Cierre atómico: si la corrida ya cerró (o es obsoleta) lanza y no se agrega nada.
+            const mensaje = mensajeError('ERROR_INTERNO', caso.pais);
+            await servicios.casos
+              .cerrarCorrida(id, runId, { estado: 'error', error: { codigo: 'ERROR_INTERNO', mensaje, agente: null } })
+              .catch(() => undefined);
           }
         });
         return json({ runId } satisfies ProcesarRespuesta, 202);

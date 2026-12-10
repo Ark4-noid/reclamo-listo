@@ -4,7 +4,7 @@ import {
   AVISO_LEGAL, ErrorReclamo, parrafosCarta,
   type Caso, type MensajeCorreo, type ServicioCorreo, type ServicioLimites, type ServicioPdf, type ServicioTranscripcion,
 } from '@/contracts';
-import { fechaDe, fechaLarga } from '@/lib/fechas';
+import { fechaLarga } from '@/lib/fechas';
 import { RELATO_EJEMPLO } from './casoEjemplo';
 
 // --- Correo -----------------------------------------------------------------
@@ -12,23 +12,40 @@ import { RELATO_EJEMPLO } from './casoEjemplo';
 export type CorreoRegistrado = MensajeCorreo & { id: string; cancelado: boolean };
 
 export type CorreoFalso = ServicioCorreo & {
-  /** Lo que «salió», para las pruebas. */
+  /** Lo que «salió», para las pruebas. Una entrada por clave de idempotencia. */
   enviados: CorreoRegistrado[];
+  /** Cada llamada aceptada a `enviar`, incluidos los reintentos con una clave repetida. */
+  intentos: MensajeCorreo[];
 };
 
-export function crearCorreoConsola(opciones: { permitidos?: () => string[] | null; silencioso?: boolean } = {}): CorreoFalso {
+export type OpcionesCorreoConsola = {
+  /** Buzón que simula a la tienda (DEMO_INBOX). Siempre permitido. */
+  buzonDemo: string;
+  /** Personas que reciben copia y aviso (ALLOWED_RECIPIENTS). Una lista vacía sigue vacía. */
+  permitidos: string[];
+  silencioso?: boolean;
+};
+
+/**
+ * Correo falso. Aplica la misma regla que el real: solo sale correo hacia
+ * `buzonDemo` ∪ `permitidos`; cualquier otro `para` o `cc` lanza DESTINO_NO_PERMITIDO.
+ */
+export function crearCorreoConsola(opciones: OpcionesCorreoConsola): CorreoFalso {
   const enviados: CorreoRegistrado[] = [];
+  const intentos: MensajeCorreo[] = [];
   const porClave = new Map<string, CorreoRegistrado>();
+  const lista = new Set([opciones.buzonDemo, ...opciones.permitidos].map(c => c.trim().toLowerCase()));
 
   return {
     enviados,
+    intentos,
     async enviar(msg) {
-      const permitidos = opciones.permitidos?.() ?? null;
       for (const destino of [msg.para, msg.cc]) {
-        if (destino && permitidos && !permitidos.includes(destino.toLowerCase())) {
+        if (destino !== undefined && !lista.has(destino.trim().toLowerCase())) {
           throw new ErrorReclamo('DESTINO_NO_PERMITIDO');
         }
       }
+      intentos.push(msg);
       // Misma clave de idempotencia: no se envía dos veces.
       const previo = porClave.get(msg.claveIdempotencia);
       if (previo) return { id: previo.id };
@@ -91,7 +108,11 @@ function cortar(texto: string, fuente: PDFFont, tamano: number, ancho: number): 
   return lineas;
 }
 
-/** PDF simple y determinista (tamaño carta, Helvetica, con salto de página). El definitivo es del paquete 3. */
+/**
+ * PDF simple y determinista (tamaño carta, Helvetica, con salto de página). El definitivo es del paquete 3.
+ * Solo usa datos que no cambian después de generar la carta (`carta.fecha`, `creadoEn`, persona, carta):
+ * el adjunto, un reintento y una descarga posterior dan los mismos bytes.
+ */
 export function crearPdfSimple(): ServicioPdf {
   return {
     async generar(caso: Caso) {
@@ -126,9 +147,8 @@ export function crearPdfSimple(): ServicioPdf {
         y -= o.espacio ?? 8;
       };
 
-      const enviado = caso.envio?.enviadoEn ?? caso.actualizadoEn;
       escribir('Reclamo de consumo', { fuente: negrita, tamano: 16, espacio: 4 });
-      escribir(`${caso.pais === 'MX' ? 'México' : 'Chile'}, ${fechaLarga(fechaDe(enviado))}`, { espacio: 14 });
+      escribir(`${caso.pais === 'MX' ? 'México' : 'Chile'}, ${fechaLarga(caso.carta.fecha)}`, { espacio: 14 });
       escribir(caso.carta.destinatario, { fuente: negrita });
       escribir(`Asunto: ${caso.carta.asunto}`, { espacio: 14 });
       for (const parrafo of parrafosCarta(caso.carta)) escribir(parrafo, { espacio: 10 });

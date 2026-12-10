@@ -4,7 +4,7 @@
 import {
   Caso, CorridaObsoleta, ESTADOS_CON_CARTA, ErrorReclamo, EventoCaso, MAX_CORRIDAS, NuevoCaso,
   TransicionInvalida, puedeTransicionar,
-  type Archivo, type EventoNuevo, type RepositorioCasos, type ResultadoIniciarCorrida,
+  type Archivo, type CierreCorrida, type EventoNuevo, type RepositorioCasos, type ResultadoIniciarCorrida,
 } from '@/contracts';
 import { nuevoCasoId, nuevoRunId } from '@/lib/ids';
 
@@ -120,9 +120,8 @@ export function crearRepositorioMemoria(opciones: OpcionesRepositorioMemoria = {
     async guardarEnCorrida(id, runId, cambios) {
       const r = registro(id);
       exigirCorridaVigente(r, id, runId);
-      if (cambios.estado && cambios.estado !== r.caso.estado && !puedeTransicionar(r.caso.estado, cambios.estado)) {
-        throw new TransicionInvalida(r.caso.estado, cambios.estado);
-      }
+      // El estado solo cambia al cerrar la corrida.
+      if (cambios.estado && cambios.estado !== r.caso.estado) throw new TransicionInvalida(r.caso.estado, cambios.estado);
       return escribir(r, cambios);
     },
 
@@ -132,14 +131,36 @@ export function crearRepositorioMemoria(opciones: OpcionesRepositorioMemoria = {
       r.eventos.push(EventoCaso.parse({ ...evento, seq: r.eventos.length + 1, ts: iso(), runId }));
     },
 
-    async terminarCorrida(id, runId) {
-      const r = registros.get(id);
-      if (r?.candadoCorrida?.runId === runId) r.candadoCorrida = null;
+    async cerrarCorrida(id, runId, cierre: CierreCorrida) {
+      const r = registro(id);
+      exigirCorridaVigente(r, id, runId);
+      const marca = iso();
+      const terminales: EventoNuevo[] = cierre.estado === 'listo_para_aprobar'
+        ? [{ tipo: 'caso.estado', estado: 'listo_para_aprobar' }, { tipo: 'caso.listo' }]
+        : [{ tipo: 'caso.error', codigo: cierre.error.codigo, texto: cierre.error.mensaje }];
+
+      // Primero se valida todo; solo si todo es válido se escribe. Aquí no hay `await`:
+      // ninguna lectura puede ver un estado intermedio.
+      const { id: _id, runId: _runId, corridas: _corridas, creadoEn: _creadoEn, ...resto } = cierre.cambios ?? {};
+      void _id; void _runId; void _corridas; void _creadoEn;
+      const caso = Caso.parse({
+        ...r.caso, ...copia(resto),
+        estado: cierre.estado,
+        error: cierre.estado === 'error' ? cierre.error : null,
+        actualizadoEn: marca,
+      });
+      const eventos = terminales.map((e, i) => EventoCaso.parse({ ...e, seq: r.eventos.length + 1 + i, ts: marca, runId }));
+
+      r.caso = caso;
+      r.eventos.push(...eventos);
+      r.candadoCorrida = null;
+      return copia(r.caso);
     },
 
     async guardar(id, cambios) {
       const r = registro(id);
-      if (cambios.estado && cambios.estado !== r.caso.estado && !puedeTransicionar(r.caso.estado, cambios.estado)) {
+      if (cambios.estado && cambios.estado !== r.caso.estado
+        && (r.caso.estado === 'procesando' || !puedeTransicionar(r.caso.estado, cambios.estado))) {
         throw new TransicionInvalida(r.caso.estado, cambios.estado);
       }
       return escribir(r, cambios);

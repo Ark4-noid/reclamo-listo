@@ -1,5 +1,6 @@
 // Variables de entorno, validadas con Zod. Fuente: docs/spec/06-api-y-contratos.md, sección 6.
-// Se valida en la primera petición (no al importar), para que `next build` no exija claves.
+// Se valida al iniciar el runtime (src/instrumentation.ts → validarArranque): si falta una obligatoria
+// o EMAIL_MODE no es 'demo', la aplicación no arranca y dice cuál. No se valida al compilar.
 import { z } from 'zod';
 
 const opcional = z.preprocess(v => (typeof v === 'string' && v.trim() === '' ? undefined : v), z.string().trim().optional());
@@ -94,6 +95,21 @@ export function obtenerEnv(): Env | EnvFalso {
 export function obtenerEnvReal(): Env {
   if (usaFalsos()) throw new Error('obtenerEnvReal() no está disponible con USE_FAKES=1');
   return obtenerEnv() as Env;
+}
+
+/**
+ * Validación de arranque. La llama `register()` de src/instrumentation.ts cuando inicia el servidor.
+ * Si el entorno no es válido, escribe en el registro qué variables fallan (nunca sus valores) y lanza:
+ * el servidor no arranca. No corre durante `next build`. Con USE_FAKES=1 no exige claves.
+ */
+export function validarArranque(fuente: Record<string, string | undefined> = process.env): void {
+  if (fuente.NEXT_PHASE === 'phase-production-build') return;
+  try {
+    cache = leerEnv(fuente);
+  } catch (e) {
+    if (e instanceof ErrorDeEntorno) console.error(`[arranque] Reclamo Listo no puede iniciar. ${e.message}`);
+    throw e;
+  }
 }
 
 /** Solo para pruebas. */
