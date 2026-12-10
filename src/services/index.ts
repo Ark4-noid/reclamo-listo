@@ -1,5 +1,5 @@
 // Servicios reales (docs/spec/02-arquitectura.md, secciones 4 y 6 a 9). Paquete 3.
-import type { AprobarYEnviar, ServicioTranscripcion, Servicios } from '@/contracts';
+import type { AprobarYEnviar, Servicios } from '@/contracts';
 import { obtenerEnvReal, type Env } from '@/lib/env';
 import { crearClienteResend, crearCorreoResend } from './correo';
 import { crearLimitesRedis } from './limites';
@@ -7,6 +7,7 @@ import { crearMensajero, type OpcionesMensajero } from './mensajero';
 import { crearServicioPdf } from './pdf';
 import { crearAlmacenUpstash } from './redis/almacen';
 import { crearRepositorioRedis } from './repositorioRedis';
+import { crearTranscripcionElevenLabs } from './transcripcion';
 
 export { crearCorreoResend, destinosPermitidos, ErrorResend, type ClienteResend } from './correo';
 export { LIMITE_POR_HORA, crearLimitesRedis } from './limites';
@@ -16,22 +17,16 @@ export { crearAlmacenUpstash, type AlmacenRedis } from './redis/almacen';
 export { crearAlmacenMemoria } from './redis/almacenMemoria';
 export { crearRepositorioRedis } from './repositorioRedis';
 export { responderSeguimiento } from './seguimiento';
-
-const pendiente = (que: string): never => {
-  throw new Error(`${que}: no implementado todavía (paquete 3)`);
-};
+export { MODELO_TRANSCRIPCION, crearTranscripcionElevenLabs } from './transcripcion';
 
 /** Servicios reales: Redis, Resend, pdf-lib, ElevenLabs y límites. */
 export function crearServicios(env: Env): Servicios {
   const ahora = () => new Date();
   const almacen = crearAlmacenUpstash({ url: env.KV_REST_API_URL, token: env.KV_REST_API_TOKEN });
 
-  // Paso 6 del plan: llega en el siguiente pull request.
-  const transcripcion: ServicioTranscripcion = { transcribir: async () => pendiente('transcripcion.transcribir') };
-
   return {
     casos: crearRepositorioRedis(almacen, { ahora }),
-    transcripcion,
+    transcripcion: crearTranscripcionElevenLabs({ apiKey: env.ELEVENLABS_API_KEY }),
     correo: crearCorreoResend({
       modo: env.EMAIL_MODE,
       remitente: env.EMAIL_FROM,
