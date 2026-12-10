@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Caso, ErrorReclamo } from '@/contracts';
 import { crearMensajero, responderSeguimiento } from '@/services';
+import { ErrorResend } from '@/services/correo';
 import { BUZON, PERSONA, T0, crearBanco, type Banco } from './ayudas';
 
 const aprobar = (o: { permitidos?: string[] } = {}) => crearMensajero({
@@ -101,14 +102,69 @@ describe('responderSeguimiento', () => {
     expect(b.resend.cancelados).toEqual([]);
   });
 
-  it('si Resend no deja cancelar, la respuesta se guarda igual y el aviso no figura como cancelado', async () => {
+  it('si la cancelación falla de forma transitoria, no se confirma la respuesta y la misma solicitud se puede repetir', async () => {
     const b = crearBanco();
     const id = await enviado(b);
+    const antes = await b.repo.leer(id);
     const cancelarReal = b.deps.correo.cancelar;
-    b.deps.correo.cancelar = async () => { throw new Error('Resend caído'); };
-    const caso = await responderSeguimiento(id, 'resuelto', b.deps);
+    const fallas: unknown[] = [
+      new Error('fetch failed'),
+      new ErrorResend('cancelar', { name: 'application_error', message: 'x', statusCode: 500 }),
+      new ErrorResend('cancelar', { name: 'rate_limit_exceeded', message: 'x', statusCode: 429 }),
+    ];
+    for (const falla of fallas) {
+      b.deps.correo.cancelar = async () => { throw falla; };
+      expect(await codigo(responderSeguimiento(id, 'resuelto', b.deps))).toBe('CORREO_FALLO');
+      expect(await b.repo.leer(id)).toEqual(antes); // sigue enviado, sin respuesta, con el aviso hecho
+    }
+    expect(antes).toMatchObject({ estado: 'enviado', seguimiento: { aviso: { estado: 'hecho' }, respuesta: 'pendiente' } });
+
+    // La repetición vuelve a cancelar (el candado quedó libre) y ahora sí confirma.
     b.deps.correo.cancelar = cancelarReal;
+    const caso = await responderSeguimiento(id, 'resuelto', b.deps);
+    expect(caso).toMatchObject({ estado: 'resuelto', seguimiento: { aviso: { estado: 'cancelado' }, respuesta: 'resuelto' } });
+    expect(b.resend.cancelados).toEqual(['re_2']);
+  });
+
+  it('si Resend rechaza la cancelación de forma definitiva, la respuesta se guarda y el aviso no figura como cancelado', async () => {
+    const b = crearBanco();
+    const id = await enviado(b);
+    b.deps.correo.cancelar = async () => {
+      throw new ErrorResend('cancelar', { name: 'validation_error', message: 'ya salió', statusCode: 422 });
+    };
+    const caso = await responderSeguimiento(id, 'resuelto', b.deps);
     expect(caso).toMatchObject({ estado: 'resuelto', seguimiento: { aviso: { estado: 'hecho' }, respuesta: 'resuelto' } });
+  });
+
+  it('carrera de dos respuestas iguales: solo la primera se aplica y la duplicada devuelve el caso vigente, sin degradar el aviso', async () => {
+    const b = crearBanco();
+    const id = await enviado(b);
+    // La cancelación tarda: la segunda petición llega mientras la primera está a medias.
+    const cancelarReal = b.deps.correo.cancelar;
+    let cancelaciones = 0;
+    b.deps.correo.cancelar = async idProveedor => {
+      cancelaciones += 1;
+      await new Promise(r => setTimeout(r, 150));
+      b.avanzar(5); // el reloj avanza entre una y otra
+      return cancelarReal(idProveedor);
+    };
+    const guardarReal = b.repo.guardar;
+    let guardados = 0;
+    b.repo.guardar = async (...a) => { guardados += 1; return guardarReal(...a); };
+
+    const [uno, dos] = await Promise.all([responderSeguimiento(id, 'resuelto', b.deps), responderSeguimiento(id, 'resuelto', b.deps)]);
+    b.repo.guardar = guardarReal;
+    const vigente = await b.repo.leer(id);
+
+    expect(cancelaciones).toBe(1);
+    expect(guardados).toBe(1);
+    expect(uno).toEqual(vigente);
+    expect(dos).toEqual(vigente);
+    expect(vigente).toMatchObject({ estado: 'resuelto', seguimiento: { aviso: { estado: 'cancelado' }, respuesta: 'resuelto' } });
+    // Una tercera, tardía, tampoco cambia nada.
+    b.avanzar(30);
+    expect(await responderSeguimiento(id, 'resuelto', b.deps)).toEqual(vigente);
+    expect(await b.repo.leer(id)).toEqual(vigente);
   });
 
   it('un aviso que falló al programarse queda como está', async () => {
