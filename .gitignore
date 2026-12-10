@@ -16,3 +16,6 @@ playwright-report/
 .env*
 !.env.example
 .atl/
+
+# Next
+next-env.d.ts
