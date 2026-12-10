@@ -283,6 +283,7 @@ export type Revisor = (e: { carta: Carta; hechos: Hechos; normas: Norma[] }, c: 
 
 // Código puro (sin modelo)
 export type ValidarCarta = (carta: Carta, hechos: Hechos, normas: Norma[], hoy: Fecha) => ProblemaCarta[];
-export type CartaDePlantilla = (e: { hechos: Hechos; derecho: AnalisisDerecho; normas: Norma[]; nombre: string; version: number }) => Carta;
+// `hoy` es la fecha de la corrida: pasa a `Carta.fecha`, que es obligatoria.
+export type CartaDePlantilla = (e: { hechos: Hechos; derecho: AnalisisDerecho; normas: Norma[]; nombre: string; version: number; hoy: Fecha }) => Carta;
 export type AnalisisPorReglas = (hechos: Hechos, hoy: Fecha) => AnalisisDerecho;
 export type ArmarEscalamiento = (e: { hechos: Hechos; derecho: AnalisisDerecho; normas: Norma[]; nombre: string; hoy: Fecha }) => Escalamiento;
