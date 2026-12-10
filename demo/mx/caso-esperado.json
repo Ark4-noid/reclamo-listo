@@ -1,0 +1,162 @@
+{
+  "id": "caso_ejemplo_mx_000001",
+  "creadoEn": "2026-12-12T15:00:00.000Z",
+  "actualizadoEn": "2026-12-12T15:01:10.000Z",
+  "estado": "listo_para_aprobar",
+  "runId": "run_ejemplo",
+  "corridas": 1,
+  "pais": "MX",
+  "persona": {
+    "nombre": "Mariana Torres",
+    "correo": "mariana@example.com"
+  },
+  "relatoEscrito": "Hola. El 21 de noviembre compré una pantalla de 55 pulgadas en Coppel, me costó 8,999 pesos. Me llegó el 23 y a las dos semanas dejó de encender. Quiero que me la cambien por una nueva.",
+  "tieneAudio": false,
+  "relato": {
+    "transcripcion": "Hola. El 21 de noviembre compré una pantalla de 55 pulgadas en Coppel, me costó 8,999 pesos. Me llegó el 23 y a las dos semanas dejó de encender. Quiero que me la cambien por una nueva.",
+    "resumen": "Compró una pantalla de 55 pulgadas en Coppel el 21 de noviembre. La recibió el 23 y dos semanas después dejó de encender. Pide el cambio por una nueva.",
+    "producto": "Pantalla de 55 pulgadas",
+    "problema": "no_funciona",
+    "problemaDetalle": "La pantalla dejó de encender dos semanas después de recibirla.",
+    "fechaCompraDicha": "2026-11-21",
+    "fechaRecepcionDicha": "2026-11-23",
+    "fechaFallaDicha": "2026-12-07",
+    "peticion": "cambio",
+    "gestionesPrevias": null,
+    "ofrecidoConGarantia": null
+  },
+  "boleta": {
+    "legible": true,
+    "tienda": "Coppel",
+    "razonSocial": null,
+    "fechaCompra": "2026-11-21",
+    "fechaEntrega": "2026-11-23",
+    "folio": "0045127",
+    "moneda": "MXN",
+    "total": 8999,
+    "items": [
+      {
+        "descripcion": "PANTALLA LED 55\" 4K SMART VISTA V55U",
+        "precio": 8999
+      }
+    ],
+    "mencionaGarantia": false,
+    "paisDetectado": "MX",
+    "confianza": "alta",
+    "observaciones": null
+  },
+  "hechos": {
+    "pais": "MX",
+    "tienda": "Coppel",
+    "producto": "Pantalla LED 55\" 4K Smart Vista V55U",
+    "precio": 8999,
+    "moneda": "MXN",
+    "fechaCompra": "2026-11-21",
+    "fechaRecepcion": "2026-11-23",
+    "fechaRecepcionSupuesta": false,
+    "fechaFalla": "2026-12-07",
+    "folio": "0045127",
+    "problema": "no_funciona",
+    "problemaDetalle": "La pantalla dejó de encender dos semanas después de recibirla.",
+    "peticion": "cambio",
+    "gestionesPrevias": null,
+    "ofrecidoConGarantia": null,
+    "discrepancias": []
+  },
+  "derecho": {
+    "escenario": "dentro_de_plazo",
+    "motivoFueraDeAlcance": null,
+    "normaPrincipal": "mx-art82",
+    "normasApoyo": [
+      "mx-art92",
+      "mx-art93"
+    ],
+    "fechaLimite": "2027-01-23",
+    "diasRestantes": 42,
+    "opciones": [
+      "cambio",
+      "devolucion_dinero"
+    ],
+    "peticionRecomendada": "cambio",
+    "explicacionSimple": "Estás dentro de los dos meses que da la ley para pedir cambio o devolución directamente. Puedes pedir que te cambien la pantalla por una nueva.",
+    "advertencias": [],
+    "origen": "agente"
+  },
+  "normas": [
+    {
+      "id": "mx-art82",
+      "cita": "artículo 82 de la Ley Federal de Protección al Consumidor",
+      "resumen": "Si el producto tiene defectos o vicios ocultos que lo hacen impropio para su uso habitual, el consumidor puede optar por la restitución del bien o de lo pagado, la rescisión o la reducción del precio.",
+      "fuenteUrl": "https://www.diputados.gob.mx/LeyesBiblio/pdf/LFPC.pdf"
+    },
+    {
+      "id": "mx-art92",
+      "cita": "artículo 92 de la Ley Federal de Protección al Consumidor",
+      "resumen": "El consumidor tiene derecho a la reposición del producto o a la devolución de lo pagado cuando el bien no corresponde a la calidad, marca o especificaciones ofrecidas.",
+      "fuenteUrl": "https://www.diputados.gob.mx/LeyesBiblio/pdf/LFPC.pdf"
+    },
+    {
+      "id": "mx-art93",
+      "cita": "artículo 93 de la Ley Federal de Protección al Consumidor",
+      "resumen": "La reclamación del artículo 92 puede presentarse al vendedor, al fabricante o al importador dentro de los dos meses siguientes a la recepción del producto. El proveedor debe atenderla en un plazo de quince días.",
+      "fuenteUrl": "https://www.diputados.gob.mx/LeyesBiblio/pdf/LFPC.pdf"
+    }
+  ],
+  "canal": {
+    "tipo": "correo",
+    "correo": "atencion@coppel.com",
+    "urlFormulario": null,
+    "nombreCanal": "Atención a clientes Coppel",
+    "fuenteUrl": "https://centrodeayuda.coppel.com/s/",
+    "fuenteTitulo": "Centro de ayuda Coppel",
+    "verificado": true,
+    "origen": "busqueda",
+    "descartados": [],
+    "notas": null
+  },
+  "carta": {
+    "asunto": "Reclamo por pantalla LED 55\" 4K Vista V55U",
+    "destinatario": "Atención a clientes Coppel",
+    "bloqueCompra": "El 21 de noviembre de 2026 compré en Coppel una Pantalla LED 55\" 4K Smart Vista V55U por $8,999.00 MXN, según el ticket con folio 0045127. El producto me fue entregado el 23 de noviembre de 2026.",
+    "bloqueLey": "El artículo 82 de la Ley Federal de Protección al Consumidor dispone que, si el producto tiene defectos o vicios ocultos que lo hacen impropio para su uso habitual, el consumidor puede optar por la restitución del bien o de lo pagado. El artículo 92 de la misma ley establece el derecho a la reposición del producto o a la devolución de lo pagado. El artículo 93 dispone que esta reclamación puede presentarse al vendedor dentro de los dos meses siguientes a la recepción del producto y que el proveedor debe atenderla en un plazo de quince días.",
+    "parrafoFalla": "El 7 de diciembre de 2026 la pantalla dejó de encender y desde entonces no ha sido posible usarla.",
+    "parrafoPeticion": "Por lo anterior, solicito el cambio del producto por uno nuevo.",
+    "plazoRespuestaDiasHabiles": 5,
+    "normasCitadas": [
+      "mx-art82",
+      "mx-art92",
+      "mx-art93"
+    ],
+    "version": 1,
+    "fecha": "2026-12-12",
+    "origen": "redactor"
+  },
+  "revision": {
+    "aprobada": true,
+    "problemas": [],
+    "indicaciones": null
+  },
+  "escalamiento": {
+    "organismo": "PROFECO",
+    "via": "concilianet",
+    "portalNombre": "Concilianet",
+    "portalUrl": "https://concilianet.profeco.gob.mx/Concilianet/inicio.jsp",
+    "texto": "Mi nombre es Mariana Torres. Presento una queja contra Coppel.\n\nEl 21 de noviembre de 2026 compré una Pantalla LED 55\" 4K Smart Vista V55U por $8,999.00 MXN (ticket con folio 0045127). La recibí el 23 de noviembre de 2026. El 7 de diciembre de 2026 dejó de encender.\n\nEl 12 de diciembre de 2026 envié un reclamo por escrito a la empresa y no he recibido respuesta.\n\nCon base en los artículos 82, 92 y 93 de la Ley Federal de Protección al Consumidor, solicito el cambio del producto por uno nuevo.\n\nMi domicilio: [TU DOMICILIO]",
+    "documentos": [
+      "Identificación oficial",
+      "Ticket de compra",
+      "Carta de reclamo en PDF (reclamo.pdf)",
+      "Póliza de garantía, si la tienes"
+    ],
+    "pasos": [
+      "Entra a Concilianet y crea tu cuenta.",
+      "Elige la empresa.",
+      "Pega el texto que te dejamos listo y completa tu domicilio.",
+      "Adjunta tu identificación, el ticket y la carta en PDF.",
+      "Envía. Profeco te cita a una audiencia en línea."
+    ]
+  },
+  "envio": null,
+  "seguimiento": null,
+  "error": null
+}
