@@ -21,6 +21,8 @@ const MAX_PAGINAS = 3;
 export type OpcionesDetective = {
   /** Para las pruebas: `fetch` con el que `leerPagina` descarga. */
   fetch?: OpcionesLeerPagina['fetch'];
+  /** Para las pruebas: resolución de nombres de `leerPagina`. */
+  resolver?: OpcionesLeerPagina['resolver'];
   /** `false` deja fuera la búsqueda del proveedor (pruebas con modelos simulados). Por defecto, activa. */
   busquedaWeb?: boolean;
 };
@@ -41,18 +43,48 @@ export function promptDetective(tienda: string, pais: 'MX' | 'CL', dominios: rea
   ].join('\n');
 }
 
-const sinEspacios = (t: string) => t.toLowerCase().replace(/\s+/g, '');
+const CORREO = /[a-z0-9][a-z0-9._%+-]*@[a-z0-9-]+(?:\.[a-z0-9-]+)+/gi;
+const ENLACE = /https:\/\/[^\s"'<>()]+/gi;
 
-/** La página leída donde `valor` aparece escrito literalmente (sin distinguir mayúsculas), o null. */
-export function paginaQueContiene(valor: string, paginas: readonly PaginaLeida[]): PaginaLeida | null {
-  const buscado = sinEspacios(valor).replace(/\/+$/, '');
-  if (buscado.length < 6) return null;
-  return paginas.find(p => sinEspacios(p.texto).includes(buscado)) ?? null;
+/** Una dirección web en forma comparable: sin fragmento, sin barra ni puntuación final. null si no es https válida. */
+function enlaceNormal(url: string): string | null {
+  try {
+    const u = new URL(url.replace(/[.,;:!?]+$/, ''));
+    if (u.protocol !== 'https:') return null;
+    u.hash = '';
+    return u.href.replace(/\/+$/, '');
+  } catch {
+    return null;
+  }
+}
+
+/** Los correos completos escritos en un texto, en minúsculas. */
+export function correosDe(texto: string): Set<string> {
+  return new Set([...texto.matchAll(CORREO)].map(m => m[0].toLowerCase().replace(/\.+$/, '')));
+}
+
+/** Las direcciones https completas escritas en un texto, normalizadas. */
+export function enlacesDe(texto: string): Set<string> {
+  return new Set([...texto.matchAll(ENLACE)].flatMap(m => enlaceNormal(m[0]) ?? []));
+}
+
+/**
+ * La página leída que publica `valor` como un correo o un enlace completo. La comparación es de
+ * valores exactos: «atencion@x.com» no está en una página que solo trae «otraatencion@x.com».
+ */
+export function paginaQuePublica(valor: string, tipo: 'correo' | 'enlace', paginas: readonly PaginaLeida[]): PaginaLeida | null {
+  if (tipo === 'correo') {
+    const buscado = valor.trim().toLowerCase();
+    return paginas.find(p => correosDe(p.texto).has(buscado)) ?? null;
+  }
+  const buscado = enlaceNormal(valor.trim());
+  return buscado === null ? null : paginas.find(p => enlacesDe(p.texto).has(buscado)) ?? null;
 }
 
 /**
  * Fija `verificado` y `origen`. Un canal «por búsqueda» solo vale si el correo o la dirección del
- * formulario está escrito en una página leída de un dominio oficial; su fuente pasa a ser esa página.
+ * formulario está publicado, completo, en una página leída de un dominio oficial; su fuente pasa a ser
+ * esa página. Haber abierto la dirección no basta: una página cualquiera no es un formulario.
  * Si no, se usa el respaldo del directorio y el candidato queda en `descartados`.
  */
 export function verificarCanal(
@@ -64,7 +96,7 @@ export function verificarCanal(
   };
 
   if (propuesto.tipo === 'correo' && propuesto.correo) {
-    const pagina = paginaQueContiene(propuesto.correo, paginas);
+    const pagina = paginaQuePublica(propuesto.correo, 'correo', paginas);
     if (pagina) {
       return {
         ...propuesto, tipo: 'correo', urlFormulario: null, fuenteUrl: pagina.url, fuenteTitulo: pagina.titulo,
@@ -79,16 +111,14 @@ export function verificarCanal(
     } catch {
       oficial = false;
     }
-    const pagina = oficial
-      ? paginas.find(p => p.url.replace(/\/+$/, '') === propuesto.urlFormulario!.replace(/\/+$/, '')) ?? paginaQueContiene(propuesto.urlFormulario, paginas)
-      : null;
+    const pagina = oficial ? paginaQuePublica(propuesto.urlFormulario, 'enlace', paginas) : null;
     if (pagina) {
       return {
         ...propuesto, tipo: 'formulario', correo: null, fuenteUrl: pagina.url, fuenteTitulo: pagina.titulo,
         verificado: true, origen: 'busqueda', descartados,
       };
     }
-    descartar(propuesto.urlFormulario, oficial ? 'No pudimos abrir ni confirmar ese formulario.' : 'No está en un sitio oficial de la tienda.');
+    descartar(propuesto.urlFormulario, oficial ? 'Ninguna página oficial que hayamos abierto enlaza ese formulario.' : 'No está en un sitio oficial de la tienda.');
   }
   return canalDeRespaldo(tienda, pais, descartados);
 }
@@ -101,15 +131,18 @@ export function crearDetective(modelo: LanguageModel, opciones: OpcionesDetectiv
 
     const paginas: PaginaLeida[] = [];
     const bitacora: string[] = [];
+    let intentos = 0;
 
     const herramientas: ToolSet = {
       leerPagina: tool({
         description: 'Descarga una página del sitio oficial de la tienda y devuelve su texto.',
         inputSchema: z.object({ url: z.url() }),
         execute: async ({ url }) => {
-          if (paginas.length >= MAX_PAGINAS) return { error: 'Ya abriste el máximo de páginas. Responde con lo que tienes.' };
+          // El cupo se reserva antes de descargar: cuentan los intentos, también los fallidos y los simultáneos.
+          if (intentos >= MAX_PAGINAS) return { error: 'Ya abriste el máximo de páginas. Responde con lo que tienes.' };
+          intentos += 1;
           try {
-            const pagina = await leerPaginaSegura(url, conocida.dominios, { fetch: opciones.fetch, signal: c.signal });
+            const pagina = await leerPaginaSegura(url, conocida.dominios, { fetch: opciones.fetch, resolver: opciones.resolver, signal: c.signal });
             paginas.push(pagina);
             await c.emitir({
               tipo: 'agente.paso', agente: 'detective', herramienta: 'leer_pagina', enlace: pagina.url,

@@ -39,6 +39,7 @@ const fetchDe = (paginas: Record<string, string>) => vi.fn(async (url: string | 
     ? new Response('no', { status: 404, headers: { 'content-type': 'text/html' } })
     : new Response(cuerpo, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } });
 });
+const PUBLICO = async () => ['200.57.3.10'];
 const AUDIO = { mime: 'audio/webm', bytes: new Uint8Array([1, 2]) };
 
 describe('Escucha', () => {
@@ -278,7 +279,7 @@ describe('Detective', () => {
     const pedir = fetchDe({ [FUENTE]: PAGINA_COPPEL });
     const modelo = modeloEnOrden(abrir, { texto: 'El correo está en el centro de ayuda.' }, canal({ fuenteUrl: 'https://coppel.com/otra' }));
     const { c, eventos } = contexto();
-    const encontrado = await crearDetective(modelo, { fetch: pedir, busquedaWeb: false })(entrada, c);
+    const encontrado = await crearDetective(modelo, { fetch: pedir, busquedaWeb: false, resolver: PUBLICO })(entrada, c);
 
     expect(CanalReclamo.parse(encontrado)).toMatchObject({
       tipo: 'correo', correo: 'atencion@coppel.com', verificado: true, origen: 'busqueda',
@@ -295,7 +296,7 @@ describe('Detective', () => {
       [{ texto: 'Debe de ser quejas@coppel.com.' }, canal({ correo: 'quejas@coppel.com' })], // ni siquiera abrió una página
     ];
     for (const turnos of variantes) {
-      const encontrado = await crearDetective(modeloEnOrden(...turnos), { fetch: pedir, busquedaWeb: false })(entrada, contexto().c);
+      const encontrado = await crearDetective(modeloEnOrden(...turnos), { fetch: pedir, busquedaWeb: false, resolver: PUBLICO })(entrada, contexto().c);
       expect(CanalReclamo.parse(encontrado)).toMatchObject({
         correo: 'atencion@coppel.com', origen: 'directorio', verificado: true, fuenteUrl: FUENTE,
         descartados: [{ valor: 'quejas@coppel.com', motivo: 'No aparece escrito en ninguna página oficial que hayamos abierto.' }],
@@ -312,7 +313,7 @@ describe('Detective', () => {
       canal({ correo: 'soporte@quejas-coppel.com', fuenteUrl: 'https://quejas-coppel.com/' }),
     );
     const { c, eventos } = contexto();
-    const encontrado = await crearDetective(modelo, { fetch: pedir, busquedaWeb: false })(entrada, c);
+    const encontrado = await crearDetective(modelo, { fetch: pedir, busquedaWeb: false, resolver: PUBLICO })(entrada, c);
     expect(pedir).not.toHaveBeenCalled();
     expect(textoDe(modelo.doGenerateCalls[1]!)).toContain('no es un dominio oficial de la tienda');
     expect(pasos(eventos)).toEqual(['detective:directorio']);
@@ -325,24 +326,71 @@ describe('Detective', () => {
     const formulario = (url: string) => canal({ tipo: 'formulario', correo: null, urlFormulario: url, nombreCanal: 'Reclamos Walmart', fuenteUrl: null });
     const walmart = { tienda: 'Walmart', razonSocial: null, pais: 'MX' as const };
 
-    const bueno = await crearDetective(modeloEnOrden(abrirAyuda, { texto: 'ok' }, formulario('https://www.walmart.com.mx/contacto/reclamos')), { fetch: pedir, busquedaWeb: false })(walmart, contexto().c);
+    const bueno = await crearDetective(modeloEnOrden(abrirAyuda, { texto: 'ok' }, formulario('https://www.walmart.com.mx/contacto/reclamos')), { fetch: pedir, busquedaWeb: false, resolver: PUBLICO })(walmart, contexto().c);
     expect(CanalReclamo.parse(bueno)).toMatchObject({ tipo: 'formulario', urlFormulario: 'https://www.walmart.com.mx/contacto/reclamos', origen: 'busqueda', verificado: true, fuenteUrl: 'https://www.walmart.com.mx/ayuda' });
 
     // Fuera del sitio oficial, o sin página que lo respalde: Walmart no tiene respaldo en el directorio.
     for (const url of ['https://formularios.example.com/walmart', 'https://www.walmart.com.mx/inventado']) {
-      const malo = await crearDetective(modeloEnOrden(abrirAyuda, { texto: 'ok' }, formulario(url)), { fetch: pedir, busquedaWeb: false })(walmart, contexto().c);
+      const malo = await crearDetective(modeloEnOrden(abrirAyuda, { texto: 'ok' }, formulario(url)), { fetch: pedir, busquedaWeb: false, resolver: PUBLICO })(walmart, contexto().c);
       expect(CanalReclamo.parse(malo)).toMatchObject({ tipo: 'no_encontrado', origen: 'ninguno', verificado: false, urlFormulario: null, descartados: [{ valor: url }] });
     }
   });
 
+  it('compara valores exactos: un correo o un enlace que solo se parece al publicado no queda verificado', async () => {
+    const walmart = { tienda: 'Walmart', razonSocial: null, pais: 'MX' as const };
+    const AYUDA = 'https://www.walmart.com.mx/ayuda';
+    const abrirAyuda: Turno = { herramientas: [{ nombre: 'leerPagina', entrada: { url: AYUDA } }] };
+    const pedir = fetchDe({ [AYUDA]: '<p>Escribe a otraatencion@walmart.com.mx o a atencion@walmart.com.mx.co</p><a href="/reclamos-falsos">Reclamos</a>' });
+    const detective = (turno: Turno) => crearDetective(modeloEnOrden(abrirAyuda, { texto: 'ok' }, turno), { fetch: pedir, busquedaWeb: false, resolver: PUBLICO })(walmart, contexto().c);
+
+    const correo = await detective(canal({ correo: 'atencion@walmart.com.mx', nombreCanal: 'Atención Walmart', fuenteUrl: AYUDA }));
+    expect(CanalReclamo.parse(correo)).toMatchObject({ tipo: 'no_encontrado', verificado: false, correo: null, descartados: [{ valor: 'atencion@walmart.com.mx' }] });
+
+    const enlace = await detective(canal({ tipo: 'formulario', correo: null, urlFormulario: 'https://www.walmart.com.mx/reclamos', fuenteUrl: AYUDA }));
+    expect(CanalReclamo.parse(enlace)).toMatchObject({
+      tipo: 'no_encontrado', verificado: false, urlFormulario: null,
+      descartados: [{ valor: 'https://www.walmart.com.mx/reclamos', motivo: 'Ninguna página oficial que hayamos abierto enlaza ese formulario.' }],
+    });
+
+    // Los valores exactos sí valen: el correo tal cual (sin distinguir mayúsculas) y el enlace relativo ya resuelto.
+    const exacto = await detective(canal({ correo: 'OtraAtencion@walmart.com.mx', fuenteUrl: null }));
+    expect(exacto).toMatchObject({ tipo: 'correo', origen: 'busqueda', verificado: true, fuenteUrl: AYUDA });
+    const relativo = await detective(canal({ tipo: 'formulario', correo: null, urlFormulario: 'https://www.walmart.com.mx/reclamos-falsos/', fuenteUrl: null }));
+    expect(relativo).toMatchObject({ tipo: 'formulario', origen: 'busqueda', verificado: true, fuenteUrl: AYUDA });
+  });
+
+  it('haber abierto una página no la convierte en formulario: una página de ofertas no queda verificada', async () => {
+    const walmart = { tienda: 'Walmart', razonSocial: null, pais: 'MX' as const };
+    const OFERTAS = 'https://www.walmart.com.mx/ofertas';
+    const pedir = fetchDe({ [OFERTAS]: '<html><head><title>Ofertas de la semana</title></head><body><h1>Pantallas con 20 % de descuento</h1></body></html>' });
+    const modelo = modeloEnOrden(
+      { herramientas: [{ nombre: 'leerPagina', entrada: { url: OFERTAS } }] },
+      { texto: 'Ese es el formulario.' },
+      canal({ tipo: 'formulario', correo: null, urlFormulario: OFERTAS, nombreCanal: 'Contacto Walmart', fuenteUrl: OFERTAS }),
+    );
+    const encontrado = await crearDetective(modelo, { fetch: pedir, busquedaWeb: false, resolver: PUBLICO })(walmart, contexto().c);
+    expect(pedir).toHaveBeenCalledTimes(1); // la página respondió 200
+    expect(CanalReclamo.parse(encontrado)).toMatchObject({ tipo: 'no_encontrado', origen: 'ninguno', verificado: false, urlFormulario: null, descartados: [{ valor: OFERTAS }] });
+  });
+
+  it('el cupo de páginas cuenta intentos: ocho llamadas a la vez hacen tres descargas, y las fallidas también gastan', async () => {
+    const pedir = fetchDe({ [FUENTE]: PAGINA_COPPEL });
+    const ocho: Turno = { herramientas: Array.from({ length: 8 }, (_, i) => ({ nombre: 'leerPagina', entrada: { url: `https://coppel.com/pagina-${i}` } })) };
+    const modelo = modeloEnOrden(ocho, abrir, { texto: 'Nada.' }, canal());
+    const encontrado = await crearDetective(modelo, { fetch: pedir, busquedaWeb: false, resolver: PUBLICO })(entrada, contexto().c);
+    expect(pedir).toHaveBeenCalledTimes(3); // tres intentos (404) y ninguno más, ni siquiera la página buena
+    expect(textoDe(modelo.doGenerateCalls[1]!)).toContain('Ya abriste el máximo de páginas');
+    expect(encontrado).toMatchObject({ origen: 'directorio', correo: 'atencion@coppel.com' });
+  });
+
   it('una tienda fuera del directorio no se busca: no_encontrado sin llamar al modelo', async () => {
-    const encontrado = await crearDetective(sinLlamar(), { busquedaWeb: false })({ tienda: 'Muebles La Esquina', razonSocial: null, pais: 'MX' }, contexto().c);
+    const encontrado = await crearDetective(sinLlamar(), { busquedaWeb: false, resolver: PUBLICO })({ tienda: 'Muebles La Esquina', razonSocial: null, pais: 'MX' }, contexto().c);
     expect(CanalReclamo.parse(encontrado)).toMatchObject({ tipo: 'no_encontrado', origen: 'ninguno' });
   });
 
   it('ofrece al modelo la búsqueda del proveedor, acotada a los dominios oficiales de la tienda', async () => {
     const modelo = modeloQue(llamada => (llamada.tools?.length ? { texto: 'Nada.' } : canal({ tipo: 'no_encontrado', correo: null, fuenteUrl: null })));
-    const encontrado = await crearDetective(modelo)(entrada, contexto().c);
+    const encontrado = await crearDetective(modelo, { resolver: PUBLICO })(entrada, contexto().c);
     const herramientas = modelo.doGenerateCalls[0]!.tools!;
     expect(herramientas.map(h => h.name).sort()).toEqual(['consultarDirectorio', 'leerPagina', 'web_search']);
     expect(herramientas.find(h => h.name === 'web_search')).toMatchObject({
@@ -354,7 +402,7 @@ describe('Detective', () => {
   });
 
   it('un error del modelo se lanza (el orquestador usa el directorio): nunca inventa un canal', async () => {
-    await expect(crearDetective(modeloQue(() => ({ error: new Error('tope') })), { busquedaWeb: false })(entrada, contexto().c)).rejects.toThrow();
+    await expect(crearDetective(modeloQue(() => ({ error: new Error('tope') })), { busquedaWeb: false, resolver: PUBLICO })(entrada, contexto().c)).rejects.toThrow();
   });
 });
 
@@ -406,7 +454,7 @@ describe('agentes reales con el orquestador', () => {
     });
     const corrida = await deps.casos.iniciarCorrida(caso.id);
     if (corrida.resultado !== 'iniciada') throw new Error('no se inició la corrida');
-    const agentes = crearAgentes({ main: modelo, fast: modelo }, { detective: { busquedaWeb: false, fetch: fetchDe({ [FUENTE]: PAGINA_COPPEL }) } });
+    const agentes = crearAgentes({ main: modelo, fast: modelo }, { detective: { busquedaWeb: false, resolver: PUBLICO, fetch: fetchDe({ [FUENTE]: PAGINA_COPPEL }) } });
     await crearOrquestador(agentes, { registrar: () => {} })(caso.id, corrida.runId, deps);
     return { caso: (await deps.casos.leer(caso.id)) as Caso, eventos: await deps.casos.leerEventos(caso.id) };
   }
@@ -455,6 +503,46 @@ describe('agentes reales con el orquestador', () => {
     expect(caso.carta).toMatchObject({ origen: 'redactor', version: 2 });
     expect(caso.revision).toEqual(APROBADA);
     expect(eventos.find(e => e.tipo === 'agente.mensaje' && e.de === 'revisor')).toMatchObject({ para: 'redactor', texto: 'Suaviza el primer párrafo.' });
+  });
+
+  it('con nota de voz: si la transcripción funciona y el modelo de Escucha falla o se cuelga, el relato mínimo conserva lo transcrito y el audio se borra', async () => {
+    for (const modo of ['caido', 'colgado'] as const) {
+      vi.useFakeTimers({ now: new Date(`${HOY_DEMO}T18:00:00.000Z`) });
+      try {
+        const base = guion();
+        const modelo = modeloQue(async (llamada): Promise<Turno> => {
+          if (textoDe(llamada).includes('Tarea: ordena lo que la persona contó')) {
+            if (modo === 'caido') return { error: new Error('modelo caído') };
+            return new Promise<Turno>(() => {}); // no responde nunca: vence el tope de 20 s
+          }
+          const r = await base.doGenerate(llamada);
+          const llamadas = r.content.flatMap(p => (p.type === 'tool-call' ? [{ nombre: p.toolName, entrada: JSON.parse(p.input) as unknown }] : []));
+          if (llamadas.length > 0) return { herramientas: llamadas };
+          const parte = r.content[0];
+          return { texto: parte?.type === 'text' ? parte.text : '' };
+        });
+        const { deps } = contexto({ transcripcion: { transcribir: async () => `  ${RELATO_EJEMPLO}  ` } });
+        const caso = await deps.casos.crear({ persona: PERSONA_EJEMPLO, pais: 'MX', relatoEscrito: null, boleta: { mime: 'image/png', bytes: new Uint8Array([1, 2, 3]) }, audio: AUDIO });
+        const corrida = await deps.casos.iniciarCorrida(caso.id);
+        if (corrida.resultado !== 'iniciada') throw new Error('no se inició la corrida');
+        const agentes = crearAgentes({ main: modelo, fast: modelo }, { detective: { busquedaWeb: false, resolver: PUBLICO, fetch: fetchDe({ [FUENTE]: PAGINA_COPPEL }) } });
+
+        let lista = false;
+        const corriendo = crearOrquestador(agentes, { registrar: () => {} })(caso.id, corrida.runId, deps).then(() => { lista = true; });
+        for (let i = 0; i < 120 && !lista; i += 1) await vi.advanceTimersByTimeAsync(1000);
+        await corriendo;
+
+        const final = (await deps.casos.leer(caso.id)) as Caso;
+        expect(final.estado, modo).toBe('listo_para_aprobar');
+        expect(final.relato, modo).toMatchObject({ transcripcion: RELATO_EJEMPLO, problema: 'otro', peticion: null });
+        expect(await deps.casos.leerAudio(caso.id), modo).toBeNull();
+        const eventos = await deps.casos.leerEventos(caso.id);
+        expect(eventos.find(e => e.tipo === 'agente.error'), modo).toMatchObject({ agente: 'escucha', seRecupera: true });
+        expect(pasos(eventos)).toContain('escucha:transcribir');
+      } finally {
+        vi.useRealTimers();
+      }
+    }
   });
 
   it('modelosDeEntorno usa MODEL_MAIN y MODEL_FAST, con los valores por defecto de la especificación', () => {
