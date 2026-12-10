@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AprobarRespuesta, Caso, ErrorReclamo, textoCarta, type ProblemaCarta } from '@/contracts';
 import { casoEjemploEnviado } from '@/fakes';
 import { crearMensajero, type OpcionesMensajero } from '@/services';
+import { VENTANA_IDEMPOTENCIA_MS } from '@/services/mensajero';
 import { BUZON, PERSONA, T0, crearBanco, huella, type Banco } from './ayudas';
 
 const URL_BASE = 'https://reclamolisto.test';
@@ -153,6 +154,81 @@ describe('aprobarYEnviar', () => {
       estado: 'enviado',
       envio: { para: BUZON, pdfSha256: interrumpido.envio!.pdfSha256, correo: { estado: 'hecho', idProveedor: 're_1', clave: interrumpido.envio!.correo.clave } },
     });
+  });
+
+  it('envío incierto y reintento fuera de la ventana de idempotencia: no se reenvía, nunca salen dos cartas', async () => {
+    const b = crearBanco();
+    const { id } = await b.casoListo();
+    b.fallarGuardar(c => c.envio?.correo.estado === 'hecho');
+    await expect(mensajero()(id, 1, b.deps)).rejects.toThrow('la función murió');
+    const primerIntento = new Date(T0).toISOString();
+    expect(await b.repo.leer(id)).toMatchObject({ estado: 'listo_para_aprobar', envio: { correo: { estado: 'pendiente', en: primerIntento } } });
+    expect(cartas(b)).toHaveLength(1);
+
+    // Dentro de la ventana todavía se puede reintentar con la misma clave… pero aquí pasan 25 horas:
+    // Resend ya olvidó la clave y un reenvío sería una segunda carta.
+    expect(VENTANA_IDEMPOTENCIA_MS).toBe(23 * 3_600_000);
+    b.avanzar(25 * 3600);
+    const { caso, pasos } = await mensajero()(id, 1, b.deps);
+
+    expect(cartas(b)).toHaveLength(1); // no hubo otra llamada de envío de la carta
+    expect(b.resend.enviados.filter(e => e.clave.startsWith('correo:'))).toHaveLength(1);
+    expect(caso).toMatchObject({
+      estado: 'enviado',
+      envio: { para: BUZON, enviadoEn: primerIntento, correo: { estado: 'hecho', idProveedor: null, en: primerIntento, clave: `correo:${id}:v1` } },
+      seguimiento: { respuesta: 'pendiente' },
+    });
+    expect(pasos.map(p => p.ok)).toEqual([true, true, true]);
+    // Y sigue sin reenviar en llamadas posteriores.
+    await mensajero()(id, 1, b.deps);
+    expect(cartas(b)).toHaveLength(1);
+  });
+
+  it('justo antes de las 23 horas el reintento todavía usa la misma clave y Resend no duplica', async () => {
+    const b = crearBanco();
+    const { id } = await b.casoListo();
+    b.fallarGuardar(c => c.envio?.correo.estado === 'hecho');
+    await expect(mensajero()(id, 1, b.deps)).rejects.toThrow('la función murió');
+    b.avanzar(23 * 3600 - 60);
+    const { caso } = await mensajero()(id, 1, b.deps);
+    expect(cartas(b)).toHaveLength(2);
+    expect(b.resend.enviados.filter(e => e.clave.startsWith('correo:'))).toHaveLength(1);
+    expect(caso).toMatchObject({ estado: 'enviado', envio: { correo: { estado: 'hecho', idProveedor: 're_1' } } });
+  });
+
+  it('un envío que falló y se reintenta fuera de la ventana tampoco se reenvía', async () => {
+    const b = crearBanco();
+    const { id } = await b.casoListo();
+    b.resend.fallarProximo('application_error', 500); // no se sabe si Resend alcanzó a enviar
+    expect(await codigo(mensajero()(id, 1, b.deps))).toBe('CORREO_FALLO');
+    b.avanzar(24 * 3600);
+    const { caso } = await mensajero()(id, 1, b.deps);
+    expect(cartas(b)).toHaveLength(1);
+    expect(caso).toMatchObject({ estado: 'enviado', envio: { correo: { estado: 'hecho', idProveedor: null } } });
+  });
+
+  it('si el PDF regenerado en un reintento no tiene la huella registrada, no se envía ni se cambia la huella', async () => {
+    const b = crearBanco();
+    const { id } = await b.casoListo();
+    b.fallarGuardar(c => c.envio?.correo.estado === 'hecho');
+    await expect(mensajero()(id, 1, b.deps)).rejects.toThrow('la función murió');
+    const registrado = (await b.repo.leer(id))!.envio!;
+
+    // Un despliegue cambió el PDF entre intentos.
+    const pdfReal = b.deps.pdf;
+    b.deps.pdf = { generar: async caso => new Uint8Array([...(await pdfReal.generar(caso)), 10]) };
+    const error = await mensajero()(id, 1, b.deps).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ErrorReclamo);
+    expect(error).toMatchObject({ codigo: 'CORREO_FALLO' });
+    expect(String((error as Error).cause)).toContain('huella del PDF');
+    expect(cartas(b)).toHaveLength(1); // no llamó al correo
+    expect(await b.repo.leer(id)).toMatchObject({ estado: 'listo_para_aprobar', envio: registrado });
+
+    // Con el PDF original, el reintento sale normal (el candado quedó libre) y Resend no duplica.
+    b.deps.pdf = pdfReal;
+    const { caso } = await mensajero()(id, 1, b.deps);
+    expect(caso).toMatchObject({ estado: 'enviado', envio: { pdfSha256: registrado.pdfSha256, correo: { estado: 'hecho', idProveedor: 're_1' } } });
+    expect(b.resend.enviados.filter(e => e.clave.startsWith('correo:'))).toHaveLength(1);
   });
 
   it('si el correo ya estaba hecho, el reintento no llama a Resend para la carta y conserva el seguimiento', async () => {
