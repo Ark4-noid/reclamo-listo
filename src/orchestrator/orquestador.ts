@@ -370,7 +370,9 @@ export function crearOrquestador(agentes: Agentes, opciones: OpcionesOrquestador
         const version = (carta?.version ?? 0) + 1;
         let estandar: Carta;
         try {
-          estandar = Carta.parse(cartaDePlantilla({ hechos, derecho, normas, nombre, version, hoy, destinatario }));
+          const base = cartaDePlantilla({ hechos, derecho, normas, nombre, version, hoy });
+          // El destinatario no forma parte del texto validado: se usa el canal que encontró el Detective.
+          estandar = Carta.parse({ ...base, destinatario: destinatario ?? base.destinatario });
         } catch (e) {
           await aviso('redactor', mensajeError('CARTA_NO_VALIDA', pais), false);
           throw fatal('CARTA_NO_VALIDA', 'redactor', e);
