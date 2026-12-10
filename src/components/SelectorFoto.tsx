@@ -2,22 +2,33 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { Pais } from '@/contracts';
-import { ErrorFoto, TEXTO_ERROR_FOTO, reducirFoto } from './reducirFoto';
+import { SIN_FOTO, crearCambioDeFoto } from './cambioDeFoto';
+import { TEXTO_ERROR_FOTO, reducirFoto } from './reducirFoto';
 import { comprobante } from './textos';
 
 type Props = {
   pais: Pais;
-  foto: File | null;
+  /** Recibe la foto lista, o null en cuanto se elige otra: la anterior ya no se puede enviar. */
   onCambio: (foto: File | null) => void;
   deshabilitado?: boolean;
 };
 
-export function SelectorFoto({ pais, foto, onCambio, deshabilitado = false }: Props) {
+export function SelectorFoto({ pais, onCambio, deshabilitado = false }: Props) {
   const entrada = useRef<HTMLInputElement>(null);
-  const [preparando, setPreparando] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [estado, setEstado] = useState(SIN_FOTO);
+  const avisar = useRef(onCambio);
+  const [cambio] = useState(() => crearCambioDeFoto(reducirFoto, nuevo => {
+    setEstado(nuevo);
+    avisar.current(nuevo.foto);
+  }));
   const [miniatura, setMiniatura] = useState<string | null>(null);
   const doc = comprobante(pais);
+  const { foto, preparando } = estado;
+  const error = estado.motivo ? TEXTO_ERROR_FOTO[estado.motivo].replace('ticket', doc) : null;
+
+  useEffect(() => {
+    avisar.current = onCambio;
+  }, [onCambio]);
 
   useEffect(() => {
     if (!foto) {
@@ -31,17 +42,8 @@ export function SelectorFoto({ pais, foto, onCambio, deshabilitado = false }: Pr
 
   const elegir = async (archivo: File | undefined) => {
     if (!archivo) return;
-    setError(null);
-    setPreparando(true);
-    try {
-      onCambio(await reducirFoto(archivo));
-    } catch (e) {
-      const motivo = e instanceof ErrorFoto ? e.motivo : 'no_es_imagen';
-      setError(TEXTO_ERROR_FOTO[motivo].replace('ticket', doc));
-    } finally {
-      setPreparando(false);
-      if (entrada.current) entrada.current.value = ''; // permite elegir el mismo archivo otra vez
-    }
+    await cambio.elegir(archivo);
+    if (entrada.current) entrada.current.value = ''; // permite elegir el mismo archivo otra vez
   };
 
   const abrir = () => entrada.current?.click();
@@ -64,8 +66,8 @@ export function SelectorFoto({ pais, foto, onCambio, deshabilitado = false }: Pr
           {/* Vista previa local de la foto elegida: no pasa por el optimizador de imágenes. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={miniatura} alt={`Foto de tu ${doc}`} className="size-20 shrink-0 rounded-lg border border-borde object-cover" />
-          <button type="button" className="boton-secundario" onClick={abrir} disabled={deshabilitado || preparando}>
-            {preparando ? 'Preparando la foto…' : 'Cambiar foto'}
+          <button type="button" className="boton-secundario" onClick={abrir} disabled={deshabilitado}>
+            Cambiar foto
           </button>
         </div>
       ) : (
