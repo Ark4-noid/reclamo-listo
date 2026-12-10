@@ -46,7 +46,8 @@ export function crearMensajeroFalso(o: OpcionesMensajeroFalso): { aprobarYEnviar
 
     const primera = await comprobar();
     if (primera.listo) return { caso: primera.caso, pasos: pasosDe(primera.caso) };
-    if (!(await deps.casos.tomarCandadoEnvio(casoId))) throw new ErrorReclamo('ENVIO_EN_CURSO');
+    const candado = await deps.casos.tomarCandadoEnvio(casoId);
+    if (candado === null) throw new ErrorReclamo('ENVIO_EN_CURSO');
 
     try {
       const segunda = await comprobar();
@@ -150,7 +151,7 @@ export function crearMensajeroFalso(o: OpcionesMensajeroFalso): { aprobarYEnviar
       caso = await deps.casos.guardar(casoId, { estado: 'enviado' });
       return { caso, pasos: pasosDe(caso) };
     } finally {
-      await deps.casos.soltarCandadoEnvio(casoId);
+      await deps.casos.soltarCandadoEnvio(casoId, candado);
     }
   };
 

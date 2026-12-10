@@ -1,0 +1,134 @@
+// Redis simulado en memoria, para las pruebas. Reproduce en JavaScript los guiones de `almacen.ts`
+// (cada uno corre sin `await`, así que es atómico igual que en Redis) y los vencimientos con un reloj propio.
+import type { AlmacenRedis, NombreGuion } from './almacen';
+
+type Entrada = { valor: string | string[]; vence: number | null };
+
+export type AlmacenMemoria = AlmacenRedis & {
+  /** Claves vivas, para inspeccionar en las pruebas. */
+  claves(): string[];
+  /** Milisegundos que le quedan a una clave; null si no vence o no existe. */
+  restante(clave: string): number | null;
+};
+
+export function crearAlmacenMemoria(ahora: () => Date = () => new Date()): AlmacenMemoria {
+  const datos = new Map<string, Entrada>();
+  const reloj = () => ahora().getTime();
+
+  function entrada(clave: string): Entrada | undefined {
+    const e = datos.get(clave);
+    if (e && e.vence !== null && e.vence <= reloj()) {
+      datos.delete(clave);
+      return undefined;
+    }
+    return e;
+  }
+
+  const leer = (clave: string): string | null => {
+    const e = entrada(clave);
+    return e && typeof e.valor === 'string' ? e.valor : null;
+  };
+
+  /** SET … KEEPTTL */
+  const reescribir = (clave: string, valor: string) => {
+    datos.set(clave, { valor, vence: entrada(clave)?.vence ?? null });
+  };
+
+  /** PTTL: -2 si la clave no existe, -1 si no vence. */
+  const pttl = (clave: string): number => {
+    const e = entrada(clave);
+    if (!e) return -2;
+    return e.vence === null ? -1 : e.vence - reloj();
+  };
+
+  /** RPUSH + PEXPIRE */
+  const agregar = (clave: string, valores: string[], resto: number) => {
+    const e = entrada(clave);
+    const lista = e && Array.isArray(e.valor) ? e.valor : [];
+    lista.push(...valores);
+    datos.set(clave, { valor: lista, vence: reloj() + resto });
+  };
+
+  const arg = (args: string[], i: number): string => {
+    const v = args[i];
+    if (v === undefined) throw new Error(`Falta el argumento ${i + 1} del guion`);
+    return v;
+  };
+
+  const guiones: Record<NombreGuion, (claves: string[], args: string[]) => string> = {
+    iniciar(claves, args) {
+      const [caso, candado, eventos] = [arg(claves, 0), arg(claves, 1), arg(claves, 2)];
+      if (leer(caso) !== arg(args, 0)) return 'conflicto';
+      if (leer(candado) !== null) return 'ocupado';
+      datos.set(candado, { valor: arg(args, 2), vence: reloj() + Number(arg(args, 3)) });
+      reescribir(caso, arg(args, 1));
+      datos.delete(eventos);
+      return 'ok';
+    },
+    confirmar(claves, args) {
+      const [caso, candado, eventos] = [arg(claves, 0), arg(claves, 1), arg(claves, 2)];
+      const runId = arg(args, 2);
+      if (runId !== '' && leer(candado) !== runId) return 'obsoleta';
+      if (leer(caso) !== arg(args, 0)) return 'conflicto';
+      const resto = pttl(caso);
+      if (args.length > 4 && resto <= 0) return 'obsoleta';
+      reescribir(caso, arg(args, 1));
+      if (args.length > 4) agregar(eventos, args.slice(4), resto);
+      if (arg(args, 3) === '1') datos.delete(candado);
+      return 'ok';
+    },
+    evento(claves, args) {
+      const [candado, eventos, caso] = [arg(claves, 0), arg(claves, 1), arg(claves, 2)];
+      if (leer(candado) !== arg(args, 0)) return 'obsoleta';
+      const resto = pttl(caso);
+      if (resto <= 0) return 'obsoleta';
+      agregar(eventos, [arg(args, 1)], resto);
+      return 'ok';
+    },
+    soltar(claves, args) {
+      const candado = arg(claves, 0);
+      if (leer(candado) !== arg(args, 0)) return 'ajeno';
+      datos.delete(candado);
+      return 'ok';
+    },
+    contar(claves, args) {
+      const clave = arg(claves, 0);
+      const n = Number(leer(clave) ?? '0') + 1;
+      if (n === 1) datos.set(clave, { valor: '1', vence: reloj() + Number(arg(args, 0)) * 1000 });
+      else reescribir(clave, String(n));
+      return String(n);
+    },
+  };
+
+  return {
+    async get(clave) {
+      return leer(clave);
+    },
+    async set(clave, valor, opciones = {}) {
+      if (opciones.nx && entrada(clave)) return false;
+      const vence = opciones.px !== undefined ? reloj() + opciones.px
+        : opciones.ex !== undefined ? reloj() + opciones.ex * 1000
+        : null;
+      datos.set(clave, { valor, vence });
+      return true;
+    },
+    async del(...claves) {
+      for (const clave of claves) datos.delete(clave);
+    },
+    async lrange(clave, inicio, fin) {
+      const e = entrada(clave);
+      if (!e || !Array.isArray(e.valor)) return [];
+      return e.valor.slice(inicio, fin === -1 ? undefined : fin + 1);
+    },
+    async ejecutar(guion, claves, args) {
+      return guiones[guion](claves, args);
+    },
+    claves() {
+      return [...datos.keys()].filter(clave => entrada(clave) !== undefined);
+    },
+    restante(clave) {
+      const e = entrada(clave);
+      return e && e.vence !== null ? e.vence - reloj() : null;
+    },
+  };
+}
