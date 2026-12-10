@@ -212,7 +212,23 @@ export function crearOrquestador(agentes: Agentes, opciones: OpcionesOrquestador
         ]);
         return b;
       });
-      const escuchando = llamar('escucha', TIEMPOS.escucha, c => agentes.escucha({ audio, relatoEscrito, pais: caso.pais }, c)).then(async (salida) => {
+      // Lo que devuelve la transcripción se guarda aquí en cuanto llega: si después el modelo falla o
+      // vence el tope, el relato mínimo conserva lo que la persona dijo (el audio ya no estará).
+      let transcrito: string | null = null;
+      const conTranscripcion = (c: Contexto): Contexto => ({
+        ...c,
+        deps: {
+          ...c.deps,
+          transcripcion: {
+            transcribir: async (archivo, signal) => {
+              const texto = await c.deps.transcripcion.transcribir(archivo, signal);
+              if (!c.signal.aborted) transcrito = texto;
+              return texto;
+            },
+          },
+        },
+      });
+      const escuchando = llamar('escucha', TIEMPOS.escucha, c => agentes.escucha({ audio, relatoEscrito, pais: caso.pais }, conTranscripcion(c))).then(async (salida) => {
         const r = Relato.parse(salida);
         await resultado('escucha', 'Entendí tu problema', [
           dato('Problema', PROBLEMA_TEXTO[r.problema]),
@@ -247,7 +263,7 @@ export function crearOrquestador(agentes: Agentes, opciones: OpcionesOrquestador
         await aviso('escucha', mensajeError(rEscucha.reason.codigo, caso.pais), false);
         throw rEscucha.reason;
       } else {
-        relato = relatoMinimo(relatoEscrito);
+        relato = relatoMinimo(relatoEscrito ?? transcrito);
         await aviso('escucha', `No pude ordenar tu relato. Sigo con los datos de tu ${comprobante}.`, true);
       }
       parcial.relato = relato;
