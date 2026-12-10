@@ -27,12 +27,18 @@ export type ResendSimulado = ClienteResend & {
   alEnviar: (fn: (() => Promise<void>) | null) => void;
 };
 
-/** Resend simulado con sus reglas de idempotencia: misma clave y mismo contenido → mismo id; otro contenido → 409. */
-export function crearResendSimulado(): ResendSimulado {
+/** Resend conserva las claves de idempotencia 24 horas. */
+export const VENTANA_RESEND_MS = 24 * 3_600_000;
+
+/**
+ * Resend simulado con sus reglas de idempotencia: misma clave y mismo contenido → mismo id; otro contenido → 409.
+ * Las claves vencen a las 24 horas: después, la misma clave envía OTRO correo.
+ */
+export function crearResendSimulado(ahora: () => Date = () => new Date()): ResendSimulado {
   const llamadas: LlamadaResend[] = [];
   const enviados: (LlamadaResend & { id: string })[] = [];
   const cancelados: string[] = [];
-  const porClave = new Map<string, { id: string; contenido: string }>();
+  const porClave = new Map<string, { id: string; contenido: string; vence: number }>();
   let falla: { name: string; message: string; statusCode: number } | null = null;
   let gancho: (() => Promise<void>) | null = null;
 
@@ -57,14 +63,14 @@ export function crearResendSimulado(): ResendSimulado {
         }
         const contenido = contenidoDe(mensaje);
         const previo = porClave.get(idempotencyKey);
-        if (previo) {
+        if (previo && previo.vence > ahora().getTime()) {
           if (previo.contenido !== contenido) {
             return { data: null, error: { name: 'invalid_idempotent_request', message: 'otro contenido con la misma clave', statusCode: 409 } };
           }
           return { data: { id: previo.id }, error: null };
         }
         const id = `re_${enviados.length + 1}`;
-        porClave.set(idempotencyKey, { id, contenido });
+        porClave.set(idempotencyKey, { id, contenido, vence: ahora().getTime() + VENTANA_RESEND_MS });
         enviados.push({ mensaje, clave: idempotencyKey, id });
         return { data: { id }, error: null };
       },
@@ -103,7 +109,7 @@ export function crearBanco(o: { permitidos?: string[] } = {}): Banco {
       return base.guardar(id, cambios);
     },
   };
-  const resend = crearResendSimulado();
+  const resend = crearResendSimulado(ahora);
   const deps: Servicios = {
     casos: repo,
     transcripcion: { transcribir: async () => '' },

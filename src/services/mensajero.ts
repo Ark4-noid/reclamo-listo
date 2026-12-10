@@ -29,6 +29,11 @@ export type OpcionesMensajero = {
 
 const MS_DIA = 86_400_000;
 const DIAS_HABILES_SEGUIMIENTO = 5;
+/**
+ * Resend conserva las claves de idempotencia 24 horas. Pasada esta ventana (con una hora de margen),
+ * repetir un envío con la misma clave ya no está protegido: saldría una segunda carta.
+ */
+export const VENTANA_IDEMPOTENCIA_MS = 23 * 3_600_000;
 const ORGANISMO = { MX: 'Profeco', CL: 'el SERNAC' } as const;
 const EXTENSION: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 
@@ -137,6 +142,13 @@ export function crearMensajero(o: OpcionesMensajero): { aprobarYEnviar: AprobarY
       if (previo?.correo.estado === 'hecho') {
         // Falla después del paso 8: el correo ya salió. Se salta el envío y se continúa desde el paso 9.
         envio = previo;
+      } else if (previo?.correo.en && deps.ahora().getTime() - Date.parse(previo.correo.en) > VENTANA_IDEMPOTENCIA_MS) {
+        // Hubo un intento hace más de 23 horas y no se sabe si la carta salió. Fuera de la ventana de
+        // idempotencia de Resend, reintentar podría enviar una segunda carta: NO se reenvía.
+        // El efecto se da por hecho con el instante de aquel intento (sin id de proveedor) y se continúa.
+        console.error(`[mensajero] envío incierto fuera de la ventana de idempotencia; no se reenvía (caso ${casoId})`);
+        envio = { ...previo, correo: { ...previo.correo, estado: 'hecho' }, enviadoEn: previo.correo.en };
+        caso = await deps.casos.guardar(casoId, { envio });
       } else {
         // Paso 4: defensa final.
         const problemas = o.validar?.(caso, hoyEn(caso.pais, deps.ahora())) ?? [];
@@ -144,6 +156,13 @@ export function crearMensajero(o: OpcionesMensajero): { aprobarYEnviar: AprobarY
 
         // Paso 5: PDF y huella.
         const pdf = await deps.pdf.generar(caso);
+        // En un reintento, el PDF regenerado debe ser el mismo que se registró: si no, no se envía
+        // (ni se actualiza la huella en silencio). Con otra huella, además, Resend rechazaría la clave.
+        if (previo && huella(pdf) !== previo.pdfSha256) {
+          throw new ErrorReclamo('CORREO_FALLO', {
+            causa: new Error(`La huella del PDF regenerado no coincide con la registrada para el envío (caso ${casoId}); no se envía`),
+          });
+        }
 
         // Paso 6: registro durable ANTES del efecto. Si había uno pendiente o fallido, se reutiliza tal cual.
         envio = previo ?? {
@@ -154,7 +173,8 @@ export function crearMensajero(o: OpcionesMensajero): { aprobarYEnviar: AprobarY
           canalMostrado: caso.canal?.correo ?? caso.canal?.urlFormulario ?? null,
           copiaALaPersona: permitido(caso.persona.correo),
           pdfSha256: huella(pdf),
-          correo: { estado: 'pendiente', clave: `correo:${casoId}:v${cartaVersion}`, idProveedor: null, en: null },
+          // `en` guarda el instante del primer intento mientras el efecto no esté hecho.
+          correo: { estado: 'pendiente', clave: `correo:${casoId}:v${cartaVersion}`, idProveedor: null, en: deps.ahora().toISOString() },
           enviadoEn: null,
         };
         if (!previo) caso = await deps.casos.guardar(casoId, { envio });
