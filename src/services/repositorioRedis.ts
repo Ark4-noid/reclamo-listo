@@ -62,8 +62,6 @@ export function crearRepositorioRedis(almacen: AlmacenRedis, opciones: OpcionesR
   const clavesDeCaso = (id: string) => [clave.caso(id), clave.corrida(id), clave.eventos(id)];
 
   const iso = () => ahora().toISOString();
-  // Marcas de los candados de envío que tomó esta instancia: solo ella puede soltarlos.
-  const marcasEnvio = new Map<string, string>();
 
   async function leerCrudo(id: string): Promise<{ crudo: string; caso: Caso } | null> {
     const crudo = await almacen.get(clave.caso(id));
@@ -232,18 +230,15 @@ export function crearRepositorioRedis(almacen: AlmacenRedis, opciones: OpcionesR
 
     async tomarCandadoEnvio(id) {
       await exigirCrudo(id);
-      const marca = idCorrida();
-      const tomado = await almacen.set(clave.envio(id), marca, { nx: true, px: venceEnvio });
-      if (tomado) marcasEnvio.set(id, marca);
-      return tomado;
+      // El token identifica esta adquisición. No se guarda en la instancia: lo lleva quien tomó el candado.
+      const token = idCorrida();
+      const tomado = await almacen.set(clave.envio(id), token, { nx: true, px: venceEnvio });
+      return tomado ? token : null;
     },
 
-    async soltarCandadoEnvio(id) {
-      // Solo suelta el candado que tomó esta instancia: si ya venció y lo tiene otra petición, no lo toca.
-      const marca = marcasEnvio.get(id);
-      if (marca === undefined) return;
-      marcasEnvio.delete(id);
-      await almacen.ejecutar('soltar', [clave.envio(id)], [marca]);
+    async soltarCandadoEnvio(id, token) {
+      // Solo borra si el valor guardado es ese token: si venció y lo tiene otra petición, no lo toca.
+      await almacen.ejecutar('soltar', [clave.envio(id)], [token]);
     },
 
     async leerEventos(id, desde = 0) {

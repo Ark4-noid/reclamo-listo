@@ -34,11 +34,19 @@ export function crearAlmacenMemoria(ahora: () => Date = () => new Date()): Almac
     datos.set(clave, { valor, vence: entrada(clave)?.vence ?? null });
   };
 
-  const agregar = (clave: string, valores: string[], claveCaso: string) => {
+  /** PTTL: -2 si la clave no existe, -1 si no vence. */
+  const pttl = (clave: string): number => {
+    const e = entrada(clave);
+    if (!e) return -2;
+    return e.vence === null ? -1 : e.vence - reloj();
+  };
+
+  /** RPUSH + PEXPIRE */
+  const agregar = (clave: string, valores: string[], resto: number) => {
     const e = entrada(clave);
     const lista = e && Array.isArray(e.valor) ? e.valor : [];
     lista.push(...valores);
-    datos.set(clave, { valor: lista, vence: entrada(claveCaso)?.vence ?? e?.vence ?? null });
+    datos.set(clave, { valor: lista, vence: reloj() + resto });
   };
 
   const arg = (args: string[], i: number): string => {
@@ -62,15 +70,19 @@ export function crearAlmacenMemoria(ahora: () => Date = () => new Date()): Almac
       const runId = arg(args, 2);
       if (runId !== '' && leer(candado) !== runId) return 'obsoleta';
       if (leer(caso) !== arg(args, 0)) return 'conflicto';
+      const resto = pttl(caso);
+      if (args.length > 4 && resto <= 0) return 'obsoleta';
       reescribir(caso, arg(args, 1));
-      if (args.length > 4) agregar(eventos, args.slice(4), caso);
+      if (args.length > 4) agregar(eventos, args.slice(4), resto);
       if (arg(args, 3) === '1') datos.delete(candado);
       return 'ok';
     },
     evento(claves, args) {
       const [candado, eventos, caso] = [arg(claves, 0), arg(claves, 1), arg(claves, 2)];
       if (leer(candado) !== arg(args, 0)) return 'obsoleta';
-      agregar(eventos, [arg(args, 1)], caso);
+      const resto = pttl(caso);
+      if (resto <= 0) return 'obsoleta';
+      agregar(eventos, [arg(args, 1)], resto);
       return 'ok';
     },
     soltar(claves, args) {

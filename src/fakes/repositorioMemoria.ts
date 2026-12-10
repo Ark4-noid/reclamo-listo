@@ -17,7 +17,7 @@ type Registro = {
   audio: Archivo | null;
   eventos: EventoCaso[];
   candadoCorrida: { runId: string; vence: number } | null;
-  candadoEnvio: number | null;
+  candadoEnvio: { token: string; vence: number } | null;
 };
 
 export type OpcionesRepositorioMemoria = {
@@ -168,14 +168,16 @@ export function crearRepositorioMemoria(opciones: OpcionesRepositorioMemoria = {
 
     async tomarCandadoEnvio(id) {
       const r = registro(id);
-      if (r.candadoEnvio !== null && r.candadoEnvio > ahora().getTime()) return false;
-      r.candadoEnvio = ahora().getTime() + VENCE_CANDADO_ENVIO_MS;
-      return true;
+      if (r.candadoEnvio !== null && r.candadoEnvio.vence > ahora().getTime()) return null;
+      const token = idCorrida();
+      r.candadoEnvio = { token, vence: ahora().getTime() + VENCE_CANDADO_ENVIO_MS };
+      return token;
     },
 
-    async soltarCandadoEnvio(id) {
+    async soltarCandadoEnvio(id, token) {
       const r = registros.get(id);
-      if (r) r.candadoEnvio = null;
+      // Solo lo suelta quien lo tomó: un candado vencido y readquirido es de otra petición.
+      if (r && r.candadoEnvio?.token === token) r.candadoEnvio = null;
     },
 
     async leerEventos(id, desde = 0) {
