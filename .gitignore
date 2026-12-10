@@ -12,3 +12,7 @@ coverage/
 test-results/
 playwright-report/
 *.tsbuildinfo
+.vercel
+.env*
+!.env.example
+.atl/
