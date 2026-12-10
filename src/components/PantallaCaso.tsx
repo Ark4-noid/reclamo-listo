@@ -1,0 +1,73 @@
+'use client';
+
+import Link from 'next/link';
+import { ESTADOS_ENVIADOS } from '@/contracts';
+import { EncabezadoCaso } from './EncabezadoCaso';
+import { PantallaAprobacion } from './PantallaAprobacion';
+import { PantallaEnviado } from './PantallaEnviado';
+import { PantallaEquipo } from './PantallaEquipo';
+import { PantallaError } from './PantallaError';
+import { TableroEquipo } from './TableroEquipo';
+import { useCaso } from './useCaso';
+
+type Props = { id: string };
+
+/** `/caso/[id]`: una sola página que cambia según el estado del caso. */
+export function PantallaCaso({ id }: Props) {
+  const { caso, eventos, estadoConexion, error, envio, aprobar, reintentar } = useCaso(id);
+
+  if (estadoConexion === 'no_existe') {
+    return (
+      <main className="mx-auto flex min-h-dvh w-full max-w-[640px] flex-col justify-center gap-4 px-4 py-8">
+        <h1 className="text-2xl font-bold leading-tight">No encontramos este reclamo.</h1>
+        <Link href="/" className="boton">Hacer un reclamo</Link>
+      </main>
+    );
+  }
+
+  if (!caso) {
+    return (
+      <>
+        <EncabezadoCaso tienda={null} paso={1} />
+        <main className="mx-auto w-full max-w-[640px] px-4 py-6">
+          <p role="status" className="text-tinta-suave">
+            {estadoConexion === 'reconectando' ? 'Reconectando…' : 'Abriendo tu reclamo…'}
+          </p>
+        </main>
+      </>
+    );
+  }
+
+  const tienda = caso.hechos?.tienda ?? caso.boleta?.tienda ?? null;
+  const enviado = ESTADOS_ENVIADOS.includes(caso.estado);
+  const paso = enviado ? 3 : caso.estado === 'listo_para_aprobar' && !error ? 2 : 1;
+
+  let contenido;
+  if (error) {
+    contenido = (
+      <PantallaError error={error} onReintentar={reintentar}>
+        {eventos.length > 0 && (
+          <section className="flex flex-col gap-3 border-t border-borde pt-4" aria-labelledby="titulo-alcanzado">
+            <h2 id="titulo-alcanzado" className="bloque-titulo px-1">Lo que alcanzamos a hacer</h2>
+            <TableroEquipo eventos={eventos} runId={caso.runId} pais={caso.pais} />
+          </section>
+        )}
+      </PantallaError>
+    );
+  } else if (enviado) {
+    contenido = <PantallaEnviado caso={caso} />;
+  } else if (caso.estado === 'listo_para_aprobar') {
+    contenido = <PantallaAprobacion caso={caso} envio={envio} onAprobar={() => void aprobar()} />;
+  } else {
+    contenido = (
+      <PantallaEquipo eventos={eventos} runId={caso.runId} pais={caso.pais} reconectando={estadoConexion === 'reconectando'} />
+    );
+  }
+
+  return (
+    <>
+      <EncabezadoCaso tienda={tienda} paso={paso} completo={enviado} />
+      <main className="mx-auto w-full max-w-[640px] px-4 pb-12 pt-5">{contenido}</main>
+    </>
+  );
+}
