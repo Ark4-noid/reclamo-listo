@@ -1,21 +1,30 @@
 import { defineConfig, devices } from '@playwright/test';
 
 // Solo configuración: las pruebas de punta a punta las escribe el paquete 4 en tests/e2e.
+// Puerto propio para no chocar con otro servidor de desarrollo (por ejemplo, otro worktree en el 3000).
+const puerto = process.env.E2E_PORT ?? '3100';
+
 export default defineConfig({
   testDir: './tests/e2e',
   timeout: 90_000,
   retries: 0,
   use: {
-    baseURL: 'http://localhost:3000',
+    baseURL: `http://localhost:${puerto}`,
     trace: 'retain-on-failure',
   },
   projects: [
     { name: 'telefono', use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } } },
   ],
   webServer: {
-    command: 'npm run dev',
-    url: 'http://localhost:3000',
-    reuseExistingServer: true,
-    env: { USE_FAKES: '1' },
+    command: `npx next dev -p ${puerto}`,
+    url: `http://localhost:${puerto}`,
+    reuseExistingServer: process.env.E2E_REUSE === '1',
+    timeout: 180_000,
+    env: {
+      USE_FAKES: '1',
+      DEMO_INBOX: 'tienda-demo@example.com',
+      FOLLOWUP_SECONDS: '15',
+      ALLOWED_RECIPIENTS: 'mariana@example.com',
+    },
   },
 });

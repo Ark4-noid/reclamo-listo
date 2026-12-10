@@ -120,12 +120,17 @@ describe('repositorio en memoria: mismos candados que el real', () => {
   it('el candado de envío es exclusivo y vence a los 60 s', async () => {
     const { repo, avanzar } = preparar();
     const { id } = await repo.crear(nuevo);
-    expect(await repo.tomarCandadoEnvio(id)).toBe(true);
-    expect(await repo.tomarCandadoEnvio(id)).toBe(false);
+    const primero = await repo.tomarCandadoEnvio(id);
+    expect(primero).toEqual(expect.any(String));
+    expect(await repo.tomarCandadoEnvio(id)).toBeNull();
     avanzar(61);
-    expect(await repo.tomarCandadoEnvio(id)).toBe(true);
-    await repo.soltarCandadoEnvio(id);
-    expect(await repo.tomarCandadoEnvio(id)).toBe(true);
+    const segundo = await repo.tomarCandadoEnvio(id);
+    expect(segundo).toEqual(expect.any(String));
+    // El token vencido no suelta el candado que otra petición tomó después.
+    await repo.soltarCandadoEnvio(id, primero!);
+    expect(await repo.tomarCandadoEnvio(id)).toBeNull();
+    await repo.soltarCandadoEnvio(id, segundo!);
+    expect(await repo.tomarCandadoEnvio(id)).toEqual(expect.any(String));
   });
 
   it('guarda la boleta y borra el audio', async () => {

@@ -1,0 +1,101 @@
+// Acceso mínimo a Redis que usa el repositorio. Todo lo que debe ser atómico vive en un guion Lua:
+// Redis ejecuta cada guion de una sola vez, sin intercalar otras órdenes.
+// Los valores viajan como texto: el repositorio serializa y compara el JSON exacto.
+import { Redis, type SetCommandOptions } from '@upstash/redis';
+
+export type NombreGuion = 'iniciar' | 'confirmar' | 'evento' | 'soltar' | 'contar';
+
+export interface AlmacenRedis {
+  get(clave: string): Promise<string | null>;
+  /** `ex` en segundos, `px` en milisegundos. Con `nx`, devuelve false si la clave ya existía. */
+  set(clave: string, valor: string, opciones?: { ex?: number; px?: number; nx?: boolean }): Promise<boolean>;
+  del(...claves: string[]): Promise<void>;
+  lrange(clave: string, inicio: number, fin: number): Promise<string[]>;
+  /** Ejecuta un guion atómico. Devuelve su resultado como texto. */
+  ejecutar(guion: NombreGuion, claves: string[], args: string[]): Promise<string>;
+}
+
+/**
+ * Guiones Lua. `src/services/redis/almacenMemoria.ts` reproduce cada uno en JavaScript para las
+ * pruebas: si se cambia uno, se cambia el otro.
+ */
+export const GUIONES: Record<NombreGuion, string> = {
+  // Adquiere la corrida. KEYS: caso, candado de corrida, eventos.
+  // ARGV: caso esperado, caso nuevo, runId, vencimiento del candado en ms.
+  iniciar: `
+if redis.call('GET', KEYS[1]) ~= ARGV[1] then return 'conflicto' end
+if not redis.call('SET', KEYS[2], ARGV[3], 'NX', 'PX', ARGV[4]) then return 'ocupado' end
+redis.call('SET', KEYS[1], ARGV[2], 'KEEPTTL')
+redis.call('DEL', KEYS[3])
+return 'ok'`,
+
+  // Escribe el caso si nadie lo cambió desde que se leyó. KEYS: caso, candado de corrida, eventos.
+  // ARGV: caso esperado, caso nuevo, runId ('' = escritura fuera de la corrida),
+  //       '1' para liberar el candado, y después los eventos que se agregan en el mismo paso.
+  confirmar: `
+if ARGV[3] ~= '' and redis.call('GET', KEYS[2]) ~= ARGV[3] then return 'obsoleta' end
+if redis.call('GET', KEYS[1]) ~= ARGV[1] then return 'conflicto' end
+local resto = redis.call('PTTL', KEYS[1])
+if #ARGV > 4 and resto <= 0 then return 'obsoleta' end
+redis.call('SET', KEYS[1], ARGV[2], 'KEEPTTL')
+if #ARGV > 4 then
+  for i = 5, #ARGV do redis.call('RPUSH', KEYS[3], ARGV[i]) end
+  redis.call('PEXPIRE', KEYS[3], resto)
+end
+if ARGV[4] == '1' then redis.call('DEL', KEYS[2]) end
+return 'ok'`,
+
+  // Agrega un evento de la corrida vigente. KEYS: candado de corrida, eventos, caso. ARGV: runId, evento.
+  // La lista de eventos nunca queda sin vencimiento: si el caso ya venció (PTTL -2) o no tiene
+  // vencimiento (-1), no se escribe y la corrida se trata como obsoleta. Lo mismo en 'confirmar'.
+  evento: `
+if redis.call('GET', KEYS[1]) ~= ARGV[1] then return 'obsoleta' end
+local resto = redis.call('PTTL', KEYS[3])
+if resto <= 0 then return 'obsoleta' end
+redis.call('RPUSH', KEYS[2], ARGV[2])
+redis.call('PEXPIRE', KEYS[2], resto)
+return 'ok'`,
+
+  // Borra un candado solo si sigue siendo de quien lo tomó. KEYS: candado. ARGV: marca.
+  soltar: `
+if redis.call('GET', KEYS[1]) == ARGV[1] then redis.call('DEL', KEYS[1]) return 'ok' end
+return 'ajeno'`,
+
+  // Suma 1 a un contador y le pone vencimiento la primera vez. KEYS: contador. ARGV: vencimiento en s.
+  contar: `
+local n = redis.call('INCR', KEYS[1])
+if n == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end
+return tostring(n)`,
+};
+
+/** Almacén sobre Upstash Redis (REST). */
+export function crearAlmacenUpstash(conexion: { url: string; token: string }): AlmacenRedis {
+  // Sin deserialización automática: se guarda y se lee el texto tal cual, para poder compararlo.
+  const redis = new Redis({ url: conexion.url, token: conexion.token, automaticDeserialization: false });
+
+  return {
+    async get(clave) {
+      const valor = await redis.get<string>(clave);
+      return valor === null || valor === undefined ? null : String(valor);
+    },
+    async set(clave, valor, opciones = {}) {
+      const o = {
+        ...(opciones.ex !== undefined ? { ex: opciones.ex } : {}),
+        ...(opciones.px !== undefined ? { px: opciones.px } : {}),
+        ...(opciones.nx ? { nx: true } : {}),
+      } as SetCommandOptions;
+      const respuesta = await redis.set(clave, valor, o);
+      return respuesta === 'OK';
+    },
+    async del(...claves) {
+      if (claves.length > 0) await redis.del(...claves);
+    },
+    async lrange(clave, inicio, fin) {
+      const valores = await redis.lrange<string>(clave, inicio, fin);
+      return valores.map(String);
+    },
+    async ejecutar(guion, claves, args) {
+      return String(await redis.eval<string[], string>(GUIONES[guion], claves, args));
+    },
+  };
+}
