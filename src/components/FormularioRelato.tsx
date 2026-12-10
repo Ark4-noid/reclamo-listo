@@ -2,10 +2,12 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { RELATO_MAX, type Pais } from '@/contracts';
+import { RELATO_MAX, RELATO_MIN, type Pais } from '@/contracts';
+import { GrabadorVoz } from './GrabadorVoz';
 import { SelectorFoto } from './SelectorFoto';
 import { guardarPersona, guardarRelato, leerPersona, leerRelato } from './borrador';
 import { ErrorApi, crearCaso } from './clienteApi';
+import type { NotaDeVoz } from './grabacion';
 import { SIN_CONEXION, comprobante } from './textos';
 import { enLista, loQueFalta } from './validarInicio';
 
@@ -20,12 +22,16 @@ export function FormularioRelato({ paises }: Props) {
   const router = useRouter();
   const [pais, setPais] = useState<Pais>(paises[0] ?? 'MX');
   const [relato, setRelato] = useState('');
+  const [nota, setNota] = useState<NotaDeVoz | null>(null);
   const [foto, setFoto] = useState<File | null>(null);
   const [nombre, setNombre] = useState('');
   const [correo, setCorreo] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Hasta restaurar lo guardado los campos no reciben texto: así nada de lo escrito se pisa.
+  const [restaurado, setRestaurado] = useState(false);
   const doc = comprobante(pais);
+  const bloqueado = enviando || !restaurado;
 
   // Lo que el navegador recuerda se lee después de montar: el servidor no lo conoce.
   useEffect(() => {
@@ -33,9 +39,10 @@ export function FormularioRelato({ paises }: Props) {
     setNombre(persona.nombre);
     setCorreo(persona.correo);
     setRelato(leerRelato());
+    setRestaurado(true);
   }, []);
 
-  const falta = loQueFalta({ relato, tieneNotaDeVoz: false, tieneFoto: foto !== null, nombre, correo }, pais);
+  const falta = loQueFalta({ relato, tieneNotaDeVoz: nota !== null, tieneFoto: foto !== null, nombre, correo }, pais);
   const listo = falta.length === 0;
 
   const enviar = async (evento: FormEvent) => {
@@ -50,7 +57,9 @@ export function FormularioRelato({ paises }: Props) {
     datos.set('nombre', nombre.trim());
     datos.set('correo', correo.trim());
     datos.set('pais', pais);
-    datos.set('relato', relato.trim());
+    // Con nota de voz, el texto solo acompaña si alcanza a ser un relato.
+    if (!nota || relato.trim().length >= RELATO_MIN) datos.set('relato', relato.trim());
+    if (nota) datos.set('audio', nota.archivo, nota.archivo.name);
     datos.set('boleta', foto, foto.name);
     try {
       const { id } = await crearCaso(datos);
@@ -74,7 +83,7 @@ export function FormularioRelato({ paises }: Props) {
           onBlur={() => guardarRelato(relato)}
           rows={6}
           maxLength={RELATO_MAX}
-          disabled={enviando}
+          disabled={bloqueado}
           aria-labelledby="paso-relato"
           aria-describedby="ayuda-relato"
           placeholder="Ejemplo: El 21 de noviembre compré una pantalla en Coppel. A las dos semanas dejó de encender. Quiero que me la cambien."
@@ -83,6 +92,7 @@ export function FormularioRelato({ paises }: Props) {
         <p id="ayuda-relato" className="text-tinta-suave">
           Di qué compraste, cuándo, qué falló y qué quieres: cambio, reparación o tu dinero.
         </p>
+        <GrabadorVoz nota={nota} onCambio={setNota} deshabilitado={enviando} />
       </section>
 
       <section className="flex flex-col gap-2.5" aria-labelledby="paso-foto">
@@ -100,7 +110,7 @@ export function FormularioRelato({ paises }: Props) {
             onChange={e => setNombre(e.target.value)}
             autoComplete="name"
             maxLength={80}
-            disabled={enviando}
+            disabled={bloqueado}
             className={campo}
           />
         </label>
@@ -114,7 +124,7 @@ export function FormularioRelato({ paises }: Props) {
             autoComplete="email"
             autoCapitalize="none"
             spellCheck={false}
-            disabled={enviando}
+            disabled={bloqueado}
             className={campo}
           />
         </label>
@@ -131,7 +141,7 @@ export function FormularioRelato({ paises }: Props) {
                   key={p}
                   className={`flex min-h-12 cursor-pointer items-center justify-center rounded-xl border-2 px-3 font-semibold has-focus-visible:outline-3 has-focus-visible:outline-acento ${p === pais ? 'border-acento bg-acento-suave text-acento-fuerte' : 'border-borde bg-papel'}`}
                 >
-                  <input type="radio" name="pais" value={p} checked={p === pais} onChange={() => setPais(p)} disabled={enviando} className="sr-only" />
+                  <input type="radio" name="pais" value={p} checked={p === pais} onChange={() => setPais(p)} disabled={bloqueado} className="sr-only" />
                   {NOMBRE_PAIS[p]}
                 </label>
               ))}

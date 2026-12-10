@@ -7,6 +7,7 @@
 // - Otros estados: sin sondeo.
 import { mensajeError, type Caso, type CasoConEventos, type CodigoError, type EventoCaso } from '@/contracts';
 import { ErrorApi, ErrorRed } from './clienteApi';
+import { leerSeguimientoPrevisto } from './recordatorio';
 
 export type EstadoConexion = 'cargando' | 'conectado' | 'reconectando' | 'no_existe';
 
@@ -17,6 +18,8 @@ export type EstadoMotor = {
   /** Eventos de la corrida vigente ya mostrados, en orden. */
   eventos: EventoCaso[];
   estadoConexion: EstadoConexion;
+  /** Cuándo prevé el servidor el recordatorio, si lo dice. */
+  seguimientoPrevisto: string | null;
   /** Error ocurrido en esta página (no el que trae el caso). */
   error: ErrorVisible | null;
 };
@@ -50,7 +53,7 @@ export const LIMITE_CORRIDA_MS = 110_000;
 export const TIEMPO_PETICION_MS = 8_000;
 export const VENTANA_SEGUIMIENTO_MS = 10 * 60_000;
 
-export const ESTADO_INICIAL: EstadoMotor = { caso: null, eventos: [], estadoConexion: 'cargando', error: null };
+export const ESTADO_INICIAL: EstadoMotor = { caso: null, eventos: [], estadoConexion: 'cargando', seguimientoPrevisto: null, error: null };
 
 const enCorrida = (caso: Caso | null) => caso !== null && (caso.estado === 'recibido' || caso.estado === 'procesando');
 
@@ -192,6 +195,8 @@ export function crearMotorCaso(id: string, api: ApiCaso, alCambiar: (estado: Est
     const c = respuesta.caso;
     const horaServidor = Date.parse(respuesta.ahora);
     if (Number.isFinite(horaServidor)) desfase = horaServidor - Date.now();
+    const previsto = leerSeguimientoPrevisto(respuesta);
+    if (previsto !== estado.seguimientoPrevisto) publicar({ seguimientoPrevisto: previsto });
 
     // Corrida nueva (reintento): los eventos anteriores ya no valen.
     if (runId !== undefined && c.runId !== runId) {

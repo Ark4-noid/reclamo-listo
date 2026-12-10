@@ -1,21 +1,49 @@
-// Agentes reales. Se construyen en los pasos 4 a 7 del paquete 1 (docs/spec/07-plan-construccion.md §3).
-// Mientras tanto cada uno falla de forma explícita: una corrida con ellos termina en ERROR_INTERNO.
-import { ErrorAgente, type AgenteId } from '@/contracts';
+// Agentes reales del paquete 1 (docs/spec/03-agentes.md). `crearAgentes` recibe los modelos, de modo
+// que las pruebas pasan modelos simulados; `agentes` usa los de Anthropic con las variables de entorno.
+import { anthropic } from '@ai-sdk/anthropic';
+import type { Modelos } from './comun';
+import { crearDerechos } from './derechos';
+import { crearDetective, type OpcionesDetective } from './detective';
+import { crearEscucha } from './escucha';
+import { crearLector } from './lector';
+import { crearRedactor } from './redactor';
+import { crearRevisor } from './revisor';
 import type { Agentes } from './tipos';
 
+export type { Modelos } from './comun';
 export type { Agentes } from './tipos';
 
-function pendiente(agente: AgenteId) {
-  return async (): Promise<never> => {
-    throw new ErrorAgente('ERROR_INTERNO', { seRecupera: false, agente, mensaje: `El agente ${agente} todavía no está construido` });
+export const MODEL_MAIN_POR_DEFECTO = 'claude-sonnet-5-5';
+export const MODEL_FAST_POR_DEFECTO = 'claude-haiku-5-5';
+
+export function crearAgentes(modelos: Modelos, opciones: { detective?: OpcionesDetective } = {}): Agentes {
+  return {
+    escucha: crearEscucha(modelos.fast),
+    lector: crearLector(modelos.main),
+    derechos: crearDerechos(modelos.main),
+    detective: crearDetective(modelos.main, opciones.detective),
+    redactor: crearRedactor(modelos.main),
+    revisor: crearRevisor(modelos.fast),
   };
 }
 
+/** Los modelos de Anthropic según `MODEL_MAIN` y `MODEL_FAST`. La clave se lee de `ANTHROPIC_API_KEY` al llamar. */
+export function modelosDeEntorno(fuente: Record<string, string | undefined> = process.env): Modelos {
+  return {
+    main: anthropic(fuente.MODEL_MAIN?.trim() || MODEL_MAIN_POR_DEFECTO),
+    fast: anthropic(fuente.MODEL_FAST?.trim() || MODEL_FAST_POR_DEFECTO),
+  };
+}
+
+// Se arman en la primera llamada, no al importar: así el entorno ya está cargado.
+let reales: Agentes | null = null;
+const real = (): Agentes => (reales ??= crearAgentes(modelosDeEntorno()));
+
 export const agentes: Agentes = {
-  escucha: pendiente('escucha'),
-  lector: pendiente('lector'),
-  derechos: pendiente('derechos'),
-  detective: pendiente('detective'),
-  redactor: pendiente('redactor'),
-  revisor: pendiente('revisor'),
+  escucha: (e, c) => real().escucha(e, c),
+  lector: (e, c) => real().lector(e, c),
+  derechos: (e, c) => real().derechos(e, c),
+  detective: (e, c) => real().detective(e, c),
+  redactor: (e, c) => real().redactor(e, c),
+  revisor: (e, c) => real().revisor(e, c),
 };

@@ -24,6 +24,8 @@ export type UseCaso = {
   /** Eventos de la corrida vigente ya mostrados, en orden. */
   eventos: EventoCaso[];
   estadoConexion: EstadoConexion;
+  /** Cuándo prevé el servidor el recordatorio; null si no lo dice. */
+  seguimientoPrevisto: string | null;
   /** Error que la pantalla debe mostrar: el del caso o uno que ocurrió en esta página. */
   error: ErrorVisible | null;
   envio: EstadoEnvio;
@@ -139,5 +141,5 @@ export function useCaso(id: string): UseCaso {
   const error: ErrorVisible | null = estado.error
     ?? (caso?.estado === 'error' && caso.error ? { codigo: caso.error.codigo, mensaje: caso.error.mensaje } : null);
 
-  return { caso, eventos: estado.eventos, estadoConexion: estado.estadoConexion, error, envio, aprobar, responder, reintentar };
+  return { caso, eventos: estado.eventos, estadoConexion: estado.estadoConexion, seguimientoPrevisto: estado.seguimientoPrevisto, error, envio, aprobar, responder, reintentar };
 }

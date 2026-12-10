@@ -1,6 +1,8 @@
 import Link from 'next/link';
+import { ClipboardList } from 'lucide-react';
 import type { Hechos } from '@/contracts';
 import { fechaLarga, monto } from '@/lib/fechas';
+import { TituloBloque } from './TituloBloque';
 
 type Props = { hechos: Hechos };
 
@@ -15,10 +17,10 @@ export function ResumenHechos({ hechos }: Props) {
 
   return (
     <section className="bloque flex flex-col gap-3" aria-labelledby="titulo-hechos">
-      <h2 id="titulo-hechos" className="bloque-titulo">Lo que entendimos</h2>
-      <dl className="flex flex-col gap-2">
+      <TituloBloque id="titulo-hechos" icono={ClipboardList}>Lo que entendimos</TituloBloque>
+      <dl className="flex flex-col divide-y divide-borde/70">
         {filas.map(([etiqueta, valor]) => (
-          <div key={etiqueta}>
+          <div key={etiqueta} className="py-2 first:pt-0 last:pb-0">
             <dt className="text-[15px] text-tinta-suave">{etiqueta}</dt>
             <dd className="break-words font-medium">{valor}</dd>
           </div>

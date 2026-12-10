@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, TriangleAlert } from 'lucide-react';
 import type { Pais } from '@/contracts';
 import { TarjetaAgente } from './TarjetaAgente';
@@ -28,6 +28,14 @@ function Numero({ numero, estado }: { numero: number; estado: EstadoEtapa }) {
 
 export function EtapaEquipo({ numero, id, estado, tarjetas, aLaVez, pais }: Props) {
   const [abierta, setAbierta] = useState(false);
+  const seccion = useRef<HTMLElement>(null);
+
+  // Al empezar una etapa, la pantalla la sigue: así se ve a la pareja trabajando sin tener que bajar.
+  useEffect(() => {
+    if (estado !== 'activa' || numero === 1) return;
+    const sinMovimiento = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    seccion.current?.scrollIntoView({ behavior: sinMovimiento ? 'auto' : 'smooth', block: 'start' });
+  }, [estado, numero]);
   const nombre = ETAPA_NOMBRE[id];
 
   if (estado === 'pendiente') {
@@ -42,12 +50,16 @@ export function EtapaEquipo({ numero, id, estado, tarjetas, aLaVez, pais }: Prop
 
   if (estado === 'activa') {
     return (
-      <section aria-label={`Etapa ${numero}: ${nombre}, en curso`} className="flex animate-aparecer flex-col gap-3">
+      <section ref={seccion} aria-label={`Etapa ${numero}: ${nombre}, en curso`} className="flex scroll-mt-32 animate-aparecer flex-col gap-3">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1">
           <Numero numero={numero} estado={estado} />
           <h3 className="text-lg font-semibold">{nombre}</h3>
           {aLaVez && (
-            <p className="ml-auto rounded-full bg-acento-suave px-3 py-1 text-sm font-semibold text-acento-fuerte">
+            <p className="ml-auto inline-flex items-center gap-2 rounded-full bg-acento px-3 py-1 text-sm font-semibold text-white">
+              <span aria-hidden className="flex gap-0.5">
+                <span className="size-1.5 animate-pulse rounded-full bg-white" />
+                <span className="size-1.5 animate-pulse rounded-full bg-white [animation-delay:300ms]" />
+              </span>
               Trabajan a la vez
             </p>
           )}
