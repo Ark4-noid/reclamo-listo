@@ -4,7 +4,9 @@ Lista viva del paquete 4. Cada entrada dice cómo se encontró y qué se espera.
 
 Gravedad: **B** bloquea la grabación · **M** hay que resolverlo antes de la entrega · **m** menor.
 
-Estado al 10-12-2026 (jueves en la noche): revisado contra `main` con `USE_FAKES=1`, solo por la API. Todavía no hay interfaz ni servicios reales en `main`, así que aún no hay ensayos reales.
+Estado al 10-12-2026 (jueves en la noche): revisado contra `main` con `USE_FAKES=1`, por la API y en el navegador a 390 px (interfaz de los PR #7, #14 y #17). Todavía no hay ensayos con servicios reales.
+
+**`npm run e2e` hoy: 15 de 15** (diez por la API y cinco de navegador), en tres corridas seguidas. No queda ningún defecto abierto de los encontrados con servicios falsos.
 
 ## Director (contratos, `lib`, falsos, configuración)
 
@@ -15,6 +17,7 @@ Estado al 10-12-2026 (jueves en la noche): revisado contra `main` con `USE_FAKES
 | D-3 | m | El aviso «Caso de demostración. El correo se envía a un buzón de prueba.» no tiene dueño claro | `01-guion-demo.md` pide verlo «durante todo el video» y `08-riesgos.md` lo pone en la lista antes de grabar, pero `05-ui.md` solo define el aviso «Modo demostración» en la pantalla de aprobación | Decidir si es un elemento fijo de la interfaz (paquete 2) o un rótulo que se agrega al editar el video (paquete 4) |
 | D-4 | m | `05-ui.md` no dice qué elementos son botón y cuáles enlace en varios casos («¿Ya te respondieron?», «Me respondieron, pero no me sirve», «Hacer otro reclamo», «Hacer un reclamo», «Copiar enlace») | Al escribir las pruebas contra papeles accesibles | Las pruebas buscan esos elementos por texto, no por papel. No requiere cambio |
 | D-5 | — | **Resuelto (PR #11).** `npm run e2e` podía fallar antes de empezar con «Timed out waiting 60000ms from config.webServer» | Pasó una vez de tres en local, con la máquina ocupada: `next dev` tardó más de 60 s en responder | El arranque ahora espera 180 s y `DEMO_INBOX` queda fijo en `tienda-demo@example.com` para las pruebas |
+| D-6 | — | **Resuelto (PR #21):** los errores de dominio se reconocen por nombre entre copias del módulo; las dos pruebas de `api.spec.ts` vuelven a pasar. Antes: con `next dev`, las rutas responden **500 `ERROR_INTERNO`** en vez del error acordado (404, 409) cuando el error lo lanza código del contenedor creado por otra ruta | Se reproduce siempre: servidor recién iniciado con `USE_FAKES=1`, `GET /api/casos/x` (404, correcto) y luego `POST /api/casos/no-existe/aprobar` → 500 en vez de 404; lo mismo en `seguimiento`. El registro dice `[api] ERROR_INTERNO No encontramos este reclamo.`: es un `ErrorReclamo` que `manejar` no reconoce. Causa: `src/lib/http.ts:36` usa `e instanceof ErrorReclamo`, pero el contenedor vive en `globalThis` y en desarrollo cada ruta carga su propia copia del módulo, así que la clase del que lanza no es la del que atrapa. En `npm run e2e` hace fallar dos pruebas de `api.spec.ts`: `aprobar` con otra versión de carta y `seguimiento` con otra respuesta devuelven 500 en vez de 409 | Reconocer el error por sus datos (`name === 'ErrorReclamo'` y `codigo`) y no por `instanceof`; mismo patrón en `src/fakes/mensajeroFalso.ts:97` y `src/services/mensajero.ts:204` (paquete 3). **No está verificado si ocurre en la compilación de producción**: conviene probar en Vercel que `POST /api/casos/no-existe/aprobar` responde 404. Para la interfaz significa que «Ya estamos enviando tu reclamo» (409) puede verse como error genérico |
 
 ## Paquete 1 — Agentes y orquestador
 
@@ -26,17 +29,27 @@ Sin observaciones todavía: no está en `main`. Qué se va a revisar en los ensa
 
 ## Paquete 2 — Interfaz
 
-Sin observaciones todavía: en `main`, `/` es el marcador de posición del paquete 0. Las pruebas de navegador (`tests/e2e/flujo.spec.ts`) están escritas contra los textos de `05-ui.md` y quedan marcadas como pendientes hasta que la interfaz se fusione. Lo que esas pruebas van a exigir:
+Revisado con `tests/e2e/flujo.spec.ts` contra `main` (PR #7 y #14), en 390 px.
 
-- Textos exactos de `05-ui.md` en inicio, aprobación, enviado, seguimiento, escalado, resuelto y caso inexistente.
-- «Hacer mi reclamo», «Aprobar y enviar», «Sí, se resolvió», «No me han respondido», «Copiar texto», «Tomar o elegir foto» y «Cambiar foto» son **botones** con ese nombre accesible.
-- «Ver PDF», «Descargar PDF», «Ver la ley», «Ir a Concilianet» y «¿Algo está mal? Empieza de nuevo» son **enlaces**. «Descargar PDF» apunta a `/api/casos/{id}/pdf`; «Ir a Concilianet» abre en otra pestaña.
-- Los campos se encuentran por su etiqueta («Tu nombre», «Tu correo») y el cuadro del relato por su texto de guía.
-- El título del caso («Reclamo a Coppel») y los títulos de cada pantalla son encabezados.
-- Tras recargar a mitad de la corrida (caso en `procesando`), la página **no** vuelve a llamar a `procesar`: solo el estado `recibido` lo dispara (`05-ui.md`, sección 3). Recupera el mismo `runId` y los eventos ya emitidos con `GET /api/casos/{id}` y vuelve a mostrar lo ya hecho. En todo el recorrido hay una sola llamada a `procesar`. Que un segundo `POST` no inicie otra corrida se prueba aparte, como idempotencia de la API.
-- El segundo toque en «Aprobar y enviar» no hace una segunda llamada a la API.
-- Con el recordatorio a 15 s, la página pasa sola a «¿Te respondió Coppel?» sin recargar.
+| # | Gravedad | Qué | Cómo se vio | Qué se espera |
+|---|---|---|---|---|
+| P2-1 | — | **Resuelto (PR #17):** el enlace abre en otra pestaña y ya no es una descarga; el flujo completo vuelve a pasar. Antes: «Ir a Concilianet» no abre en otra pestaña y está marcado como descarga | `src/components/TextoEscalamiento.tsx:51`: `<a href={escalamiento.portalUrl} download="reclamo.pdf" className="boton">`, sin `target`. Al tocarlo, la persona sale de su reclamo en la misma pestaña; el atributo `download` no corresponde a un enlace externo. Es el plano 1:35–1:42 del video | `05-ui.md`, sección 3.5: «**Ir a {portalNombre}** (otra pestaña)». `target="_blank"` con `rel="noopener noreferrer"` y sin `download` |
+
+Lo que sí pasa en el navegador:
+
+- Inicio: textos exactos, botón apagado con «Te falta: …», relato de menos de 15 caracteres rechazado, foto por el selector de archivos.
+- El equipo trabaja: barra de pasos, pasos reales de Derechos con Detective a la vez, traspasos del Coordinador.
+- **Recarga a mitad de la corrida**: una sola llamada a `procesar` en todo el recorrido, mismo `runId`, lo ya hecho sigue a la vista.
+- Aprobación: hechos, tres fichas de norma con «Ver la ley», canal y fuente, aviso de modo demostración, carta, sello, aviso legal completo.
+- **Doble toque en «Aprobar y enviar»**: una sola llamada a la API; una segunda aprobación devuelve el mismo envío.
+- Enviado, cambio automático a «¿Te respondió Coppel?» a los 15 s sin recargar, escalado con el texto copiado igual al del caso, resuelto y caso inexistente.
 - Nada se desborda a lo ancho en 390 px y no aparece ninguna de las palabras prohibidas.
+
+- **Nota de voz** (`tests/e2e/voz.spec.ts`, con el micrófono simulado de Chromium): grabar, detener, «Mejor lo escribo», grabar de nuevo y hacer el reclamo sin escribir nada; el caso se crea con audio y sin relato escrito y llega a la aprobación.
+
+Qué **no** cubre la prueba de voz: Safari de iPhone (graba `audio/mp4`), el permiso de micrófono negado, el corte automático a los 90 s y la transcripción real con ElevenLabs (aquí responde el servicio falso). Eso se revisa a mano en el ensayo.
+
+Notas sin defecto: tras el pulido del PR #17, cada traspaso del historial muestra los nombres con su ícono y una flecha dibujada (el «→» queda solo para lectores de pantalla y ya no lleva dos puntos); la prueba lo busca por los dos nombres y el texto del mensaje. «Reclamo a {tienda}» es un párrafo del encabezado fijo, no un título (el título de cada pantalla sí es encabezado); las pruebas lo buscan por texto.
 
 ## Paquete 3 — Servicios y entrega
 

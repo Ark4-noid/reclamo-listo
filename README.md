@@ -124,7 +124,7 @@ curl -X POST $B/api/casos/<id>/seguimiento -H 'content-type: application/json' -
 
 Las pruebas de punta a punta (`tests/e2e/`) cubren crear → el equipo trabaja → aprobar → enviado → seguimiento → escalado, la recarga a mitad de la corrida y el doble toque en «Aprobar y enviar».
 
-**Estado actual:** hay diez pruebas activas, todas por HTTP contra la API (`api.spec.ts`). Las cuatro de navegador (`flujo.spec.ts`) están escritas pero quedan pendientes hasta que la interfaz se integre en `main`; `npm run e2e` las informa como omitidas, no como aprobadas.
+**Estado actual:** hay quince pruebas activas: diez por HTTP contra la API (`api.spec.ts`), cuatro del flujo en el navegador (`flujo.spec.ts`) y una del inicio con nota de voz (`voz.spec.ts`), que usa el micrófono simulado de Chromium. Los defectos que encontraron y su estado están en [`docs/entrega/errores.md`](docs/entrega/errores.md).
 
 La primera vez hay que instalar el navegador: `npx playwright install chromium`.
 

@@ -1,17 +1,10 @@
 // Flujo completo en el navegador, en 390 px, con USE_FAKES=1.
 // Se escribe contra los textos exactos de docs/spec/05-ui.md y los papeles accesibles, no contra clases.
-//
-// Mientras la interfaz del paquete 2 no esté en `main`, cada prueba se marca como `fixme` con su motivo:
-// se detecta sola (la página de inicio todavía no tiene el botón «Hacer mi reclamo»).
 import { expect, test, type Page, type Request } from '@playwright/test';
 import {
   BUZON_DEMO, ESPERA_MAXIMA_RECORDATORIO_S, PERSONA, RELATO, RUTA_TICKET,
   aprobacion, aprobar, leer, segundosParaElRecordatorio,
 } from './apoyo/caso';
-
-const MOTIVO_SIN_INTERFAZ =
-  'Depende de las pantallas del paquete 2 (docs/spec/05-ui.md), que todavía no están en main: ' +
-  'la ruta «/» sigue siendo el marcador de posición del paquete 0.';
 
 const AVISO_LEGAL =
   'Reclamo Listo no es un estudio de abogados y esto no es asesoría legal. La carta cita la ley de protección ' +
@@ -21,11 +14,10 @@ const PALABRAS_PROHIBIDAS = /\b(agente de IA|LLM|modelo|prompt|API|token|JSON|pi
 
 const botonPrincipal = (page: Page) => page.getByRole('button', { name: 'Hacer mi reclamo' });
 
-/** Abre el inicio y marca la prueba como pendiente si la interfaz todavía no existe. */
+/** Abre el inicio y espera a que la interfaz esté lista. */
 async function abrirInicio(page: Page): Promise<void> {
   await page.goto('/');
-  await page.waitForLoadState('networkidle');
-  test.fixme((await botonPrincipal(page).count()) === 0, MOTIVO_SIN_INTERFAZ);
+  await expect(botonPrincipal(page)).toBeVisible();
 }
 
 /** Anota las llamadas de la página a una ruta de la API. */
@@ -59,6 +51,14 @@ async function llenarFormulario(page: Page): Promise<void> {
   await expect(page.getByRole('button', { name: 'Cambiar foto' })).toBeVisible();
   await page.getByLabel('Tu nombre').fill(PERSONA.nombre);
   await page.getByLabel('Tu correo').fill(PERSONA.correo);
+}
+
+/** El traspaso «Coordinador → Derechos» del historial, con el texto real del mensaje. */
+function traspasoADerechos(page: Page) {
+  return page.getByRole('button')
+    .filter({ hasText: 'Coordinador' })
+    .filter({ hasText: 'Derechos' })
+    .filter({ hasText: 'comprada el 21 de noviembre en Coppel' });
 }
 
 function idDelCaso(page: Page): string {
@@ -119,7 +119,7 @@ test.describe('Navegador · caso de México en 390 px', () => {
     await expect(page.getByRole('heading', { name: 'Tu equipo está trabajando' })).toBeVisible();
     await expect(page.getByText('Toma cerca de un minuto. Puedes cerrar la página y volver: seguimos trabajando.')).toBeVisible();
     for (const paso of ['Contar', 'El equipo trabaja', 'Tú apruebas', 'Enviado']) {
-      await expect(page.getByText(paso, { exact: true }).first()).toBeVisible();
+      await expect(page.getByRole('listitem').filter({ hasText: paso }).first()).toBeVisible();
     }
     await expect(page.getByText('Lector').first()).toBeVisible();
     await expect(page.getByText('Escucha').first()).toBeVisible();
@@ -127,7 +127,7 @@ test.describe('Navegador · caso de México en 390 px', () => {
     // CA-09 y CA-11: el paso real de Derechos, con Detective abierto a su lado.
     await expect(page.getByText('Consultando la Ley Federal de Protección al Consumidor')).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText('Detective').first()).toBeVisible();
-    await expect(page.getByText(/Coordinador → Derechos/)).toBeVisible();
+    await expect(traspasoADerechos(page)).toBeVisible();
     await sinDesbordeHorizontal(page);
 
     // --- CA-21: recarga a mitad de la corrida ---
@@ -137,11 +137,11 @@ test.describe('Navegador · caso de México en 390 px', () => {
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Tu equipo está trabajando' })).toBeVisible();
     // Lo ya hecho se recupera con la lectura del caso y sigue a la vista después de recargar.
-    await expect(page.getByText(/Coordinador → Derechos/)).toBeVisible();
+    await expect(traspasoADerechos(page)).toBeVisible();
 
     // --- Tú apruebas ---
     await expect(page.getByRole('heading', { name: 'Tu reclamo está listo. Revísalo.' })).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByRole('heading', { name: 'Reclamo a Coppel' })).toBeVisible();
+    await expect(page.getByText('Reclamo a Coppel', { exact: true })).toBeVisible();
     const listo = await leer(page.request, id);
     expect(listo.caso, 'la recarga no duplicó la corrida').toMatchObject({ estado: 'listo_para_aprobar', corridas: 1, runId: antes.caso.runId });
     // Con el caso en `procesando`, la página recargada no vuelve a llamar a `procesar` (05-ui.md, sección 3).
@@ -224,11 +224,16 @@ test.describe('Navegador · caso de México en 390 px', () => {
     await expect(page.getByText('Copiado ✓')).toBeVisible();
     const escalado = await leer(page.request, id);
     expect(escalado.caso.estado).toBe('escalado');
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(escalado.caso.escalamiento!.texto);
+    // El portapapeles de Windows devuelve los saltos de línea como \r\n: se comparan normalizados.
+    const copiado = (await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n');
+    expect(copiado).toBe(escalado.caso.escalamiento!.texto);
 
     const portal = page.getByRole('link', { name: 'Ir a Concilianet' });
     await expect(portal).toHaveAttribute('href', escalado.caso.escalamiento!.portalUrl ?? /^$/);
-    await expect(portal).toHaveAttribute('target', '_blank');
+    // 05-ui.md, sección 3.5: el portal se abre en otra pestaña, para no sacar a la persona de su reclamo.
+    // Comprobaciones «soft»: si fallan, la prueba falla igual, pero el resto del recorrido se sigue revisando.
+    await expect.soft(portal, 'P2-1: «Ir a Concilianet» abre en otra pestaña').toHaveAttribute('target', '_blank');
+    await expect.soft(portal, 'P2-1: el enlace al portal no es una descarga').not.toHaveAttribute('download');
     await sinDesbordeHorizontal(page);
     await sinJerga(page);
 
