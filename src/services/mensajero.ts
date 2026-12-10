@@ -9,7 +9,7 @@ import {
   type PasoEnvio, type ProblemaCarta, type Seguimiento,
 } from '@/contracts';
 import { fechaLarga, hoyEn, instanteSeguimiento } from '@/lib/fechas';
-import { destinosPermitidos } from './correo';
+import { ErrorResend, destinosPermitidos } from './correo';
 
 export type OpcionesMensajero = {
   /** DEMO_INBOX: destino efectivo de la carta en modo demostración. */
@@ -32,6 +32,16 @@ export type OpcionesMensajero = {
  * repetir un envío con la misma clave ya no está protegido: saldría una segunda carta.
  */
 export const VENTANA_IDEMPOTENCIA_MS = 23 * 3_600_000;
+
+/**
+ * El proveedor respondió con un rechazo definitivo: la carta NO salió y el reintento debe enviarla.
+ * Todo lo demás (sin respuesta, red, tiempo agotado, 5xx, 408, o 409 por otra petición con la misma
+ * clave) es un resultado incierto: no se sabe si llegó.
+ */
+function rechazoDefinitivo(e: unknown): boolean {
+  if (e instanceof ErrorReclamo) return e.codigo === 'DESTINO_NO_PERMITIDO'; // ni siquiera se llamó al proveedor
+  return e instanceof ErrorResend && e.estado !== null && e.estado >= 400 && e.estado < 500 && e.estado !== 408 && e.estado !== 409;
+}
 const ORGANISMO = { MX: 'Profeco', CL: 'el SERNAC' } as const;
 const EXTENSION: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 
@@ -140,7 +150,11 @@ export function crearMensajero(o: OpcionesMensajero): { aprobarYEnviar: AprobarY
       if (previo?.correo.estado === 'hecho') {
         // Falla después del paso 8: el correo ya salió. Se salta el envío y se continúa desde el paso 9.
         envio = previo;
-      } else if (previo?.correo.en && deps.ahora().getTime() - Date.parse(previo.correo.en) > VENTANA_IDEMPOTENCIA_MS) {
+      } else if (
+        previo?.correo.estado === 'pendiente' && previo.correo.en
+        && deps.ahora().getTime() - Date.parse(previo.correo.en) > VENTANA_IDEMPOTENCIA_MS
+      ) {
+        // Solo para el resultado incierto (`pendiente`): un `fallo` es un rechazo definitivo y se reenvía.
         // Hubo un intento hace más de 23 horas y no se sabe si la carta salió. Fuera de la ventana de
         // idempotencia de Resend, reintentar podría enviar una segunda carta: NO se reenvía.
         // El efecto se da por hecho con el instante de aquel intento (sin id de proveedor) y se continúa.
@@ -175,7 +189,14 @@ export function crearMensajero(o: OpcionesMensajero): { aprobarYEnviar: AprobarY
           correo: { estado: 'pendiente', clave: `correo:${casoId}:v${cartaVersion}`, idProveedor: null, en: deps.ahora().toISOString() },
           enviadoEn: null,
         };
-        if (!previo) caso = await deps.casos.guardar(casoId, { envio });
+        if (!previo) {
+          caso = await deps.casos.guardar(casoId, { envio });
+        } else if (previo.correo.estado === 'fallo') {
+          // El intento anterior fue rechazado: no salió nada. Este es un intento nuevo, y su ventana
+          // de idempotencia cuenta desde ahora (se registra ANTES del efecto, como el primero).
+          envio = { ...previo, correo: { ...previo.correo, estado: 'pendiente', en: deps.ahora().toISOString() } };
+          caso = await deps.casos.guardar(casoId, { envio });
+        }
 
         // Paso 7: el envío, con la clave de idempotencia del registro.
         const boleta = await deps.casos.leerBoleta(casoId);
@@ -197,8 +218,11 @@ export function crearMensajero(o: OpcionesMensajero): { aprobarYEnviar: AprobarY
         try {
           ({ id: idProveedor } = await deps.correo.enviar(mensaje));
         } catch (e) {
-          // El estado no cambia; queda `fallo` y se puede reintentar con la misma clave.
-          await deps.casos.guardar(casoId, { envio: { ...envio, correo: { ...envio.correo, estado: 'fallo' } } }).catch(() => undefined);
+          // El estado del caso no cambia y se puede reintentar con la misma clave. El efecto queda `fallo`
+          // solo si el proveedor lo rechazó; si el resultado es incierto sigue `pendiente`, con el instante del intento.
+          if (rechazoDefinitivo(e)) {
+            await deps.casos.guardar(casoId, { envio: { ...envio, correo: { ...envio.correo, estado: 'fallo' } } }).catch(() => undefined);
+          }
           if (e instanceof ErrorReclamo && e.codigo === 'DESTINO_NO_PERMITIDO') throw e;
           throw new ErrorReclamo('CORREO_FALLO', { causa: e });
         }
