@@ -56,6 +56,7 @@ Notas sin defecto: tras el pulido del PR #17, cada traspaso del historial muestr
 | # | Gravedad | Qué | Cómo se vio | Qué se espera |
 |---|---|---|---|---|
 | P3-1 | m | Nombre del adjunto del ticket según su tipo | Igual que D-1: revisar que el servicio real no adjunte un PNG con nombre `ticket.jpg` | Nombre y tipo coherentes; `05-ui.md` muestra «ticket.jpg» en la tarjeta del correo, así que conviene acordarlo con la interfaz |
+| P3-2 | m | Un envío que **falló** (no uno incierto) tampoco se reintenta pasadas 23 horas: se da por hecho | `src/services/mensajero.ts`: la regla de la ventana de idempotencia mira `correo.en` y que el estado no sea `hecho`, así que cubre `pendiente` y también `fallo` (Resend respondió con error). Aprobar de nuevo después de 23 horas deja el caso en `enviado` sin que haya salido ninguna carta. Visto al leer el código, no en una corrida | Poco probable en la demo (hay que esperar 23 horas). Si se quiere distinguir: aplicar la regla solo a `pendiente` y dejar que `fallo` reintente |
 
 Qué se va a revisar en los ensayos reales: un solo correo con doble toque y con dos pestañas; el PDF con tildes y aviso legal; el recordatorio a los 60 s y su cancelación al responder antes.
 
