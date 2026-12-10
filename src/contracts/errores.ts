@@ -1,0 +1,123 @@
+// Códigos de error y sus textos. Fuente: docs/spec/06-api-y-contratos.md, sección 5.
+import { z } from 'zod';
+import type { AgenteId, Pais, ProblemaCarta } from './agentes';
+
+export const CodigoError = z.enum([
+  'DATOS_INVALIDOS',
+  'ARCHIVO_GRANDE',
+  'LIMITE_ALCANZADO',
+  'EN_MANTENIMIENTO',
+  'CASO_NO_EXISTE',
+  'ESTADO_INVALIDO',
+  'ENVIO_EN_CURSO',
+  'SIN_REINTENTOS',
+  'RELATO_VACIO',
+  'TRANSCRIPCION_FALLO',
+  'BOLETA_ILEGIBLE',
+  'FALTA_FECHA',
+  'TIEMPO_AGOTADO',
+  'CARTA_NO_VALIDA',
+  'CORREO_FALLO',
+  'DESTINO_NO_PERMITIDO',
+  'ERROR_INTERNO',
+]);
+export type CodigoError = z.infer<typeof CodigoError>;
+
+type DefinicionError = {
+  /** Estado HTTP. null = no llega por HTTP: va en el evento `caso.error` y en `caso.error`. */
+  http: number | null;
+  /** Texto para la persona (México). */
+  texto: string;
+};
+
+export const ERRORES: Record<CodigoError, DefinicionError> = {
+  DATOS_INVALIDOS: { http: 400, texto: 'Falta un dato. Revisa tu nombre, tu correo y la foto.' },
+  ARCHIVO_GRANDE: { http: 413, texto: 'La foto o el audio pesan demasiado. Prueba con una nota más corta.' },
+  LIMITE_ALCANZADO: { http: 429, texto: 'Hoy ya recibimos muchos reclamos. Inténtalo más tarde.' },
+  EN_MANTENIMIENTO: { http: 503, texto: 'Estamos en mantenimiento. Vuelve en un rato.' },
+  CASO_NO_EXISTE: { http: 404, texto: 'No encontramos este reclamo.' },
+  ESTADO_INVALIDO: { http: 409, texto: 'Este reclamo todavía no está listo para ese paso.' },
+  ENVIO_EN_CURSO: { http: 409, texto: 'Ya estamos enviando tu reclamo.' },
+  SIN_REINTENTOS: { http: 409, texto: 'Ya lo intentamos varias veces. Empieza un reclamo nuevo.' },
+  RELATO_VACIO: { http: null, texto: 'No alcanzamos a entender qué pasó. Escríbelo con un poco más de detalle.' },
+  TRANSCRIPCION_FALLO: { http: null, texto: 'No pudimos escuchar tu nota de voz. Escríbenos qué pasó.' },
+  BOLETA_ILEGIBLE: { http: null, texto: 'No pudimos leer el ticket. Sácale otra foto, con luz y de frente.' },
+  FALTA_FECHA: { http: null, texto: 'No encontramos la fecha de compra. Sácale otra foto al ticket.' },
+  TIEMPO_AGOTADO: { http: null, texto: 'Nos demoramos más de la cuenta. Inténtalo de nuevo.' },
+  CARTA_NO_VALIDA: { http: 422, texto: 'No pudimos dejar la carta en condiciones de enviarse. Inténtalo de nuevo.' },
+  CORREO_FALLO: { http: 502, texto: 'No pudimos enviar el correo. Tu carta está guardada; inténtalo de nuevo.' },
+  DESTINO_NO_PERMITIDO: { http: 500, texto: 'Algo falló de nuestro lado. Inténtalo de nuevo.' }, // interno; no se muestra
+  ERROR_INTERNO: { http: 500, texto: 'Algo falló de nuestro lado. Inténtalo de nuevo.' },
+};
+
+/** Texto para la persona. En Chile, «ticket» se reemplaza por «boleta». */
+export function mensajeError(codigo: CodigoError, pais: Pais = 'MX'): string {
+  const texto = ERRORES[codigo].texto;
+  if (pais !== 'CL') return texto;
+  return texto.replace(/\bal ticket\b/g, 'a la boleta').replace(/\bel ticket\b/g, 'la boleta').replace(/\bticket\b/g, 'boleta');
+}
+
+/** Estado HTTP de un código. Los que no viajan por HTTP responden 500 si llegaran a una ruta. */
+export function httpDeError(codigo: CodigoError): number {
+  return ERRORES[codigo].http ?? 500;
+}
+
+/**
+ * Error de dominio con código. Las rutas lo convierten en `RespuestaError` con su estado HTTP.
+ * Lo lanzan los servicios (`aprobarYEnviar`, `responderSeguimiento`, `ServicioCorreo.enviar`...).
+ */
+export class ErrorReclamo extends Error {
+  readonly codigo: CodigoError;
+  readonly problemas: ProblemaCarta[] | undefined;
+
+  constructor(codigo: CodigoError, opciones: { mensaje?: string; problemas?: ProblemaCarta[]; causa?: unknown } = {}) {
+    super(opciones.mensaje ?? ERRORES[codigo].texto, opciones.causa === undefined ? undefined : { cause: opciones.causa });
+    this.name = 'ErrorReclamo';
+    this.codigo = codigo;
+    this.problemas = opciones.problemas;
+  }
+}
+
+/** Lo lanza un agente cuando falla. El orquestador decide el respaldo. */
+export class ErrorAgente extends Error {
+  readonly codigo: CodigoError;
+  readonly seRecupera: boolean;
+  readonly agente: AgenteId | null;
+
+  constructor(codigo: CodigoError, opciones: { seRecupera: boolean; agente?: AgenteId; mensaje?: string; causa?: unknown }) {
+    super(opciones.mensaje ?? ERRORES[codigo].texto, opciones.causa === undefined ? undefined : { cause: opciones.causa });
+    this.name = 'ErrorAgente';
+    this.codigo = codigo;
+    this.seRecupera = opciones.seRecupera;
+    this.agente = opciones.agente ?? null;
+  }
+}
+
+/**
+ * La escritura pertenece a una corrida que ya no es la vigente, o el caso ya no está en `procesando`.
+ * La lanzan `guardarEnCorrida` y `agregarEvento`. `terminarCorrida` con un runId viejo no hace nada.
+ */
+export class CorridaObsoleta extends Error {
+  readonly casoId: string;
+  readonly runId: string;
+
+  constructor(casoId: string, runId: string) {
+    super(`La corrida ${runId} del caso ${casoId} ya no es la vigente`);
+    this.name = 'CorridaObsoleta';
+    this.casoId = casoId;
+    this.runId = runId;
+  }
+}
+
+/** `guardar` recibió un cambio de estado que no está en `TRANSICIONES`. */
+export class TransicionInvalida extends Error {
+  readonly de: string;
+  readonly a: string;
+
+  constructor(de: string, a: string) {
+    super(`Transición no permitida: ${de} → ${a}`);
+    this.name = 'TransicionInvalida';
+    this.de = de;
+    this.a = a;
+  }
+}
