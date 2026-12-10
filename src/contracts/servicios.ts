@@ -55,9 +55,11 @@ export interface RepositorioCasos {
   // No sacan un caso de 'procesando': eso solo lo hace `cerrarCorrida`.
   guardar(id: string, cambios: Partial<Caso>): Promise<Caso>;
 
-  // Candado de envío (SET NX, 60 s). false si otro lo tiene.
-  tomarCandadoEnvio(id: string): Promise<boolean>;
-  soltarCandadoEnvio(id: string): Promise<void>;
+  // Candado de envío (SET NX, 60 s). Devuelve el token de ESTA adquisición, o null si otro lo tiene.
+  // `soltarCandadoEnvio` solo lo borra si el valor guardado sigue siendo ese token: quien perdió
+  // el candado por vencimiento no suelta el de la petición que lo tomó después.
+  tomarCandadoEnvio(id: string): Promise<string | null>;
+  soltarCandadoEnvio(id: string, token: string): Promise<void>;
 
   leerEventos(id: string, desde?: number): Promise<EventoCaso[]>;
   leerBoleta(id: string): Promise<Archivo | null>;

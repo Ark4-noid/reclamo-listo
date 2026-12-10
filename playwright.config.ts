@@ -19,8 +19,10 @@ export default defineConfig({
     command: `npx next dev -p ${puerto}`,
     url: `http://localhost:${puerto}`,
     reuseExistingServer: process.env.E2E_REUSE === '1',
+    timeout: 180_000,
     env: {
       USE_FAKES: '1',
+      DEMO_INBOX: 'tienda-demo@example.com',
       FOLLOWUP_SECONDS: '15',
       ALLOWED_RECIPIENTS: 'mariana@example.com',
     },
