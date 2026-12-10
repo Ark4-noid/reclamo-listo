@@ -1,23 +1,26 @@
 'use client';
 
 import { AVISO_LEGAL, type Caso } from '@/contracts';
-import { fechaSinAnio, hoyEn, sumarDiasHabiles } from '@/lib/fechas';
+import { fechaSinAnio } from '@/lib/fechas';
 import { BloqueCanal } from './BloqueCanal';
 import { BloqueLey } from './BloqueLey';
 import { HojaCarta } from './HojaCarta';
 import { PasosEnvio } from './PasosEnvio';
 import { ResumenHechos } from './ResumenHechos';
 import { urlPdf } from './clienteApi';
+import { fechaRecordatorio as diaRecordatorio } from './recordatorio';
 import { tuComprobante } from './textos';
 import type { EstadoEnvio } from './useCaso';
 
 type Props = {
   caso: Caso;
+  /** Fecha del recordatorio que prevé el servidor; null si no la entrega. */
+  seguimientoPrevisto: string | null;
   envio: EstadoEnvio;
   onAprobar: () => void;
 };
 
-export function PantallaAprobacion({ caso, envio, onAprobar }: Props) {
+export function PantallaAprobacion({ caso, seguimientoPrevisto, envio, onAprobar }: Props) {
   const { hechos, derecho, canal, carta } = caso;
   if (!hechos || !derecho || !canal || !carta) return null;
 
@@ -25,7 +28,7 @@ export function PantallaAprobacion({ caso, envio, onAprobar }: Props) {
   const enviando = envio.fase === 'enviando' || envio.fase === 'hecho';
   const enCurso = envio.fase === 'fallo' && envio.codigo === 'ENVIO_EN_CURSO';
   const fallo = envio.fase === 'fallo' && !enCurso ? envio : null;
-  const fechaRecordatorio = fechaSinAnio(sumarDiasHabiles(hoyEn(caso.pais, new Date()), 5));
+  const fechaRecordatorio = fechaSinAnio(diaRecordatorio(caso.pais, seguimientoPrevisto, new Date()));
 
   const textoBoton = fallo
     ? 'Intentar de nuevo'

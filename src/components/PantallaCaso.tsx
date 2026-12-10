@@ -19,7 +19,7 @@ type Props = { id: string };
 
 /** `/caso/[id]`: una sola página que cambia según el estado del caso. */
 export function PantallaCaso({ id }: Props) {
-  const { caso, eventos, estadoConexion, error, envio, aprobar, responder, reintentar } = useCaso(id);
+  const { caso, eventos, estadoConexion, seguimientoPrevisto, error, envio, aprobar, responder, reintentar } = useCaso(id);
   // «¿Ya te respondieron?»: pasa a la pregunta de seguimiento sin esperar la fecha.
   const [quiereResponder, setQuiereResponder] = useState(false);
 
@@ -82,7 +82,7 @@ export function PantallaCaso({ id }: Props) {
   } else if (caso.estado === 'enviado') {
     contenido = <PantallaEnviado caso={caso} onYaRespondieron={() => setQuiereResponder(true)} />;
   } else if (caso.estado === 'listo_para_aprobar') {
-    contenido = <PantallaAprobacion caso={caso} envio={envio} onAprobar={() => void aprobar()} />;
+    contenido = <PantallaAprobacion caso={caso} seguimientoPrevisto={seguimientoPrevisto} envio={envio} onAprobar={() => void aprobar()} />;
   } else {
     contenido = (
       <PantallaEquipo eventos={eventos} runId={caso.runId} pais={caso.pais} reconectando={estadoConexion === 'reconectando'} />

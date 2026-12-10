@@ -1,4 +1,6 @@
+import { Send } from 'lucide-react';
 import type { CanalReclamo } from '@/contracts';
+import { TituloBloque } from './TituloBloque';
 import { dominioDe } from './textos';
 
 type Props = { canal: CanalReclamo; tienda: string };
@@ -22,7 +24,7 @@ function Fuente({ canal }: { canal: CanalReclamo }) {
 export function BloqueCanal({ canal, tienda }: Props) {
   return (
     <section className="bloque flex flex-col gap-3" aria-labelledby="titulo-canal">
-      <h2 id="titulo-canal" className="bloque-titulo">A dónde va</h2>
+      <TituloBloque id="titulo-canal" icono={Send}>A dónde va</TituloBloque>
 
       {canal.tipo === 'correo' && (
         <p className="break-words">
