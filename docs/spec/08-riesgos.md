@@ -1,64 +1,74 @@
 # 08 · Riesgos y planes B
 
-Ordenados por impacto en el video. Cada plan B ya está previsto en la spec: no hay que diseñarlo cuando ocurra.
+Ordenados por impacto en el video. Cada plan B ya está previsto en la spec. Los respaldos se validan igual que el camino principal y se identifican en pantalla.
 
 ## 1. Riesgos del flujo
 
-| # | Riesgo | Señal | Mitigación | Plan B |
-|---|---|---|---|---|
-| R1 | **La transcripción falla** o entiende mal (ruido, acento, formato de audio de Safari) | `TRANSCRIPCION_FALLO`, `RELATO_VACIO`, o un relato sin sentido | Tope de 90 s; se prueban `webm` y `mp4` el viernes en la mañana; nota de voz de la demo grabada en un lugar silencioso | El relato escrito está siempre disponible en la misma pantalla. En el video, si la voz falla, se muestra la nota escrita |
-| R2 | **El Detective no encuentra el canal** o encuentra uno que no se puede verificar | `verificado: false` | Búsqueda con cuatro usos, lectura de la página y verificación literal del dato | (1) Directorio de respaldo con las tiendas de la demo y su fuente. (2) `no_encontrado`: la carta se entrega igual, para llevarla o pegarla en el formulario. El flujo nunca se detiene por esto |
-| R3 | **El Detective inventa un correo** | — | El código exige que el correo aparezca literalmente en una página leída. Si no, se descarta | En modo demostración el correo nunca va al canal encontrado |
-| R4 | **El Lector lee mal la boleta** (fecha con día y mes invertidos, monto con separador equivocado) | Datos raros en la pantalla de aprobación | Reglas de formato por país en el prompt; boletas de demo nítidas; la persona ve «Lo que entendimos» antes de aprobar | «¿Algo está mal? Empieza de nuevo». En la demo se ensaya tres veces con la misma foto |
-| R5 | **Cita legal inventada o mal aplicada** | — | El agente solo puede elegir ids de la base; el texto de la norma lo pone el código; los validadores rechazan cualquier artículo fuera de la lista | Análisis determinista por reglas y carta de plantilla |
-| R6 | **La carta sale agresiva o con datos cambiados** | El Revisor o los validadores la rechazan | Una devolución al Redactor | Carta de plantilla, que siempre pasa |
-| R7 | **La corrida se demora más de 90 s** | Tope de 120 s | Dos parejas de agentes en paralelo; modelo rápido donde alcanza; topes por agente | En el video se acelera con el rótulo «×2». Si un agente agota su tiempo, se usa su respaldo |
-| R8 | **Resend no envía** (dominio sin verificar, cuota, adjunto) | `CORREO_FALLO` | Dominio verificado el jueves; prueba de envío con adjuntos el viernes a las 13:00 | Remitente `onboarding@resend.dev` hacia el correo del dueño de la cuenta, usado como buzón de demostración. Si Resend cae: SMTP de Gmail con contraseña de aplicación (una implementación alternativa de `ServicioCorreo`) |
-| R9 | **El aviso programado no llega a tiempo en la grabación** | Pasa el minuto y no llega | Prueba el viernes con `FOLLOWUP_SECONDS=60` | La página cambia sola a «toca seguimiento» por la transición perezosa: el video muestra eso y el correo se muestra aparte |
-| R10 | **Se corta el flujo de eventos** (red, proxy) | La página deja de recibir eventos | Cada evento queda guardado; `after()` deja terminar la corrida | Sondeo cada 2 s. Se prueba recargando la página a mitad de la corrida |
-| R11 | **La búsqueda web del proveedor no está activa** en la cuenta de Anthropic | Error en la prueba de humo del paquete 1 | Se comprueba el jueves en la noche | Directorio de respaldo mientras se activa. Alternativa: una herramienta de búsqueda propia con otra API (cambia solo `detective.ts`) |
-| R12 | **Salida estructurada falla con el modelo elegido** | Error en la prueba de humo | Se comprueba primero | Cambiar `MODEL_MAIN` por variable de entorno; pedir JSON en texto y validar con Zod |
+| # | Riesgo | Mitigación | Plan B |
+|---|---|---|---|
+| R1 | **La transcripción falla** o el formato de audio no sirve (webm, mp4) | El relato escrito es la entrada principal; la voz se construye después y se prueba en la prueba de humo | Se graba el video con el relato escrito |
+| R2 | **El Detective no confirma el canal** | Búsqueda acotada a dominios oficiales, lectura de la página y verificación literal | Directorio de respaldo (Coppel: `atencion@coppel.com`, con su fuente), identificado en pantalla. Sin respaldo: `no_encontrado` y la carta se entrega para llevarla. Nunca detiene el flujo |
+| R3 | **El Detective inventa un correo** | El código exige que el dato aparezca literalmente en una página oficial leída; si no, se descarta y se muestra como descartado | En modo demostración el correo nunca va al canal encontrado |
+| R4 | **El respaldo de Coppel no es correcto** | El paquete 1 abre la fuente y lo confirma antes de dejarlo en el directorio | Si no se confirma, se quita y Coppel queda como cualquier tienda sin respaldo |
+| R5 | **El Lector lee mal el ticket** (fecha invertida, separador de miles) | Reglas de formato por país en el prompt; ticket de demo nítido; la persona ve «Lo que entendimos» antes de aprobar | «¿Algo está mal? Empieza de nuevo» |
+| R6 | **Cita legal inventada o mal aplicada** | Solo ids de la base; el bloque de ley lo escribe el código; cada norma tiene sus escenarios permitidos; los validadores distinguen «92» de «92 TER» | Análisis por reglas |
+| R7 | **Afirmar de más sobre plazos** (decir que la persona perdió sus derechos) | Escenario `revisar_garantia` en vez de «fuera de plazo»; texto fijo «no podemos determinarlo sin revisar tu garantía» | — |
+| R8 | **La carta sale agresiva o con datos cambiados** | Datos de compra y citas son bloques deterministas; el modelo solo escribe falla y petición; validadores de código + Revisor | Carta de plantilla |
+| R9 | **La plantilla reproduce insultos o instrucciones del relato** | La plantilla no copia `problemaDetalle` a ciegas: lo filtra y, si falla, usa texto fijo. Pasa por los mismos validadores | Si la plantilla no valida: `CARTA_NO_VALIDA` y **no se envía nada** |
+| R10 | **La corrida se demora** | Un solo presupuesto de 100 s con objetivo de 80 s; topes por agente recortados por lo que queda; corrección solo si cabe; escalamiento sin modelo | Respaldo por agente. En el video se puede acelerar con el rótulo «×2» |
+| R11 | **Una corrida tardía pisa el resultado** | Toda escritura lleva `runId`; el repositorio rechaza las obsoletas | — |
+| R12 | **Dos corridas o dos envíos a la vez** (doble toque, dos pestañas, reintento) | Candados atómicos en Redis; registro durable del efecto antes de ejecutarlo; claves de idempotencia en Resend | El registro en Redis manda; pasadas 24 horas no se reenvía solo |
+| R13 | **La función muere después de enviar y antes de guardar** | `correo: pendiente` guardado antes; el reintento usa la misma clave y el mismo destinatario | — |
+| R14 | **Resend no envía** (remitente, cuota, adjuntos) | Se prueba en la prueba de humo del paquete 0, con PDF y foto, **el jueves** | Sin dominio verificado: `onboarding@resend.dev` hacia el correo exacto del dueño de la cuenta, que hace de buzón de demostración. Si Resend cae durante la grabación: **se entrega la toma de respaldo**. No se improvisa otro proveedor |
+| R15 | **El cambio a «toca seguimiento» no se ve** | Lectura programada en la página a la hora del recordatorio, y al recuperar el foco | Recargar la página |
+| R16 | **El recordatorio por correo no llega a tiempo en la grabación** | Se prueba con 60 s en la prueba de humo | El video muestra el cambio en la página; el correo se muestra aparte |
+| R17 | **La búsqueda web no está activa** en la cuenta de Anthropic | Punto 3 de la prueba de humo | Directorio, mientras se activa |
+| R18 | **Salida estructurada falla con el modelo elegido** | Puntos 1 y 2 de la prueba de humo | Cambiar `MODEL_MAIN` por variable de entorno |
+| R19 | **El `model_id` de ElevenLabs no es el esperado** | Punto 7 de la prueba de humo | Relato escrito |
 
 ## 2. Riesgos de construcción
 
 | # | Riesgo | Mitigación | Plan B |
 |---|---|---|---|
-| R13 | **El paquete 0 se atrasa** y bloquea a todos | Alcance mínimo y un solo responsable; empieza el jueves en la noche | Publicar primero solo `src/contracts/` y `src/fakes/` para que los paquetes 1 y 2 partan; las rutas llegan después |
-| R14 | **Dos paquetes editan el mismo archivo** | Carpetas con dueño; nadie toca `package.json` ni `contracts` | El integrador resuelve; gana el dueño de la carpeta |
-| R15 | **La integración del viernes a las 17:00 falla** | Todos trabajan contra los mismos contratos y falsos desde el primer día | Tres horas reservadas (17:00 a 20:00) solo para integrar |
-| R16 | **Se instala el AI SDK v7 por error** (`ai@latest`) | El paquete 0 fija `ai@^5`; nadie más instala | Revisar `package.json` en cada pull request |
-| R17 | **Alguien agrega funciones** | Lista «Fuera del MVP» y regla 7 del plan | El integrador rechaza el pull request |
-| R18 | **Secretos en el historial** al hacer público el repositorio | `.env.local` ignorado desde el primer commit; revisión el sábado a las 12:00 | Si aparece uno: rotar la clave de inmediato y reescribir el historial antes de publicar |
+| R20 | **El paquete 0 se atrasa** | Alcance acotado, un responsable, parte el jueves a las 18:30 | Publicar primero `src/contracts/` y `src/fakes/`; las rutas después |
+| R21 | **Un proveedor falla y se descubre tarde** | Prueba de humo real antes de cerrar el paquete 0 | Plan B de cada fila de arriba, decidido el jueves |
+| R22 | **Dos paquetes editan el mismo archivo** | Carpetas con dueño; raíz, `contracts`, `lib`, `fakes` y `scripts` son del integrador; el paquete 0 no crea `app/page.tsx` | El integrador resuelve |
+| R23 | **La integración falla** | Integración real el viernes a las 12:00, no a las 17:00; mismos contratos y falsos desde el primer día | Cuatro horas (12:00 a 16:00) para corregir |
+| R24 | **Se instala otra versión del AI SDK** | Versiones exactas y lockfile en el repositorio; solo el integrador toca `package.json` | — |
+| R25 | **Alguien agrega funciones** | Lista «Fuera del MVP» | El integrador rechaza el pull request |
+| R26 | **Secretos en el historial** | `.env*` ignorado desde el primer commit; revisión el sábado a las 12:00 | Rotar la clave y reescribir el historial antes de publicar |
 
 ## 3. Riesgos de la entrega
 
 | # | Riesgo | Mitigación | Plan B |
 |---|---|---|---|
-| R19 | **La demo falla el sábado** (caída de un proveedor, cuota) | Toma de respaldo el viernes en la noche | Se entrega la toma de respaldo |
-| R20 | **El video pasa de 2:00** | Guion con tiempos; narración de unas 250 palabras | Se recorta el caso de Chile |
-| R21 | **Abuso del enlace público** (gasto de claves, envíos) | Modo demostración, lista de destinatarios, 5 casos por hora por IP, tope diario | Bajar `DAILY_CASE_LIMIT` o activar `USE_FAKES=1` en producción después de grabar |
-| R22 | **El panel de Deska no se aprueba a tiempo** | Enviar el viernes antes de las 22:00 | Mostrar en el video el panel cargado como carpeta local; el puntaje extra es opcional |
-| R23 | **«El código empieza en el evento»** | El repositorio se creó el 10-12 después de las 16:00; solo hay documentos antes del paquete 0 | — |
+| R27 | **La demo falla el sábado** | Toma de respaldo el viernes en la noche | Se entrega la toma de respaldo |
+| R28 | **El video pasa de 2:00** | Guion de 1:50, un solo caso | Recortar el plano de Deska |
+| R29 | **Abuso del enlace público** | Modo demostración; límites por IP para crear, procesar y aprobar; máximo 3 corridas por caso; tope diario | `MAINTENANCE=1`: la aplicación muestra «Estamos en mantenimiento». No se pasa a servicios falsos en silencio |
+| R30 | **El panel de Deska no se aprueba a tiempo** | Enviar el viernes antes de las 20:00 | Mostrarlo cargado como carpeta local y decirlo |
+| R31 | **«El código empieza en el evento»** | Repositorio creado el 10-12 después de las 16:00; antes del paquete 0 solo hay documentos | — |
 
 ## 4. Riesgos legales y de confianza
 
 | # | Riesgo | Mitigación |
 |---|---|---|
-| R24 | **Que se lea como asesoría legal** | Aviso en la aprobación y en el PDF; la carta dice lo que dispone la ley y lo que se solicita, sin afirmar incumplimientos ni resultados; sin montos de indemnización |
-| R25 | **Norma desactualizada** | Base verificada el 10-12-2026 con fuente y fecha en cada entrada; solo doce normas |
-| R26 | **Usar marcas reales en la demo** (Coppel, Falabella) | Relato neutro, sin acusaciones; ticket sin logotipos; aviso «Caso de demostración» en pantalla; ningún correo llega a la empresa. Pregunta abierta P7 en `PREGUNTAS.md` |
-| R27 | **Datos personales** | Solo nombre y correo; no se guardan audio ni identificadores; el Lector no copia números de tarjeta ni RUT/RFC; los casos vencen a los 30 días |
-| R28 | **Quien tenga el enlace del caso lo ve** | Id de 21 caracteres imposible de adivinar; el resumen público para Deska no trae datos personales. Aceptado para el MVP |
-| R29 | **Plazos en días hábiles sin feriados** | La fecha de seguimiento es una estimación y así se presenta («te avisaremos el…»). Los plazos legales de la base son en meses o días corridos y no dependen de feriados |
-| R30 | **Texto de la boleta o de una página web con instrucciones para el modelo** | Los prompts tratan ese contenido como datos; los agentes no tienen herramientas que envíen nada; el envío exige la aprobación de la persona |
+| R32 | **Que se lea como asesoría legal** | Aviso en la aprobación y en el PDF; la carta dice lo que dispone la ley y lo que se solicita; sin montos, sin atribuir negligencia ni incumplimiento |
+| R33 | **Norma desactualizada** | Base verificada el 10-12-2026 con fuente y fecha; once normas |
+| R34 | **Marcas reales en la demo** (Coppel) | Relato neutro; ticket sin logotipos; aviso «Caso de demostración»; ningún correo llega a la empresa (`PREGUNTAS.md`, P7) |
+| R35 | **La foto del ticket conserva datos** que el Lector no extrae (últimos dígitos de tarjeta, nombre) | Se avisa en la pantalla de inicio; la foto y el caso vencen a los 14 días; el audio se borra al transcribir |
+| R36 | **Quien tenga el enlace del caso lo ve** | Id de 21 caracteres; el resumen público para Deska no trae datos personales. Aceptado para el MVP |
+| R37 | **Prometer un seguimiento que no hacemos** | Los textos dicen «te recordamos revisar»; no se leen respuestas entrantes |
+| R38 | **Días hábiles sin feriados** | La fecha del recordatorio es orientativa. Los plazos legales de la base son en meses |
+| R39 | **Instrucciones dentro del relato, el ticket o una página web** | Se tratan como datos; el texto de la persona no entra a la carta sin validadores; los agentes no tienen herramientas que envíen nada |
 
 ## 5. Lista de comprobación antes de grabar
 
-- [ ] Tres corridas seguidas del caso de México sin fallas, en menos de 90 s.
-- [ ] El correo llega con `reclamo.pdf` y la foto del ticket.
-- [ ] El PDF abre bien en el teléfono y en el computador.
-- [ ] El aviso de seguimiento llega con `FOLLOWUP_SECONDS=60`.
+- [ ] Tres corridas seguidas del caso de México sin fallas, en 80 s o menos.
+- [ ] Llega **un** correo, con `reclamo.pdf` y la foto del ticket.
+- [ ] Doble toque en «Aprobar y enviar»: sigue siendo un correo.
+- [ ] El PDF abre bien en teléfono y computador, con tildes correctas.
+- [ ] Con `FOLLOWUP_SECONDS=60`, la página cambia sola y llega el recordatorio.
 - [ ] El texto para Concilianet se copia bien.
 - [ ] El aviso «Caso de demostración» se ve en pantalla.
-- [ ] Recargar a mitad de la corrida no rompe nada.
+- [ ] Recargar a mitad de la corrida no rompe ni duplica nada.
 - [ ] La toma de respaldo del viernes está guardada.
