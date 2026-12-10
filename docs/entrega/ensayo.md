@@ -1,0 +1,133 @@
+# Lista de comprobación del ensayo
+
+Para los ensayos del viernes (19:30–21:00), la toma de respaldo y la grabación del sábado. Sale de `docs/spec/01-guion-demo.md`, `docs/spec/08-riesgos.md` (sección 5) y los criterios de aceptación de `docs/spec/00-alcance.md`.
+
+Se ensaya en el **despliegue de Vercel**, con servicios reales, en 390 px. Un ensayo vale solo si se recorre completo sin tocar la consola. **Tres ensayos seguidos sin fallas** antes de grabar; si uno falla, la cuenta vuelve a cero.
+
+Cada falla se anota en [`errores.md`](errores.md), en el paquete dueño.
+
+## 0. Antes del primer ensayo
+
+- [ ] `npm run e2e` pasa completo en `main` (servicios falsos).
+- [ ] `npm run humo` con todos los puntos en ✓ (servicios reales).
+- [ ] El despliegue de Vercel corresponde al último commit de `main`.
+- [ ] En Vercel: `EMAIL_MODE=demo`, `FOLLOWUP_SECONDS=60`, `MAINTENANCE` vacío, `USE_FAKES` y `USE_FAKE_ORCHESTRATOR` vacíos.
+- [ ] El correo de «Mariana» está en `ALLOWED_RECIPIENTS` (recibe copia y recordatorio).
+- [ ] El buzón de demostración (`DEMO_INBOX`) está abierto en otra ventana, con la bandeja limpia.
+- [ ] Materiales a mano: el relato de `demo/mx/relato.txt`, la foto real del ticket y, si se usa voz, la nota grabada.
+- [ ] El ticket impreso no trae logotipos y dice lo mismo que el de `01-guion-demo.md`.
+
+## 1. El caso
+
+| Dato | Valor |
+|---|---|
+| Persona | Mariana Torres, con un correo de `ALLOWED_RECIPIENTS` |
+| Tienda | Coppel |
+| Producto | Pantalla LED 55" 4K Vista V55U, $8,999.00 MXN |
+| Compra · recepción · falla | 21 de noviembre · 23 de noviembre · 7 de diciembre de 2026 |
+| Petición | Cambio por una nueva |
+
+Relato, tal cual:
+
+> Hola. El 21 de noviembre compré una pantalla de 55 pulgadas en Coppel, me costó 8,999 pesos. Me llegó el 23 y a las dos semanas dejó de encender. Quiero que me la cambien por una nueva.
+
+## 2. Recorrido (marcar en cada ensayo)
+
+Anotar la hora de inicio y la duración de la corrida de agentes.
+
+| | Ensayo 1 | Ensayo 2 | Ensayo 3 |
+|---|---|---|---|
+| Fecha y hora | | | |
+| Duración de la corrida (s) | | | |
+| ¿Sin fallas? | | | |
+
+### Inicio
+
+- [ ] Se ve el aviso «Caso de demostración. El correo se envía a un buzón de prueba.»
+- [ ] El botón «Hacer mi reclamo» está apagado y dice qué falta.
+- [ ] Relato escrito (o nota de voz, si está estable) y foto del ticket cargados; se ve la miniatura.
+- [ ] Al tocar «Hacer mi reclamo» dice «Enviando…» y pasa sola a la página del caso.
+
+### El equipo trabaja
+
+- [ ] Lector y Escucha trabajan a la vez. Aparecen tienda, fecha y monto: **Coppel · 21 nov 2026 · $8,999.00 MXN**.
+- [ ] Se ven los mensajes del Coordinador a Derechos y a Detective.
+- [ ] Derechos y Detective trabajan a la vez. Se leen los pasos reales: «Consultando la Ley Federal de Protección al Consumidor», «Calculando el plazo desde el 23 de noviembre», la búsqueda en coppel.com y la página abierta.
+- [ ] Derechos: **dentro del plazo**, arts. 82, 92 y 93 de la LFPC, límite **23 de enero de 2027**. El sábado 12 quedan **42 días** (el viernes 11, 43).
+- [ ] Detective: canal oficial de Coppel con su página como fuente. Si salió del directorio, la pantalla lo dice.
+- [ ] Revisor: «Comparando monto, fecha y citas con tu ticket y la ley» y «Carta aprobada». Si devolvió la carta, se ve «Devuelta para corregir» y la segunda versión. No se fuerza.
+- [ ] **Recarga a mitad de la corrida** (en al menos un ensayo): la página retoma donde iba; no empieza otra corrida ni se repiten pasos.
+- [ ] La corrida termina en **80 s o menos**. Ninguna pasa de 100 s.
+- [ ] Ningún respaldo entró sin que la pantalla lo diga («Análisis con reglas fijas», «De nuestro directorio», «Carta estándar»).
+
+### Tú apruebas
+
+- [ ] «Lo que entendimos»: tienda, producto, fecha, monto y problema correctos.
+- [ ] «Lo que dice la ley»: tres fichas, cada una con «Ver la ley».
+- [ ] «A dónde va»: el canal real de Coppel y dónde se encontró.
+- [ ] Aviso «Modo demostración: el correo se envía a un buzón de prueba, no a la tienda.»
+- [ ] La carta: monto $8,999.00, fecha de compra, folio 0045127, artículos 82, 92 y 93, petición de cambio, respuesta solicitada en 5 días hábiles. Sin otros montos ni fechas ajenas. Tono firme y respetuoso.
+- [ ] «Ver PDF» abre el PDF.
+- [ ] Aviso legal completo («…no es asesoría legal… Tú decides si la envías.»).
+- [ ] No ha salido ningún correo hasta aquí (buzón vacío).
+
+### Aprobar y enviar
+
+- [ ] Al tocar «Aprobar y enviar» el botón se apaga de inmediato y se marcan los tres pasos: PDF, correo, recordatorio.
+- [ ] **Doble toque** (en al menos un ensayo): sigue llegando **un solo** correo.
+- [ ] El correo llega al buzón en menos de 15 s.
+- [ ] El correo trae: la línea de demostración con el canal real, la carta completa, `reclamo.pdf` y la foto del ticket. Al responder, el destinatario es el correo de Mariana.
+- [ ] El PDF abre bien en teléfono y en computador: tildes, ñ, ¿ y ¡ correctas; datos de la persona y de la compra, hechos, artículos citados, petición, plazo solicitado, fecha y aviso legal al pie.
+- [ ] Mariana recibe su copia.
+
+### Enviado
+
+- [ ] «Listo. Tu reclamo fue enviado.» con la línea de tiempo y la fecha del recordatorio.
+- [ ] «Descargar PDF» descarga el mismo PDF del correo.
+- [ ] El enlace del caso se copia y abre el mismo caso en otra pestaña.
+
+### Seguimiento y escalado
+
+- [ ] Con `FOLLOWUP_SECONDS=60`, **la página cambia sola** a «¿Te respondió Coppel?» al minuto, sin recargar.
+- [ ] Llega el correo de recordatorio a Mariana, con el botón «Abrir mi reclamo» que lleva al caso.
+- [ ] «No me han respondido» muestra «Sigamos: tu reclamo ante Profeco está listo».
+- [ ] El texto para Concilianet trae los hechos, los artículos y `[TU DOMICILIO]`. «Copiar texto» lo copia completo (pegarlo en una nota para comprobar).
+- [ ] «Ir a Concilianet» abre el portal oficial en otra pestaña.
+
+### Toda la corrida
+
+- [ ] Ningún término técnico ni mensaje de error técnico en pantalla.
+- [ ] Nada se desborda ni se corta en 390 px.
+- [ ] Ningún correo salió hacia una dirección que no sea el buzón de demostración o el correo de Mariana.
+
+## 3. Grabación
+
+- [ ] 1080p; ventana del navegador en modo teléfono, zoom al 125 %. Buzón de correo a la derecha.
+- [ ] Notificaciones del sistema apagadas; pestañas y marcadores personales fuera de cuadro.
+- [ ] La corrida de agentes se graba de una vez. Si se acelera, lleva el rótulo «×2». No se editan los resultados.
+- [ ] Rótulo «Un minuto después (en la vida real: 5 días hábiles)» en el salto al recordatorio.
+- [ ] El aviso «Caso de demostración. El correo se envía a un buzón de prueba.» se ve durante todo el video.
+- [ ] Si la nota de voz no está estable, se graba con el relato escrito: el flujo es el mismo.
+- [ ] Duración final: **1:50** (máximo 2:00).
+- [ ] **Toma de respaldo completa guardada el viernes en la noche**, en dos lugares. Si el sábado cae un proveedor, se entrega esa toma: no se improvisa otro camino.
+
+## 4. Si algo falla durante el ensayo
+
+| Qué pasa | Qué hacer |
+|---|---|
+| La corrida pasa de 80 s | Anotar la duración por etapa (`npm run caso -- demo/mx`). Se recorta primero la búsqueda del Detective |
+| El Detective no confirma el canal | Vale el directorio, si la pantalla lo dice. Anotarlo y ajustar la descripción |
+| No llega el correo | Revisar `DEMO_INBOX` y el remitente en Resend. No reintentar a ciegas: anotar la respuesta de «Aprobar y enviar» |
+| Llegan dos correos | Falla que bloquea la grabación. Anotar los pasos exactos (doble toque, dos pestañas, reintento) |
+| La nota de voz no se transcribe | Grabar con el relato escrito |
+| La página no cambia sola al minuto | Recargar: si recién entonces cambia, es de la interfaz; si no cambia, es del servicio |
+| Un proveedor está caído | Esperar y repetir. El sábado: usar la toma de respaldo |
+
+## 5. Antes de entregar (sábado)
+
+- [ ] `README.md` y `docs/entrega/descripcion.md` revisados contra lo que quedó construido.
+- [ ] Revisión de secretos en todo el historial antes de hacer público el repositorio; `.env.example` sin valores.
+- [ ] Repositorio público; abre sin iniciar sesión.
+- [ ] Video subido; abre sin cuenta en una ventana privada.
+- [ ] Enlace de prueba funcionando, con `FOLLOWUP_SECONDS` de vuelta a su valor normal si corresponde.
+- [ ] Entrega guardada en «Mi equipo» antes de las 14:30 (Santiago).
