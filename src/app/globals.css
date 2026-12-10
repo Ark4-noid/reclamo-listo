@@ -1,0 +1,13 @@
+@import "tailwindcss";
+
+:root {
+  --fondo: #f7f8f7;
+  --texto: #14211f;
+  --acento: #0f766e;
+}
+
+body {
+  background: var(--fondo);
+  color: var(--texto);
+  font-size: 16px;
+}

@@ -1,0 +1,166 @@
+// Mensajero y seguimiento falsos. Siguen los pasos de docs/spec/02-arquitectura.md, sección 7,
+// sobre los servicios que reciben. No validan la carta (validarCarta es del paquete 1).
+import { createHash } from 'node:crypto';
+import {
+  ESTADOS_ENVIADOS, ErrorReclamo, textoCarta,
+  type AprobarYEnviar, type Caso, type Envio, type PasoEnvio, type ResponderSeguimiento, type Seguimiento,
+} from '@/contracts';
+import { diasEntre, fechaDe, fechaLarga, hoyEn, sumarDiasHabiles } from '@/lib/fechas';
+
+export type OpcionesMensajeroFalso = {
+  buzonDemo: string;
+  /** Correos de personas que reciben copia y aviso. null = todos (solo en modo falso). */
+  permitidos: string[] | null;
+  segundosSeguimiento?: number;
+  urlBase: string;
+};
+
+const MS_DIA = 86_400_000;
+
+function pasosDe(caso: Caso): PasoEnvio[] {
+  const envio = caso.envio;
+  const seguimiento = caso.seguimiento;
+  return [
+    { paso: 'pdf', ok: envio !== null, texto: 'PDF generado' },
+    { paso: 'correo', ok: envio?.correo.estado === 'hecho', texto: envio ? `Correo enviado a ${envio.para}` : 'Correo sin enviar' },
+    {
+      paso: 'seguimiento',
+      ok: seguimiento !== null,
+      texto: seguimiento ? `Recordatorio para el ${fechaLarga(hoyEn(caso.pais, new Date(seguimiento.programadoPara)))}` : 'Recordatorio sin programar',
+    },
+  ];
+}
+
+export function crearMensajeroFalso(o: OpcionesMensajeroFalso): { aprobarYEnviar: AprobarYEnviar; responderSeguimiento: ResponderSeguimiento } {
+  const permitido = (correo: string) => o.permitidos === null || o.permitidos.includes(correo.toLowerCase());
+
+  const aprobarYEnviar: AprobarYEnviar = async (casoId, cartaVersion, deps) => {
+    const comprobar = async (): Promise<{ caso: Caso; listo: boolean }> => {
+      const caso = await deps.casos.leer(casoId);
+      if (!caso) throw new ErrorReclamo('CASO_NO_EXISTE');
+      if (ESTADOS_ENVIADOS.includes(caso.estado)) return { caso, listo: true };
+      if (caso.estado !== 'listo_para_aprobar' || caso.carta?.version !== cartaVersion) throw new ErrorReclamo('ESTADO_INVALIDO');
+      return { caso, listo: false };
+    };
+
+    const primera = await comprobar();
+    if (primera.listo) return { caso: primera.caso, pasos: pasosDe(primera.caso) };
+    if (!(await deps.casos.tomarCandadoEnvio(casoId))) throw new ErrorReclamo('ENVIO_EN_CURSO');
+
+    try {
+      const segunda = await comprobar();
+      if (segunda.listo) return { caso: segunda.caso, pasos: pasosDe(segunda.caso) };
+      let caso = segunda.caso;
+      const carta = caso.carta!;
+
+      const pdf = await deps.pdf.generar(caso);
+      const pdfSha256 = createHash('sha256').update(pdf).digest('hex');
+
+      // Registro durable ANTES del efecto. Si había uno pendiente, se reutiliza tal cual.
+      const envio: Envio = caso.envio ?? {
+        modo: 'demo',
+        cartaVersion,
+        para: o.buzonDemo,
+        asunto: carta.asunto,
+        canalMostrado: caso.canal?.correo ?? caso.canal?.urlFormulario ?? null,
+        copiaALaPersona: permitido(caso.persona.correo),
+        pdfSha256,
+        correo: { estado: 'pendiente', clave: `correo:${casoId}:v${cartaVersion}`, idProveedor: null, en: null },
+        enviadoEn: null,
+      };
+      if (!caso.envio) caso = await deps.casos.guardar(casoId, { envio });
+
+      let correo = envio.correo;
+      if (correo.estado !== 'hecho') {
+        const boleta = await deps.casos.leerBoleta(casoId);
+        try {
+          const { id } = await deps.correo.enviar({
+            para: envio.para,
+            cc: envio.copiaALaPersona ? caso.persona.correo : undefined,
+            responderA: caso.persona.correo,
+            asunto: envio.asunto,
+            texto:
+              `[Demostración de Reclamo Listo. Canal real encontrado: ${envio.canalMostrado ?? 'ninguno'}. ` +
+              `Este correo se envió a un buzón de prueba.]\n\n${carta.destinatario}\n\n${textoCarta(carta)}\n\n` +
+              `${caso.persona.nombre}\n${caso.persona.correo}`,
+            adjuntos: [
+              { nombre: 'reclamo.pdf', mime: 'application/pdf', bytes: pdf },
+              ...(boleta ? [{ nombre: 'ticket.jpg', mime: boleta.mime, bytes: boleta.bytes }] : []),
+            ],
+            claveIdempotencia: correo.clave,
+          });
+          correo = { ...correo, estado: 'hecho', idProveedor: id, en: deps.ahora().toISOString() };
+        } catch (e) {
+          await deps.casos.guardar(casoId, { envio: { ...envio, correo: { ...correo, estado: 'fallo' } } });
+          if (e instanceof ErrorReclamo && e.codigo === 'DESTINO_NO_PERMITIDO') throw e;
+          throw new ErrorReclamo('CORREO_FALLO', { causa: e });
+        }
+      }
+      const enviadoEn = correo.en ?? deps.ahora().toISOString();
+      const envioHecho: Envio = { ...envio, correo, enviadoEn };
+      caso = await deps.casos.guardar(casoId, { envio: envioHecho });
+
+      // Seguimiento: 5 días hábiles, o FOLLOWUP_SECONDS.
+      const ahora = deps.ahora();
+      const hoy = hoyEn(caso.pais, ahora);
+      const programado = o.segundosSeguimiento
+        ? new Date(ahora.getTime() + o.segundosSeguimiento * 1000)
+        : new Date(ahora.getTime() + diasEntre(hoy, sumarDiasHabiles(hoy, 5)) * MS_DIA);
+      const seguimiento: Seguimiento = {
+        programadoPara: programado.toISOString(),
+        aviso: permitido(caso.persona.correo)
+          ? { estado: 'pendiente', clave: `aviso:${casoId}`, idProveedor: null, en: null }
+          : null,
+        respuesta: 'pendiente',
+        respondidoEn: null,
+      };
+      if (seguimiento.aviso) {
+        caso = await deps.casos.guardar(casoId, { seguimiento });
+        const tienda = caso.hechos?.tienda ?? 'la tienda';
+        try {
+          const { id } = await deps.correo.enviar({
+            para: caso.persona.correo,
+            asunto: `Hoy toca revisar tu reclamo a ${tienda}`,
+            texto:
+              `Hola, ${caso.persona.nombre}. El ${fechaLarga(fechaDe(enviadoEn))} enviamos tu reclamo a ${tienda}. ` +
+              `Revisa tu correo: ¿te respondieron?\n\nAbrir mi reclamo: ${o.urlBase}/caso/${casoId}\n\n` +
+              'Si no te respondieron, ya tenemos listo tu reclamo ante Profeco.',
+            programarPara: programado,
+            claveIdempotencia: seguimiento.aviso.clave,
+          });
+          seguimiento.aviso = { ...seguimiento.aviso, estado: 'hecho', idProveedor: id, en: deps.ahora().toISOString() };
+        } catch {
+          seguimiento.aviso = { ...seguimiento.aviso, estado: 'fallo' }; // no es fatal
+        }
+      }
+
+      caso = await deps.casos.guardar(casoId, { seguimiento, estado: 'enviado' });
+      return { caso, pasos: pasosDe(caso) };
+    } finally {
+      await deps.casos.soltarCandadoEnvio(casoId);
+    }
+  };
+
+  const responderSeguimiento: ResponderSeguimiento = async (casoId, respuesta, deps) => {
+    const caso = await deps.casos.leer(casoId);
+    if (!caso) throw new ErrorReclamo('CASO_NO_EXISTE');
+    const destino = respuesta === 'resuelto' ? 'resuelto' : 'escalado';
+    if (caso.estado === destino) return caso; // repetir la misma respuesta devuelve el caso tal cual
+    if ((caso.estado !== 'enviado' && caso.estado !== 'toca_seguimiento') || !caso.seguimiento) {
+      throw new ErrorReclamo('ESTADO_INVALIDO');
+    }
+
+    let aviso = caso.seguimiento.aviso;
+    const sigueProgramado = aviso?.estado === 'hecho' && Date.parse(caso.seguimiento.programadoPara) > deps.ahora().getTime();
+    if (aviso && (aviso.estado === 'pendiente' || sigueProgramado)) {
+      if (aviso.idProveedor) await deps.correo.cancelar(aviso.idProveedor).catch(() => undefined);
+      aviso = { ...aviso, estado: 'cancelado' };
+    }
+    return deps.casos.guardar(casoId, {
+      estado: destino,
+      seguimiento: { ...caso.seguimiento, aviso, respuesta, respondidoEn: deps.ahora().toISOString() },
+    });
+  };
+
+  return { aprobarYEnviar, responderSeguimiento };
+}
