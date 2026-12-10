@@ -123,7 +123,7 @@ Tabla única, en `caso.ts` como `TRANSICIONES`. `RepositorioCasos.guardar` recha
 |---|---|---|
 | `recibido` | `procesando` | Ruta `procesar`, al adquirir el candado |
 | `error` | `procesando` | Ruta `procesar` (reintento), si `corridas < 3` |
-| `procesando` | `listo_para_aprobar`, `error` | Orquestador de la corrida vigente |
+| `procesando` | `listo_para_aprobar`, `error` | Orquestador de la corrida vigente, **solo con `RepositorioCasos.cerrarCorrida`** |
 | `listo_para_aprobar` | `enviado` | Mensajero |
 | `enviado` | `toca_seguimiento` | Lectura del caso, cuando llega la fecha |
 | `enviado`, `toca_seguimiento` | `resuelto`, `escalado` | La persona |
@@ -176,6 +176,7 @@ Reglas:
 - **Los `agente.paso` con `herramienta` se emiten desde el `execute` de la herramienta que de verdad se ejecutó**, con datos reales: la consulta buscada, el dominio abierto, la norma elegida, el canal descartado. No hay pasos decorativos.
 - `texto` siempre es una frase lista para mostrar. Sin jerga ni nombres de modelos.
 - Tras `caso.listo` o `caso.error` no hay más eventos de esa corrida.
+- **Los eventos terminales no los emite el orquestador.** El `caso.estado` final, `caso.listo` y `caso.error` los agrega `RepositorioCasos.cerrarCorrida` en el mismo paso en que guarda el resultado y cambia el estado (sección 4). Una lectura nunca ve `caso.listo` con el caso en `procesando` ni sin carta.
 - Los eventos se guardan en Redis; **no hay SSE**. La página los lee por sondeo (sección 3).
 
 Secuencia de ejemplo (caso de México), que el orquestador falso reproduce con pausas:
@@ -265,10 +266,14 @@ export const CasoConEventos = z.object({
   caso: Caso,
   eventos: z.array(EventoCaso),      // de la corrida vigente, con seq > desde (por defecto, todos)
   ahora: z.iso.datetime(),           // hora del servidor, para programar la lectura del seguimiento
+  // Cuándo saldría el recordatorio si la carta se aprobara ahora (misma regla que al programarlo).
+  // No nulo solo en listo_para_aprobar.
+  seguimientoPrevisto: z.iso.datetime().nullable().optional(),
 });
 ```
 
 - `200` → `CasoConEventos`. Aplica la transición perezosa a `toca_seguimiento`.
+- `seguimientoPrevisto` es la fecha que anuncia la pantalla de aprobación («El {fecha} te recordamos revisar…»): 5 días hábiles desde ahora, o `FOLLOWUP_SECONDS` si existe. En cualquier otro estado es `null`; después de aprobar, la fecha real está en `caso.seguimiento.programadoPara`.
 - `404` `CASO_NO_EXISTE`
 
 La página sondea **cada 1 s** mientras el estado es `recibido` o `procesando`.
@@ -321,6 +326,11 @@ export const SeguimientoPeticion = z.object({ respuesta: z.enum(['resuelto', 'si
 ## 4. Servicios y contenedor (`src/contracts/servicios.ts`)
 
 ```ts
+// Cómo termina una corrida. Ver RepositorioCasos.cerrarCorrida.
+export type CierreCorrida =
+  | { estado: 'listo_para_aprobar'; cambios: Partial<Caso> }
+  | { estado: 'error'; error: ErrorCaso; cambios?: Partial<Caso> };
+
 export interface RepositorioCasos {
   crear(datos: z.infer<typeof NuevoCaso>): Promise<Caso>;
   leer(id: string): Promise<Caso | null>;
@@ -330,6 +340,7 @@ export interface RepositorioCasos {
   // 'en_curso': hay otra corrida viva; devuelve su runId.
   // 'ya_lista': el caso está en listo_para_aprobar o posterior.
   // 'sin_reintentos': el caso está en error con 3 corridas.
+  // Si el caso no existe lanza ErrorReclamo('CASO_NO_EXISTE').
   iniciarCorrida(id: string): Promise<
     | { resultado: 'iniciada' | 'en_curso'; runId: string }
     | { resultado: 'ya_lista' | 'sin_reintentos' }
@@ -337,16 +348,29 @@ export interface RepositorioCasos {
 
   // Escrituras de la corrida. Lanzan CorridaObsoleta si runId no es el vigente
   // o si el estado ya no es 'procesando'. Así una corrida tardía no pisa nada.
+  // `guardarEnCorrida` NO cambia el estado: lanza TransicionInvalida si `cambios.estado` es otro.
   guardarEnCorrida(id: string, runId: string, cambios: Partial<Caso>): Promise<Caso>;
   agregarEvento(id: string, runId: string, evento: EventoNuevo): Promise<void>;
-  terminarCorrida(id: string, runId: string): Promise<void>;       // libera el candado
+
+  // Cierre ATÓMICO de la corrida. Es la ÚNICA vía para salir de 'procesando'.
+  // En un solo paso: guarda los campos del resultado, cambia el estado, agrega los eventos
+  // terminales y libera el candado de corrida. Los eventos terminales los pone el repositorio:
+  //   listo_para_aprobar → `caso.estado` (listo_para_aprobar) + `caso.listo`
+  //   error              → `caso.error` con el código y el mensaje de `cierre.error`
+  // O ocurre todo o no ocurre nada: si el resultado no cumple los invariantes de `Caso`, lanza
+  // y no queda ningún evento terminal. Con un runId viejo, o si la corrida ya cerró, lanza
+  // CorridaObsoleta: no puede haber `caso.error` después de `caso.listo`, ni al revés.
+  cerrarCorrida(id: string, runId: string, cierre: CierreCorrida): Promise<Caso>;
 
   // Escrituras fuera de la corrida (Mensajero, seguimiento). Validan TRANSICIONES.
+  // No sacan un caso de 'procesando': eso solo lo hace `cerrarCorrida`.
   guardar(id: string, cambios: Partial<Caso>): Promise<Caso>;
 
-  // Candado de envío (SET NX, 60 s). false si otro lo tiene.
-  tomarCandadoEnvio(id: string): Promise<boolean>;
-  soltarCandadoEnvio(id: string): Promise<void>;
+  // Candado de envío (SET NX, 60 s). Devuelve el token de ESTA adquisición, o null si otro lo tiene.
+  // `soltarCandadoEnvio` solo lo borra si el valor guardado sigue siendo ese token: quien perdió
+  // el candado por vencimiento no suelta el de la petición que lo tomó después.
+  tomarCandadoEnvio(id: string): Promise<string | null>;
+  soltarCandadoEnvio(id: string, token: string): Promise<void>;
 
   leerEventos(id: string, desde?: number): Promise<z.infer<typeof EventoCaso>[]>;
   leerBoleta(id: string): Promise<{ mime: string; bytes: Uint8Array } | null>;
@@ -414,6 +438,7 @@ Reglas de idempotencia del Mensajero (detalle en `02-arquitectura.md`, sección 
 
 - El registro `Envio` se guarda con `correo.estado = pendiente` **antes** de llamar a Resend, con destinatario, asunto, versión de carta y huella del PDF ya fijados.
 - Resend recibe `claveIdempotencia`. Un reintento con la misma clave no duplica (Resend la conserva 24 horas); el registro en Redis es lo que manda pasado ese tiempo.
+- **Ventana de 23 horas** (`VENTANA_IDEMPOTENCIA_MS`, las 24 de Resend con una hora de margen): `correo.en` guarda el instante del primer intento mientras el efecto no esté `hecho`. Si se aprueba otra vez pasadas 23 horas de ese intento y el correo no quedó `hecho`, **no se reenvía**: repetir la clave ya no está protegido y podría salir una segunda carta. El efecto se da por hecho con el instante de aquel intento (sin `idProveedor`), se deja constancia en el registro del servidor y el flujo continúa con el seguimiento.
 - Correo y aviso usan claves distintas.
 
 `ServicioCorreo.enviar` es el único punto por donde sale correo. Si `para` o `cc` no están en `DEMO_INBOX` ∪ `ALLOWED_RECIPIENTS`, lanza `DESTINO_NO_PERMITIDO`.
@@ -434,7 +459,7 @@ Reglas de idempotencia del Mensajero (detalle en `02-arquitectura.md`, sección 
 | `TRANSCRIPCION_FALLO` | — | No pudimos escuchar tu nota de voz. Escríbenos qué pasó. |
 | `BOLETA_ILEGIBLE` | — | No pudimos leer el ticket. Sácale otra foto, con luz y de frente. |
 | `FALTA_FECHA` | — | No encontramos la fecha de compra. Sácale otra foto al ticket. |
-| `TIEMPO_AGOTADO` | — | Nos demoramos más de la cuenta. Inténtalo de nuevo. |
+| `TIEMPO_AGOTADO` | — | Nos demoramos más de la cuenta. Inténtalo de nuevo. (El orquestador lo declara a los 98 s: `03-agentes.md`, sección 5) |
 | `CARTA_NO_VALIDA` | 422 | No pudimos dejar la carta en condiciones de enviarse. Inténtalo de nuevo. |
 | `CORREO_FALLO` | 502 | No pudimos enviar el correo. Tu carta está guardada; inténtalo de nuevo. |
 | `DESTINO_NO_PERMITIDO` | 500 | (interno; no se muestra) |

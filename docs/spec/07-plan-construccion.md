@@ -28,6 +28,7 @@ Integrador: la sesión principal (Daniel). Fusiona, resuelve cambios de contrato
 
 Detalle:
 
+- `vercel.json` con `"framework": "nextjs"` (configuración de la raíz, del integrador): declara el marco para la compilación en Vercel.
 - **Versiones exactas** en `package.json` (sin `^`) y `package-lock.json` en el repositorio: `next` 15.x, `react` 19.x, `typescript`, `tailwindcss` 4.x, `zod` 4.x, `ai` 5.x, `@ai-sdk/anthropic` 2.x, `@upstash/redis`, `resend`, `pdf-lib`, `nanoid`, `lucide-react`, `vitest`, `@playwright/test`, `tsx`.
 - `src/contracts/`: todos los esquemas, firmas, `TRANSICIONES`, invariantes con `superRefine`, `textoCarta`, códigos de error con sus textos.
 - `src/lib/`: `env.ts`, `container.ts`, `ids.ts`, `paises.ts` (`PAISES_ACTIVOS = ['MX']`), `fechas.ts` (`sumarDiasHabiles`, `sumarMeses`, `diasEntre`, `fechaLarga`, `monto`).
@@ -83,7 +84,7 @@ Orden:
 - `plazo()`: caso de demo (límite 23-01-2027); un caso con más de dos meses → `revisar_garantia`, sin fecha límite.
 - Validadores: una carta buena pasa; fallan una con «estafa», una que menciona «92 TER» sin tenerlo en la lista, una con otro monto en el texto, una con una fecha ajena y una con un RUT.
 - **Plantillas**: pasan los validadores en los tres escenarios; con `problemaDetalle` insultante o con instrucciones, usan el texto fijo y pasan; un caso construido para fallar termina en `CARTA_NO_VALIDA`.
-- Orquestador con agentes simulados: orden de eventos; aprobación a la primera; devolución única; sin devolución cuando quedan menos de 30 s; caída a plantilla; `BOLETA_ILEGIBLE`; **un agente lento no supera los 100 s totales**; **una escritura tardía con `runId` viejo se rechaza**.
+- Orquestador con agentes simulados: orden de eventos; aprobación a la primera; devolución única; sin devolución cuando quedan menos de 30 s; caída a plantilla; `BOLETA_ILEGIBLE`; **un agente lento no supera los 100 s totales** (el trabajo se corta a los 98 s y el cierre cabe en el resto); **una escritura tardía con `runId` viejo se rechaza**.
 - `leerPaginaSegura` rechaza `http://`, IP privadas y dominios fuera de la lista, también tras redirección.
 
 ## 4. Paquete 2 — Interfaz

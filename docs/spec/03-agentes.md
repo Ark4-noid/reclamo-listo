@@ -144,6 +144,7 @@ export const Carta = z.object({
   plazoRespuestaDiasHabiles: z.literal(5),               // plazo que la persona SOLICITA; no es un plazo legal
   normasCitadas: z.array(NormaId).max(4),
   version: z.number().int().min(1),
+  fecha: Fecha,                                          // fecha de la carta: la fija el código al generar esta versión y no cambia
   origen: z.enum(['redactor', 'plantilla']),
 });
 
@@ -197,7 +198,7 @@ export type Revisor    = (e: { carta: Carta; hechos: Hechos; normas: Norma[] }, 
 
 // Código puro (sin modelo)
 export type ValidarCarta       = (carta: Carta, hechos: Hechos, normas: Norma[], hoy: Fecha) => ProblemaCarta[];
-export type CartaDePlantilla   = (e: { hechos: Hechos; derecho: AnalisisDerecho; normas: Norma[]; nombre: string; version: number }) => Carta;
+export type CartaDePlantilla   = (e: { hechos: Hechos; derecho: AnalisisDerecho; normas: Norma[]; nombre: string; version: number; hoy: Fecha }) => Carta;
 export type AnalisisPorReglas  = (hechos: Hechos, hoy: Fecha) => AnalisisDerecho;
 export type ArmarEscalamiento  = (e: { hechos: Hechos; derecho: AnalisisDerecho; normas: Norma[]; nombre: string; hoy: Fecha }) => Escalamiento;
 ```
@@ -235,18 +236,20 @@ La ruta ya adquirió el candado y generó `runId`. El orquestador:
 3. **Cruce**: arma `Hechos`. Con un solo producto en la boleta, lo toma sin modelo. La boleta manda en tienda, fecha y monto; el relato manda en problema y petición. Las diferencias van a `discrepancias`. Emite los mensajes `coordinador → derechos` y `coordinador → detective` con los datos reales.
 4. País: el que eligió la persona. Si la boleta indica otro con confianza alta **y ese país está activo**, manda la boleta y se anota la discrepancia.
 5. **En paralelo**: `derechos` y `detective`.
-6. `redactor` escribe la carta, versión 1. El código arma `bloqueCompra` y `bloqueLey`.
+6. `redactor` escribe la carta, versión 1. El código arma `bloqueCompra` y `bloqueLey`, y fija `carta.fecha` con el día de la corrida (`hoy`). Esa fecha no cambia después: es la que muestra el PDF, aunque la persona apruebe o descargue otro día.
 7. `revisor`: primero `validarCarta` (código), luego el modelo. Los problemas de ambos se juntan.
 8. Si hay problemas **y quedan 30 s o más de presupuesto**: mensaje `revisor → redactor` con las indicaciones, `redactor` reescribe (versión 2) y se revisa otra vez. **Máximo una devolución.** No se fuerza: si la versión 1 pasa, se aprueba.
-9. Si la carta sigue con problemas, o no quedaba tiempo: `cartaDePlantilla`, que **pasa por `validarCarta` igual que cualquier otra**. Si la plantilla no pasa: `caso.error` con `CARTA_NO_VALIDA`. No se envía nada.
+9. Si la carta sigue con problemas, o no quedaba tiempo: `cartaDePlantilla` (recibe `hoy` para fijar `carta.fecha`), que **pasa por `validarCarta` igual que cualquier otra**. Si la plantilla no pasa: `caso.error` con `CARTA_NO_VALIDA`. No se envía nada.
 10. `armarEscalamiento` (código).
-11. `guardarEnCorrida` con todo, estado → `listo_para_aprobar`, `caso.listo`, `terminarCorrida`.
+11. **`cerrarCorrida(casoId, runId, { estado: 'listo_para_aprobar', cambios })`** con todo el resultado. En un solo paso atómico, el repositorio guarda los campos, cambia el estado, agrega `caso.estado` (`listo_para_aprobar`) y `caso.listo`, y libera el candado de corrida.
 
-Ante cualquier error fatal: `guardarEnCorrida` con `error` y estado `error`, evento `caso.error`, `terminarCorrida`.
+Ante cualquier error fatal: **`cerrarCorrida(casoId, runId, { estado: 'error', error })`**; el repositorio agrega `caso.error`.
+
+`cerrarCorrida` es la única vía para salir de `procesando` (`06-api-y-contratos.md`, sección 4). El orquestador no emite por su cuenta `caso.listo`, `caso.error` ni el `caso.estado` final, y `guardarEnCorrida` no cambia el estado. Si el resultado no cumple los invariantes de `Caso`, el cierre lanza y no queda ningún evento terminal; la ruta `procesar` cierra entonces en `error`. `terminarCorrida` ya no existe.
 
 ## 5. Presupuesto de tiempo
 
-Objetivo: **80 s**. Tope duro: **100 s**. Un solo reloj para toda la corrida.
+Objetivo: **80 s**. Tope duro: **100 s**. Un solo reloj para toda la corrida. De esos 100 s, los últimos 2 se reservan para la escritura de cierre (`RESERVA_CIERRE_MS`): **el trabajo de los agentes se corta a los 98 s**.
 
 ```ts
 const presupuesto = crearPresupuesto({ totalMs: 100_000 });   // src/orchestrator/presupuesto.ts
@@ -269,7 +272,7 @@ Reglas:
 
 - El peor caso sin corrección suma 83 s; la corrección solo ocurre si cabe. **Nunca se superan 100 s.**
 - Si un agente agota su tope, se usa su respaldo (sección 6) y la corrida sigue.
-- Si el reloj global llega a 100 s: se aborta todo y se emite `TIEMPO_AGOTADO`.
+- Si el reloj global llega a **98 s** (el tope menos la reserva de cierre): se aborta todo y la corrida se cierra con `TIEMPO_AGOTADO`. Así el cierre también cabe dentro de los 100 s. Cada escritura de cierre se espera como mucho 5 s (`TOPE_CIERRE_MS`).
 - **Escrituras tardías**: toda escritura de la corrida lleva `runId`. El repositorio la rechaza si la corrida ya no es la vigente o el estado ya no es `procesando`. Un agente que termina después del aborto no puede cambiar nada.
 - El candado de corrida vence a los 150 s por si la función muere.
 - Medición: el orquestador registra en consola la duración de cada etapa. Si el caso de demo supera 80 s en los ensayos, se recorta primero la búsqueda del Detective.
