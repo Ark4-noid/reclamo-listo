@@ -1,0 +1,14 @@
+# Secretos: nunca se suben
+.env
+.env.*
+!.env.example
+
+# Dependencias y compilación
+node_modules/
+.next/
+out/
+.vercel/
+coverage/
+test-results/
+playwright-report/
+*.tsbuildinfo
