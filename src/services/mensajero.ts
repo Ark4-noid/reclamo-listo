@@ -8,7 +8,7 @@ import {
   type AprobarYEnviar, type Caso, type Carta, type Efecto, type Envio, type Fecha, type MensajeCorreo,
   type PasoEnvio, type ProblemaCarta, type Seguimiento,
 } from '@/contracts';
-import { diasEntre, fechaLarga, hoyEn, sumarDiasHabiles } from '@/lib/fechas';
+import { fechaLarga, hoyEn, instanteSeguimiento } from '@/lib/fechas';
 import { destinosPermitidos } from './correo';
 
 export type OpcionesMensajero = {
@@ -28,7 +28,6 @@ export type OpcionesMensajero = {
 };
 
 const MS_DIA = 86_400_000;
-const DIAS_HABILES_SEGUIMIENTO = 5;
 /**
  * Resend conserva las claves de idempotencia 24 horas. Pasada esta ventana (con una hora de margen),
  * repetir un envío con la misma clave ya no está protegido: saldría una segunda carta.
@@ -218,10 +217,7 @@ export function crearMensajero(o: OpcionesMensajero): { aprobarYEnviar: AprobarY
         seguimiento = caso.seguimiento;
       } else {
         const ahora = deps.ahora();
-        const hoy = hoyEn(caso.pais, ahora);
-        const programado = o.segundosSeguimiento
-          ? new Date(ahora.getTime() + o.segundosSeguimiento * 1000)
-          : new Date(ahora.getTime() + diasEntre(hoy, sumarDiasHabiles(hoy, DIAS_HABILES_SEGUIMIENTO)) * MS_DIA);
+        const programado = instanteSeguimiento(ahora, caso.pais, o.segundosSeguimiento);
         seguimiento = {
           programadoPara: programado.toISOString(),
           // null = no se programa aviso: el correo de la persona no está permitido en modo demostración.
