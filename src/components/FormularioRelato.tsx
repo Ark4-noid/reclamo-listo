@@ -2,10 +2,12 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { RELATO_MAX, type Pais } from '@/contracts';
+import { RELATO_MAX, RELATO_MIN, type Pais } from '@/contracts';
+import { GrabadorVoz } from './GrabadorVoz';
 import { SelectorFoto } from './SelectorFoto';
 import { guardarPersona, guardarRelato, leerPersona, leerRelato } from './borrador';
 import { ErrorApi, crearCaso } from './clienteApi';
+import type { NotaDeVoz } from './grabacion';
 import { SIN_CONEXION, comprobante } from './textos';
 import { enLista, loQueFalta } from './validarInicio';
 
@@ -20,6 +22,7 @@ export function FormularioRelato({ paises }: Props) {
   const router = useRouter();
   const [pais, setPais] = useState<Pais>(paises[0] ?? 'MX');
   const [relato, setRelato] = useState('');
+  const [nota, setNota] = useState<NotaDeVoz | null>(null);
   const [foto, setFoto] = useState<File | null>(null);
   const [nombre, setNombre] = useState('');
   const [correo, setCorreo] = useState('');
@@ -35,7 +38,7 @@ export function FormularioRelato({ paises }: Props) {
     setRelato(leerRelato());
   }, []);
 
-  const falta = loQueFalta({ relato, tieneNotaDeVoz: false, tieneFoto: foto !== null, nombre, correo }, pais);
+  const falta = loQueFalta({ relato, tieneNotaDeVoz: nota !== null, tieneFoto: foto !== null, nombre, correo }, pais);
   const listo = falta.length === 0;
 
   const enviar = async (evento: FormEvent) => {
@@ -50,7 +53,9 @@ export function FormularioRelato({ paises }: Props) {
     datos.set('nombre', nombre.trim());
     datos.set('correo', correo.trim());
     datos.set('pais', pais);
-    datos.set('relato', relato.trim());
+    // Con nota de voz, el texto solo acompaña si alcanza a ser un relato.
+    if (!nota || relato.trim().length >= RELATO_MIN) datos.set('relato', relato.trim());
+    if (nota) datos.set('audio', nota.archivo, nota.archivo.name);
     datos.set('boleta', foto, foto.name);
     try {
       const { id } = await crearCaso(datos);
@@ -83,6 +88,7 @@ export function FormularioRelato({ paises }: Props) {
         <p id="ayuda-relato" className="text-tinta-suave">
           Di qué compraste, cuándo, qué falló y qué quieres: cambio, reparación o tu dinero.
         </p>
+        <GrabadorVoz nota={nota} onCambio={setNota} deshabilitado={enviando} />
       </section>
 
       <section className="flex flex-col gap-2.5" aria-labelledby="paso-foto">
