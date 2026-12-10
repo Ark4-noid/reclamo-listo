@@ -1,0 +1,261 @@
+// Repositorio de casos en Redis (docs/spec/02-arquitectura.md, secciones 4 y 6).
+//
+// Claves:
+//   caso:{id}                  JSON del caso, sin imagen ni audio          14 días
+//   caso:{id}:boleta           { mime, base64 }                            14 días
+//   caso:{id}:audio            { mime, base64 }                            1 hora; se borra al transcribir
+//   caso:{id}:eventos          lista de eventos de la corrida vigente      vence con el caso
+//   caso:{id}:candado:corrida  runId                                       150 s
+//   caso:{id}:candado:envio    marca de quien lo tomó                      60 s
+//
+// Cómo se escribe: se lee el texto del caso, se calcula y valida el caso nuevo en JavaScript y se
+// confirma con un guion Lua que solo escribe si el texto guardado sigue siendo el que se leyó
+// (y, en la corrida, si el candado sigue siendo de ese runId). Si otro escribió en medio, se
+// vuelve a leer y se repite: dos agentes que guardan a la vez no se pisan.
+//
+// Los eventos se guardan sin `seq`: es su posición en la lista (la lista solo crece y se borra
+// al iniciar otra corrida). Así el cierre agrega los eventos terminales sin saber cuántos hay.
+import {
+  Caso, CorridaObsoleta, ESTADOS_CON_CARTA, ErrorReclamo, EventoCaso, MAX_CORRIDAS, NuevoCaso,
+  TransicionInvalida, puedeTransicionar,
+  type Archivo, type CierreCorrida, type EventoNuevo, type RepositorioCasos, type ResultadoIniciarCorrida,
+} from '@/contracts';
+import { nuevoCasoId, nuevoRunId } from '@/lib/ids';
+import type { AlmacenRedis } from './redis/almacen';
+
+export const VENCE_CASO_S = 14 * 24 * 3600;
+export const VENCE_AUDIO_S = 3600;
+export const VENCE_CANDADO_CORRIDA_MS = 150_000;
+export const VENCE_CANDADO_ENVIO_MS = 60_000;
+
+/** Reintentos de una escritura cuando otro cambió el caso en medio. */
+const MAX_INTENTOS = 12;
+
+export type OpcionesRepositorioRedis = {
+  ahora?: () => Date;
+  nuevoId?: () => string;
+  nuevoRunId?: () => string;
+  /** Prefijo de todas las claves. Solo para pruebas contra un Redis real. */
+  prefijo?: string;
+  venceCandadoCorridaMs?: number;
+  venceCandadoEnvioMs?: number;
+};
+
+type ArchivoGuardado = { mime: string; base64: string };
+
+export function crearRepositorioRedis(almacen: AlmacenRedis, opciones: OpcionesRepositorioRedis = {}): RepositorioCasos {
+  const ahora = opciones.ahora ?? (() => new Date());
+  const idCaso = opciones.nuevoId ?? nuevoCasoId;
+  const idCorrida = opciones.nuevoRunId ?? nuevoRunId;
+  const prefijo = opciones.prefijo ?? '';
+  const venceCorrida = opciones.venceCandadoCorridaMs ?? VENCE_CANDADO_CORRIDA_MS;
+  const venceEnvio = opciones.venceCandadoEnvioMs ?? VENCE_CANDADO_ENVIO_MS;
+
+  const clave = {
+    caso: (id: string) => `${prefijo}caso:${id}`,
+    boleta: (id: string) => `${prefijo}caso:${id}:boleta`,
+    audio: (id: string) => `${prefijo}caso:${id}:audio`,
+    eventos: (id: string) => `${prefijo}caso:${id}:eventos`,
+    corrida: (id: string) => `${prefijo}caso:${id}:candado:corrida`,
+    envio: (id: string) => `${prefijo}caso:${id}:candado:envio`,
+  };
+  const clavesDeCaso = (id: string) => [clave.caso(id), clave.corrida(id), clave.eventos(id)];
+
+  const iso = () => ahora().toISOString();
+  // Marcas de los candados de envío que tomó esta instancia: solo ella puede soltarlos.
+  const marcasEnvio = new Map<string, string>();
+
+  async function leerCrudo(id: string): Promise<{ crudo: string; caso: Caso } | null> {
+    const crudo = await almacen.get(clave.caso(id));
+    return crudo === null ? null : { crudo, caso: JSON.parse(crudo) as Caso };
+  }
+
+  async function exigirCrudo(id: string): Promise<{ crudo: string; caso: Caso }> {
+    const leido = await leerCrudo(id);
+    if (!leido) throw new ErrorReclamo('CASO_NO_EXISTE');
+    return leido;
+  }
+
+  /** Aplica cambios al caso. `id`, `runId`, `corridas` y `creadoEn` solo los cambia el repositorio. */
+  function fusionar(caso: Caso, cambios: Partial<Caso>, fijos: Partial<Caso> = {}): Caso {
+    const { id: _id, runId: _runId, corridas: _corridas, creadoEn: _creadoEn, ...resto } = cambios;
+    void _id; void _runId; void _corridas; void _creadoEn;
+    return Caso.parse({ ...caso, ...resto, ...fijos, actualizadoEn: iso() });
+  }
+
+  /** Evento listo para guardar: validado, con `ts` y `runId`, sin `seq`. */
+  function serializarEvento(evento: EventoNuevo, runId: string, ts: string): string {
+    const { seq: _seq, ...resto } = EventoCaso.parse({ ...evento, seq: 0, ts, runId });
+    void _seq;
+    return JSON.stringify(resto);
+  }
+
+  /**
+   * Lee, calcula y confirma; repite si otro escribió en medio. `calcular` puede lanzar para rechazar,
+   * o devolver null para no escribir nada (se devuelve el caso tal como está).
+   */
+  async function actualizar(
+    id: string,
+    calcular: (caso: Caso) => { caso: Caso; eventos?: string[] } | null,
+    corrida?: { runId: string; soltar: boolean },
+  ): Promise<Caso> {
+    for (let intento = 0; intento < MAX_INTENTOS; intento += 1) {
+      const { crudo, caso } = await exigirCrudo(id);
+      const nuevo = calcular(caso);
+      if (nuevo === null) return caso;
+      const resultado = await almacen.ejecutar('confirmar', clavesDeCaso(id), [
+        crudo, JSON.stringify(nuevo.caso), corrida?.runId ?? '', corrida?.soltar ? '1' : '0', ...(nuevo.eventos ?? []),
+      ]);
+      if (resultado === 'ok') return nuevo.caso;
+      if (resultado === 'obsoleta') throw new CorridaObsoleta(id, corrida?.runId ?? '');
+    }
+    throw new Error(`No se pudo escribir el caso ${id}: demasiadas escrituras simultáneas`);
+  }
+
+  /** La corrida `runId` es la vigente según el caso. El candado lo comprueba el guion. */
+  function exigirCorridaVigente(caso: Caso, runId: string): void {
+    if (caso.runId !== runId || caso.estado !== 'procesando') throw new CorridaObsoleta(caso.id, runId);
+  }
+
+  async function guardarArchivo(claveArchivo: string, archivo: Archivo, venceS: number): Promise<void> {
+    const guardado: ArchivoGuardado = { mime: archivo.mime, base64: Buffer.from(archivo.bytes).toString('base64') };
+    await almacen.set(claveArchivo, JSON.stringify(guardado), { ex: venceS });
+  }
+
+  async function leerArchivo(claveArchivo: string): Promise<Archivo | null> {
+    const crudo = await almacen.get(claveArchivo);
+    if (crudo === null) return null;
+    const { mime, base64 } = JSON.parse(crudo) as ArchivoGuardado;
+    return { mime, bytes: new Uint8Array(Buffer.from(base64, 'base64')) };
+  }
+
+  return {
+    async crear(datos) {
+      const d = NuevoCaso.parse(datos);
+      const marca = iso();
+      const caso = Caso.parse({
+        id: idCaso(),
+        creadoEn: marca,
+        actualizadoEn: marca,
+        estado: 'recibido',
+        runId: null,
+        corridas: 0,
+        pais: d.pais,
+        persona: d.persona,
+        relatoEscrito: d.relatoEscrito,
+        tieneAudio: d.audio !== null,
+        relato: null, boleta: null, hechos: null, derecho: null, normas: [],
+        canal: null, carta: null, revision: null, escalamiento: null,
+        envio: null, seguimiento: null, error: null,
+      } satisfies Caso);
+      // Primero los archivos: el caso existe recién cuando se escribe `caso:{id}`.
+      await guardarArchivo(clave.boleta(caso.id), d.boleta, VENCE_CASO_S);
+      if (d.audio) await guardarArchivo(clave.audio(caso.id), d.audio, VENCE_AUDIO_S);
+      await almacen.set(clave.caso(caso.id), JSON.stringify(caso), { ex: VENCE_CASO_S });
+      return caso;
+    },
+
+    async leer(id) {
+      const leido = await leerCrudo(id);
+      if (!leido) return null;
+      const debe = (c: Caso) => c.estado === 'enviado' && c.seguimiento !== null
+        && Date.parse(c.seguimiento.programadoPara) <= ahora().getTime();
+      if (!debe(leido.caso)) return leido.caso;
+      // Transición perezosa. Ocurre una sola vez: quien pierde la carrera relee y ya no es `enviado`.
+      return actualizar(id, c => (debe(c) ? { caso: fusionar(c, { estado: 'toca_seguimiento' }) } : null));
+    },
+
+    async iniciarCorrida(id): Promise<ResultadoIniciarCorrida> {
+      for (let intento = 0; intento < MAX_INTENTOS; intento += 1) {
+        const { crudo, caso } = await exigirCrudo(id);
+        if (ESTADOS_CON_CARTA.includes(caso.estado)) return { resultado: 'ya_lista' };
+        const viva = await almacen.get(clave.corrida(id));
+        if (viva !== null) return { resultado: 'en_curso', runId: viva };
+        if (caso.corridas >= MAX_CORRIDAS) return { resultado: 'sin_reintentos' };
+
+        const runId = idCorrida();
+        const nuevo = Caso.parse({
+          ...caso, estado: 'procesando', runId, corridas: caso.corridas + 1, error: null, actualizadoEn: iso(),
+        });
+        const resultado = await almacen.ejecutar('iniciar', clavesDeCaso(id), [
+          crudo, JSON.stringify(nuevo), runId, String(venceCorrida),
+        ]);
+        if (resultado === 'ok') return { resultado: 'iniciada', runId };
+        // 'ocupado' o 'conflicto': otra petición ganó. Se relee y se responde con lo que haya.
+      }
+      throw new Error(`No se pudo iniciar la corrida del caso ${id}: demasiadas peticiones simultáneas`);
+    },
+
+    async guardarEnCorrida(id, runId, cambios) {
+      return actualizar(id, caso => {
+        exigirCorridaVigente(caso, runId);
+        // El estado solo cambia al cerrar la corrida.
+        if (cambios.estado && cambios.estado !== caso.estado) throw new TransicionInvalida(caso.estado, cambios.estado);
+        return { caso: fusionar(caso, cambios) };
+      }, { runId, soltar: false });
+    },
+
+    async agregarEvento(id, runId, evento) {
+      const resultado = await almacen.ejecutar(
+        'evento',
+        [clave.corrida(id), clave.eventos(id), clave.caso(id)],
+        [runId, serializarEvento(evento, runId, iso())],
+      );
+      if (resultado !== 'ok') throw new CorridaObsoleta(id, runId);
+    },
+
+    async cerrarCorrida(id, runId, cierre: CierreCorrida) {
+      // Caso nuevo, eventos terminales y liberación del candado van en un solo guion: o todo o nada.
+      return actualizar(id, caso => {
+        exigirCorridaVigente(caso, runId);
+        const marca = iso();
+        const terminales: EventoNuevo[] = cierre.estado === 'listo_para_aprobar'
+          ? [{ tipo: 'caso.estado', estado: 'listo_para_aprobar' }, { tipo: 'caso.listo' }]
+          : [{ tipo: 'caso.error', codigo: cierre.error.codigo, texto: cierre.error.mensaje }];
+        const nuevo = fusionar(caso, cierre.cambios ?? {}, {
+          estado: cierre.estado,
+          error: cierre.estado === 'error' ? cierre.error : null,
+        });
+        return { caso: nuevo, eventos: terminales.map(e => serializarEvento(e, runId, marca)) };
+      }, { runId, soltar: true });
+    },
+
+    async guardar(id, cambios) {
+      return actualizar(id, caso => {
+        if (cambios.estado && cambios.estado !== caso.estado
+          && (caso.estado === 'procesando' || !puedeTransicionar(caso.estado, cambios.estado))) {
+          throw new TransicionInvalida(caso.estado, cambios.estado);
+        }
+        return { caso: fusionar(caso, cambios) };
+      });
+    },
+
+    async tomarCandadoEnvio(id) {
+      await exigirCrudo(id);
+      const marca = idCorrida();
+      const tomado = await almacen.set(clave.envio(id), marca, { nx: true, px: venceEnvio });
+      if (tomado) marcasEnvio.set(id, marca);
+      return tomado;
+    },
+
+    async soltarCandadoEnvio(id) {
+      // Solo suelta el candado que tomó esta instancia: si ya venció y lo tiene otra petición, no lo toca.
+      const marca = marcasEnvio.get(id);
+      if (marca === undefined) return;
+      marcasEnvio.delete(id);
+      await almacen.ejecutar('soltar', [clave.envio(id)], [marca]);
+    },
+
+    async leerEventos(id, desde = 0) {
+      const crudos = await almacen.lrange(clave.eventos(id), desde, -1);
+      return crudos.map((crudo, i) => ({ ...(JSON.parse(crudo) as object), seq: desde + i + 1 }) as EventoCaso);
+    },
+
+    leerBoleta: id => leerArchivo(clave.boleta(id)),
+    leerAudio: id => leerArchivo(clave.audio(id)),
+
+    async borrarAudio(id) {
+      await almacen.del(clave.audio(id));
+    },
+  };
+}
