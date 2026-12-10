@@ -66,7 +66,16 @@ export function httpDeError(codigo: CodigoError): number {
  * Error de dominio con código. Las rutas lo convierten en `RespuestaError` con su estado HTTP.
  * Lo lanzan los servicios (`aprobarYEnviar`, `responderSeguimiento`, `ServicioCorreo.enviar`...).
  */
+function esErrorCon(valor: unknown, nombre: string): boolean {
+  return typeof valor === 'object' && valor !== null && (valor as { name?: unknown }).name === nombre;
+}
+
 export class ErrorReclamo extends Error {
+  // En `next dev` cada ruta puede cargar su propia copia de este módulo: se reconoce por nombre.
+  static override [Symbol.hasInstance](valor: unknown): boolean {
+    return esErrorCon(valor, 'ErrorReclamo');
+  }
+
   readonly codigo: CodigoError;
   readonly problemas: ProblemaCarta[] | undefined;
 
@@ -80,6 +89,11 @@ export class ErrorReclamo extends Error {
 
 /** Lo lanza un agente cuando falla. El orquestador decide el respaldo. */
 export class ErrorAgente extends Error {
+  // En `next dev` cada ruta puede cargar su propia copia de este módulo: se reconoce por nombre.
+  static override [Symbol.hasInstance](valor: unknown): boolean {
+    return esErrorCon(valor, 'ErrorAgente');
+  }
+
   readonly codigo: CodigoError;
   readonly seRecupera: boolean;
   readonly agente: AgenteId | null;
@@ -98,6 +112,11 @@ export class ErrorAgente extends Error {
  * La lanzan `guardarEnCorrida`, `agregarEvento` y `cerrarCorrida`.
  */
 export class CorridaObsoleta extends Error {
+  // En `next dev` cada ruta puede cargar su propia copia de este módulo: se reconoce por nombre.
+  static override [Symbol.hasInstance](valor: unknown): boolean {
+    return esErrorCon(valor, 'CorridaObsoleta');
+  }
+
   readonly casoId: string;
   readonly runId: string;
 
@@ -111,6 +130,11 @@ export class CorridaObsoleta extends Error {
 
 /** `guardar` recibió un cambio de estado que no está en `TRANSICIONES`. */
 export class TransicionInvalida extends Error {
+  // En `next dev` cada ruta puede cargar su propia copia de este módulo: se reconoce por nombre.
+  static override [Symbol.hasInstance](valor: unknown): boolean {
+    return esErrorCon(valor, 'TransicionInvalida');
+  }
+
   readonly de: string;
   readonly a: string;
 

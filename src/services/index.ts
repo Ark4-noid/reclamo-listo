@@ -1,37 +1,32 @@
 // Servicios reales (docs/spec/02-arquitectura.md, secciones 4 y 6 a 9). Paquete 3.
-import type {
-  AprobarYEnviar, ResponderSeguimiento, ServicioLimites, ServicioTranscripcion, Servicios,
-} from '@/contracts';
+import type { AprobarYEnviar, Servicios } from '@/contracts';
 import { obtenerEnvReal, type Env } from '@/lib/env';
 import { crearClienteResend, crearCorreoResend } from './correo';
+import { crearLimitesRedis } from './limites';
 import { crearMensajero, type OpcionesMensajero } from './mensajero';
 import { crearServicioPdf } from './pdf';
 import { crearAlmacenUpstash } from './redis/almacen';
 import { crearRepositorioRedis } from './repositorioRedis';
+import { crearTranscripcionElevenLabs } from './transcripcion';
 
 export { crearCorreoResend, destinosPermitidos, ErrorResend, type ClienteResend } from './correo';
+export { LIMITE_POR_HORA, crearLimitesRedis } from './limites';
 export { crearMensajero, cuerpoAviso, cuerpoCarta, pasosDe, type OpcionesMensajero } from './mensajero';
 export { aWinAnsi, cortarLineas, crearServicioPdf } from './pdf';
 export { crearAlmacenUpstash, type AlmacenRedis } from './redis/almacen';
 export { crearAlmacenMemoria } from './redis/almacenMemoria';
 export { crearRepositorioRedis } from './repositorioRedis';
-
-const pendiente = (que: string): never => {
-  throw new Error(`${que}: no implementado todavía (paquete 3)`);
-};
+export { responderSeguimiento } from './seguimiento';
+export { MODELO_TRANSCRIPCION, crearTranscripcionElevenLabs } from './transcripcion';
 
 /** Servicios reales: Redis, Resend, pdf-lib, ElevenLabs y límites. */
 export function crearServicios(env: Env): Servicios {
   const ahora = () => new Date();
   const almacen = crearAlmacenUpstash({ url: env.KV_REST_API_URL, token: env.KV_REST_API_TOKEN });
 
-  // Pasos 5 y 6 del plan: llegan en los siguientes pull requests.
-  const transcripcion: ServicioTranscripcion = { transcribir: async () => pendiente('transcripcion.transcribir') };
-  const limites: ServicioLimites = { permitir: async () => true };
-
   return {
     casos: crearRepositorioRedis(almacen, { ahora }),
-    transcripcion,
+    transcripcion: crearTranscripcionElevenLabs({ apiKey: env.ELEVENLABS_API_KEY }),
     correo: crearCorreoResend({
       modo: env.EMAIL_MODE,
       remitente: env.EMAIL_FROM,
@@ -40,7 +35,7 @@ export function crearServicios(env: Env): Servicios {
       cliente: crearClienteResend(env.RESEND_API_KEY),
     }),
     pdf: crearServicioPdf(),
-    limites,
+    limites: crearLimitesRedis(almacen, { limiteDiario: env.DAILY_CASE_LIMIT, ahora }),
     ahora,
   };
 }
@@ -60,5 +55,3 @@ export function opcionesMensajero(env: Env): OpcionesMensajero {
 // para activar la defensa final del 422, el contenedor debe usar `crearMensajero({ ...opcionesMensajero(env), validar })`.
 export const aprobarYEnviar: AprobarYEnviar = (casoId, cartaVersion, deps) =>
   crearMensajero(opcionesMensajero(obtenerEnvReal())).aprobarYEnviar(casoId, cartaVersion, deps);
-
-export const responderSeguimiento: ResponderSeguimiento = async () => pendiente('responderSeguimiento');
