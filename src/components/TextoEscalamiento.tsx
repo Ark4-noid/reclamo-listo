@@ -37,7 +37,7 @@ export function TextoEscalamiento({ casoId, escalamiento, tienda }: Props) {
         <ul className="flex list-disc flex-col gap-1 pl-5">
           {escalamiento.documentos.map(d => <li key={d}>{d}</li>)}
         </ul>
-        <a href={urlPdf(casoId)} target="_blank" rel="noopener noreferrer" className="enlace self-start">Descargar PDF</a>
+        <a href={urlPdf(casoId)} download="reclamo.pdf" className="enlace self-start">Descargar PDF</a>
       </section>
 
       <section className="flex flex-col gap-2" aria-labelledby="titulo-pasos">
@@ -48,7 +48,7 @@ export function TextoEscalamiento({ casoId, escalamiento, tienda }: Props) {
       </section>
 
       {escalamiento.portalUrl && (
-        <a href={escalamiento.portalUrl} target="_blank" rel="noopener noreferrer" className="boton">
+        <a href={escalamiento.portalUrl} download="reclamo.pdf" className="boton">
           Ir a {escalamiento.portalNombre}
         </a>
       )}

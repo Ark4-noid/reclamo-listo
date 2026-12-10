@@ -4,7 +4,9 @@ import type {
   AnalisisDerecho, Boleta, CanalReclamo, Carta, Caso, Escalamiento, Fecha, Hechos,
   NormaVista, Persona, Relato, RevisionCarta,
 } from '@/contracts';
+import { normasPorId } from '@/legal';
 import { diasEntre, fechaLarga, montoConMoneda } from '@/lib/fechas';
+import { armarCarta } from '@/orchestrator/bloques';
 
 /** Día de grabación del video. Con esta fecha quedan 42 días de plazo. */
 export const HOY_DEMO: Fecha = '2026-12-12';
@@ -15,29 +17,11 @@ export const RELATO_EJEMPLO =
   'Hola. El 21 de noviembre compré una pantalla de 55 pulgadas en Coppel, me costó 8,999 pesos. ' +
   'Me llegó el 23 y a las dos semanas dejó de encender. Quiero que me la cambien por una nueva.';
 
-const FUENTE_LFPC = 'https://www.diputados.gob.mx/LeyesBiblio/pdf/LFPC.pdf';
 const LFPC = 'Ley Federal de Protección al Consumidor';
 
-export const NORMAS_EJEMPLO: NormaVista[] = [
-  {
-    id: 'mx-art82',
-    cita: `artículo 82 de la ${LFPC}`,
-    resumen: 'Si el producto tiene defectos o vicios ocultos que lo hacen impropio para su uso habitual, el consumidor puede optar por la restitución del bien o de lo pagado, la rescisión o la reducción del precio.',
-    fuenteUrl: FUENTE_LFPC,
-  },
-  {
-    id: 'mx-art92',
-    cita: `artículo 92 de la ${LFPC}`,
-    resumen: 'El consumidor tiene derecho a la reposición del producto o a la devolución de lo pagado cuando el bien no corresponde a la calidad, marca o especificaciones ofrecidas.',
-    fuenteUrl: FUENTE_LFPC,
-  },
-  {
-    id: 'mx-art93',
-    cita: `artículo 93 de la ${LFPC}`,
-    resumen: 'La reclamación del artículo 92 puede presentarse al vendedor, al fabricante o al importador dentro de los dos meses siguientes a la recepción del producto. El proveedor debe atenderla en un plazo de quince días.',
-    fuenteUrl: FUENTE_LFPC,
-  },
-];
+// Las normas del caso son las de la base legal (src/legal): mismo texto que arma el orquestador real.
+const NORMAS_BASE = normasPorId(['mx-art82', 'mx-art92', 'mx-art93']);
+export const NORMAS_EJEMPLO: NormaVista[] = NORMAS_BASE.map(n => ({ id: n.id, cita: n.cita, resumen: n.resumen, fuenteUrl: n.fuenteUrl }));
 
 export const RELATO: Relato = {
   transcripcion: RELATO_EJEMPLO,
@@ -119,26 +103,19 @@ export const CANAL: CanalReclamo = {
   notas: null,
 };
 
-export const CARTA: Carta = {
+// Los bloques de la compra y de la ley los arma el mismo código que usa el orquestador real
+// (src/orchestrator/bloques): así la carta de ejemplo pasa `validarCartaDeCaso`, igual que una real.
+export const CARTA: Carta = armarCarta({
+  hechos: HECHOS,
+  normas: NORMAS_BASE,
   asunto: 'Reclamo por pantalla LED 55" 4K Vista V55U',
-  destinatario: 'Atención a clientes Coppel',
-  bloqueCompra:
-    `El ${fechaLarga(HECHOS.fechaCompra)} compré en Coppel una ${HECHOS.producto} por ${montoConMoneda(8999, 'MXN')}, ` +
-    `según el ticket con folio 0045127. El producto me fue entregado el ${fechaLarga(HECHOS.fechaRecepcion)}.`,
   parrafoFalla: `El ${fechaLarga('2026-12-07')} la pantalla dejó de encender y desde entonces no ha sido posible usarla.`,
-  bloqueLey:
-    `El artículo 82 de la ${LFPC} dispone que, si el producto tiene defectos o vicios ocultos que lo hacen impropio para su uso habitual, ` +
-    'el consumidor puede optar por la restitución del bien o de lo pagado. ' +
-    'El artículo 92 de la misma ley establece el derecho a la reposición del producto o a la devolución de lo pagado. ' +
-    'El artículo 93 dispone que esta reclamación puede presentarse al vendedor dentro de los dos meses siguientes a la recepción del producto ' +
-    'y que el proveedor debe atenderla en un plazo de quince días.',
   parrafoPeticion: 'Por lo anterior, solicito el cambio del producto por uno nuevo.',
-  plazoRespuestaDiasHabiles: 5,
-  normasCitadas: ['mx-art82', 'mx-art92', 'mx-art93'],
   version: 1,
   fecha: HOY_DEMO,
   origen: 'redactor',
-};
+  destinatario: 'Atención a clientes Coppel',
+});
 
 export const REVISION: RevisionCarta = { aprobada: true, problemas: [], indicaciones: null };
 

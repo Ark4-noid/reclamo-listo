@@ -87,7 +87,7 @@ export function FormularioRelato({ paises }: Props) {
 
       <section className="flex flex-col gap-2.5" aria-labelledby="paso-foto">
         <h2 id="paso-foto" className="text-xl font-bold">2. Sube la foto de tu {doc}</h2>
-        <SelectorFoto pais={pais} foto={foto} onCambio={setFoto} deshabilitado={enviando} />
+        <SelectorFoto pais={pais} onCambio={setFoto} deshabilitado={enviando} />
       </section>
 
       <section className="flex flex-col gap-3" aria-labelledby="paso-persona">

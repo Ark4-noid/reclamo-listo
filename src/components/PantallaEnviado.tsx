@@ -58,7 +58,7 @@ export function PantallaEnviado({ caso, onYaRespondieron }: Props) {
 
       <p>La tienda te responderá a tu correo. Nosotros no vemos tu buzón: por eso te recordamos revisarlo.</p>
 
-      <a href={urlPdf(caso.id)} target="_blank" rel="noopener noreferrer" className="boton">Descargar PDF</a>
+      <a href={urlPdf(caso.id)} download="reclamo.pdf" className="boton">Descargar PDF</a>
 
       <details className="rounded-2xl border border-borde bg-papel">
         <summary className="flex min-h-13 cursor-pointer items-center px-4 py-3 font-semibold text-acento-fuerte">
