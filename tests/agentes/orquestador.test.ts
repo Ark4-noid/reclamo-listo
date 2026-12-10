@@ -438,11 +438,11 @@ describe('presupuesto de la corrida', () => {
     expect(caso.error?.codigo).toBe('BOLETA_ILEGIBLE');
   });
 
-  it('TIEMPO_AGOTADO: si el reloj global llega a 100 s, aborta todo y cierra en error', async () => {
+  it('TIEMPO_AGOTADO: el trabajo se aborta a los 98 s y el caso queda cerrado en error antes de los 100 s', async () => {
     const { servicios, casos } = entorno();
     const lento: Servicios = { ...servicios, casos: { ...casos, leerBoleta: async (id) => { await esperar(200_000); return casos.leerBoleta(id); } } };
     const { caso, ms, eventos } = await correr(simulados().agentes, { servicios: lento });
-    expect(ms).toBe(100_000);
+    expect(ms).toBe(98_000); // 100 s menos la reserva para el cierre
     expect(caso.estado).toBe('error');
     expect(caso.error).toMatchObject({ codigo: 'TIEMPO_AGOTADO', mensaje: 'Nos demoramos más de la cuenta. Inténtalo de nuevo.' });
     expect(tipos(eventos).pop()).toBe('caso.error TIEMPO_AGOTADO');
@@ -484,6 +484,126 @@ describe('presupuesto de la corrida', () => {
     await hastaTerminar(crearOrquestador(simulados().agentes, { registrar: () => {} })(id, viejo, servicios));
     expect(await casos.leerEventos(id)).toEqual([]);
     expect((await casos.leer(id))?.estado).toBe('procesando');
+  });
+
+  it('una corrida vencida que recibe tarde su lectura no llama a los agentes ni borra el audio de la corrida siguiente', async () => {
+    for (const lenta of ['leerBoleta', 'leerAudio'] as const) {
+      const { servicios, casos } = entorno();
+      const { id, runId: viejo } = await nuevoCaso(servicios, null); // con audio
+      const casosLentos = { ...casos, [lenta]: async (i: string) => { await esperar(200_000); return casos[lenta](i); } };
+      const { agentes, llamadas } = simulados();
+      await hastaTerminar(crearOrquestador(agentes, { registrar: () => {} })(id, viejo, { ...servicios, casos: casosLentos }));
+      expect((await casos.leer(id))?.error?.codigo, lenta).toBe('TIEMPO_AGOTADO');
+
+      // La persona reintenta; la lectura de la corrida vieja responde después.
+      expect(await casos.iniciarCorrida(id)).toMatchObject({ resultado: 'iniciada' });
+      await vi.advanceTimersByTimeAsync(150_000);
+      expect(llamadas.contextos, lenta).toEqual({}); // ni Lector ni Escucha fueron invocados
+      expect(llamadas.redactor).toEqual([]);
+      expect(await casos.leerAudio(id), lenta).not.toBeNull();
+      expect(await casos.leerEventos(id)).toEqual([]);
+      expect((await casos.leer(id))?.estado).toBe('procesando');
+    }
+  });
+
+  it('no borra el audio si, al terminar de escuchar, la corrida vigente ya es otra', async () => {
+    const { servicios, casos } = entorno();
+    const { id, runId: viejo } = await nuevoCaso(servicios, null);
+    const { agentes, llamadas } = simulados({ lector: 5_000, escucha: 5_000 });
+    const corriendo = crearOrquestador(agentes, { registrar: () => {} })(id, viejo, servicios);
+    await vi.advanceTimersByTimeAsync(2_000);
+
+    // Mientras los agentes trabajan, la corrida vieja se cierra por fuera y empieza otra.
+    await casos.cerrarCorrida(id, viejo, { estado: 'error', error: { codigo: 'ERROR_INTERNO', mensaje: 'Algo falló.', agente: null } });
+    const nueva = await casos.iniciarCorrida(id);
+    expect(nueva).toMatchObject({ resultado: 'iniciada' });
+
+    await hastaTerminar(corriendo);
+    expect(await casos.leerAudio(id)).not.toBeNull(); // el audio es de la corrida nueva
+    expect(llamadas.contextos.derechos).toBeUndefined(); // la vieja se detuvo ahí
+    expect(await casos.leerEventos(id)).toEqual([]);
+    expect(await casos.leer(id)).toMatchObject({ estado: 'procesando', boleta: null, error: null });
+  });
+
+  it('con la corrida vigente, el audio se borra después de escuchar, también si la corrida termina en error', async () => {
+    const bien = await correr(simulados().agentes, { relatoEscrito: null });
+    expect(bien.caso.estado).toBe('listo_para_aprobar');
+    expect(await bien.servicios.casos.leerAudio(bien.id)).toBeNull();
+    const mal = await correr(simulados({}, { lector: async () => { throw new Error('x'); } }).agentes, { relatoEscrito: null });
+    expect(mal.caso.error?.codigo).toBe('BOLETA_ILEGIBLE');
+    expect(await mal.servicios.casos.leerAudio(mal.id)).toBeNull();
+  });
+
+  it('un cierre lento cuenta en la duración total y el caso queda cerrado', async () => {
+    const { servicios, casos } = entorno();
+    const lento: Servicios = { ...servicios, casos: { ...casos, cerrarCorrida: async (...a) => { await esperar(2_000); return casos.cerrarCorrida(...a); } } };
+    const { caso, ms, registro } = await correr(simulados({ redactor: 4_000 }).agentes, { servicios: lento });
+    expect(ms).toBe(6_000);
+    expect(caso.estado).toBe('listo_para_aprobar');
+    expect(registro.at(-1)).toMatch(/total\s+6000 ms\s+listo_para_aprobar/);
+  });
+
+  it('un cierre colgado no retiene la corrida: espera 5 s como mucho y lo deja registrado', async () => {
+    const { servicios, casos } = entorno();
+    const colgado: Servicios = { ...servicios, casos: { ...casos, cerrarCorrida: () => nunca() } };
+    const { caso, ms, registro } = await correr(simulados({ redactor: 4_000 }).agentes, { servicios: colgado });
+    expect(ms).toBe(9_000);
+    expect(caso.estado).toBe('procesando'); // no hay otra escritura posible; el candado de la corrida vence solo
+    expect(registro.some(l => /no se pudo cerrar en listo_para_aprobar: El cierre no respondió en 5000 ms/.test(l))).toBe(true);
+    expect(registro.at(-1)).toMatch(/total\s+9000 ms\s+sin cerrar \(listo_para_aprobar\)/);
+  });
+
+  it('ni con el trabajo y el cierre colgados se superan los 100 s', async () => {
+    const { servicios, casos } = entorno();
+    const todoColgado: Servicios = { ...servicios, casos: { ...casos, leerBoleta: () => nunca(), cerrarCorrida: () => nunca() } };
+    const colgada = await correr(simulados().agentes, { servicios: todoColgado });
+    expect(colgada.ms).toBe(100_000);
+    expect(colgada.registro.at(-1)).toMatch(/total\s+100000 ms\s+sin cerrar \(TIEMPO_AGOTADO\)/);
+
+    // Con un cierre lento, pero que responde dentro de la reserva, el error queda guardado a tiempo.
+    const otro = entorno();
+    const cierreLento: Servicios = { ...otro.servicios, casos: {
+      ...otro.casos, leerBoleta: () => nunca(),
+      cerrarCorrida: async (...a) => { await esperar(1_000); return otro.casos.cerrarCorrida(...a); },
+    } };
+    const lenta = await correr(simulados().agentes, { servicios: cierreLento });
+    expect(lenta.ms).toBe(99_000);
+    expect(lenta.caso.error?.codigo).toBe('TIEMPO_AGOTADO');
+    expect(tipos(lenta.eventos).pop()).toBe('caso.error TIEMPO_AGOTADO');
+  });
+
+  it('un resultado que el repositorio rechaza se cierra en error, también con espera acotada', async () => {
+    const { servicios, casos } = entorno();
+    let intentos = 0;
+    const exigente: Servicios = { ...servicios, casos: { ...casos, cerrarCorrida: async (id, runId, cierre) => {
+      intentos += 1;
+      if (cierre.estado !== 'error') throw new Error('El caso no cumple los invariantes');
+      return casos.cerrarCorrida(id, runId, cierre);
+    } } };
+    const { caso, registro } = await correr(simulados().agentes, { servicios: exigente });
+    expect(intentos).toBe(2);
+    expect(caso).toMatchObject({ estado: 'error', error: { codigo: 'ERROR_INTERNO' }, carta: null });
+    expect(registro.at(-1)).toMatch(/total\s+0 ms\s+ERROR_INTERNO/);
+  });
+
+  it('con reserva de cierre, el trabajo se aborta antes del tope y los agentes no pasan de ese límite', async () => {
+    const p = crearPresupuesto({ totalMs: 100_000, reservaCierreMs: 2_000 });
+    await vi.advanceTimersByTimeAsync(90_000);
+    expect(p.restante()).toBe(10_000);
+    const revisor = p.paraAgente(10_000, 0); // min(10, 10 − 0, 98 − 90) = 8 s
+    const agotado = expect(p.agotado).rejects.toMatchObject({ codigo: 'TIEMPO_AGOTADO' });
+    await vi.advanceTimersByTimeAsync(7_999);
+    expect(revisor.aborted).toBe(false);
+    expect(p.signal.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    await agotado;
+    expect(revisor.aborted).toBe(true);
+    expect(p.signal.aborted).toBe(true);
+    expect(p.restante()).toBe(2_000); // lo que queda es para el cierre
+    expect(p.paraAgente(1_000, 0).aborted).toBe(true);
+    p.cerrar();
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(p.restante()).toBe(0);
   });
 
   it('paraAgente vence en min(tope, restante − reserva), encadenado al reloj global', async () => {
