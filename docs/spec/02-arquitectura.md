@@ -16,7 +16,7 @@ Criterio: lo más simple que funcione de punta a punta en Vercel y se vea bien e
 | Datos | Upstash Redis (integración de Vercel) con `@upstash/redis` | Sin servidor propio. `Redis.fromEnv()` lee `KV_REST_API_*` |
 | Correo | Resend (`resend`) | Adjuntos, `replyTo`, envío programado, claves de idempotencia |
 | PDF | `pdf-lib` | JavaScript puro, corre en funciones de Vercel sin binarios |
-| Despliegue | Vercel, proyecto `reclamo-listo` (**ya existe**, conectado al repositorio, despliega desde `main`) | 300 s por función |
+| Despliegue | Vercel, proyecto `reclamo-listo` (**ya existe**, conectado al repositorio, despliega desde `main`). **Necesita `vercel.json` en la raíz con `"framework": "nextjs"`**, que declara el marco para la compilación en Vercel | 300 s por función |
 | Pruebas | Vitest (unidad y contratos) + Playwright (un flujo con servicios falsos) | Mínimo para integrar sin romper |
 
 No se usa: base de datos SQL, colas, cron, autenticación, almacenamiento de archivos, SSE, Zustand, proveedor de OpenAI.
@@ -134,7 +134,7 @@ Consecuencias:
 - El retraso visible máximo es de 1 s por evento. La interfaz reparte los eventos que llegan juntos con 250 ms de separación.
 - Los eventos son frases ya redactadas con datos reales de la herramienta ejecutada. La carta aparece completa al final.
 
-Presupuesto de tiempo: objetivo 80 s, tope 100 s, un solo reloj (`03-agentes.md`, sección 5). Una corrida abortada o tardía no puede escribir: el repositorio rechaza toda escritura cuyo `runId` no sea el vigente.
+Presupuesto de tiempo: objetivo 80 s, tope 100 s, un solo reloj (`03-agentes.md`, sección 5). El trabajo se corta a los 98 s para reservar el cierre, y la corrida sale de `procesando` solo por `RepositorioCasos.cerrarCorrida`, que guarda el resultado, cambia el estado y agrega los eventos terminales en un solo paso. Una corrida abortada o tardía no puede escribir: el repositorio rechaza toda escritura cuyo `runId` no sea el vigente.
 
 Si la función muere a mitad de corrida, el candado vence a los 150 s. La página, tras 110 s sin `caso.listo` ni `caso.error`, muestra el error `TIEMPO_AGOTADO` con «Intentar de nuevo» (máximo 3 corridas por caso).
 
@@ -145,7 +145,7 @@ Si la función muere a mitad de corrida, el candado vence a los 150 s. La págin
 1. Lee el caso.
    - Estado `enviado` o posterior → devuelve el resultado existente. Fin.
    - Estado distinto de `listo_para_aprobar`, o `cartaVersion` distinta de la vigente → `409`.
-2. Toma el candado de envío (`SET NX`, 60 s). Si no lo obtiene → `409` `ENVIO_EN_CURSO`.
+2. Toma el candado de envío (`SET NX`, 60 s) y recibe el **token** de esa adquisición. Si no lo obtiene → `409` `ENVIO_EN_CURSO`.
 3. Vuelve a leer el caso (pudo cambiar) y repite la comprobación del paso 1.
 4. `validarCarta` sobre la carta guardada. Si falla → `422` `CARTA_NO_VALIDA`.
 5. Genera el PDF y calcula su huella.
@@ -158,26 +158,28 @@ Si la función muere a mitad de corrida, el candado vence a los 150 s. La págin
 8. Guarda `correo.estado = hecho`, `idProveedor`, `enviadoEn`.
 9. Calcula `seguimiento.programadoPara`: 5 días hábiles desde hoy, o `FOLLOWUP_SECONDS` si existe.
 10. Si el correo de la persona está permitido: guarda `aviso.estado = pendiente` con clave `aviso:{id}`, programa el aviso en Resend (`scheduledAt`, sin adjuntos) con esa clave, y guarda `hecho` con su id. Si falla, queda `fallo`: no es fatal.
-11. Estado → `enviado`. Suelta el candado.
+11. Estado → `enviado`. Suelta el candado **con su token**: si el candado venció y otra petición lo tomó, no se le suelta el suyo.
 
 Qué pasa si algo se interrumpe:
 
 | Momento de la falla | Estado que queda | Al reintentar |
 |---|---|---|
 | Antes del paso 6 | `listo_para_aprobar`, sin `envio` | Empieza de cero |
-| Entre 6 y 8 (no se sabe si Resend envió) | `listo_para_aprobar`, `correo: pendiente` | Reenvía **con la misma clave**: Resend no duplica |
-| Resend responde error | `correo: fallo` → `502` | Reenvía con la misma clave |
+| Entre 6 y 8 (no se sabe si Resend envió) | `listo_para_aprobar`, `correo: pendiente` | Dentro de 23 horas: reenvía **con la misma clave** y Resend no duplica. Después: no reenvía (ver abajo) |
+| Resend responde error | `correo: fallo` → `502` | Dentro de 23 horas: reenvía con la misma clave. Después: no reenvía (ver abajo) |
 | Después del 8 | `correo: hecho`, estado aún `listo_para_aprobar` | Salta el envío y continúa desde el paso 9 |
 | En el 10 | `enviado`, `aviso: fallo` | No se reintenta. El seguimiento funciona igual por la sección 8 |
 
-Resend conserva las claves de idempotencia 24 horas. El registro en Redis es la fuente de verdad: pasado ese tiempo, un `correo: pendiente` no se reenvía solo; la pantalla ofrece «Intentar de nuevo» y lo dice.
+Resend conserva las claves de idempotencia 24 horas. El registro en Redis es la fuente de verdad, y `correo.en` guarda el instante del primer intento mientras el efecto no esté `hecho`. **Pasadas 23 horas de ese intento** (las 24 de Resend con una hora de margen), un envío que no quedó `hecho` **no se reintenta**: no se sabe si la carta salió y repetir la clave ya no protege de una segunda carta. Al aprobar de nuevo, el efecto se da por hecho con el instante de aquel intento (sin id del proveedor), queda constancia en el registro del servidor y el flujo sigue con el seguimiento.
+
+En un reintento, el PDF regenerado debe tener la misma huella que se registró; si no coincide, no se envía (`502` `CORREO_FALLO`).
 
 ### PDF
 
 - Tamaño carta, `StandardFonts.Helvetica`. Contenido: encabezado «Reclamo de consumo», lugar y fecha, destinatario, datos de la compra, texto de la carta (`textoCarta`), firma con nombre y correo, y pie con el aviso legal.
 - `pdf-lib` no ajusta líneas: función propia de corte por ancho. **Con salto de página** si el texto no cabe.
 - Helvetica estándar solo codifica WinAnsi: se eliminan los caracteres fuera de ese conjunto y se normalizan las comillas tipográficas. Tildes, ñ, ¿ y ¡ deben salir bien: se prueba.
-- Determinista: sin fecha de creación variable en los metadatos, para que la huella sea estable.
+- Determinista: la fecha que muestra es **`carta.fecha`**, fijada al generar la carta, y los metadatos usan `caso.creadoEn`. No depende del día en que se aprueba o se descarga: el adjunto del correo, un reintento y una descarga posterior dan los mismos bytes y la misma huella.
 - No se guarda el archivo: `GET /api/casos/:id/pdf` lo genera cada vez.
 
 ## 8. Seguimiento

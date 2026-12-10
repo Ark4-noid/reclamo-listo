@@ -6,6 +6,40 @@ Se ensaya en el **despliegue de Vercel**, con servicios reales, en 390 px. Un en
 
 Cada falla se anota en [`errores.md`](errores.md), en el paquete dueño.
 
+## Pruebas manuales pendientes
+
+Lo que las pruebas automáticas no cubren. `npm run e2e` corre con servicios falsos, en Chromium y con un micrófono simulado: nada de esta lista está probado todavía.
+
+### H1 — integración real (viernes 12:00), en este orden
+
+- [ ] **1. `npm run humo`** con las claves cargadas: los siete puntos en ✓ (modelos, visión, búsqueda web, Redis, correo con adjuntos, correo programado y su cancelación, transcripción). Cada ✗ se anota con su plan B de `docs/spec/08-riesgos.md`.
+- [ ] **2. `npm run caso -- demo/mx` tres veces seguidas**: cada corrida termina en **80 s o menos** y ninguna pasa de 100 s. Resultado esperado: dentro de plazo, arts. 82, 92 y 93, límite 23 de enero de 2027, canal oficial de Coppel. Anotar la duración total y por etapa de las tres.
+
+  | Corrida | Total (s) | Etapa más lenta | ¿Resultado esperado? |
+  |---|---|---|---|
+  | 1 | | | |
+  | 2 | | | |
+  | 3 | | | |
+
+- [ ] **3. Recorrido en producción** (despliegue de Vercel, servicios reales, relato escrito): inicio → equipo → aprobar → llega **un** correo al buzón de demostración con la carta, `reclamo.pdf` y la foto del ticket. Es el recorrido de la sección 2.
+
+### Nota de voz con micrófono real
+
+- [ ] **Chrome** (computador o Android): el navegador pide permiso; grabar unos 12 s con el relato; «Escuchar» reproduce la nota; el caso se crea y la transcripción dice lo mismo que se habló (tienda, fechas, monto y petición correctos en «Lo que entendimos»).
+- [ ] **Safari de iPhone**: lo mismo. Safari graba en otro formato (`audio/mp4`): confirmar que la nota se envía y se transcribe.
+- [ ] Permiso de micrófono **negado**: aparece «No pudimos usar el micrófono. Escríbenos qué pasó.» y se puede seguir con el relato escrito.
+- [ ] «Grabar de nuevo» y «Mejor lo escribo» funcionan después de una grabación real.
+- [ ] A los 90 s la grabación se detiene sola con «Llegaste al máximo de un minuto y medio.» (una vez basta).
+
+### iPhone
+
+- [ ] **Foto con la cámara**: «Tomar o elegir foto» abre la cámara o la galería; una foto real del ticket impreso (varios MB, posiblemente HEIC) se reduce, muestra la miniatura y el caso se crea sin «La foto o el audio pesan demasiado».
+- [ ] El Lector lee esa foto real: tienda, fecha y monto correctos. Probar también con poca luz o algo inclinada.
+- [ ] **PDF**: «Ver PDF» y «Descargar PDF» abren el documento en Safari; se lee completo, con tildes, ñ, ¿ y ¡ correctas, y se puede volver al reclamo.
+- [ ] El PDF adjunto al correo abre en la aplicación de correo del teléfono.
+- [ ] «Ir a Concilianet» abre en otra pestaña y el reclamo sigue abierto en la suya.
+- [ ] «Copiar texto» copia el reclamo completo (pegarlo en Notas).
+
 ## 0. Antes del primer ensayo
 
 - [ ] `npm run e2e` pasa completo en `main` (servicios falsos).
