@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ESTADOS_ENVIADOS } from '@/contracts';
 import { EncabezadoCaso } from './EncabezadoCaso';
@@ -7,14 +8,26 @@ import { PantallaAprobacion } from './PantallaAprobacion';
 import { PantallaEnviado } from './PantallaEnviado';
 import { PantallaEquipo } from './PantallaEquipo';
 import { PantallaError } from './PantallaError';
+import { PantallaEscalado } from './PantallaEscalado';
+import { PantallaResuelto } from './PantallaResuelto';
+import { PantallaSeguimiento } from './PantallaSeguimiento';
 import { TableroEquipo } from './TableroEquipo';
+import { olvidarRelato } from './borrador';
 import { useCaso } from './useCaso';
 
 type Props = { id: string };
 
 /** `/caso/[id]`: una sola página que cambia según el estado del caso. */
 export function PantallaCaso({ id }: Props) {
-  const { caso, eventos, estadoConexion, error, envio, aprobar, reintentar } = useCaso(id);
+  const { caso, eventos, estadoConexion, error, envio, aprobar, responder, reintentar } = useCaso(id);
+  // «¿Ya te respondieron?»: pasa a la pregunta de seguimiento sin esperar la fecha.
+  const [quiereResponder, setQuiereResponder] = useState(false);
+
+  // El reclamo ya salió: el relato guardado para volver al inicio deja de hacer falta.
+  const yaEnviado = caso !== null && ESTADOS_ENVIADOS.includes(caso.estado);
+  useEffect(() => {
+    if (yaEnviado) olvidarRelato();
+  }, [yaEnviado]);
 
   if (estadoConexion === 'no_existe') {
     return (
@@ -54,8 +67,14 @@ export function PantallaCaso({ id }: Props) {
         )}
       </PantallaError>
     );
-  } else if (enviado) {
-    contenido = <PantallaEnviado caso={caso} />;
+  } else if (caso.estado === 'resuelto') {
+    contenido = <PantallaResuelto caso={caso} />;
+  } else if (caso.estado === 'escalado') {
+    contenido = <PantallaEscalado caso={caso} />;
+  } else if (caso.estado === 'toca_seguimiento' || (caso.estado === 'enviado' && quiereResponder)) {
+    contenido = <PantallaSeguimiento caso={caso} onResponder={responder} />;
+  } else if (caso.estado === 'enviado') {
+    contenido = <PantallaEnviado caso={caso} onYaRespondieron={() => setQuiereResponder(true)} />;
   } else if (caso.estado === 'listo_para_aprobar') {
     contenido = <PantallaAprobacion caso={caso} envio={envio} onAprobar={() => void aprobar()} />;
   } else {

@@ -64,6 +64,12 @@ export const ADVERTENCIA_GARANTIA: Readonly<Record<Pais, string>> = {
   CL: 'Ya pasaron los 6 meses de la garantía legal. No podemos determinar tu situación sin revisar la garantía de la tienda o del fabricante, que puede ser más larga.',
 };
 
+/** Cómo se nombra al organismo: «Profeco» · «ante el SERNAC». */
+export const ORGANISMO: Readonly<Record<'PROFECO' | 'SERNAC', { nombre: string; ante: string }>> = {
+  PROFECO: { nombre: 'Profeco', ante: 'ante Profeco' },
+  SERNAC: { nombre: 'SERNAC', ante: 'ante el SERNAC' },
+};
+
 export const SIN_CONEXION = 'No pudimos conectarnos. Revisa tu conexión e inténtalo de nuevo.';
 
 /** Dominio de una dirección, sin «www.». Si no se puede leer, la dirección tal cual. */
