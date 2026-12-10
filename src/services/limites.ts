@@ -1,0 +1,43 @@
+// Límites por IP y por acción, y tope diario de casos (docs/spec/02-arquitectura.md, sección 9).
+//   limite:{accion}:ip:{ip}:{hora}   contador, vence en 1 hora
+//   limite:dia:{fecha}               casos creados en el día, vence en 1 día
+// Cada contador se suma con un guion atómico (INCR + EXPIRE la primera vez).
+import type { AccionLimitada, ServicioLimites } from '@/contracts';
+import type { AlmacenRedis } from './redis/almacen';
+
+export const LIMITE_POR_HORA: Readonly<Record<AccionLimitada, number>> = { crear: 5, procesar: 10, aprobar: 10 };
+
+const HORA_S = 3600;
+const DIA_S = 86_400;
+
+export type OpcionesLimites = {
+  /** DAILY_CASE_LIMIT: tope de casos creados por día, entre todas las IP. */
+  limiteDiario: number;
+  ahora?: () => Date;
+  /** Prefijo de las claves. Solo para pruebas contra un Redis real. */
+  prefijo?: string;
+};
+
+/** La IP llega de una cabecera: se deja solo lo que puede tener una dirección y se acota el largo. */
+function limpiarIp(ip: string): string {
+  return ip.replace(/[^0-9a-zA-Z.:_-]/g, '').slice(0, 64) || 'desconocida';
+}
+
+export function crearLimitesRedis(almacen: AlmacenRedis, o: OpcionesLimites): ServicioLimites {
+  const ahora = o.ahora ?? (() => new Date());
+  const prefijo = o.prefijo ?? '';
+
+  const contar = async (clave: string, venceS: number): Promise<number> =>
+    Number(await almacen.ejecutar('contar', [`${prefijo}${clave}`], [String(venceS)]));
+
+  return {
+    async permitir(ip, accion) {
+      const iso = ahora().toISOString();
+      const hora = iso.slice(0, 13); // AAAA-MM-DDTHH (UTC)
+      if (await contar(`limite:${accion}:ip:${limpiarIp(ip)}:${hora}`, HORA_S) > LIMITE_POR_HORA[accion]) return false;
+      // El tope diario cuenta solo las creaciones que pasaron el límite por IP.
+      if (accion === 'crear' && await contar(`limite:dia:${iso.slice(0, 10)}`, DIA_S) > o.limiteDiario) return false;
+      return true;
+    },
+  };
+}
