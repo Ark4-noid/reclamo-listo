@@ -53,6 +53,14 @@ async function llenarFormulario(page: Page): Promise<void> {
   await page.getByLabel('Tu correo').fill(PERSONA.correo);
 }
 
+/** El traspaso «Coordinador → Derechos» del historial, con el texto real del mensaje. */
+function traspasoADerechos(page: Page) {
+  return page.getByRole('button')
+    .filter({ hasText: 'Coordinador' })
+    .filter({ hasText: 'Derechos' })
+    .filter({ hasText: 'comprada el 21 de noviembre en Coppel' });
+}
+
 function idDelCaso(page: Page): string {
   const id = new URL(page.url()).pathname.split('/').filter(Boolean).at(-1);
   if (!id) throw new Error(`No hay id de caso en ${page.url()}`);
@@ -119,7 +127,7 @@ test.describe('Navegador · caso de México en 390 px', () => {
     // CA-09 y CA-11: el paso real de Derechos, con Detective abierto a su lado.
     await expect(page.getByText('Consultando la Ley Federal de Protección al Consumidor')).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText('Detective').first()).toBeVisible();
-    await expect(page.getByText(/Coordinador → Derechos/)).toBeVisible();
+    await expect(traspasoADerechos(page)).toBeVisible();
     await sinDesbordeHorizontal(page);
 
     // --- CA-21: recarga a mitad de la corrida ---
@@ -129,7 +137,7 @@ test.describe('Navegador · caso de México en 390 px', () => {
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Tu equipo está trabajando' })).toBeVisible();
     // Lo ya hecho se recupera con la lectura del caso y sigue a la vista después de recargar.
-    await expect(page.getByText(/Coordinador → Derechos/)).toBeVisible();
+    await expect(traspasoADerechos(page)).toBeVisible();
 
     // --- Tú apruebas ---
     await expect(page.getByRole('heading', { name: 'Tu reclamo está listo. Revísalo.' })).toBeVisible({ timeout: 60_000 });

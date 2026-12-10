@@ -4,9 +4,9 @@ Lista viva del paquete 4. Cada entrada dice cómo se encontró y qué se espera.
 
 Gravedad: **B** bloquea la grabación · **M** hay que resolverlo antes de la entrega · **m** menor.
 
-Estado al 10-12-2026 (jueves en la noche): revisado contra `main` con `USE_FAKES=1`, por la API y en el navegador a 390 px (interfaz de los PR #7 y #14). Todavía no hay ensayos con servicios reales.
+Estado al 10-12-2026 (jueves en la noche): revisado contra `main` con `USE_FAKES=1`, por la API y en el navegador a 390 px (interfaz de los PR #7, #14 y #17). Todavía no hay ensayos con servicios reales.
 
-**`npm run e2e` hoy: 13 pruebas pasan y 1 falla**, el flujo completo de navegador, por P2-1 (lo corrige el paquete 2 en su PR #17, todavía abierto). La prueba no se adaptó para pasar: queda fallando hasta que se corrija.
+**`npm run e2e` hoy: 15 de 15** (diez por la API y cinco de navegador), en tres corridas seguidas. No queda ningún defecto abierto de los encontrados con servicios falsos.
 
 ## Director (contratos, `lib`, falsos, configuración)
 
@@ -33,7 +33,7 @@ Revisado con `tests/e2e/flujo.spec.ts` contra `main` (PR #7 y #14), en 390 px.
 
 | # | Gravedad | Qué | Cómo se vio | Qué se espera |
 |---|---|---|---|---|
-| P2-1 | **M** | «Ir a Concilianet» no abre en otra pestaña y está marcado como descarga | `src/components/TextoEscalamiento.tsx:51`: `<a href={escalamiento.portalUrl} download="reclamo.pdf" className="boton">`, sin `target`. Al tocarlo, la persona sale de su reclamo en la misma pestaña; el atributo `download` no corresponde a un enlace externo. Es el plano 1:35–1:42 del video | `05-ui.md`, sección 3.5: «**Ir a {portalNombre}** (otra pestaña)». `target="_blank"` con `rel="noopener noreferrer"` y sin `download` |
+| P2-1 | — | **Resuelto (PR #17):** el enlace abre en otra pestaña y ya no es una descarga; el flujo completo vuelve a pasar. Antes: «Ir a Concilianet» no abre en otra pestaña y está marcado como descarga | `src/components/TextoEscalamiento.tsx:51`: `<a href={escalamiento.portalUrl} download="reclamo.pdf" className="boton">`, sin `target`. Al tocarlo, la persona sale de su reclamo en la misma pestaña; el atributo `download` no corresponde a un enlace externo. Es el plano 1:35–1:42 del video | `05-ui.md`, sección 3.5: «**Ir a {portalNombre}** (otra pestaña)». `target="_blank"` con `rel="noopener noreferrer"` y sin `download` |
 
 Lo que sí pasa en el navegador:
 
@@ -45,7 +45,11 @@ Lo que sí pasa en el navegador:
 - Enviado, cambio automático a «¿Te respondió Coppel?» a los 15 s sin recargar, escalado con el texto copiado igual al del caso, resuelto y caso inexistente.
 - Nada se desborda a lo ancho en 390 px y no aparece ninguna de las palabras prohibidas.
 
-Notas sin defecto: «Reclamo a {tienda}» es un párrafo del encabezado fijo, no un título (el título de cada pantalla sí es encabezado); las pruebas lo buscan por texto.
+- **Nota de voz** (`tests/e2e/voz.spec.ts`, con el micrófono simulado de Chromium): grabar, detener, «Mejor lo escribo», grabar de nuevo y hacer el reclamo sin escribir nada; el caso se crea con audio y sin relato escrito y llega a la aprobación.
+
+Qué **no** cubre la prueba de voz: Safari de iPhone (graba `audio/mp4`), el permiso de micrófono negado, el corte automático a los 90 s y la transcripción real con ElevenLabs (aquí responde el servicio falso). Eso se revisa a mano en el ensayo.
+
+Notas sin defecto: tras el pulido del PR #17, cada traspaso del historial muestra los nombres con su ícono y una flecha dibujada (el «→» queda solo para lectores de pantalla y ya no lleva dos puntos); la prueba lo busca por los dos nombres y el texto del mensaje. «Reclamo a {tienda}» es un párrafo del encabezado fijo, no un título (el título de cada pantalla sí es encabezado); las pruebas lo buscan por texto.
 
 ## Paquete 3 — Servicios y entrega
 
