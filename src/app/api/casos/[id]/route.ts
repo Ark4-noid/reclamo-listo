@@ -1,5 +1,7 @@
 import { ErrorReclamo, type CasoConEventos } from '@/contracts';
 import { obtenerContenedor } from '@/lib/container';
+import { obtenerEnv } from '@/lib/env';
+import { instanteSeguimiento } from '@/lib/fechas';
 import { json, manejar } from '@/lib/http';
 
 export const runtime = 'nodejs';
@@ -20,6 +22,11 @@ export function GET(peticion: Request, { params }: Parametros): Promise<Response
     const caso = await servicios.casos.leer(id);
     if (!caso) throw new ErrorReclamo('CASO_NO_EXISTE');
     const eventos = await servicios.casos.leerEventos(id, desde);
-    return json({ caso, eventos, ahora: servicios.ahora().toISOString() } satisfies CasoConEventos);
+    const ahora = servicios.ahora();
+    // Lo que anuncia la pantalla de aprobación: la misma regla con la que aprobarYEnviar programa el aviso.
+    const seguimientoPrevisto = caso.estado === 'listo_para_aprobar'
+      ? instanteSeguimiento(ahora, caso.pais, obtenerEnv().FOLLOWUP_SECONDS).toISOString()
+      : null;
+    return json({ caso, eventos, ahora: ahora.toISOString(), seguimientoPrevisto } satisfies CasoConEventos);
   });
 }

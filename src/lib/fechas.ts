@@ -46,6 +46,20 @@ export function sumarDiasHabiles(fecha: Fecha, dias: number): Fecha {
   return deUtc(ms);
 }
 
+/** Días hábiles entre el envío de la carta y el recordatorio de seguimiento. */
+export const DIAS_HABILES_SEGUIMIENTO = 5;
+
+/**
+ * Instante del recordatorio de seguimiento para una carta enviada en `ahora`. Regla única:
+ * la usa el Mensajero al programar el aviso y `GET /api/casos/:id` al anunciarlo antes de aprobar.
+ * Con `segundos` (FOLLOWUP_SECONDS) es `ahora` + esos segundos; si no, 5 días hábiles después, a la misma hora.
+ */
+export function instanteSeguimiento(ahora: Date, pais: Pais, segundos?: number): Date {
+  if (segundos) return new Date(ahora.getTime() + segundos * 1000);
+  const hoy = hoyEn(pais, ahora);
+  return new Date(ahora.getTime() + diasEntre(hoy, sumarDiasHabiles(hoy, DIAS_HABILES_SEGUIMIENTO)) * MS_DIA);
+}
+
 /** Suma meses de calendario. Si el día no existe en el mes de destino, usa su último día (31 dic + 2 → 28 feb). */
 export function sumarMeses(fecha: Fecha, meses: number): Fecha {
   const { a, m, d } = partes(fecha);
