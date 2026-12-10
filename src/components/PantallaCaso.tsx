@@ -29,6 +29,12 @@ export function PantallaCaso({ id }: Props) {
     if (yaEnviado) olvidarRelato();
   }, [yaEnviado]);
 
+  // Cada pantalla nueva empieza arriba.
+  const pantalla = error ? 'error' : caso === null ? 'cargando' : caso.estado === 'recibido' ? 'procesando' : caso.estado;
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [pantalla, quiereResponder]);
+
   if (estadoConexion === 'no_existe') {
     return (
       <main className="mx-auto flex min-h-dvh w-full max-w-[640px] flex-col justify-center gap-4 px-4 py-8">
