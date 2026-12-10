@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { Carta, type Hechos, type Norma, type ProblemaCarta } from '@/contracts';
-import { HECHOS, HOY_DEMO, casoEjemplo } from '@/fakes/casoEjemplo';
-import { normasPorId } from '@/legal';
+import { Carta, type AnalisisDerecho, type Hechos, type Norma, type ProblemaCarta } from '@/contracts';
+import { HECHOS, HOY_DEMO, casoEjemplo, casoEjemploEnviado } from '@/fakes/casoEjemplo';
+import { analisisPorReglas, normasPorId } from '@/legal';
 import { armarBloqueCompra, armarBloqueLey, armarCarta } from '@/orchestrator/bloques';
 import { MAX_PALABRAS, articulosMencionados, validarCarta, validarCartaDeCaso } from '@/orchestrator/validadores';
 
@@ -57,7 +57,13 @@ describe('bloques deterministas', () => {
   it('bloqueLey deja fuera las normas de apoyo que no caben y nunca cita el 93 sin el 92', () => {
     const cuatro = armarBloqueLey(normasPorId(['mx-art82', 'mx-art92', 'mx-art93', 'mx-art92ter']));
     expect(cuatro.texto!.length).toBeLessThanOrEqual(900);
-    expect(cuatro.citadas).toEqual(['mx-art82', 'mx-art92', 'mx-art93']);
+    expect(cuatro.citadas).toEqual(['mx-art82', 'mx-art92', 'mx-art93', 'mx-art92ter']);
+    // Con resúmenes largos, las últimas normas quedan fuera y el 93 no se queda sin el 92.
+    const largas = normasPorId(['mx-art82', 'mx-art92', 'mx-art93']).map(n => ({ ...n, resumen: `${n.resumen} ${'Texto de relleno. '.repeat(5)}`.trim() }));
+    const recortado = armarBloqueLey(largas);
+    expect(recortado.texto!.length).toBeLessThanOrEqual(900);
+    expect(recortado.citadas).toEqual(['mx-art82', 'mx-art92']);
+    expect(armarBloqueLey([largas[0]!, largas[2]!, largas[1]!]).citadas).toEqual(['mx-art82']);
     expect(armarBloqueLey(normasPorId(['mx-art82', 'mx-art93'])).citadas).toEqual(['mx-art82']);
     expect(armarBloqueLey([])).toEqual({ texto: null, citadas: [] });
   });
@@ -181,12 +187,100 @@ describe('validarCarta', () => {
   });
 });
 
+describe('validarCarta: hallazgos de la revisión', () => {
+  it('falla una con el importe correcto en otra moneda', () => {
+    const variantes = [
+      'La pantalla, que me costó 8,999 USD, dejó de encender.',
+      'La pantalla, que me costó 8,999 dólares, dejó de encender.',
+      'La pantalla, que me costó US$8,999.00, dejó de encender.',
+      'La pantalla, que me costó US $8,999.00, dejó de encender.',
+      'La pantalla, que me costó $8,999.00 USD, dejó de encender.',
+      'La pantalla, que me costó €8,999.00, dejó de encender.',
+      'La pantalla, que me costó 8,999 euros, dejó de encender.',
+      'La pantalla, que me costó CLP $8,999.00, dejó de encender.',
+    ];
+    for (const parrafoFalla of variantes) expect(tipos(validar(carta({ parrafoFalla }))), parrafoFalla).toContain('dato_contradictorio');
+    // La moneda del caso sí pasa, escrita de cualquiera de sus formas.
+    for (const parrafoFalla of ['La pantalla de $8,999.00 MXN dejó de encender.', 'La pantalla de MXN $8,999.00 dejó de encender.', 'La pantalla de 8,999.00 MXN dejó de encender.']) {
+      expect(validar(carta({ parrafoFalla })), parrafoFalla).toEqual([]);
+    }
+  });
+
+  it('falla una que nombra una ley ajena, también en minúsculas', () => {
+    for (const parrafoPeticion of [
+      'Solicito el cambio: la ley de vivienda respalda mi petición.',
+      'Solicito el cambio, según la LEY DE VIVIENDA.',
+      'Solicito el cambio, según la ley federal del trabajo.',
+      'Solicito el cambio, según las leyes de protección de datos.',
+    ]) {
+      expect(tipos(validar(carta({ parrafoPeticion }))), parrafoPeticion).toContain('cita_no_respaldada');
+    }
+    // «la ley», sin nombrar ninguna, no es una cita; y la ley del caso pasa aunque venga en minúsculas.
+    expect(validar(carta({ parrafoPeticion: 'Solicito el cambio del producto, como dispone la ley.' }))).toEqual([]);
+    expect(validar(carta({ parrafoPeticion: 'Solicito el cambio, según la ley federal de protección al consumidor.' }))).toEqual([]);
+  });
+
+  it('falla una con un RFC o una CURP en minúsculas o con mezcla', () => {
+    for (const dato of ['Mi RFC es togm900101abc.', 'Mi rfc es ToGm900101Abc.', 'Mi CURP es togm900101mdfrrr09.', 'Mi CURP es Togm900101MDFrrr09.']) {
+      expect(tipos(validar(carta({ parrafoFalla: `La pantalla dejó de encender. ${dato}` }))), dato).toContain('dato_personal_de_mas');
+    }
+  });
+
+  it('falla una que afirma que se perdió un derecho o venció un plazo', () => {
+    for (const parrafoFalla of [
+      'La pantalla dejó de encender y ya perdí todos mis derechos por haber pasado dos meses.',
+      'La pantalla dejó de encender, pero la garantía ya venció.',
+      'La pantalla dejó de encender y mi derecho a reclamar caducó.',
+      'La pantalla dejó de encender; sé que estoy fuera de plazo.',
+    ]) {
+      expect(tipos(validar(carta({ parrafoFalla }))), parrafoFalla).toContain('dato_incorrecto');
+    }
+    const garantia = normasPorId(['mx-art82', 'mx-art79']);
+    const c = carta({ parrafoFalla: 'La pantalla dejó de encender y ya perdí mis derechos.' }, HECHOS, garantia);
+    expect(tipos(validar(c, HECHOS, garantia))).toContain('dato_incorrecto');
+  });
+});
+
 describe('validarCartaDeCaso', () => {
-  it('valida la carta guardada con las normas del análisis del caso', () => {
-    const base = casoEjemplo();
-    const caso = { ...base, carta: carta() };
-    expect(validarCartaDeCaso(caso, HOY_DEMO)).toEqual([]);
-    expect(validarCartaDeCaso({ ...caso, carta: { ...caso.carta, parrafoFalla: 'Son unos estafadores.' } }, HOY_DEMO).length).toBeGreaterThan(0);
+  const VENCIDO: Hechos = { ...HECHOS, fechaCompra: '2026-08-01', fechaRecepcion: '2026-08-03', fechaFalla: '2026-12-01' };
+
+  it('el caso de ejemplo compartido pasa tal cual, sin reemplazar su carta', () => {
+    expect(validarCartaDeCaso(casoEjemplo(), HOY_DEMO)).toEqual([]);
+    expect(validarCartaDeCaso(casoEjemploEnviado(), HOY_DEMO)).toEqual([]);
+    const ejemplo = casoEjemplo();
+    expect(validarCartaDeCaso({ ...ejemplo, carta: { ...ejemplo.carta!, parrafoFalla: 'Son unos estafadores.' } }, HOY_DEMO).length).toBeGreaterThan(0);
+  });
+
+  it('rechaza los arts. 92 y 93 en revisar_garantia, aunque el análisis y la carta los traigan', () => {
+    const derecho: AnalisisDerecho = {
+      ...analisisPorReglas(VENCIDO, HOY_DEMO),
+      normaPrincipal: 'mx-art82', normasApoyo: ['mx-art92', 'mx-art93'],
+    };
+    expect(derecho.escenario).toBe('revisar_garantia');
+    const c = carta({ parrafoFalla: 'El 1 de diciembre de 2026 la pantalla dejó de encender.' }, VENCIDO, NORMAS);
+    expect(validarCarta(c, VENCIDO, NORMAS, HOY_DEMO)).toEqual([]); // el texto, por sí solo, es coherente
+    const problemas = validarCartaDeCaso({ carta: c, hechos: VENCIDO, derecho }, HOY_DEMO);
+    expect(problemas.filter(p => p.tipo === 'cita_no_respaldada').map(p => p.fragmento)).toEqual(expect.arrayContaining(['mx-art92', 'mx-art93']));
+  });
+
+  it('rechaza el art. 77 si no consta que el producto se ofreció con garantía', () => {
+    for (const ofrecidoConGarantia of [false, null]) {
+      const h: Hechos = { ...VENCIDO, ofrecidoConGarantia };
+      const derecho: AnalisisDerecho = { ...analisisPorReglas(h, HOY_DEMO), normasApoyo: ['mx-art79', 'mx-art77'] };
+      const normas = normasPorId(['mx-art82', 'mx-art79', 'mx-art77']);
+      const c = carta({ parrafoFalla: 'El 1 de diciembre de 2026 la pantalla dejó de encender.', parrafoPeticion: 'Solicito que se haga efectiva la garantía del producto.' }, h, normas);
+      const problemas = validarCartaDeCaso({ carta: c, hechos: h, derecho }, HOY_DEMO);
+      expect(problemas.find(p => p.fragmento === 'mx-art77')).toMatchObject({ tipo: 'cita_no_respaldada' });
+      // Con la garantía ofrecida, el mismo caso pasa.
+      const conGarantia: Hechos = { ...h, ofrecidoConGarantia: true };
+      expect(validarCartaDeCaso({ carta: carta({ parrafoFalla: c.parrafoFalla, parrafoPeticion: c.parrafoPeticion }, conGarantia, normas), hechos: conGarantia, derecho }, HOY_DEMO)).toEqual([]);
+    }
+  });
+
+  it('rechaza una norma que la carta cita y el análisis no trae', () => {
+    const derecho: AnalisisDerecho = { ...analisisPorReglas(HECHOS, HOY_DEMO), normasApoyo: [] };
+    const problemas = validarCartaDeCaso({ carta: carta(), hechos: HECHOS, derecho }, HOY_DEMO);
+    expect(problemas.map(p => p.tipo)).toContain('cita_no_respaldada');
   });
 
   it('un caso sin carta no se puede enviar', () => {

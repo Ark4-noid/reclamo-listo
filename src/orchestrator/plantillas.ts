@@ -1,7 +1,7 @@
 // Carta de plantilla: el respaldo del Redactor (docs/spec/03-agentes.md §8). No usa modelo.
 // Usa los mismos bloques deterministas y pasa por `validarCarta` como cualquier otra carta;
 // si no pasa, la corrida termina en CARTA_NO_VALIDA y no se envía nada.
-import type { AnalisisDerecho, Carta, CartaDePlantilla, Escenario, Fecha, Hechos, Norma, Peticion, Problema } from '@/contracts';
+import type { CartaDePlantilla, Escenario, Fecha, Hechos, Peticion, Problema } from '@/contracts';
 import { armarCarta } from './bloques';
 import { fechasPermitidas, revisarTextoLibre } from './validadores';
 
@@ -33,7 +33,8 @@ function conPunto(texto: string): string {
 
 /**
  * El párrafo de la falla. No copia `problemaDetalle` a ciegas: primero lo pasa por la lista negra y
- * los filtros de datos personales, instrucciones, enlaces, citas, importes y fechas. Si falla
+ * los filtros de datos personales, instrucciones, enlaces, citas, importes, fechas y afirmaciones
+ * sobre derechos perdidos o plazos vencidos. Si falla
  * cualquiera, o viene vacío, usa el texto fijo del tipo de problema.
  */
 export function fallaSegura(hechos: Hechos, extra: readonly (Fecha | null)[] = []): string {
@@ -64,23 +65,12 @@ export function asuntoDePlantilla(hechos: Hechos): string {
   return revisarTextoLibre(asunto, hechos, [], fechasPermitidas(hechos)).length === 0 ? asunto : ASUNTO_FIJO;
 }
 
-export type EntradaPlantilla = {
-  hechos: Hechos;
-  derecho: AnalisisDerecho;
-  normas: Norma[];
-  nombre: string;
-  version: number;
-  /** Fecha de la carta: la de la corrida. */
-  hoy: Fecha;
-  /** Nombre del canal encontrado por el Detective. Por defecto, «Atención a clientes de {tienda}». */
-  destinatario?: string | null;
-};
-
 /**
- * Carta estándar. Además de lo que pide el contrato `CartaDePlantilla`, necesita la fecha de la
- * carta (`Carta.fecha` es obligatoria) y acepta el destinatario.
+ * Carta estándar, con la firma del contrato `CartaDePlantilla`. `hoy` es la fecha de la corrida y
+ * queda como fecha de la carta. El destinatario es «Atención a clientes de {tienda}»; quien conozca
+ * el canal real lo reemplaza después (el destinatario no forma parte del texto validado).
  */
-export function cartaDePlantilla(e: EntradaPlantilla): Carta {
+export const cartaDePlantilla: CartaDePlantilla = (e) => {
   const normas = e.derecho.escenario === 'fuera_de_alcance' ? [] : e.normas;
   return armarCarta({
     hechos: e.hechos,
@@ -91,11 +81,5 @@ export function cartaDePlantilla(e: EntradaPlantilla): Carta {
     version: e.version,
     fecha: e.hoy,
     origen: 'plantilla',
-    destinatario: e.destinatario,
   });
-}
-
-/** La misma plantilla con la firma exacta del contrato, para quien ya conoce la fecha de la corrida. */
-export function plantillaConFecha(hoy: Fecha, destinatario: string | null = null): CartaDePlantilla {
-  return e => cartaDePlantilla({ ...e, hoy, destinatario });
-}
+};
