@@ -27,7 +27,6 @@ export type OpcionesMensajero = {
   validar?: (caso: Caso, hoy: Fecha) => ProblemaCarta[];
 };
 
-const MS_DIA = 86_400_000;
 /**
  * Resend conserva las claves de idempotencia 24 horas. Pasada esta ventana (con una hora de margen),
  * repetir un envío con la misma clave ya no está protegido: saldría una segunda carta.

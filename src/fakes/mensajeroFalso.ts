@@ -15,7 +15,6 @@ export type OpcionesMensajeroFalso = {
   urlBase: string;
 };
 
-const MS_DIA = 86_400_000;
 
 function pasosDe(caso: Caso): PasoEnvio[] {
   const envio = caso.envio;
