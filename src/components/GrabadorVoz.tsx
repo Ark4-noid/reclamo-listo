@@ -6,6 +6,7 @@ import {
   BITS_POR_SEGUNDO, MAXIMO_ALCANZADO, MAXIMO_SEGUNDOS, SIN_MICROFONO,
   armarNota, duracionTexto, elegirMime, type NotaDeVoz,
 } from './grabacion';
+import { pedirMicrofono } from './pedirMicrofono';
 
 type Props = {
   nota: NotaDeVoz | null;
@@ -32,6 +33,8 @@ export function GrabadorVoz({ nota, onCambio, deshabilitado = false }: Props) {
   const grabacion = useRef<Grabacion | null>(null);
   const reloj = useRef<ReturnType<typeof setInterval> | null>(null);
   const audio = useRef<HTMLAudioElement>(null);
+  // Falso desde que el componente sale de la pantalla: invalida un permiso que llegue después.
+  const vigente = useRef(true);
 
   useEffect(() => {
     setMime(mimeDelNavegador());
@@ -55,14 +58,18 @@ export function GrabadorVoz({ nota, onCambio, deshabilitado = false }: Props) {
   };
 
   // Al salir de la página se suelta el micrófono.
-  useEffect(() => () => {
-    const actual = grabacion.current;
-    if (actual && actual.grabadora.state !== 'inactive') {
-      actual.grabadora.onstop = null;
-      actual.grabadora.stop();
-    }
-    if (reloj.current !== null) clearInterval(reloj.current);
-    actual?.microfono.getTracks().forEach(pista => pista.stop());
+  useEffect(() => {
+    vigente.current = true;
+    return () => {
+      vigente.current = false;
+      const actual = grabacion.current;
+      if (actual && actual.grabadora.state !== 'inactive') {
+        actual.grabadora.onstop = null;
+        actual.grabadora.stop();
+      }
+      if (reloj.current !== null) clearInterval(reloj.current);
+      actual?.microfono.getTracks().forEach(pista => pista.stop());
+    };
   }, []);
 
   const detener = () => {
@@ -77,14 +84,14 @@ export function GrabadorVoz({ nota, onCambio, deshabilitado = false }: Props) {
     setPidiendo(true);
     onCambio(null); // la nota anterior deja de valer al empezar otra
 
-    let microfono: MediaStream;
-    try {
-      microfono = await navigator.mediaDevices.getUserMedia({ audio: true });
-    } catch {
+    const permiso = await pedirMicrofono(() => navigator.mediaDevices.getUserMedia({ audio: true }), () => vigente.current);
+    if (permiso.tipo === 'cancelada') return; // ya no hay pantalla: las pistas quedaron detenidas
+    if (permiso.tipo === 'negado') {
       setError(SIN_MICROFONO);
       setPidiendo(false);
       return;
     }
+    const { microfono } = permiso;
 
     let grabadora: MediaRecorder;
     try {

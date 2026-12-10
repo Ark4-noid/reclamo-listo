@@ -48,7 +48,7 @@ export function TextoEscalamiento({ casoId, escalamiento, tienda }: Props) {
       </section>
 
       {escalamiento.portalUrl && (
-        <a href={escalamiento.portalUrl} download="reclamo.pdf" className="boton">
+        <a href={escalamiento.portalUrl} target="_blank" rel="noopener noreferrer" className="boton">
           Ir a {escalamiento.portalNombre}
         </a>
       )}

@@ -28,7 +28,10 @@ export function FormularioRelato({ paises }: Props) {
   const [correo, setCorreo] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Hasta restaurar lo guardado los campos no reciben texto: así nada de lo escrito se pisa.
+  const [restaurado, setRestaurado] = useState(false);
   const doc = comprobante(pais);
+  const bloqueado = enviando || !restaurado;
 
   // Lo que el navegador recuerda se lee después de montar: el servidor no lo conoce.
   useEffect(() => {
@@ -36,6 +39,7 @@ export function FormularioRelato({ paises }: Props) {
     setNombre(persona.nombre);
     setCorreo(persona.correo);
     setRelato(leerRelato());
+    setRestaurado(true);
   }, []);
 
   const falta = loQueFalta({ relato, tieneNotaDeVoz: nota !== null, tieneFoto: foto !== null, nombre, correo }, pais);
@@ -79,7 +83,7 @@ export function FormularioRelato({ paises }: Props) {
           onBlur={() => guardarRelato(relato)}
           rows={6}
           maxLength={RELATO_MAX}
-          disabled={enviando}
+          disabled={bloqueado}
           aria-labelledby="paso-relato"
           aria-describedby="ayuda-relato"
           placeholder="Ejemplo: El 21 de noviembre compré una pantalla en Coppel. A las dos semanas dejó de encender. Quiero que me la cambien."
@@ -106,7 +110,7 @@ export function FormularioRelato({ paises }: Props) {
             onChange={e => setNombre(e.target.value)}
             autoComplete="name"
             maxLength={80}
-            disabled={enviando}
+            disabled={bloqueado}
             className={campo}
           />
         </label>
@@ -120,7 +124,7 @@ export function FormularioRelato({ paises }: Props) {
             autoComplete="email"
             autoCapitalize="none"
             spellCheck={false}
-            disabled={enviando}
+            disabled={bloqueado}
             className={campo}
           />
         </label>
@@ -137,7 +141,7 @@ export function FormularioRelato({ paises }: Props) {
                   key={p}
                   className={`flex min-h-12 cursor-pointer items-center justify-center rounded-xl border-2 px-3 font-semibold has-focus-visible:outline-3 has-focus-visible:outline-acento ${p === pais ? 'border-acento bg-acento-suave text-acento-fuerte' : 'border-borde bg-papel'}`}
                 >
-                  <input type="radio" name="pais" value={p} checked={p === pais} onChange={() => setPais(p)} disabled={enviando} className="sr-only" />
+                  <input type="radio" name="pais" value={p} checked={p === pais} onChange={() => setPais(p)} disabled={bloqueado} className="sr-only" />
                   {NOMBRE_PAIS[p]}
                 </label>
               ))}
