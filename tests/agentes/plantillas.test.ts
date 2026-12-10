@@ -3,7 +3,7 @@ import { Carta, Escalamiento, textoCarta, type AnalisisDerecho, type CartaDePlan
 import { HECHOS, HOY_DEMO, PERSONA_EJEMPLO } from '@/fakes/casoEjemplo';
 import { analisisPorReglas, normasPorId } from '@/legal';
 import { armarEscalamiento } from '@/orchestrator/escalamiento';
-import { ASUNTO_FIJO, FALLA_FIJA, cartaDePlantilla, fallaSegura, plantillaConFecha } from '@/orchestrator/plantillas';
+import { ASUNTO_FIJO, FALLA_FIJA, cartaDePlantilla, fallaSegura } from '@/orchestrator/plantillas';
 import { articulosMencionados, validarCarta } from '@/orchestrator/validadores';
 
 const NOMBRE = PERSONA_EJEMPLO.nombre;
@@ -127,12 +127,39 @@ describe('carta de plantilla', () => {
     expect(conEnlace.problemas.length).toBeGreaterThan(0);
   });
 
-  it('plantillaConFecha cumple la firma del contrato CartaDePlantilla', () => {
+  it('llamada con los argumentos exactos del contrato CartaDePlantilla, devuelve una carta completa y fechada', () => {
     const derecho = analisisPorReglas(HECHOS, HOY_DEMO);
-    const f: CartaDePlantilla = plantillaConFecha(HOY_DEMO, 'Atención a clientes Coppel');
-    const carta = f({ hechos: HECHOS, derecho, normas: normasDe(derecho), nombre: NOMBRE, version: 2 });
-    expect(carta).toMatchObject({ destinatario: 'Atención a clientes Coppel', version: 2, fecha: HOY_DEMO });
+    const f: CartaDePlantilla = cartaDePlantilla;
+    const entrada: Parameters<CartaDePlantilla>[0] = { hechos: HECHOS, derecho, normas: normasDe(derecho), nombre: NOMBRE, version: 2, hoy: HOY_DEMO };
+    const carta = f(entrada);
+    expect(Carta.safeParse(carta).success).toBe(true);
+    expect(carta).toMatchObject({ destinatario: 'Atención a clientes de Coppel', version: 2, fecha: HOY_DEMO, origen: 'plantilla' });
     expect(validarCarta(carta, HECHOS, normasDe(derecho), HOY_DEMO)).toEqual([]);
+  });
+
+  it('no copia afirmaciones sobre derechos perdidos o plazos vencidos, tampoco en revisar_garantia', () => {
+    const detalles = [
+      'La pantalla no enciende y ya perdí todos mis derechos por haber pasado dos meses.',
+      'La pantalla no enciende, pero la garantía ya venció.',
+      'La pantalla no enciende y el plazo para reclamar ya caducó.',
+      'La pantalla no enciende y estoy fuera de plazo.',
+    ];
+    for (const base of [{}, VENCIDO]) {
+      for (const problemaDetalle of detalles) {
+        const { carta, problemas } = plantilla(hechos({ ...base, problemaDetalle }));
+        expect(carta.parrafoFalla, problemaDetalle).toBe('El producto dejó de funcionar.');
+        expect(textoCarta(carta)).not.toMatch(/perd|venci|caduc|fuera de plazo/i);
+        expect(problemas).toEqual([]);
+      }
+    }
+  });
+
+  it('no copia un RFC o una CURP escritos en minúsculas o con mezcla', () => {
+    for (const dato of ['Mi RFC es togm900101abc', 'Mi rfc es ToGm900101Abc', 'Mi CURP es togm900101mdfrrr09']) {
+      const { carta, problemas } = plantilla(hechos({ problemaDetalle: `La pantalla no enciende. ${dato}.` }));
+      expect(carta.parrafoFalla, dato).toBe('El producto dejó de funcionar.');
+      expect(problemas).toEqual([]);
+    }
   });
 });
 

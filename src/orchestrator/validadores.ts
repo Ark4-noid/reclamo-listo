@@ -2,12 +2,12 @@
 // `validarCarta` se aplica a TODA carta: la del Redactor, la corregida, la de plantilla y,
 // otra vez, en la ruta `aprobar` antes de enviar. El modelo propone; este código comprueba.
 import { textoCarta, type Caso, type Fecha, type Hechos, type Norma, type ProblemaCarta, type ValidarCarta } from '@/contracts';
-import { REGLA_DE_PAIS, normasPorId, plazo } from '@/legal';
+import { REGLA_DE_PAIS, motivoNoPermitida, normasPermitidas, plazo } from '@/legal';
 import { fechaLarga, monto } from '@/lib/fechas';
 import { armarBloqueCompra, armarBloqueLey } from './bloques';
 import {
   palabrasEnMayusculas, plano, problema, revisarDatosPersonales, revisarEnlaces,
-  revisarInstrucciones, revisarListaNegra, revisarMayusculas,
+  revisarInstrucciones, revisarListaNegra, revisarMayusculas, revisarPerdidaDeDerechos,
 } from './filtros';
 
 export const MAX_PALABRAS = 250;
@@ -33,8 +33,9 @@ export function articulosMencionados(texto: string): string[] {
   return claves;
 }
 
-// Menciones de una ley por su nombre. «la ley» o «la misma ley», en minúsculas, no nombran ninguna.
-const LEY_NOMBRADA = /\bLey\b|\bley\s+(?:federal|general|org[aá]nica|n[.º°o]*\s*\d|\d)/gu;
+// Menciones de una ley por su nombre, sin distinguir mayúsculas: «Ley Federal de…», «ley de vivienda»,
+// «LEY 19.496». «la ley» o «la misma ley», sin nada que la nombre después, no nombran ninguna.
+const LEY_NOMBRADA = /\bley(?:es)?\s+(?:de|del|federal|general|org[aá]nica|sobre|para|n[.º°o]*\s*\d|\d)/giu;
 const OTRO_CUERPO_LEGAL = /\bc[oó]digo\s+(?:civil|penal|de\s+comercio|fiscal)\b|\bconstituci[oó]n\b|\bNOM-\d+|\bnorma\s+oficial\b|\breglamento\b/gi;
 const SIGLAS_DE_LEY: Readonly<Record<string, Norma['pais']>> = { LFPC: 'MX' };
 
@@ -68,8 +69,18 @@ function revisarCitas(texto: string, normas: readonly Norma[]): ProblemaCarta[] 
 // Montos
 // ---------------------------------------------------------------------------
 
-const IMPORTE_CON_SIMBOLO = /\$\s?\d+(?:[.,]\d+)*/g;
-const IMPORTE_CON_MONEDA = /(?<![\d.,$]|\$\s)(\d+(?:[.,]\d+)*)\s?(?:MXN|CLP|USD|pesos|d[oó]lares)\b/gi;
+const NOMBRE_DE_MONEDA = 'MXN|CLP|USD|EUR|GBP|pesos?|d[oó]lar(?:es)?|euros?|libras?';
+// «$8,999.00», «US$ 8,999.00», «€100», «$8,999.00 USD»: prefijo, símbolo, número y moneda escrita después.
+const IMPORTE_CON_SIMBOLO = new RegExp(
+  `(?:\\b(USD|US|MXN|MX|CLP|CL|EUR)\\s?)?([$€£])\\s?(\\d+(?:[.,]\\d+)*)(?:\\s?(${NOMBRE_DE_MONEDA})\\b)?`, 'gi');
+// «8,999 pesos», «8999 USD»: número y moneda, sin símbolo.
+const IMPORTE_CON_MONEDA = new RegExp(`(?<![\\d.,$€£]|[$€£]\\s)(\\d+(?:[.,]\\d+)*)\\s?(${NOMBRE_DE_MONEDA})\\b`, 'gi');
+
+// Cómo puede nombrarse la moneda de cada país. Cualquier otra es una moneda ajena al caso.
+const MONEDA_ESCRITA: Readonly<Record<Hechos['moneda'], { prefijos: string[]; nombres: string[] }>> = {
+  MXN: { prefijos: ['mxn', 'mx'], nombres: ['mxn', 'peso', 'pesos'] },
+  CLP: { prefijos: ['clp', 'cl'], nombres: ['clp', 'peso', 'pesos'] },
+};
 
 function valorDe(numero: string, moneda: Hechos['moneda']): number {
   // México: 8,999.00 · Chile: 59.990
@@ -80,16 +91,27 @@ function valorDe(numero: string, moneda: Hechos['moneda']): number {
 
 /** Importes con símbolo o nombre de moneda que no son el precio del comprobante. */
 function importesAjenos(texto: string, hechos: Pick<Hechos, 'precio' | 'moneda'>): string[] {
-  const esperado = hechos.precio === null ? null : monto(hechos.precio, hechos.moneda);
   const ajenos: string[] = [];
   for (const m of texto.matchAll(IMPORTE_CON_SIMBOLO)) {
-    if (m[0].replace(/\s/g, '') !== esperado) ajenos.push(m[0]);
+    if (!esElPrecio(m, hechos)) ajenos.push(m[0]);
   }
   for (const m of texto.matchAll(IMPORTE_CON_MONEDA)) {
     const valor = valorDe(m[1] ?? '', hechos.moneda);
-    if (hechos.precio === null || !(Math.abs(valor - hechos.precio) < 0.005)) ajenos.push(m[0]);
+    const mismaMoneda = MONEDA_ESCRITA[hechos.moneda].nombres.includes(plano(m[2] ?? ''));
+    if (hechos.precio === null || !mismaMoneda || !(Math.abs(valor - hechos.precio) < 0.005)) ajenos.push(m[0]);
   }
   return ajenos;
+}
+
+/** El importe completo del comprobante, con el formato y la moneda del país: «$8,999.00» o «$8,999.00 MXN». */
+function esElPrecio(m: RegExpMatchArray, hechos: Pick<Hechos, 'precio' | 'moneda'>): boolean {
+  if (hechos.precio === null) return false;
+  const [, prefijo, simbolo, numero, nombre] = m;
+  const moneda = MONEDA_ESCRITA[hechos.moneda];
+  return simbolo === '$'
+    && `$${numero}` === monto(hechos.precio, hechos.moneda)
+    && (prefijo === undefined || moneda.prefijos.includes(prefijo.toLowerCase()))
+    && (nombre === undefined || moneda.nombres.includes(plano(nombre)));
 }
 
 function revisarMontos(texto: string, hechos: Pick<Hechos, 'precio' | 'moneda'>): ProblemaCarta[] {
@@ -99,8 +121,7 @@ function revisarMontos(texto: string, hechos: Pick<Hechos, 'precio' | 'moneda'>)
 
 function faltaElImporte(texto: string, hechos: Pick<Hechos, 'precio' | 'moneda'>): boolean {
   if (hechos.precio === null) return false;
-  const esperado = monto(hechos.precio, hechos.moneda);
-  return ![...texto.matchAll(IMPORTE_CON_SIMBOLO)].some(m => m[0].replace(/\s/g, '') === esperado);
+  return ![...texto.matchAll(IMPORTE_CON_SIMBOLO)].some(m => esElPrecio(m, hechos));
 }
 
 // ---------------------------------------------------------------------------
@@ -176,6 +197,7 @@ export function mayusculasExentas(hechos: Hechos, normas: readonly Norma[]): Set
 export function revisarTextoLibre(texto: string, hechos: Hechos, normas: readonly Norma[], permitidas: ReadonlySet<Fecha>): ProblemaCarta[] {
   return [
     ...revisarListaNegra(texto),
+    ...revisarPerdidaDeDerechos(texto),
     ...revisarInstrucciones(texto),
     ...revisarEnlaces(texto),
     ...revisarDatosPersonales(texto),
@@ -253,6 +275,7 @@ export const validarCarta: ValidarCarta = (carta, hechos, normas, hoy) => {
     ...revisarMayusculas(todo, mayusculasExentas(hechos, ordenadas)),
     ...revisarDatosPersonales(todo),
     ...revisarEnlaces(todo),
+    ...revisarPerdidaDeDerechos(todo),
   );
 
   const palabras = texto.split(/\s+/).filter(p => p.length > 0).length;
@@ -263,13 +286,23 @@ export const validarCarta: ValidarCarta = (carta, hechos, normas, hoy) => {
 };
 
 /**
- * `validarCarta` sobre un caso guardado: toma las normas de `caso.derecho`. Para la ruta `aprobar`.
+ * `validarCarta` sobre un caso guardado. Para la ruta `aprobar`. No confía en los ids que trae el
+ * caso: contrasta las normas del análisis y las de la carta con `normasPermitidas(hechos, escenario)`
+ * y rechaza las que no aplican (el art. 92 fuera de plazo, el art. 77 sin garantía, otro país).
+ * La carta se valida solo contra las normas que sí aplican.
  * Un caso sin carta, sin hechos o sin análisis devuelve un problema: no se puede enviar.
  */
 export function validarCartaDeCaso(caso: Pick<Caso, 'carta' | 'hechos' | 'derecho'>, hoy: Fecha): ProblemaCarta[] {
-  if (!caso.carta || !caso.hechos || !caso.derecho) {
+  const { carta, hechos, derecho } = caso;
+  if (!carta || !hechos || !derecho) {
     return [problema('dato_incorrecto', 'El caso todavía no tiene una carta completa.')];
   }
-  const ids = [caso.derecho.normaPrincipal, ...caso.derecho.normasApoyo].filter(id => id !== null);
-  return validarCarta(caso.carta, caso.hechos, normasPorId(ids), hoy);
+  const problemas: ProblemaCarta[] = [];
+  const delAnalisis = [derecho.normaPrincipal, ...derecho.normasApoyo].filter(id => id !== null);
+  for (const id of new Set([...delAnalisis, ...carta.normasCitadas])) {
+    const motivo = motivoNoPermitida(id, hechos, derecho.escenario);
+    if (motivo !== null) problemas.push(problema('cita_no_respaldada', `${motivo}.`, id));
+  }
+  const aplicables = normasPermitidas(hechos, derecho.escenario).filter(n => delAnalisis.includes(n.id));
+  return sinRepetir([...problemas, ...validarCarta(carta, hechos, aplicables, hoy)]);
 }

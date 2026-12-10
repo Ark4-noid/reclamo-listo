@@ -24,7 +24,9 @@ function norma(
 // Nota sobre los resúmenes: ninguno menciona un artículo que no sea el propio, salvo el 93,
 // que nombra al 92 porque regula su reclamación y solo se cita junto a él. Así el validador de
 // citas puede exigir que todo artículo escrito en la carta esté en la lista de normas citadas.
-// Por eso el resumen del 82 no nombra la bonificación del 92 TER: esa norma tiene su propia fila.
+// Por eso los resúmenes del 82 y del 92 no nombran la bonificación del 92 TER: esa norma tiene su propia fila.
+// Los resúmenes son breves a propósito: la carta completa tiene un tope de 250 palabras y debe caber,
+// con los datos de la compra, en una página del PDF.
 export const BASE_MX: readonly Norma[] = [
   norma({
     id: 'mx-art82',
@@ -39,9 +41,8 @@ export const BASE_MX: readonly Norma[] = [
     id: 'mx-art92',
     articulo: 'artículo 92',
     resumen:
-      'El consumidor tiene derecho a la reposición del producto o a la devolución de lo pagado, más una bonificación, ' +
-      'cuando el bien no corresponde a la calidad, marca o especificaciones ofrecidas, ' +
-      'o cuando, reparado dentro de garantía, no queda en estado adecuado.',
+      'El consumidor tiene derecho a la reposición del producto o a la devolución de lo pagado ' +
+      'cuando el bien no corresponde a la calidad, marca o especificaciones ofrecidas.',
     escenarios: ['dentro_de_plazo'],
     cuandoUsar: 'Junto al artículo 82, solo dentro de los dos meses siguientes a la recepción del producto.',
   }),
@@ -49,7 +50,7 @@ export const BASE_MX: readonly Norma[] = [
     id: 'mx-art93',
     articulo: 'artículo 93',
     resumen:
-      'La reclamación del artículo 92 puede presentarse al vendedor, al fabricante o al importador, a elección del consumidor, ' +
+      'La reclamación del artículo 92 puede presentarse al vendedor, al fabricante o al importador ' +
       'dentro de los dos meses siguientes a la recepción del producto. El proveedor debe atenderla en un plazo de quince días.',
     escenarios: ['dentro_de_plazo'],
     cuandoUsar: 'Plazo de la reclamación del artículo 92; solo junto a él. No regula las garantías ni el artículo 82.',

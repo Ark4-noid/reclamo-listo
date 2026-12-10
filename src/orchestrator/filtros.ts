@@ -54,10 +54,11 @@ export function revisarListaNegra(texto: string): ProblemaCarta[] {
   return problemas;
 }
 
+// CURP y RFC se comparan sin distinguir mayúsculas: «togm900101abc» también es un RFC.
 const DATOS_PERSONALES: readonly { nombre: string; patron: RegExp }[] = [
   { nombre: 'un RUT', patron: /(?<![\w.])\d{1,2}\.?\d{3}\.?\d{3}-[\dkK](?!\w)/g },
-  { nombre: 'una CURP', patron: /(?<!\w)[A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z\d]\d(?!\w)/g },
-  { nombre: 'un RFC', patron: /(?<!\w)[A-ZÑ&]{3,4}\d{6}[A-Z\d]{3}(?!\w)/g },
+  { nombre: 'una CURP', patron: /(?<!\w)[A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z\d]\d(?!\w)/gi },
+  { nombre: 'un RFC', patron: /(?<!\w)[A-ZÑ&]{3,4}\d{6}[A-Z\d]{3}(?!\w)/gi },
   // Tarjetas y cuentas: de 13 a 19 dígitos, seguidos o separados por espacios o guiones.
   { nombre: 'un número de tarjeta o de cuenta', patron: /(?<!\d)\d(?:[ -]?\d){12,18}(?!\d)/g },
 ];
@@ -117,4 +118,27 @@ export function revisarMayusculas(texto: string, exentas: ReadonlySet<string>): 
   return palabrasEnMayusculas(texto)
     .filter(p => !exentas.has(p))
     .map(p => problema('tono', 'La carta no debe llevar palabras completas en mayúsculas.', p));
+}
+
+// Conclusiones sobre derechos perdidos o plazos vencidos (CA-18): nunca se le dice a la persona,
+// ni se escribe en su nombre, que perdió sus derechos. Corren sobre el texto plano.
+const PERDIDA_DE_DERECHOS: readonly RegExp[] = [
+  /\bperd(?:i|io|ido|ida|idos|er|iste|imos|ieron|eria|era)\b[^.]{0,60}\b(?:derechos?|garantia)\b/g,
+  /\b(?:derechos?|garantia|plazo)\b[^.]{0,60}\b(?:perdid\w*|vencid\w*|vencio|vencieron|caduc\w*|extin\w*|prescri\w*|expir\w*)/g,
+  /\b(?:vencio|vencieron|vencid[oa]s?|caduc\w*|prescri\w*|expir\w*|extingui\w*|extincion)\b[^.]{0,60}\b(?:derechos?|garantia|plazo)\b/g,
+  /\bya no tengo derecho\b/g,
+  /\bsin derecho a\b/g,
+  /\bfuera de(?:l)? plazo\b/g,
+];
+
+/** Afirmaciones de que un derecho, una garantía o un plazo se perdió o venció. */
+export function revisarPerdidaDeDerechos(texto: string): ProblemaCarta[] {
+  const base = plano(texto);
+  const problemas: ProblemaCarta[] = [];
+  for (const patron of PERDIDA_DE_DERECHOS) {
+    for (const m of base.matchAll(patron)) {
+      problemas.push(problema('dato_incorrecto', 'La carta no puede afirmar que un derecho, una garantía o un plazo se perdió o venció.', m[0]));
+    }
+  }
+  return problemas;
 }
