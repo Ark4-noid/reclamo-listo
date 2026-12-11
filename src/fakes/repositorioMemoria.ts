@@ -5,7 +5,7 @@ import { crearAlmacenMemoria } from '@/services/redis/almacenMemoria';
 // escrituras con runId, tabla de transiciones, candado de envío (60 s) y transición perezosa.
 // Guarda en memoria del proceso: NO sirve en Vercel.
 import {
-  Caso, decodificarCaso, CorridaObsoleta, ESTADOS_CON_CARTA, ErrorReclamo, EventoCaso, MAX_CORRIDAS, NuevoCaso,
+  Caso, decodificarCaso, CorridaObsoleta, ESTADOS_CON_CARTA, ErrorReclamo, EventoCaso, MAX_CORRIDAS,
   TransicionInvalida, puedeTransicionar,
   type Archivo, type CierreCorrida, type EventoNuevo, type RepositorioCasos, type ResultadoIniciarCorrida,
 } from '@/contracts';
@@ -13,6 +13,7 @@ import { nuevoCasoId, nuevoRunId } from '@/lib/ids';
 import { aplicarDatos, esRecalculoPorDatos } from '@/services/datosCaso';
 import { huellaEntrada } from '@/services/entradaIdempotente';
 import { obtenerModuloTipo } from '@/services/tipos';
+import { datosDeCasoSaneados, sanearRelatosDelCaso } from '@/services/tipos/textoPersona';
 
 export const VENCE_CANDADO_CORRIDA_MS = 150_000;
 export const VENCE_CANDADO_ENVIO_MS = 60_000;
@@ -65,14 +66,15 @@ export function crearRepositorioMemoria(opciones: OpcionesRepositorioMemoria = {
     // id, runId y corridas solo los cambia el repositorio.
     const { id: _id, runId: _runId, corridas: _corridas, creadoEn: _creadoEn, ...resto } = cambios;
     void _id; void _runId; void _corridas; void _creadoEn;
-    r.caso = Caso.parse({ ...r.caso, ...copia(resto), actualizadoEn: iso() });
+    const nuevo = { ...r.caso, ...copia(resto), actualizadoEn: iso() };
+    r.caso = Caso.parse(nuevo.tipo !== r.caso.tipo ? sanearRelatosDelCaso(nuevo) : nuevo);
     return decodificarCaso(copia(r.caso));
   }
 
   return {
     ...crearRepositorioPlazos(crearAlmacenMemoria(ahora), { ahora, indiceCorreo: opciones.indiceCorreo }),
     async crear(datos, opcionesCrear) {
-      const d = NuevoCaso.parse(datos);
+      const d = datosDeCasoSaneados(datos);
       const huella = opcionesCrear?.claveIdempotencia !== undefined ? huellaEntrada(opcionesCrear.claveIdempotencia) : null;
       const existente = huella ? registros.get(recibos.get(huella) ?? '') : undefined;
       if (existente) return decodificarCaso(copia(existente.caso));
@@ -180,12 +182,13 @@ export function crearRepositorioMemoria(opciones: OpcionesRepositorioMemoria = {
       // ninguna lectura puede ver un estado intermedio.
       const { id: _id, runId: _runId, corridas: _corridas, creadoEn: _creadoEn, ...resto } = cierre.cambios ?? {};
       void _id; void _runId; void _corridas; void _creadoEn;
-      const caso = Caso.parse({
+      const nuevo = {
         ...r.caso, ...copia(resto),
         estado: cierre.estado,
         error: cierre.estado === 'error' ? cierre.error : null,
         actualizadoEn: marca,
-      });
+      };
+      const caso = Caso.parse(nuevo.tipo !== r.caso.tipo ? sanearRelatosDelCaso(nuevo) : nuevo);
       const eventos = terminales.map((e, i) => EventoCaso.parse({ ...e, seq: r.eventos.length + 1 + i, ts: marca, runId }));
 
       if (obtenerModuloTipo(r.caso.tipo).conservaImagen === false) r.boleta = null;

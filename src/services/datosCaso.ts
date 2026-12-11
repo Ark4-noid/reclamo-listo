@@ -1,6 +1,7 @@
 import {
   Caso, CompletarDatosPeticion, ErrorReclamo, ESTADOS_ENVIADOS, MAX_ENVIOS_DATOS,
 } from '@/contracts';
+import { sanearRelatosDelCaso } from './tipos/textoPersona';
 
 /** Construye el siguiente registro. El repositorio confirma este resultado por CAS. */
 export function aplicarDatos(caso: Caso, peticion: CompletarDatosPeticion, ahora: Date): Caso {
@@ -11,7 +12,7 @@ export function aplicarDatos(caso: Caso, peticion: CompletarDatosPeticion, ahora
   if (ESTADOS_ENVIADOS.includes(caso.estado) || caso.envio !== null) {
     throw new ErrorReclamo('ESTADO_INVALIDO');
   }
-  return Caso.parse({
+  return Caso.parse(sanearRelatosDelCaso({
     ...caso,
     respuestas: { ...caso.respuestas, ...respuestas },
     pais: respuestas.pais ?? caso.pais,
@@ -24,7 +25,7 @@ export function aplicarDatos(caso: Caso, peticion: CompletarDatosPeticion, ahora
     revision: null, escalamiento: null,
     vuelo: caso.vuelo ? { ...caso.vuelo, compensacion: null } : null,
     cobro: caso.cobro ? { ...caso.cobro, limite: null } : null,
-  });
+  }));
 }
 
 /** Una revisión de datos posterior no es un reintento de la corrida fallida. */

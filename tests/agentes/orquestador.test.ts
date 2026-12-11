@@ -572,7 +572,7 @@ describe('presupuesto de la corrida', () => {
     const { caso, ms, registro } = await correr(simulados({ redactor: 4_000 }).agentes, { servicios: colgado });
     expect(ms).toBe(9_000);
     expect(caso.estado).toBe('procesando'); // no hay otra escritura posible; el candado de la corrida vence solo
-    expect(registro.some(l => /no se pudo cerrar en listo_para_aprobar: El cierre no respondió en 5000 ms/.test(l))).toBe(true);
+    expect(registro.some(l => /no se pudo cerrar en listo_para_aprobar: TIEMPO_AGOTADO/.test(l))).toBe(true);
     expect(registro.at(-1)).toMatch(/total\s+9000 ms\s+sin cerrar \(listo_para_aprobar\)/);
   });
 

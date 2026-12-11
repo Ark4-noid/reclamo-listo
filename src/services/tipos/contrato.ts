@@ -59,6 +59,9 @@ export type PlanAvisosTipo = {
 export type EntradaPlantillaTipo = { hoy: Fecha; version: number; nombre: string };
 
 export interface ModuloTipo extends DatosTipo {
+  /** Pure, synchronous and idempotent: f(f(text)) === f(text). Runs before persistence and
+   * transcription consumers; output is capped at 4000 characters. No hook preserves the text. */
+  sanearTextoPersona?(texto: string): string;
   /** Requested reply time, frozen in the letter at close. Defaults to five business days. */
   plazoRespuesta?: PlazoRespuestaCarta;
   /** Defaults to true. False deletes the source image in the atomic run close, including errors. */
