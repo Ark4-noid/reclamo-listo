@@ -297,11 +297,35 @@ describe('Detective', () => {
     ];
     for (const turnos of variantes) {
       const encontrado = await crearDetective(modeloEnOrden(...turnos), { fetch: pedir, busquedaWeb: false, resolver: PUBLICO })(entrada, contexto().c);
-      expect(CanalReclamo.parse(encontrado)).toMatchObject({
-        correo: 'atencion@coppel.com', origen: 'directorio', verificado: true, fuenteUrl: FUENTE,
-        descartados: [{ valor: 'quejas@coppel.com', motivo: 'No aparece escrito en ninguna página oficial que hayamos abierto.' }],
-      });
+      expect(CanalReclamo.parse(encontrado)).toMatchObject({ correo: 'atencion@coppel.com', origen: 'directorio', verificado: true, fuenteUrl: FUENTE });
+      // Si abrió la fuente del directorio y el correo no está en su texto, eso también se dice; si no la abrió, no.
+      const abrio = turnos.includes(abrir);
+      expect(encontrado.descartados).toEqual([
+        ...(abrio ? [{ valor: FUENTE, motivo: 'La abrimos, pero el correo no aparece en el texto que entrega la página. El dato viene de nuestra revisión del 10 de diciembre de 2026.' }] : []),
+        { valor: 'quejas@coppel.com', motivo: 'No aparece escrito en ninguna página oficial que hayamos abierto.' },
+      ]);
     }
+  });
+
+  it('recorrido real: la página del directorio no carga y el modelo anota como descartados el canal y su fuente', async () => {
+    const conConsulta = `${FUENTE}?language=es_MX`;
+    const modelo = modeloEnOrden(
+      { herramientas: [{ nombre: 'leerPagina', entrada: { url: conConsulta } }] },
+      { herramientas: [{ nombre: 'consultarDirectorio', entrada: {} }] },
+      { texto: 'La página no cargó. Uso el directorio.' },
+      canal({ fuenteUrl: conConsulta, descartados: [
+        { valor: 'atencion@coppel.com', motivo: 'No aparece escrito en ninguna página oficial que hayamos abierto.' },
+        { valor: conConsulta, motivo: 'No cargó y solo mostró un error de CSS.' },
+        { valor: 'https://www.coppel.com/contacto?language=es_MX', motivo: 'La página respondió 403.' },
+      ] }),
+    );
+    const encontrado = await crearDetective(modelo, { fetch: fetchDe({}), busquedaWeb: false, resolver: PUBLICO })(entrada, contexto().c);
+    expect(CanalReclamo.parse(encontrado)).toMatchObject({ correo: 'atencion@coppel.com', origen: 'directorio', verificado: true, fuenteUrl: FUENTE });
+    expect(encontrado.descartados).toEqual([
+      { valor: FUENTE, motivo: 'Hoy no pudimos leerla de forma automática. El dato viene de nuestra revisión del 10 de diciembre de 2026.' },
+      { valor: 'https://www.coppel.com/contacto', motivo: 'No pudimos abrir esa página.' },
+    ]);
+    expect(textoDe(modelo.doGenerateCalls[0]!)).toContain('sin códigos de error');
   });
 
   it('leerPagina no abre dominios ajenos: el modelo recibe el motivo y el candidato no se verifica', async () => {
