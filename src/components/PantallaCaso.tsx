@@ -19,7 +19,7 @@ type Props = { id: string };
 
 /** `/caso/[id]`: una sola página que cambia según el estado del caso. */
 export function PantallaCaso({ id }: Props) {
-  const { caso, eventos, estadoConexion, seguimientoPrevisto, error, envio, aprobar, responder, reintentar } = useCaso(id);
+  const { caso, eventos, estadoConexion, seguimientoPrevisto, error, envio, aprobar, aplicarCaso, responder, reintentar } = useCaso(id);
   // «¿Ya te respondieron?»: pasa a la pregunta de seguimiento sin esperar la fecha.
   const [quiereResponder, setQuiereResponder] = useState(false);
 
@@ -82,7 +82,15 @@ export function PantallaCaso({ id }: Props) {
   } else if (caso.estado === 'enviado') {
     contenido = <PantallaEnviado caso={caso} onYaRespondieron={() => setQuiereResponder(true)} />;
   } else if (caso.estado === 'listo_para_aprobar') {
-    contenido = <PantallaAprobacion caso={caso} seguimientoPrevisto={seguimientoPrevisto} envio={envio} onAprobar={() => void aprobar()} />;
+    contenido = (
+      <PantallaAprobacion
+        caso={caso}
+        seguimientoPrevisto={seguimientoPrevisto}
+        envio={envio}
+        onAprobar={persona => void aprobar(persona)}
+        onCasoActualizado={aplicarCaso}
+      />
+    );
   } else {
     contenido = (
       <PantallaEquipo eventos={eventos} runId={caso.runId} pais={(caso.pais ?? 'MX')} reconectando={estadoConexion === 'reconectando'} />
@@ -92,7 +100,13 @@ export function PantallaCaso({ id }: Props) {
   return (
     <>
       <EncabezadoCaso tienda={tienda} paso={paso} completo={enviado} />
-      <main className="mx-auto w-full max-w-[640px] px-4 pb-12 pt-5">{contenido}</main>
+      {/* La aprobación usa dos columnas en escritorio (02-ui-responsiva.md §3): ancho de 1120 px. */}
+      <main className={pantalla === 'listo_para_aprobar'
+        ? 'mx-auto w-full max-w-[1120px] px-4 pb-12 pt-5 md:px-6 lg:px-8 lg:pt-8'
+        : 'mx-auto w-full max-w-[640px] px-4 pb-12 pt-5'}
+      >
+        {contenido}
+      </main>
     </>
   );
 }
