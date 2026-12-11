@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Plazos del consumidor</title>
+  <link rel="stylesheet" href="app.css">
+  <!-- El SDK lo sirve Deska; no es un archivo de esta carpeta. Va antes de app.js. -->
+  <script src="/__deska/sdk.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <main>
+    <p id="fuera" class="aviso" role="status" hidden>Este panel funciona dentro de Deska.</p>
+
+    <form id="formulario" class="formulario" novalidate>
+      <h1>Tus plazos</h1>
+      <div class="fila-campos">
+        <label>País
+          <select id="pais" name="pais">
+            <option value="MX">México</option>
+            <option value="CL">Chile</option>
+          </select>
+        </label>
+        <label>Es un
+          <select id="tipo" name="tipo">
+            <option value="producto">Producto</option>
+            <option value="servicio">Servicio</option>
+          </select>
+        </label>
+      </div>
+      <div class="fila-campos">
+        <label>Fecha de compra
+          <input id="fechaCompra" name="fechaCompra" type="date" required>
+        </label>
+        <label>Lo recibiste el <span class="opcional">(opcional)</span>
+          <input id="fechaEntrega" name="fechaEntrega" type="date">
+        </label>
+      </div>
+      <div class="fila-campos">
+        <label class="casilla">
+          <input id="enLinea" name="enLinea" type="checkbox"> Compré a distancia (en línea o por teléfono)
+        </label>
+        <label>Garantía en meses <span class="opcional">(opcional)</span>
+          <input id="garantiaMeses" name="garantiaMeses" type="number" min="1" max="240" inputmode="numeric">
+        </label>
+      </div>
+      <button id="calcular" type="submit">Calcular</button>
+      <p id="mensaje" class="mensaje" role="status" aria-live="polite"></p>
+    </form>
+
+    <section id="resultado" class="resultado" aria-live="polite" hidden></section>
+
+    <section class="consultas" aria-labelledby="titulo-consultas">
+      <div class="cabecera">
+        <h2 id="titulo-consultas">Consultas de agentes</h2>
+        <button id="borrar" type="button" class="secundario" hidden>Borrar</button>
+      </div>
+      <p id="sin-consultas" class="tenue">Cuando un agente de Deska use este panel, sus consultas aparecen aquí. Se guardan solo en este equipo.</p>
+      <ul id="lista-consultas" class="lista" hidden></ul>
+    </section>
+  </main>
+  <footer class="pie">Reclamo Listo no es un estudio de abogados y esto no es asesoría legal.</footer>
+</body>
+</html>
