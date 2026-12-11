@@ -1,9 +1,26 @@
-/* Panel «Mis reclamos». Los colores vienen de las variables de Deska, que el SDK escribe en :root. */
+/* Panel «Mis reclamos». Fondo, texto y bordes vienen de las variables de Deska, que el SDK escribe
+   en :root junto con color-scheme. Los colores de la marca Reclamo Listo siguen ese mismo modo con
+   light-dark(): petróleo para lo que avanza y el botón, maíz para lo que le toca a la persona. */
 
 :root {
   color-scheme: dark light;
-  /* Deska no trae un color de aviso: este ámbar solo se usa en el punto de estado. */
-  --mr-aviso: #d99a00;
+  /* Respaldo para motores sin light-dark() (Chromium < 123): la paleta de Deska según su tema,
+     con colores fijos de la marca si Deska no la trae. Un light-dark() sin soporte invalidaría
+     el color al sustituir la variable, así que la versión moderna va dentro de @supports. */
+  --mr-marca: var(--deska-accent, #0e6b63);
+  --mr-marca-hover: var(--deska-accent, #0a5550);
+  --mr-sobre-marca: var(--deska-on-accent, #ffffff);
+  /* Maíz: solo en el punto de estado. En claro lleva un borde oscuro para verse sobre blanco. */
+  --mr-aviso: #f4c04e;
+  --mr-aviso-borde: var(--deska-text, #8a5300);
+}
+@supports (color: light-dark(white, black)) {
+  :root {
+    --mr-marca: light-dark(#0e6b63, #4fc7b8);
+    --mr-marca-hover: light-dark(#0a5550, #7ed8cc);
+    --mr-sobre-marca: light-dark(#ffffff, #04201d);
+    --mr-aviso-borde: light-dark(#8a5300, #f4c04e);
+  }
 }
 
 * { box-sizing: border-box; }
@@ -74,8 +91,8 @@ main {
   border-radius: 50%;
   background: var(--deska-text-tertiary);
 }
-.punto.curso { background: var(--deska-accent); }
-.punto.accion { background: var(--mr-aviso); box-shadow: 0 0 0 3px color-mix(in srgb, var(--mr-aviso) 30%, transparent); }
+.punto.curso { background: var(--mr-marca); }
+.punto.accion { background: var(--mr-aviso); box-shadow: 0 0 0 1.5px var(--mr-aviso-borde), 0 0 0 4px color-mix(in srgb, var(--mr-aviso) 35%, transparent); }
 .punto.ok { background: var(--deska-success); }
 .punto.error { background: var(--deska-danger); }
 .punto.espera { animation: latido 1.2s ease-in-out infinite; }
@@ -100,6 +117,7 @@ main {
   color: var(--deska-text-secondary);
   overflow-wrap: anywhere;
 }
+.fila.accion { box-shadow: inset 3px 0 0 var(--mr-aviso); }
 .fila.accion .estado { color: var(--deska-text); font-weight: 600; }
 
 button, input {
@@ -156,16 +174,17 @@ button:disabled { cursor: default; opacity: 0.6; }
   border: 1px solid var(--deska-border);
   background: var(--deska-surface);
 }
-.campo input::placeholder { color: var(--deska-text-tertiary); }
+.campo input::placeholder { color: var(--deska-text-secondary); opacity: 1; }
 
 .campo button {
   height: 32px;
   padding: 0 12px;
   border: 0;
-  background: var(--deska-accent);
-  color: var(--deska-on-accent);
+  background: var(--mr-marca);
+  color: var(--mr-sobre-marca);
   font-weight: 600;
 }
+.campo button:hover:not(:disabled) { background: var(--mr-marca-hover); }
 
 .mensaje {
   min-height: 1.45em;

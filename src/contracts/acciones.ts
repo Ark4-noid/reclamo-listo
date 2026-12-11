@@ -10,7 +10,7 @@ export const CargaAccion = z.strictObject({
   id: z.string().min(1),
   a: OpcionAccion,
   exp: z.number().int(),
-  jti: z.string().regex(/^[A-Za-z0-9_-]{22}$/),
+  jti: z.string().regex(/^[A-Za-z0-9_-]{21}[AQgw]$/),
 }).refine(c => c.t === 'caso'
   ? c.a === 'resuelto' || c.a === 'sin_respuesta'
   : c.a === 'cancelar' || c.a === 'mantener', {
@@ -25,3 +25,16 @@ export const AccionPeticion = z.object({
 export type AccionPeticion = z.infer<typeof AccionPeticion>;
 export const AccionRespuesta = z.object({ destino: z.string().min(1) });
 export type AccionRespuesta = z.infer<typeof AccionRespuesta>;
+
+export const RegistroAccion = z.discriminatedUnion('estado', [
+  z.strictObject({ estado: z.literal('pendiente'), opcion: OpcionAccion, desde: z.number().int().nonnegative() }),
+  z.strictObject({ estado: z.literal('hecho'), opcion: OpcionAccion, destino: z.string().min(1).max(512) }),
+]);
+export type RegistroAccion = z.infer<typeof RegistroAccion>;
+
+export const InspeccionAccion = z.discriminatedUnion('estado', [
+  z.object({ estado: z.literal('valido'), carga: CargaAccion }),
+  z.object({ estado: z.literal('vencido'), carga: CargaAccion }),
+  z.object({ estado: z.literal('invalido') }),
+]);
+export type InspeccionAccion = z.infer<typeof InspeccionAccion>;

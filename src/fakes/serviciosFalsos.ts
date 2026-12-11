@@ -116,7 +116,7 @@ function cortar(texto: string, fuente: PDFFont, tamano: number, ancho: number): 
 export function crearPdfSimple(): ServicioPdf {
   return {
     async generar(caso: Caso) {
-      if (caso.envio?.pdfBase64) return new Uint8Array(Buffer.from(caso.envio.pdfBase64, 'base64'));
+      if (caso.envio?.pdfBase64 && caso.envio.cartaVersion === caso.carta?.version) return new Uint8Array(Buffer.from(caso.envio.pdfBase64, 'base64'));
       if (!caso.carta) throw new ErrorReclamo('ESTADO_INVALIDO');
       const doc = await PDFDocument.create({ updateMetadata: false });
       const fija = new Date(caso.creadoEn);
