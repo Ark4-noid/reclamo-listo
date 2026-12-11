@@ -4,6 +4,7 @@ import { ErrorReclamo, type ServiciosSuscripcion, type Suscripcion, type Validar
 import { PERSONA_EJEMPLO } from '@/fakes';
 import { crearCorreoResend } from '@/services';
 import { crearMensajeroSuscripciones } from '@/services/suscripciones';
+import type { RepositorioSuscripcionesCercado } from '@/services/suscripciones/repositorio';
 import { crearResendSimulado, type ResendSimulado } from '../ayudas';
 import { crearBancoSuscripciones, type BancoSuscripciones } from './ayudas';
 
@@ -18,21 +19,42 @@ export type BancoMensajero = BancoSuscripciones & {
   fallarGuardar: (cuando: (cambios: Partial<Suscripcion>) => boolean) => void;
   /** Las próximas `veces` cancelaciones en Resend responden con este estado HTTP. */
   fallarCancelar: (estado: number, veces?: number) => void;
+  /** Hace fallar una vez el próximo registro en el índice de avisos programados. */
+  fallarIndice: () => void;
+  /**
+   * Retiene la respuesta del próximo envío a Resend. `enVuelo` se resuelve cuando la llamada ya está
+   * detenida; `soltar()` la deja terminar.
+   */
+  retenerEnvio: () => { enVuelo: Promise<void>; soltar: () => void };
 };
 
 export function preparar(o: { permitidos?: string[] } = {}): BancoMensajero {
   const b = crearBancoSuscripciones();
   const resend = crearResendSimulado(b.ahora);
   let condicion: ((cambios: Partial<Suscripcion>) => boolean) | null = null;
-  const base = b.repo;
-  const repo = {
+  const base = b.repo as RepositorioSuscripcionesCercado;
+  const morir = (cambios: Partial<Suscripcion>) => {
+    if (!condicion?.(cambios)) return;
+    condicion = null;
+    throw new Error('la función murió antes de guardar');
+  };
+  let fallaIndice = false;
+  const repo: RepositorioSuscripcionesCercado = {
     ...base,
-    async guardar(id: string, cambios: Partial<Suscripcion>) {
-      if (condicion?.(cambios)) {
-        condicion = null;
-        throw new Error('la función murió antes de guardar');
-      }
+    async guardar(id, cambios) {
+      morir(cambios);
       return base.guardar(id, cambios);
+    },
+    async guardarConCandado(id, token, cambios) {
+      morir(cambios);
+      return base.guardarConCandado(id, token, cambios);
+    },
+    async registrarAvisoProgramado(id) {
+      if (fallaIndice) {
+        fallaIndice = false;
+        throw new Error('Redis no respondió al indexar');
+      }
+      return base.registrarAvisoProgramado(id);
     },
   };
   let fallaCancelar: { estado: number; veces: number } | null = null;
@@ -57,6 +79,19 @@ export function preparar(o: { permitidos?: string[] } = {}): BancoMensajero {
     ...b, repo, resend, deps,
     fallarGuardar(cuando) { condicion = cuando; },
     fallarCancelar(estado, veces = 1) { fallaCancelar = { estado, veces }; },
+    fallarIndice() { fallaIndice = true; },
+    retenerEnvio() {
+      let detenida = () => {};
+      let soltar = () => {};
+      const enVuelo = new Promise<void>(r => { detenida = r; });
+      const espera = new Promise<void>(r => { soltar = r; });
+      resend.alEnviar(async () => {
+        resend.alEnviar(null);
+        detenida();
+        await espera;
+      });
+      return { enVuelo, soltar };
+    },
   };
 }
 

@@ -1,11 +1,17 @@
 // Mensajero de «Cancela a tiempo»: el correo de aviso y el correo de solicitud
 // (docs/spec/suscripciones/02-agentes-y-contratos.md, secciones 5 y 6).
 //
-// Tres reglas sostienen todo:
-//   1. `asegurarAviso`, `decidir` y `retirarAvisos` trabajan con el candado de envío tomado: nunca se cruzan.
+// Reglas que sostienen todo:
+//   1. `asegurarAviso`, `decidir` y `retirarAvisos` trabajan con el candado de envío tomado, y toda escritura
+//      va condicionada a seguir teniéndolo: quien lo perdió por vencimiento no pisa lo que escribió el siguiente.
 //   2. Cada efecto se registra ANTES de ocurrir (`pendiente`, con el instante del intento) y se envía con una
 //      clave de idempotencia fija y un contenido que sale solo de campos ya guardados: repetir no duplica.
 //   3. Resend conserva las claves 24 horas. Pasadas 23 h de un intento de resultado incierto no se reenvía.
+//   4. La incertidumbre no se borra sin pruebas. Un intento que pudo ser aceptado sigue `pendiente` con su
+//      instante original aunque un reintento posterior sea rechazado; `fallo` se guarda solo cuando se sabe
+//      que ningún intento pudo ser aceptado, o cuando ya no queda nada que cancelar.
+//   5. No se cierra una decisión mientras un aviso futuro pueda seguir programado ni mientras una llamada de
+//      envío siga en vuelo (la marca de envío en vuelo sobrevive al candado).
 import {
   ESTADOS_SUSCRIPCION_FINALES, ErrorReclamo, textoSolicitud,
   type AsegurarAviso, type Aviso, type Decision, type DecidirRespuesta, type DecidirSuscripcion, type Efecto,
@@ -14,6 +20,7 @@ import {
 } from '@/contracts';
 import { fechaLarga, hoyEn } from '@/lib/fechas';
 import { ErrorResend } from '../correo';
+import type { RepositorioSuscripcionesCercado } from './repositorio';
 
 /** Pasada esta ventana la clave de idempotencia ya no protege de un duplicado: no se reenvía. */
 export const VENTANA_REINTENTO_MS = 23 * 3_600_000;
@@ -61,14 +68,23 @@ export function cuerpoSolicitudCancelacion(s: Suscripcion): string {
 }
 
 /**
- * El proveedor respondió con un rechazo definitivo: no salió (o no se canceló) nada y repetir no cambia eso.
- * Todo lo demás (sin respuesta, red, tiempo agotado, 5xx, 408, o 409 por otra petición con la misma clave)
- * es transitorio o de resultado incierto.
+ * ESTE intento de envío fue rechazado con certeza: el proveedor no aceptó nada. No dice nada de intentos
+ * anteriores. Sin respuesta, red, 5xx, 408, 409 (otra petición con la misma clave) y 429 (límite de ritmo)
+ * son transitorios o de resultado incierto.
  */
-function rechazoDefinitivo(e: unknown): boolean {
+function envioRechazado(e: unknown): boolean {
   if (e instanceof ErrorReclamo) return e.codigo === 'DESTINO_NO_PERMITIDO'; // ni siquiera se llamó al proveedor
-  return e instanceof ErrorResend && e.estado !== null && e.estado >= 400 && e.estado < 500 && e.estado !== 408 && e.estado !== 409;
+  return e instanceof ErrorResend && e.estado !== null && e.estado >= 400 && e.estado < 500
+    && e.estado !== 408 && e.estado !== 409 && e.estado !== 429;
 }
+
+/**
+ * Al cancelar, la única respuesta que prueba que no queda nada programado es que el correo no existe (404).
+ * Cualquier otro error (límite de ritmo, autenticación, permisos, validación, red) deja el aviso programado.
+ */
+const avisoNoExiste = (e: unknown): boolean => e instanceof ErrorResend && e.estado === 404;
+
+const esCodigo = (e: unknown, codigo: string): boolean => e instanceof ErrorReclamo && e.codigo === codigo;
 
 function pasosDe(s: Suscripcion): PasoDecision[] {
   const aviso = s.aviso?.correo ?? null;
@@ -87,6 +103,30 @@ function pasosDe(s: Suscripcion): PasoDecision[] {
 const esperar = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 const registrar = (que: string, e: unknown) => console.error(`[suscripciones] ${que}`, e instanceof Error ? e.message : e);
 
+/** El repositorio de Redis ofrece escritura condicionada al candado y la marca de envío; el de memoria, no. */
+const cercado = (repo: RepositorioSuscripciones): RepositorioSuscripcionesCercado | null =>
+  'guardarConCandado' in repo && 'marcarEnvioEnVuelo' in repo ? repo as RepositorioSuscripcionesCercado : null;
+
+/** Escribe solo si el candado de envío sigue siendo de `candado`. Si no, lanza ENVIO_EN_CURSO. */
+const escribir = (repo: RepositorioSuscripciones, id: string, candado: string, cambios: Partial<Suscripcion>) =>
+  cercado(repo)?.guardarConCandado(id, candado, cambios) ?? repo.guardar(id, cambios);
+
+const hayEnvioEnVuelo = async (repo: RepositorioSuscripciones, id: string) => await cercado(repo)?.hayEnvioEnVuelo(id) ?? false;
+
+/** Hace la llamada de envío con la marca puesta. Lanza ENVIO_EN_CURSO si ya hay otra en vuelo. */
+async function enVuelo<T>(repo: RepositorioSuscripciones, id: string, llamada: () => Promise<T>): Promise<T> {
+  const c = cercado(repo);
+  if (!c) return llamada();
+  const marca = await c.marcarEnvioEnVuelo(id);
+  if (marca === null) throw new ErrorReclamo('ENVIO_EN_CURSO');
+  try {
+    return await llamada();
+  } finally {
+    // La llamada terminó, bien o mal: ya no puede completarse después.
+    await c.desmarcarEnvioEnVuelo(id, marca).catch(e => registrar('no se pudo quitar la marca de envío en vuelo', e));
+  }
+}
+
 export function crearMensajeroSuscripciones(o: OpcionesMensajeroSuscripciones): MensajeroSuscripciones {
   const lista = new Set([o.buzonDemo, ...o.permitidos].map(c => c.trim().toLowerCase()));
   const permitido = (correo: string) => lista.has(correo.trim().toLowerCase());
@@ -95,13 +135,17 @@ export function crearMensajeroSuscripciones(o: OpcionesMensajeroSuscripciones): 
     repo.soltarCandadoEnvio(id, candado).catch(e => registrar('no se pudo soltar el candado de envío', e));
 
   /** El mensaje del aviso, siempre igual para un mismo registro: misma clave, mismo contenido. */
-  const enviarAviso = (s: Suscripcion, aviso: Aviso, correo: Efecto, deps: ServiciosSuscripcion) => deps.correo.enviar({
-    para: aviso.para,
-    asunto: aviso.asunto,
-    texto: cuerpoAvisoSuscripcion(s, o.urlBase),
-    programarPara: aviso.programado ? new Date(aviso.instante) : undefined,
-    claveIdempotencia: correo.clave,
-  });
+  const enviarAviso = (s: Suscripcion, aviso: Aviso, correo: Efecto, deps: ServiciosSuscripcion) =>
+    enVuelo(deps.suscripciones, s.id, () => deps.correo.enviar({
+      para: aviso.para,
+      asunto: aviso.asunto,
+      texto: cuerpoAvisoSuscripcion(s, o.urlBase),
+      programarPara: aviso.programado ? new Date(aviso.instante) : undefined,
+      claveIdempotencia: correo.clave,
+    }));
+
+  const fueraDeVentana = (correo: Efecto, ahora: Date) =>
+    correo.en !== null && ahora.getTime() - Date.parse(correo.en) > VENTANA_REINTENTO_MS;
 
   // --- asegurarAviso (sección 5) ---------------------------------------------------------------------------
 
@@ -112,27 +156,41 @@ export function crearMensajeroSuscripciones(o: OpcionesMensajeroSuscripciones): 
     try {
       candado = await repo.tomarCandadoEnvio(id);
     } catch (e) {
-      if (e instanceof ErrorReclamo && e.codigo === 'SUSCRIPCION_NO_EXISTE') return;
+      if (esCodigo(e, 'SUSCRIPCION_NO_EXISTE')) return;
       throw e;
     }
     if (candado === null) return;
+    const token = candado;
     try {
       // 2. No depende del estado: actúa mientras el correo esté pendiente y no haya decisión.
       const s = await repo.leer(id);
-      if (!s || s.decision || !s.aviso?.correo || s.aviso.correo.estado !== 'pendiente') return;
+      if (!s || s.decision || !s.aviso?.correo) return;
       const aviso = s.aviso;
       let correo: Efecto = s.aviso.correo;
       const ahora = deps.ahora();
-      const guardarCorreo = (nuevo: Efecto) => repo.guardar(id, { aviso: { ...aviso, correo: nuevo } });
+      const vivo = aviso.programado && Date.parse(aviso.instante) > ahora.getTime(); // puede seguir programado
+      const guardarCorreo = (nuevo: Efecto) => escribir(repo, id, token, { aviso: { ...aviso, correo: nuevo } });
 
-      // 3. Instante del primer intento, guardado ANTES de llamar al proveedor.
-      if (correo.en === null) {
+      if (correo.estado === 'hecho') {
+        // Reparación: un aviso programado y todavía futuro debe estar en el índice del retroceso.
+        if (vivo) await repo.registrarAvisoProgramado(id);
+        return;
+      }
+      if (correo.estado !== 'pendiente') return;
+      if (await hayEnvioEnVuelo(repo, id)) return; // una llamada anterior todavía puede completarse
+
+      const primerIntento = correo.en === null;
+      if (primerIntento) {
+        // La entrada del índice se escribe ANTES de que el correo pueda existir: si esto falla, no se envía
+        // nada y el siguiente intento empieza de nuevo. Un aviso programado nunca queda fuera del índice.
+        if (aviso.programado) await repo.registrarAvisoProgramado(id);
+        // 3. Instante del primer intento, guardado antes de llamar al proveedor.
         correo = { ...correo, en: ahora.toISOString() };
         await guardarCorreo(correo);
-      }
-      // 4. Fuera de la ventana la clave ya no protege de un duplicado y no se sabe si salió: no se reenvía.
-      if (ahora.getTime() - Date.parse(correo.en!) > VENTANA_REINTENTO_MS) {
-        await guardarCorreo({ ...correo, estado: 'fallo' });
+      } else if (fueraDeVentana(correo, ahora)) {
+        // 4. Fuera de la ventana no se reenvía. Si el aviso ya no puede estar programado se cierra en `fallo`;
+        // si todavía es futuro sigue `pendiente`: la antigüedad no prueba que el correo no exista.
+        if (!vivo) await guardarCorreo({ ...correo, estado: 'fallo' });
         return;
       }
       // 5. Mismo contenido, misma clave y el instante único.
@@ -140,104 +198,118 @@ export function crearMensajeroSuscripciones(o: OpcionesMensajeroSuscripciones): 
       try {
         ({ id: idProveedor } = await enviarAviso(s, aviso, correo, deps));
       } catch (e) {
-        // 6. Rechazo definitivo: `fallo`. Falla transitoria: sigue `pendiente` para el siguiente intento.
+        if (esCodigo(e, 'ENVIO_EN_CURSO')) return;
+        // 6. `fallo` solo si este fue el primer intento y fue rechazado: entonces nada pudo ser aceptado.
+        // Un reintento rechazado no dice nada del intento anterior: sigue `pendiente`.
         registrar('no se pudo programar el aviso', e);
-        if (rechazoDefinitivo(e)) await guardarCorreo({ ...correo, estado: 'fallo' });
+        if (primerIntento && envioRechazado(e)) await guardarCorreo({ ...correo, estado: 'fallo' });
         return;
       }
       // `hecho` = aceptado por el proveedor, no entregado: con instante futuro sigue siendo cancelable.
       await guardarCorreo({ ...correo, estado: 'hecho', idProveedor });
-      if (aviso.programado) {
-        // El índice solo sirve al retroceso: si falla, el aviso ya quedó bien registrado.
-        await repo.registrarAvisoProgramado(id).catch(e => registrar('no se pudo indexar el aviso programado', e));
-      }
+    } catch (e) {
+      // Perdimos el candado a mitad de camino: el registro queda como lo dejó quien lo tiene ahora.
+      if (!esCodigo(e, 'ENVIO_EN_CURSO')) throw e;
+      registrar(`asegurarAviso perdió el candado de envío (${id})`, e);
     } finally {
-      await soltar(repo, id, candado);
+      await soltar(repo, id, token);
     }
   };
 
-  // --- decidir (sección 6) ---------------------------------------------------------------------------------
+  // --- retirar un aviso (lo usan `decidir` y `retirarAvisos`) ---------------------------------------------
 
   /**
-   * Paso 3: retira el aviso si todavía puede salir. Devuelve el efecto como debe guardarse.
-   * Lanza CORREO_FALLO si la cancelación falla de forma transitoria: no se guarda nada y se repite.
+   * Deja el aviso sin poder salir y devuelve el efecto como debe guardarse. Lanza CORREO_FALLO, sin cerrar
+   * nada, mientras un aviso futuro pueda seguir programado: cancelación que no se pudo confirmar, o intento
+   * de resultado incierto que no se puede reconciliar.
    */
-  async function retirarAviso(s: Suscripcion, aviso: Aviso, deps: ServiciosSuscripcion): Promise<Efecto | null> {
+  async function retirarAviso(s: Suscripcion, aviso: Aviso, token: string, deps: ServiciosSuscripcion): Promise<Efecto | null> {
+    const repo = deps.suscripciones;
     const correo = aviso.correo;
     if (correo === null) return null;
-    const futuro = Date.parse(aviso.instante) > deps.ahora().getTime();
-    const puedeSalir = correo.estado === 'pendiente' || (correo.estado === 'hecho' && futuro);
-    if (!puedeSalir) return correo;
+    // `fallo` se guarda solo cuando nada pudo ser aceptado o ya no hay nada que cancelar (ver `asegurarAviso`).
+    if (correo.estado === 'cancelado' || correo.estado === 'fallo') return correo;
+    // Nunca se intentó: `asegurarAviso` ya no lo enviará porque habrá decisión.
+    if (correo.estado === 'pendiente' && correo.en === null) return { ...correo, estado: 'cancelado' };
+    const ahora = deps.ahora();
+    const vivo = aviso.programado && Date.parse(aviso.instante) > ahora.getTime();
+    // Ya salió, o era inmediato: no queda nada que cancelar.
+    if (!vivo) return correo.estado === 'hecho' ? correo : { ...correo, estado: 'cancelado' };
 
-    let idProveedor = correo.idProveedor;
-    // Un `pendiente` con intento registrado pudo quedar programado en Resend sin que guardáramos su id
-    // (la función murió entre el envío y la escritura). Dentro de la ventana, repetir el MISMO envío
-    // devuelve ese id sin crear otro correo; así se puede cancelar. Solo si es programado y futuro:
-    // un aviso inmediato no se repite aquí, porque saldría justo cuando la persona ya decidió.
-    if (idProveedor === null && correo.estado === 'pendiente' && correo.en !== null && aviso.programado && futuro
-      && deps.ahora().getTime() - Date.parse(correo.en) <= VENTANA_REINTENTO_MS) {
+    let actual = correo;
+    if (actual.estado === 'pendiente') {
+      // Intentado y sin resultado conocido: puede estar programado en Resend sin que guardáramos su id.
+      // Dentro de la ventana, repetir el MISMO envío devuelve ese id sin crear otro correo. Fuera de ella
+      // no hay forma de saberlo: no se cierra nada hasta que el instante pase.
+      if (fueraDeVentana(actual, ahora)) throw new ErrorReclamo('CORREO_FALLO');
+      let idProveedor: string;
       try {
-        ({ id: idProveedor } = await enviarAviso(s, aviso, correo, deps));
+        ({ id: idProveedor } = await enviarAviso(s, aviso, actual, deps));
       } catch (e) {
-        if (!rechazoDefinitivo(e)) throw new ErrorReclamo('CORREO_FALLO', { causa: e });
-        // Rechazado: no hay nada programado con esa clave.
+        if (esCodigo(e, 'ENVIO_EN_CURSO')) throw e;
+        // Ni siquiera un rechazo de este reintento prueba que el intento anterior no fue aceptado.
+        throw new ErrorReclamo('CORREO_FALLO', { causa: e });
       }
+      actual = { ...actual, estado: 'hecho', idProveedor };
+      await escribir(repo, s.id, token, { aviso: { ...aviso, correo: actual } }); // reconciliado
     }
-    if (idProveedor !== null) {
-      try {
-        await deps.correo.cancelar(idProveedor);
-      } catch (e) {
-        if (!rechazoDefinitivo(e)) throw new ErrorReclamo('CORREO_FALLO', { causa: e });
-        // Rechazo definitivo (ya salió, ya estaba cancelado o no existe): no hay nada que cancelar.
-        registrar('Resend no permitió cancelar el aviso', e);
-        // Un `hecho` se deja como está. Un `pendiente` no puede quedar así con una decisión tomada.
-        return correo.estado === 'hecho' ? correo : { ...correo, estado: 'cancelado', idProveedor };
-      }
+    if (actual.idProveedor === null) throw new ErrorReclamo('CORREO_FALLO'); // `hecho` sin id: no se puede cancelar
+    try {
+      await deps.correo.cancelar(actual.idProveedor);
+    } catch (e) {
+      if (!avisoNoExiste(e)) throw new ErrorReclamo('CORREO_FALLO', { causa: e });
+      registrar('el aviso ya no existe en Resend', e);
+      return actual; // no hay nada programado: se deja como está
     }
-    // Cancelado en Resend, o `pendiente` sin id: `asegurarAviso` ya no lo enviará porque habrá decisión.
-    return { ...correo, estado: 'cancelado', idProveedor };
+    return { ...actual, estado: 'cancelado' };
   }
 
+  // --- decidir (sección 6) ---------------------------------------------------------------------------------
+
   /** Pasos 5 a 7 de «Cancelar»: valida, envía la solicitud con su clave y cierra el registro. */
-  async function enviarSolicitud(s: Suscripcion, deps: ServiciosSuscripcion): Promise<Suscripcion> {
+  async function enviarSolicitud(s: Suscripcion, token: string, deps: ServiciosSuscripcion): Promise<Suscripcion> {
     const repo = deps.suscripciones;
     const decision = s.decision;
     if (!decision?.correo || !s.solicitud || !s.datos) throw new ErrorReclamo('ESTADO_INVALIDO');
+    const solicitud = s.solicitud;
     let correo: Efecto = decision.correo;
     const guardarCorreo = (nuevo: Efecto, estado?: 'solicitud_enviada') =>
-      repo.guardar(s.id, { ...(estado ? { estado } : {}), decision: { ...decision, correo: nuevo } satisfies Decision });
+      escribir(repo, s.id, token, { ...(estado ? { estado } : {}), decision: { ...decision, correo: nuevo } satisfies Decision });
 
     if (correo.estado !== 'hecho') {
       // 5. Defensa final antes de enviar.
-      const problemas = o.validar?.(s.solicitud, s.datos, hoyEn('MX', deps.ahora())) ?? [];
+      const problemas = o.validar?.(solicitud, s.datos, hoyEn('MX', deps.ahora())) ?? [];
       if (problemas.length > 0) throw new ErrorReclamo('SOLICITUD_NO_VALIDA', { problemas });
 
       const ahora = deps.ahora();
-      const incierto = correo.estado === 'pendiente' && correo.en !== null;
-      if (incierto && ahora.getTime() - Date.parse(correo.en!) > VENTANA_REINTENTO_MS) {
-        // Hubo un intento hace más de 23 h y no se sabe si salió: no se reenvía y se da por hecho.
+      // Hubo un intento que pudo ser aceptado. Esa incertidumbre y su instante se conservan pase lo que pase.
+      const previoIncierto = correo.estado === 'pendiente' && correo.en !== null;
+      if (previoIncierto && fueraDeVentana(correo, ahora)) {
+        // Más de 23 h y no se sabe si salió: no se reenvía y se da por hecho (limitación prescrita).
         registrar(`solicitud incierta fuera de la ventana de idempotencia; no se reenvía (${s.id})`, '');
       } else {
-        // 6. Intento nuevo (el primero, o tras un rechazo definitivo): se registra antes del efecto,
-        // y su ventana cuenta desde ahora. Un `pendiente` con intento previo conserva su instante.
-        if (!incierto) {
+        // 6. Intento nuevo (el primero, o tras un `fallo`, que garantiza que nada fue aceptado): se registra
+        // antes del efecto y su ventana cuenta desde ahora.
+        if (!previoIncierto) {
           correo = { ...correo, estado: 'pendiente', en: ahora.toISOString() };
           await guardarCorreo(correo);
         }
+        const intento = correo;
         try {
-          const { id: idProveedor } = await deps.correo.enviar({
+          const { id: idProveedor } = await enVuelo(repo, s.id, () => deps.correo.enviar({
             para: decision.para ?? o.buzonDemo,
             cc: permitido(s.persona.correo) ? s.persona.correo : undefined,
             responderA: s.persona.correo,
-            asunto: decision.asunto ?? s.solicitud.asunto,
+            asunto: decision.asunto ?? solicitud.asunto,
             texto: cuerpoSolicitudCancelacion(s),
-            claveIdempotencia: correo.clave,
-          });
+            claveIdempotencia: intento.clave,
+          }));
           correo = { ...correo, idProveedor };
         } catch (e) {
-          // Rechazo definitivo: no salió nada → `fallo`, y el reintento vuelve a enviar.
-          // Resultado incierto: sigue `pendiente` con el instante del intento.
-          if (rechazoDefinitivo(e)) await guardarCorreo({ ...correo, estado: 'fallo' }).catch(() => undefined);
+          if (esCodigo(e, 'ENVIO_EN_CURSO')) throw e;
+          // `fallo` solo si este intento abrió la ventana y fue rechazado: nada pudo ser aceptado.
+          // Si ya había un intento incierto, el rechazo de este no lo aclara: sigue `pendiente`.
+          if (!previoIncierto && envioRechazado(e)) await guardarCorreo({ ...correo, estado: 'fallo' }).catch(() => undefined);
           throw new ErrorReclamo('CORREO_FALLO', { causa: e });
         }
       }
@@ -258,8 +330,13 @@ export function crearMensajeroSuscripciones(o: OpcionesMensajeroSuscripciones): 
       candado = await repo.tomarCandadoEnvio(id);
     }
     if (candado === null) throw new ErrorReclamo('ENVIO_EN_CURSO');
+    const token = candado;
 
     try {
+      // Una llamada de envío anterior (de alguien que perdió el candado) todavía puede completarse:
+      // no se confirma nada hasta que termine.
+      if (await hayEnvioEnVuelo(repo, id)) throw new ErrorReclamo('ENVIO_EN_CURSO');
+
       // 1. Relee con el candado tomado.
       let s = await repo.leer(id);
       if (!s) throw new ErrorReclamo('SUSCRIPCION_NO_EXISTE');
@@ -273,15 +350,15 @@ export function crearMensajeroSuscripciones(o: OpcionesMensajeroSuscripciones): 
         if (final) return { suscripcion: s, pasos: pasosDe(s) };
         // Misma opción («Cancelar») a medias: continúa en el envío.
       } else {
-        // 3. Retira el aviso si todavía puede salir. Si falla de forma transitoria, no se guarda nada.
-        const aviso: Aviso = { ...s.aviso, correo: await retirarAviso(s, s.aviso, deps) };
+        // 3. Retira el aviso si todavía puede salir. Si no se puede confirmar, no se cierra nada.
+        const aviso: Aviso = { ...s.aviso, correo: await retirarAviso(s, s.aviso, token, deps) };
         // 4. Congela la opción antes de cualquier efecto, en la misma escritura que deja el aviso retirado.
         const en = deps.ahora().toISOString();
         if (opcion === 'mantener') {
-          s = await repo.guardar(id, { aviso, estado: 'mantenida', decision: { opcion, en, para: null, asunto: null, correo: null } });
+          s = await escribir(repo, id, token, { aviso, estado: 'mantenida', decision: { opcion, en, para: null, asunto: null, correo: null } });
           return { suscripcion: s, pasos: pasosDe(s) };
         }
-        s = await repo.guardar(id, {
+        s = await escribir(repo, id, token, {
           aviso,
           decision: {
             opcion, en, para: o.buzonDemo, asunto: s.solicitud.asunto,
@@ -290,10 +367,10 @@ export function crearMensajeroSuscripciones(o: OpcionesMensajeroSuscripciones): 
         });
       }
 
-      s = await enviarSolicitud(s, deps);
+      s = await enviarSolicitud(s, token, deps);
       return { suscripcion: s, pasos: pasosDe(s) };
     } finally {
-      await soltar(repo, id, candado);
+      await soltar(repo, id, token);
     }
   };
 
@@ -308,19 +385,24 @@ export function crearMensajeroSuscripciones(o: OpcionesMensajeroSuscripciones): 
       try {
         // El mismo candado: no se cruza con una decisión ni con `asegurarAviso` en curso.
         candado = await repo.tomarCandadoEnvio(id);
-        if (candado === null) {
+        if (candado === null || await hayEnvioEnVuelo(repo, id)) {
           fallidos.push(id);
           continue;
         }
         const s = await repo.leer(id);
         const correo = s?.aviso?.correo;
-        if (!s?.aviso || !correo || correo.estado !== 'hecho' || !correo.idProveedor) continue;
-        if (Date.parse(s.aviso.instante) <= deps.ahora().getTime()) continue; // ya salió: no se toca
-        await deps.correo.cancelar(correo.idProveedor);
-        await repo.guardar(id, { aviso: { ...s.aviso, correo: { ...correo, estado: 'cancelado' } } });
-        cancelados += 1;
+        if (!s?.aviso || !correo) continue;
+        // Solo lo que puede seguir programado: aceptado (`hecho`) o intentado sin resultado conocido.
+        const candidato = correo.estado === 'hecho' || (correo.estado === 'pendiente' && correo.en !== null);
+        if (!candidato || !s.aviso.programado || Date.parse(s.aviso.instante) <= deps.ahora().getTime()) continue;
+        // Lanza si no se puede confirmar que dejó de estar programado: el id queda en `fallidos`.
+        const retirado = await retirarAviso(s, s.aviso, candado, deps);
+        if (retirado?.estado === 'cancelado') {
+          await escribir(repo, id, candado, { aviso: { ...s.aviso, correo: retirado } });
+          cancelados += 1;
+        }
       } catch (e) {
-        if (e instanceof ErrorReclamo && e.codigo === 'SUSCRIPCION_NO_EXISTE') continue; // el registro ya venció
+        if (esCodigo(e, 'SUSCRIPCION_NO_EXISTE')) continue; // el registro ya venció
         registrar(`no se pudo retirar el aviso de ${id}`, e);
         fallidos.push(id);
       } finally {

@@ -82,10 +82,10 @@ describe('decidir', () => {
     }
   });
 
-  it('rechazo definitivo al cancelar el aviso: se deja como está y la decisión sigue', async () => {
+  it('el aviso ya no existe en Resend (404 al cancelar): se deja como está y la decisión sigue', async () => {
     const b = preparar();
     const id = await conAviso(b);
-    b.fallarCancelar(422);
+    b.fallarCancelar(404);
     const { suscripcion } = await mensajero().decidir(id, 'mantener', b.deps);
     expect(suscripcion).toMatchObject({ estado: 'mantenida', aviso: { correo: { estado: 'hecho', idProveedor: 're_1' } } });
   });
