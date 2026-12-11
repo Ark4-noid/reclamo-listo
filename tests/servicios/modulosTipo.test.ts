@@ -44,8 +44,8 @@ describe('R16: extensión con un archivo y una línea de registro', () => {
     vi.stubEnv('MAINTENANCE', '0'); vi.stubEnv('ENTRADA_UNICA', '1');
     const c = crearContenedorFalso({ ahora: () => new Date(T0), correoSilencioso: true });
     (globalThis as { __reclamoListo?: unknown }).__reclamoListo = c;
-    // `plazos` (C7) y `vuelo` (C8) ya tienen módulo: el tipo pendiente de ejemplo es `cobro` (C9).
-    const caso = await c.servicios.casos.crear({ ...nuevo, tipo: 'cobro' });
+    // `plazos` (C7), `vuelo` (C8) y `cobro` (C9) ya tienen módulo: el tipo pendiente de ejemplo es `retracto`.
+    const caso = await c.servicios.casos.crear({ ...nuevo, tipo: 'retracto' });
     const iniciar = vi.spyOn(c.servicios.casos, 'iniciarCorrida');
     const respuesta = await POST(new Request('https://ejemplo.test/api/casos/id/procesar', { method: 'POST' }), { params: Promise.resolve({ id: caso.id }) });
     expect(respuesta.status).toBe(409);

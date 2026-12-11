@@ -1,6 +1,7 @@
 import { ErrorReclamo, type Caso, type TipoCaso } from '@/contracts';
 import type { DatosTipo, DatoFaltante, ModuloTipo } from './contrato';
 import { moduloDefecto } from './defecto';
+import { moduloCobro } from './cobro';
 import { resumenDefecto } from './defecto/resumen';
 import { moduloPlazos } from './plazos';
 import { moduloVuelo } from '@/services/vuelos/modulo';
@@ -86,3 +87,4 @@ export function exigirModuloDisponible(tipo: TipoCaso): ModuloTipo {
 registrarModuloTipo(moduloDefecto);
 registrarModuloTipo(moduloPlazos);
 registrarModuloTipo(moduloVuelo);
+registrarModuloTipo(moduloCobro);

@@ -468,15 +468,15 @@ describe('R17: acumulación de datos por ruta', () => {
     expect((await contenedor.servicios.casos.leer(caso.id))!.corridas).toBe(1);
   });
 
-  it('un módulo sin implementación responde 409 antes de adquirir una corrida', async () => {
-    // vuelo ya tiene módulo (C8); cobro sigue pendiente hasta que entre C9.
+  it('con COBROS, el estado de cuenta llega al módulo de cobro (C9) en vez del 409 de un tipo pendiente', async () => {
+    // Antes de C9, cobro era el tipo pendiente de ejemplo. El 409 de un módulo pendiente sigue probado con
+    // `retracto` en tests/servicios/modulosTipo.test.ts y limitesModulo.test.ts: la entrada única ya no llega a él.
     vi.stubEnv('COBROS', '1'); instalar();
     registrarModuloTipo(modulosOriginales.find(m => m.tipo === 'cobro')!);
     const id = await entrada('estado-cuenta.png');
-    const iniciarCorrida = vi.spyOn(contenedor.servicios.casos, 'iniciarCorrida');
-    const r = await empezar(id, { relato: 'Me cobraron algo que no reconozco y quiero que me lo devuelvan.' });
-    expect(r.status).toBe(409); expect(await codigo(r)).toBe('CAMINO_NO_DISPONIBLE');
-    expect(iniciarCorrida).not.toHaveBeenCalled(); expect(tareas).toHaveLength(0);
+    const r = await empezar(id, { relato: 'Me cobraron algo que no reconozco y quiero que me lo devuelvan.', pais: 'MX' });
+    expect(r.ok).toBe(true);
+    expect(await r.json()).toMatchObject({ tipo: 'cobro' });
   });
 
   it('una corrida viva rechaza los datos con 409 CORRIDA_EN_CURSO', async () => {
