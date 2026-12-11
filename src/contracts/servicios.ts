@@ -7,6 +7,7 @@ import type { Imagen } from './agentes';
 import type { Clasificacion } from './documentos';
 import type { CompletarDatosPeticion } from './datos';
 import type { RepositorioIndiceCorreo } from './indiceCorreo';
+import type { AgregadoPlazos } from './plazosGuardados';
 
 export type ClasificarDocumento = (entrada: {
   imagen: Imagen;
@@ -31,6 +32,10 @@ export type CierreCorrida =
   | { estado: 'error'; error: ErrorCaso; cambios?: Partial<Caso> };
 
 export interface RepositorioCasos {
+  guardarPlazos(agregado: AgregadoPlazos, proximoAviso: Date | null): Promise<AgregadoPlazos>;
+  leerPlazos(id: string): Promise<AgregadoPlazos | null>;
+  plazosConAvisoHasta(hasta: Date, limite: number): Promise<string[]>;
+  reservarAvisoPlazo(id: string, clave: string): Promise<boolean>;
   crear(datos: NuevoCaso, opciones?: OpcionesCrear): Promise<Caso>;
 
   // Aplica la transición perezosa `enviado` → `toca_seguimiento` cuando ya pasó
