@@ -60,7 +60,7 @@ export function paisesConFechasDesdeEntorno(fuente: Record<string, string | unde
  * que dedujo la Escucha. Leerlo así es tolerante: cuando llegue el campo, también se respeta.
  */
 export function quiereArrepentirse(caso: Caso): boolean {
-  const intencion = (caso.respuestas as Record<string, unknown>).intencion;
+  const intencion = caso.respuestas.intencion;
   if (intencion === 'arrepentirse') return true;
   if (intencion === 'solo_guardar') return false;
   return Boolean(caso.respuestas.relato) || caso.relato?.intencion === 'arrepentirse';

@@ -4,12 +4,21 @@
 import type { EstadoPlazo, Fecha, Plazo, PlazoId } from '@/contracts';
 import { diasEntre, fechaLarga } from '@/lib/fechas';
 import { TEXTO_YA_PASO } from './calcular';
+import { NORMAS_TABLA } from './normas';
+
+/** Cada norma mostrada lleva su fuente (EV-70): si un plazo guardado no la trae, se toma de la tabla. */
+export function conFuente(p: Plazo): Plazo {
+  if (p.fuenteUrl && p.cita) return p;
+  const n = NORMAS_TABLA.find(x => x.id === p.norma);
+  return { ...p, cita: p.cita || n?.cita || '', fuenteUrl: p.fuenteUrl ?? n?.fuenteUrl ?? null };
+}
 
 const DIAS_POR_VENCER: Readonly<Record<PlazoId, number>> = {
   retracto: 3, reclamo_directo: 15, garantia_legal: 15, garantia_ofrecida: 15,
 };
 
-export function plazoAlDia(p: Plazo, hoy: Fecha): Plazo {
+export function plazoAlDia(original: Plazo, hoy: Fecha): Plazo {
+  const p = conFuente(original);
   if (p.vence === null || p.estado === 'no_aplica' || p.estado === 'falta_dato') return p;
   const diasRestantes = diasEntre(hoy, p.vence);
   const esEstimacion = p.certeza !== 'confirmada' || p.diasHabilesSinFeriados;

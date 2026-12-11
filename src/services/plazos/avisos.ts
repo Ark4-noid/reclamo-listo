@@ -77,7 +77,7 @@ function contenido(a: AgregadoPlazos, p: Plazo & { vence: Fecha }, quedan: numbe
     ...(demo ? [ROTULO_DEMO] : []),
     `${p.titulo}: ${p.textoFecha ?? fechaLarga(p.vence)}.`,
     ...p.supuestos,
-    `Lo respalda el ${p.cita}. Fuente: ${p.fuenteUrl}`,
+    ...(p.fuenteUrl ? [`Lo respalda el ${p.cita}. Fuente: ${p.fuenteUrl}`] : []),
     `Abrir mis plazos: ${url}`,
     NOTA_BUZON,
   ];
@@ -85,7 +85,7 @@ function contenido(a: AgregadoPlazos, p: Plazo & { vence: Fecha }, quedan: numbe
     ...(demo ? [`<p><strong>${escapar(ROTULO_DEMO)}</strong></p>`] : []),
     `<p><strong>${escapar(p.titulo)}</strong>: ${escapar(p.textoFecha ?? fechaLarga(p.vence))}.</p>`,
     ...p.supuestos.map(s => `<p>${escapar(s)}</p>`),
-    `<p>Lo respalda el ${escapar(p.cita)}. <a href="${escapar(p.fuenteUrl)}">Ver la ley</a></p>`,
+    ...(p.fuenteUrl ? [`<p>Lo respalda el ${escapar(p.cita)}. <a href="${escapar(p.fuenteUrl)}">Ver la ley</a></p>`] : []),
     `<p><a href="${escapar(url)}">Abrir mis plazos</a></p>`,
     `<p><small>${escapar(NOTA_BUZON)}</small></p>`,
   ].join('\n');
