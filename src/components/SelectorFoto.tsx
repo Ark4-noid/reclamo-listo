@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { Camera } from 'lucide-react';
 import type { Pais } from '@/contracts';
 import { SIN_FOTO, crearCambioDeFoto } from './cambioDeFoto';
 import { TEXTO_ERROR_FOTO, reducirFoto } from './reducirFoto';
@@ -66,8 +67,8 @@ export function SelectorFoto({ pais, onCambio, deshabilitado = false }: Props) {
           {/* Vista previa local de la foto elegida: no pasa por el optimizador de imágenes. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={miniatura} alt={`Foto de tu ${doc}`} className="size-20 shrink-0 rounded-lg border border-borde object-cover" />
-          <button type="button" className="boton-secundario" onClick={abrir} disabled={deshabilitado}>
-            Cambiar foto
+          <button type="button" className="boton-icono" aria-label="Cambiar foto" title="Cambiar foto" onClick={abrir} disabled={deshabilitado}>
+            <Camera aria-hidden className="size-6" />
           </button>
         </div>
       ) : (

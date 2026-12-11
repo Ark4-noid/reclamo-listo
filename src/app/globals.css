@@ -65,6 +65,16 @@ body {
   .boton-secundario:disabled {
     @apply cursor-not-allowed border-borde text-tinta-suave;
   }
+  /* Botón redondo de solo ícono: lleva aria-label y title, y mide más de 44 px. */
+  .boton-icono {
+    @apply inline-flex size-13 shrink-0 items-center justify-center rounded-full border-2 border-acento bg-papel text-acento-fuerte transition-colors;
+  }
+  .boton-icono:hover:not(:disabled) {
+    @apply bg-acento-suave;
+  }
+  .boton-icono:disabled {
+    @apply cursor-not-allowed border-borde text-tinta-suave;
+  }
   .enlace {
     @apply inline-flex min-h-11 items-center font-semibold text-acento-fuerte underline underline-offset-4;
   }
