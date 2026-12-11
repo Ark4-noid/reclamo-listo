@@ -3,6 +3,7 @@ import { extname } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ErrorReclamo } from '@/contracts';
 import { MODELO_TRANSCRIPCION, crearTranscripcionElevenLabs } from '@/services';
+import { diagnosticoError } from '@/orchestrator/diagnosticoError';
 
 type Llamada = { url: string; init: RequestInit };
 
@@ -26,6 +27,15 @@ const codigo = async (p: Promise<unknown>): Promise<string> => {
 };
 
 describe('transcripción con ElevenLabs', () => {
+  it('conserva estado e identificador para diagnóstico, sin leer el cuerpo de error', async () => {
+    const respuesta = new Response('SECRETO_PERSONAL', { status: 503, headers: { 'request-id': 'req_transcripcion-123' } });
+    const { servicio } = preparar(() => respuesta);
+    const error = await servicio.transcribir(audio).catch((e: unknown) => e);
+    expect(diagnosticoError(error)).toBe('clase=ErrorReclamo causa=TranscripcionProveedorError http=503 peticion=req_transcripcion-123');
+    expect(respuesta.bodyUsed).toBe(false);
+    expect(JSON.stringify(error)).not.toContain('SECRETO');
+  });
+
   it('envía el audio como multipart con model_id y language_code=es, y devuelve el texto', async () => {
     const { llamadas, servicio } = preparar(() => ok('  Hola. Compré una pantalla\nen Coppel  y dejó de encender. '));
     expect(await servicio.transcribir(audio)).toBe('Hola. Compré una pantalla en Coppel y dejó de encender.');
