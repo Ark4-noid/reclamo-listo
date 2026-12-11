@@ -3,6 +3,7 @@ import { obtenerContenedor } from '@/lib/container';
 import { avisosPlazosActivos, obtenerEnv, plazosActivos } from '@/lib/env';
 import { json, manejar, respuestaError } from '@/lib/http';
 import { despacharAvisos } from '@/services/plazos/despacho';
+import { presupuestoEnviosCompartido } from '@/services/plazos/presupuesto';
 import { segundosDemoDesdeEntorno } from '@/services/tipos/plazos';
 
 export const runtime = 'nodejs';
@@ -36,6 +37,7 @@ export function GET(peticion: Request): Promise<Response> {
       buzonDemo: env.DEMO_INBOX,
       permitidos: env.ALLOWED_RECIPIENTS,
       segundosDemo: segundosDemoDesdeEntorno(),
+      presupuesto: presupuestoEnviosCompartido(),
     });
     return json(resultado);
   });

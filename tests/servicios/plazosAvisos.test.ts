@@ -7,6 +7,9 @@ import { avisosDePlazos, instanteLocal, NOTA_BUZON, ROTULO_DEMO } from '@/servic
 import { registrarCorreoAvisos } from '@/services/plazos/correoAvisos';
 import { ABANDONO_MS, despacharAvisos } from '@/services/plazos/despacho';
 import { ErrorResend } from '@/services/correo';
+import { crearAlmacenMemoria } from '@/services/redis/almacenMemoria';
+import { PRESUPUESTO_GLOBAL_POR_HORA } from '@/services/misEnlaces/solicitar';
+import { crearPresupuestoEnvios } from '@/services/plazos/presupuesto';
 import { plazoAlDia } from '@/services/plazos/vigencia';
 import { vistaDeAgregado } from '@/services/plazos/vista';
 import { calcularPlazos } from '@/services/plazos/calcular';
@@ -134,13 +137,13 @@ describe('tarea diaria', () => {
     expect(await p.despachar()).toMatchObject({ enviados: 0 });
     expect(p.enviados).toHaveLength(1);
     expect(p.enviados[0]).toMatchObject({
-      para: 'buzon-demo@reclamolisto.test', cc: 'persona@example.com', claveIdempotencia: `aviso:${ID}:retracto:antes:2026-12-16`,
+      para: 'buzon-demo@reclamolisto.test', cc: 'persona@example.com', claveIdempotencia: `aviso:${ID}:retracto:antes`,
     });
     // El siguiente aviso queda en la agenda y sale una vez en su día.
     p.ir('2027-01-27T15:00:00.000Z');
     await p.despachar();
     await p.despachar();
-    expect(p.enviados.map(m => m.claveIdempotencia)).toEqual([`aviso:${ID}:retracto:antes:2026-12-16`, `aviso:${ID}:reclamo_directo:antes:2027-01-27`]);
+    expect(p.enviados.map(m => m.claveIdempotencia)).toEqual([`aviso:${ID}:retracto:antes`, `aviso:${ID}:reclamo_directo:antes`]);
     expect((await p.casos.leerPlazos(ID))?.avisos['reclamo_directo:antes']?.estado).toBe('hecho');
     expect(await p.casos.plazosConAvisoHasta(new Date('2027-02-18T00:00:00Z'), 10)).toEqual([]);
   });
@@ -173,7 +176,7 @@ describe('tarea diaria', () => {
     p.avanzar(21_000);
     expect(await p.despachar(20)).toMatchObject({ enviados: 1 });
     expect(p.enviados[0]?.texto).toContain(ROTULO_DEMO);
-    expect(p.enviados[0]?.claveIdempotencia).toBe(`aviso:${ID}:retracto:demo:2026-12-11`);
+    expect(p.enviados[0]?.claveIdempotencia).toBe(`aviso:${ID}:retracto:demo`);
   });
 });
 
@@ -201,25 +204,126 @@ describe('R8: los plazos duran más que el caso', () => {
   });
 });
 
-describe('entrega al menos una vez (sin perder avisos)', () => {
-  async function conCorreo(p: ReturnType<typeof preparar>) {
+describe('entrega al menos una vez (sin perder ni duplicar avisos)', () => {
+  const CLAVE = `aviso:${ID}:retracto:antes`;
+
+  async function conCorreo(p: ReturnType<typeof preparar>, correo = 'persona@example.com') {
     await p.casos.guardarPlazos(p.agregado, null);
-    await registrarCorreoAvisos(ID, 'persona@example.com', { casos: p.casos, ahora: p.ahora() });
+    await registrarCorreoAvisos(ID, correo, { casos: p.casos, ahora: p.ahora() });
   }
 
-  it('un fallo transitorio del proveedor se reintenta en la pasada siguiente, con la misma clave y una sola entrega', async () => {
+  /** Proveedor que deduplica por clave como el real: misma clave y otro contenido → 409. */
+  function proveedorConDeduplicacion(o: { incierto?: number; alEnviar?: () => Promise<void> } = {}) {
+    const entregas = new Map<string, string>();
+    const llamadas: MensajeCorreo[] = [];
+    let incierto = o.incierto ?? 0;
+    const correo: ServicioCorreo = {
+      async enviar(m) {
+        llamadas.push(m);
+        await o.alEnviar?.();
+        const huella = JSON.stringify({ ...m, claveIdempotencia: undefined });
+        const previa = entregas.get(m.claveIdempotencia ?? '');
+        if (previa !== undefined && previa !== huella) throw new ErrorResend('enviar', { name: 'invalid_idempotent_request', message: 'x', statusCode: 409 });
+        entregas.set(m.claveIdempotencia ?? '', huella);
+        // Acepta la entrega pero el llamador no se entera: resultado incierto.
+        if (incierto > 0) { incierto -= 1; throw new Error('timeout'); }
+        return { id: 'c1' };
+      },
+      async cancelar() { /* sin programados */ },
+    };
+    return { correo, entregas, llamadas };
+  }
+
+  const despacharCon = (p: ReturnType<typeof preparar>, correo: ServicioCorreo, extra: Partial<Parameters<typeof despacharAvisos>[0]> = {}) =>
+    despacharAvisos({ casos: p.casos, correo, ahora: p.ahora(), urlBase: 'https://ejemplo.test', buzonDemo: 'buzon-demo@reclamolisto.test', permitidos: ['persona@example.com', 'otra@example.com'], ...extra });
+
+  it('un resultado incierto se reintenta con la misma clave y el proveedor entrega una sola vez', async () => {
     const p = preparar();
     await conCorreo(p);
     p.ir('2026-12-16T15:00:00.000Z');
-    p.fallarCon(new Error('provider timeout person@example.com'));
-    expect(await p.despachar()).toMatchObject({ enviados: 0, fallidos: 1 });
-    expect((await p.casos.leerPlazos(ID))?.avisos['retracto:antes']).toBeUndefined();
-    p.avanzar(60 * 60_000);
-    expect(await p.despachar()).toMatchObject({ enviados: 1, fallidos: 0 });
-    expect(p.llamadas()).toBe(2);
-    expect(p.enviados.map(m => m.claveIdempotencia)).toEqual([`aviso:${ID}:retracto:antes:2026-12-16`]);
+    const prov = proveedorConDeduplicacion({ incierto: 1 });
+    expect(await despacharCon(p, prov.correo)).toMatchObject({ enviados: 1 });
+    expect(prov.llamadas.map(m => m.claveIdempotencia)).toEqual([CLAVE, CLAVE]);
+    expect(prov.entregas.size).toBe(1);
     expect((await p.casos.leerPlazos(ID))?.avisos['retracto:antes']?.estado).toBe('hecho');
-    expect(await p.despachar()).toMatchObject({ enviados: 0 });
+  });
+
+  it('sonda 2: al cruzar la medianoche la clave no cambia y no hay segunda entrega', async () => {
+    const p = preparar();
+    await conCorreo(p);
+    // 23:59 de México: el proveedor acepta, pero la función muere antes de registrar el resultado.
+    p.ir('2026-12-17T05:59:00.000Z');
+    const prov = proveedorConDeduplicacion({ incierto: 1 });
+    let caer = true;
+    const casos = { ...p.casos, leerPlazos: p.casos.leerPlazos, plazosConAvisoHasta: p.casos.plazosConAvisoHasta, reservarAvisoPlazo: p.casos.reservarAvisoPlazo,
+      async guardarPlazos(a: AgregadoPlazos, prox: Date | null) {
+        if (caer && a.avisos['retracto:antes:i1']?.estado === 'fallo') { caer = false; throw new Error('caída'); }
+        return p.casos.guardarPlazos(a, prox);
+      } };
+    await expect(despacharCon({ ...p, casos } as unknown as ReturnType<typeof preparar>, prov.correo)).rejects.toThrow('caída');
+    // 00:11 de México del día siguiente, pasado el abandono: el reintento usa la misma clave y el mismo envío.
+    p.ir('2026-12-17T06:11:00.000Z');
+    expect(await despacharCon(p, prov.correo)).toMatchObject({ enviados: 1 });
+    expect(new Set(prov.llamadas.map(m => m.claveIdempotencia))).toEqual(new Set([CLAVE]));
+    expect(prov.llamadas[1]).toEqual(prov.llamadas[0]);
+    expect(prov.entregas.size).toBe(1);
+  });
+
+  it('sonda 3: el reintento reenvía exactamente el envío congelado aunque cambie el correo en medio', async () => {
+    const p = preparar();
+    await conCorreo(p);
+    p.ir('2026-12-16T15:00:00.000Z');
+    let cambiado = false;
+    const prov = proveedorConDeduplicacion({
+      incierto: 1,
+      alEnviar: async () => {
+        if (cambiado) return;
+        cambiado = true;
+        await registrarCorreoAvisos(ID, 'otra@example.com', { casos: p.casos, ahora: p.ahora() });
+      },
+    });
+    expect(await despacharCon(p, prov.correo)).toMatchObject({ enviados: 1, fallidos: 0 });
+    expect(prov.llamadas).toHaveLength(2);
+    expect(prov.llamadas[1]).toEqual(prov.llamadas[0]);
+    expect(prov.llamadas[0]?.cc).toBe('persona@example.com');
+    const final = await p.casos.leerPlazos(ID);
+    expect(final?.correo).toBe('otra@example.com');
+    expect(final?.avisos['retracto:antes']?.estado).toBe('hecho');
+  });
+
+  it('sonda 1: si la función cae al guardar el intento, nada queda reservado y la pasada siguiente envía', async () => {
+    const p = preparar();
+    await conCorreo(p);
+    p.ir('2026-12-16T15:00:00.000Z');
+    const prov = proveedorConDeduplicacion();
+    let caer = true;
+    const casos = {
+      ...p.casos,
+      leerPlazos: p.casos.leerPlazos, plazosConAvisoHasta: p.casos.plazosConAvisoHasta, reservarAvisoPlazo: p.casos.reservarAvisoPlazo,
+      async guardarPlazos(a: AgregadoPlazos, prox: Date | null) {
+        if (caer && a.avisos['retracto:antes:i1']?.estado === 'pendiente') { caer = false; throw new Error('caída'); }
+        return p.casos.guardarPlazos(a, prox);
+      },
+    };
+    await expect(despacharAvisos({ casos, correo: prov.correo, ahora: p.ahora(), urlBase: 'https://ejemplo.test', buzonDemo: 'buzon-demo@reclamolisto.test', permitidos: [] })).rejects.toThrow('caída');
+    expect(prov.llamadas).toHaveLength(0);
+    p.avanzar(60_000);
+    expect(await despacharCon(p, prov.correo)).toMatchObject({ enviados: 1 });
+    expect(prov.entregas.size).toBe(1);
+  });
+
+  it('si la función cae después de reservar (con el pendiente ya guardado), se recupera pasado el abandono', async () => {
+    const p = preparar();
+    await conCorreo(p);
+    p.ir('2026-12-16T15:00:00.000Z');
+    const prov = proveedorConDeduplicacion();
+    const casos = { ...p.casos, leerPlazos: p.casos.leerPlazos, plazosConAvisoHasta: p.casos.plazosConAvisoHasta, guardarPlazos: p.casos.guardarPlazos,
+      async reservarAvisoPlazo(id: string, clave: string) { await p.casos.reservarAvisoPlazo(id, clave); throw new Error('caída'); } };
+    await expect(despacharAvisos({ casos, correo: prov.correo, ahora: p.ahora(), urlBase: 'https://ejemplo.test', buzonDemo: 'buzon-demo@reclamolisto.test', permitidos: [] })).rejects.toThrow('caída');
+    expect(await despacharCon(p, prov.correo)).toMatchObject({ enviados: 0 });
+    p.avanzar(ABANDONO_MS + 1);
+    expect(await despacharCon(p, prov.correo)).toMatchObject({ enviados: 1 });
+    expect(prov.entregas.size).toBe(1);
   });
 
   it('un rechazo definitivo cierra el aviso sin reintentos', async () => {
@@ -234,29 +338,40 @@ describe('entrega al menos una vez (sin perder avisos)', () => {
     expect(p.llamadas()).toBe(1);
   });
 
-  it('los reintentos están acotados: tras tres fallos inciertos el aviso queda en fallo', async () => {
+  it('los reintentos están acotados: tras tres resultados inciertos el aviso queda en fallo', async () => {
     const p = preparar();
     await conCorreo(p);
     p.ir('2026-12-16T15:00:00.000Z');
     p.fallarCon(new Error('a'), new Error('b'), new Error('c'));
-    for (let i = 0; i < 4; i++) { await p.despachar(); p.avanzar(60 * 60_000); }
+    for (let i = 0; i < 3; i++) { await p.despachar(); p.avanzar(60 * 60_000); }
     expect(p.llamadas()).toBe(3);
     expect((await p.casos.leerPlazos(ID))?.avisos['retracto:antes']?.estado).toBe('fallo');
   });
 
-  it('una reserva abandonada (la función murió antes de enviar) se recupera pasado el plazo de abandono', async () => {
+  it('sonda 4: con el presupuesto global agotado, el aviso queda en agenda sin gastar intentos y sale en la hora siguiente', async () => {
     const p = preparar();
     await conCorreo(p);
     p.ir('2026-12-16T15:00:00.000Z');
-    // Simula una pasada que reservó, dejó el efecto pendiente y murió antes de llamar al proveedor.
-    expect(await p.casos.reservarAvisoPlazo(ID, 'retracto:antes:i1')).toBe(true);
-    const previo = await p.casos.leerPlazos(ID) as AgregadoPlazos;
-    const pendiente = { estado: 'pendiente' as const, clave: `aviso:${ID}:retracto:antes:2026-12-16`, idProveedor: null, en: p.ahora().toISOString() };
-    await p.casos.guardarPlazos({ ...previo, avisos: { ...previo.avisos, 'retracto:antes:i1': pendiente } }, p.ahora());
-    expect(await p.despachar()).toMatchObject({ enviados: 0 });
-    p.avanzar(ABANDONO_MS + 1);
-    expect(await p.despachar()).toMatchObject({ enviados: 1 });
-    expect(p.enviados[0]?.claveIdempotencia).toBe(`aviso:${ID}:retracto:antes:2026-12-16`);
+    const almacen = crearAlmacenMemoria(p.ahora);
+    const presupuesto = crearPresupuestoEnvios(almacen);
+    for (let i = 0; i < PRESUPUESTO_GLOBAL_POR_HORA; i++) await presupuesto(p.ahora());
+    const prov = proveedorConDeduplicacion();
+    expect(await despacharCon(p, prov.correo, { presupuesto })).toMatchObject({ enviados: 0, pospuestos: 1 });
+    expect(prov.llamadas).toHaveLength(0);
+    const tras = await p.casos.leerPlazos(ID);
+    expect(Object.keys(tras?.avisos ?? {}).filter(k => k.startsWith('retracto:antes'))).toEqual([]);
+    expect(await p.casos.plazosConAvisoHasta(p.ahora(), 10)).toEqual([ID]);
+    p.avanzar(60 * 60_000);
+    expect(await despacharCon(p, prov.correo, { presupuesto })).toMatchObject({ enviados: 1 });
+  });
+
+  it('el tope por pasada deja el resto en agenda', async () => {
+    const p = preparar();
+    await conCorreo(p);
+    p.ir('2026-12-16T15:00:00.000Z');
+    const prov = proveedorConDeduplicacion();
+    expect(await despacharCon(p, prov.correo, { maxEnvios: 0 })).toMatchObject({ enviados: 0, pospuestos: 1 });
+    expect(await despacharCon(p, prov.correo)).toMatchObject({ enviados: 1 });
   });
 
   it('un despacho atrasado no inventa días: si el plazo ya pudo terminar, el aviso se cancela', async () => {
