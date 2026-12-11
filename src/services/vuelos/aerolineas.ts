@@ -23,11 +23,3 @@ export function aerolineaConocida(texto: string | null | undefined): AerolineaCo
   const a = AEROLINEAS.find(x => x.claves.includes(n));
   return a ? { nombre: a.nombre, codigo: a.codigo } : null;
 }
-
-/** La aerolínea de la lista mencionada dentro de un texto más largo (un resumen), como palabras completas. */
-export function aerolineaEnTexto(texto: string | null | undefined): AerolineaConocida | null {
-  if (!texto?.trim()) return null;
-  const n = ` ${normalAerolinea(texto)} `;
-  const a = AEROLINEAS.find(x => x.claves.some(c => n.includes(` ${c} `)));
-  return a ? { nombre: a.nombre, codigo: a.codigo } : null;
-}

@@ -161,14 +161,14 @@ export async function procesarVuelo(caso: Caso, contexto: ContextoTipo): Promise
   const boleta = rLector.status === 'fulfilled' ? rLector.value : null;
   const transcripcion = rEscucha.status === 'fulfilled' ? rEscucha.value?.transcripcion ?? null : null;
   const relato = caso.relatoEscrito ?? transcripcion ?? insumos.transcripcionRecuperada();
-  const leido = datosDelPase({ boleta, clasificacion: caso.clasificacion, relato, hoy, fechaRespondida: caso.respuestas.fechaVuelo ?? null });
-  // Sin la fecha del vuelo en el pase ni en el relato no se inventa una (ni se usa la de hoy).
-  // Sin un pase reconocido (p. ej., la foto es un ticket de tienda) no hay destinatario: se pide la foto del pase.
-  // Cinturón: la aerolínea tiene que estar en la lista de canales, antes de guardar nada del vuelo.
-  if (!aerolineaConocida(leido.aerolinea)) throw new ErrorReclamo('BOLETA_ILEGIBLE');
+  // La evidencia del vuelo sale solo de la lectura del pase (revisión del PR #92): sin un pase leído con evidencia
+  // (p. ej., la foto es un ticket de tienda o el lector dice que no es un pase) no hay carta ni cifra, diga lo que
+  // diga la clasificación: se pide la foto del pase. Cinturón: la aerolínea tiene que estar en la lista de canales.
+  const leido = datosDelPase({ boleta, relato, hoy, fechaRespondida: caso.respuestas.fechaVuelo ?? null });
+  if (!leido || !aerolineaConocida(leido.aerolinea)) throw new ErrorReclamo('BOLETA_ILEGIBLE');
+  // Sin la fecha del vuelo en el pase, el relato ni la respuesta de la persona no se inventa una (ni se usa la de hoy).
   if (leido.fecha === null) throw new ErrorReclamo('FALTA_FECHA');
   const pase: PaseConFecha = { ...leido, fecha: leido.fecha };
-  if (!boleta?.legible) await aviso('lector', 'No pude leer todo el pase. Sigo con lo que contaste.');
   // EV-80: solo se guarda una boleta sin clave de reservación, observaciones ni nombres.
   if (boleta) guardarParcial({ boleta: boletaSinDatosPersonales(boleta, pase) });
   const clasificacion = caso.clasificacion ? clasificacionSinDatosPersonales(caso.clasificacion, pase) : null;
