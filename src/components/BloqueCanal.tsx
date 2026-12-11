@@ -1,6 +1,4 @@
-import { Send } from 'lucide-react';
 import type { CanalReclamo } from '@/contracts';
-import { TituloBloque } from './TituloBloque';
 import { dominioDe } from './textos';
 
 type Props = { canal: CanalReclamo; tienda: string };
@@ -8,7 +6,7 @@ type Props = { canal: CanalReclamo; tienda: string };
 function Fuente({ canal }: { canal: CanalReclamo }) {
   if (!canal.fuenteUrl) return null;
   const enlace = (
-    <a href={canal.fuenteUrl} target="_blank" rel="noopener noreferrer" className="enlace min-h-0 break-all">
+    <a href={canal.fuenteUrl} target="_blank" rel="noopener noreferrer" className="enlace break-all">
       {dominioDe(canal.fuenteUrl)}
     </a>
   );
@@ -21,11 +19,10 @@ function Fuente({ canal }: { canal: CanalReclamo }) {
   return null;
 }
 
+/** Contenido de «A dónde va». El título lo pone la pantalla; la nota del buzón de prueba, también. */
 export function BloqueCanal({ canal, tienda }: Props) {
   return (
-    <section className="bloque flex flex-col gap-3" aria-labelledby="titulo-canal">
-      <TituloBloque id="titulo-canal" icono={Send}>A dónde va</TituloBloque>
-
+    <>
       {canal.tipo === 'correo' && (
         <p className="break-words">
           <span className="font-semibold">Canal de la tienda:</span> {canal.correo}
@@ -37,7 +34,7 @@ export function BloqueCanal({ canal, tienda }: Props) {
         <>
           <p className="break-words">
             <span className="font-semibold">{tienda} recibe reclamos por formulario:</span>{' '}
-            <a href={canal.urlFormulario} target="_blank" rel="noopener noreferrer" className="enlace min-h-0 break-all">
+            <a href={canal.urlFormulario} target="_blank" rel="noopener noreferrer" className="enlace break-all">
               {dominioDe(canal.urlFormulario)}
             </a>
           </p>
@@ -67,11 +64,6 @@ export function BloqueCanal({ canal, tienda }: Props) {
           </ul>
         </details>
       )}
-
-      <p className="rounded-xl bg-acento-suave p-3">
-        <span aria-hidden>🧪 </span>
-        <span className="font-semibold">Modo demostración:</span> el correo se envía a un buzón de prueba, no a la tienda.
-      </p>
-    </section>
+    </>
   );
 }

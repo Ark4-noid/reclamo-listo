@@ -1,8 +1,9 @@
 // Llamadas a la API por HTTP (docs/spec/06-api-y-contratos.md, sección 3).
 import {
   CodigoError, mensajeError,
-  type AprobarRespuesta, type CasoConEventos, type CrearCasoRespuesta,
-  type ProcesarRespuesta, type SeguimientoRespuesta,
+  type AprobarPeticion, type AprobarRespuesta, type CasoConEventos, type CompletarDatosPeticion,
+  type CompletarDatosRespuesta, type CrearCasoRespuesta, type EditarCartaPeticion, type EditarCartaRespuesta,
+  type Persona, type ProcesarRespuesta, type SeguimientoRespuesta,
 } from '@/contracts';
 
 /** La API respondió con la forma de error acordada. `mensaje` ya es un texto para la persona. */
@@ -65,11 +66,31 @@ export function procesarCaso(id: string): Promise<ProcesarRespuesta> {
   return pedir<ProcesarRespuesta>(`${rutaCaso(id)}/procesar`, { method: 'POST' });
 }
 
-export function aprobarCaso(id: string, cartaVersion: number): Promise<AprobarRespuesta> {
+/** Sin `persona` el cuerpo es el de siempre, `{ cartaVersion }` (casos que ya la traen, R5). */
+export function aprobarCaso(id: string, cartaVersion: number, persona?: Persona): Promise<AprobarRespuesta> {
+  const cuerpo: AprobarPeticion = persona ? { cartaVersion, persona } : { cartaVersion };
   return pedir<AprobarRespuesta>(`${rutaCaso(id)}/aprobar`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ cartaVersion }),
+    body: JSON.stringify(cuerpo),
+  });
+}
+
+/** `POST /api/casos/:id/datos` (R17): completar datos o cambiar el país (`respuestas.pais`). */
+export function completarDatos(id: string, peticion: CompletarDatosPeticion): Promise<CompletarDatosRespuesta> {
+  return pedir<CompletarDatosRespuesta>(`${rutaCaso(id)}/datos`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(peticion),
+  });
+}
+
+/** `PUT /api/casos/:id/carta` (R17): la persona edita los dos párrafos del Redactor. */
+export function editarCarta(id: string, peticion: EditarCartaPeticion): Promise<EditarCartaRespuesta> {
+  return pedir<EditarCartaRespuesta>(`${rutaCaso(id)}/carta`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(peticion),
   });
 }
 

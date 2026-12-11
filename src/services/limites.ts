@@ -5,7 +5,7 @@
 import type { AccionLimitada, ServicioLimites } from '@/contracts';
 import type { AlmacenRedis } from './redis/almacen';
 
-export const LIMITE_POR_HORA: Readonly<Record<AccionLimitada, number>> = { crear: 20, procesar: 40, aprobar: 40 };
+export const LIMITE_POR_HORA: Readonly<Record<AccionLimitada, number>> = { crear: 20, procesar: 40, aprobar: 40, avisos: 5 };
 
 /**
  * Lecturas públicas (panel de Deska) por IP y por minuto. El panel refresca cada 60 s por caso:
