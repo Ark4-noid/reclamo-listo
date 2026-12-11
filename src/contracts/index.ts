@@ -8,3 +8,6 @@ export * from './servicios';
 export * from './textos';
 export * from './documentos';
 export * from './acciones';
+export * from './datos';
+export * from './norma';
+export * from './indiceCorreo';

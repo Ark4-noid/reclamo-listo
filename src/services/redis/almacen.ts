@@ -3,7 +3,7 @@
 // Los valores viajan como texto: el repositorio serializa y compara el JSON exacto.
 import { Redis, type SetCommandOptions } from '@upstash/redis';
 
-export type NombreGuion = 'iniciar' | 'confirmar' | 'evento' | 'soltar' | 'contar' | 'crearJuntas';
+export type NombreGuion = 'iniciar' | 'confirmar' | 'evento' | 'soltar' | 'contar' | 'crearJuntas' | 'datos' | 'indexarCorreo';
 
 export interface AlmacenRedis {
   get(clave: string): Promise<string | null>;
@@ -20,6 +20,24 @@ export interface AlmacenRedis {
  * pruebas: si se cambia uno, se cambia el otro.
  */
 export const GUIONES: Record<NombreGuion, string> = {
+  // R4: conjunto ordenado, sin correos en claves y con vencimiento del último miembro.
+  indexarCorreo: `
+local vence = tonumber(ARGV[2])
+local ahora = tonumber(ARGV[3])
+if vence > ahora then redis.call('ZADD', KEYS[1], vence, ARGV[1])
+else redis.call('ZREM', KEYS[1], ARGV[1]) end
+redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', ahora)
+local ultimo = redis.call('ZREVRANGE', KEYS[1], 0, 0, 'WITHSCORES')
+if #ultimo == 0 then redis.call('DEL', KEYS[1])
+else redis.call('PEXPIREAT', KEYS[1], ultimo[2]) end
+return 'ok'`,
+  // CAS de R17, excluyente con corrida y aprobación. KEYS: caso, corrida, envío, eventos.
+  datos: `
+if redis.call('GET', KEYS[1]) ~= ARGV[1] then return 'conflicto' end
+if redis.call('EXISTS', KEYS[2]) == 1 or redis.call('EXISTS', KEYS[3]) == 1 then return 'ocupado' end
+redis.call('SET', KEYS[1], ARGV[2], 'KEEPTTL')
+redis.call('DEL', KEYS[4])
+return 'ok'`,
   // Adquiere la corrida. KEYS: caso, candado de corrida, eventos.
   // ARGV: caso esperado, caso nuevo, runId, vencimiento del candado en ms.
   iniciar: `

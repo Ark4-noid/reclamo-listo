@@ -4,6 +4,8 @@ import { crearMensajeroFalso, type OpcionesMensajeroFalso } from './mensajeroFal
 import { crearOrquestadorFalso, type OpcionesOrquestadorFalso } from './orquestadorFalso';
 import { crearRepositorioMemoria } from './repositorioMemoria';
 import { crearClasificadorFalso, type BanderasClasificacion } from './clasificadorFalso';
+import { crearRepositorioIndiceCorreo } from '@/services/indiceCorreo';
+import { crearAlmacenMemoria } from '@/services/redis/almacenMemoria';
 import { cobrosActivos, suscripcionesActivas, vuelosActivos } from '@/lib/env';
 import { crearCorreoConsola, crearLimitesAbiertos, crearPdfSimple, crearTranscripcionFija, type CorreoFalso } from './serviciosFalsos';
 
@@ -25,6 +27,7 @@ export type OpcionesContenedorFalso = OpcionesOrquestadorFalso & Partial<Opcione
   ahora?: () => Date;
   correoSilencioso?: boolean;
   banderasClasificacion?: BanderasClasificacion;
+  correoPepper?: string;
 };
 
 export type ContenedorFalso = Contenedor & { correo: CorreoFalso; clasificarDocumento: ClasificarDocumento };
@@ -46,6 +49,7 @@ export function crearContenedorFalso(o: OpcionesContenedorFalso = {}): Contenedo
       suscripciones: suscripcionesActivas(), vuelos: vuelosActivos(), cobros: cobrosActivos(),
     }),
     servicios: {
+      indiceCorreo: crearRepositorioIndiceCorreo(crearAlmacenMemoria(ahora), { pepper: o.correoPepper, ahora }),
       casos: crearRepositorioMemoria({ ahora }),
       transcripcion: crearTranscripcionFija(),
       correo,
