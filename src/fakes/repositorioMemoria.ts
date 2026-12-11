@@ -124,7 +124,8 @@ export function crearRepositorioMemoria(opciones: OpcionesRepositorioMemoria = {
     async guardarDatos(id, peticion) {
       const r = registro(id);
       const nuevo = aplicarDatos(r.caso, peticion, ahora());
-      if (corridaViva(r) || (r.candadoEnvio && r.candadoEnvio.vence > ahora().getTime())) throw new ErrorReclamo('ENVIO_EN_CURSO');
+      if (corridaViva(r)) throw new ErrorReclamo('EN_CURSO');
+      if (r.candadoEnvio && r.candadoEnvio.vence > ahora().getTime()) throw new ErrorReclamo('ENVIO_EN_CURSO');
       r.caso = nuevo;
       r.eventos = [];
       return copia(nuevo);

@@ -80,4 +80,12 @@ describe('R1: firma y verificación de acciones', () => {
     expect(RegistroAccion.parse({ estado: 'hecho', opcion: 'cancelar', destino: '/suscripcion/id' }).estado).toBe('hecho');
     expect(RegistroAccion.safeParse({ estado: 'pendiente', opcion: 'cancelar', desde: AHORA.getTime(), destino: '/suscripcion/id' }).success).toBe(false);
   });
+
+  it('acota el identificador y la vida máxima al firmar, con reloj explícito', () => {
+    const carga = verificarAccion(crearTokenAccion(DATOS, SECRETO, AHORA), SECRETO, AHORA);
+    expect(() => firmarAccion({ ...carga, id: 'a:b/../c' }, SECRETO, AHORA)).toThrow();
+    expect(() => firmarAccion({ ...carga, exp: 0 }, SECRETO, AHORA)).toThrow();
+    expect(() => firmarAccion({ ...carga, exp: Math.floor(AHORA.getTime() / 1000) + 60 * 86400 + 1 }, SECRETO, AHORA)).toThrow();
+    expect(firmarAccion({ ...carga, exp: Math.floor(AHORA.getTime() / 1000) + 60 * 86400 }, SECRETO, AHORA)).toBeTruthy();
+  });
 });

@@ -7,7 +7,8 @@ export function aplicarDatos(caso: Caso, peticion: CompletarDatosPeticion, ahora
   const { respuestas, versionEsperada } = CompletarDatosPeticion.parse(peticion);
   if (caso.versionDatos !== versionEsperada) throw new ErrorReclamo('VERSION_DESACTUALIZADA');
   if (caso.enviosDatos >= MAX_ENVIOS_DATOS) throw new ErrorReclamo('LIMITE_DATOS');
-  if (caso.estado === 'procesando' || ESTADOS_ENVIADOS.includes(caso.estado) || caso.envio !== null) {
+  if (caso.estado === 'procesando') throw new ErrorReclamo('EN_CURSO');
+  if (ESTADOS_ENVIADOS.includes(caso.estado) || caso.envio !== null) {
     throw new ErrorReclamo('ESTADO_INVALIDO');
   }
   return Caso.parse({

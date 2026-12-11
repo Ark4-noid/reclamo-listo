@@ -37,6 +37,8 @@ export function crearContenedorFalso(o: OpcionesContenedorFalso = {}): Contenedo
   const buzonDemo = o.buzonDemo ?? 'buzon-demo@reclamolisto.test';
   const permitidos = o.permitidos ?? [];
   const correo = crearCorreoConsola({ buzonDemo, permitidos, silencioso: o.correoSilencioso });
+  const almacenIndiceCorreo = crearAlmacenMemoria(ahora);
+  const indiceCorreo = crearRepositorioIndiceCorreo(almacenIndiceCorreo, { pepper: o.correoPepper, ahora });
   const mensajero = crearMensajeroFalso({
     buzonDemo,
     permitidos,
@@ -44,13 +46,14 @@ export function crearContenedorFalso(o: OpcionesContenedorFalso = {}): Contenedo
     urlBase: o.urlBase ?? 'http://localhost:3000',
   });
   return {
+    almacenIndiceCorreo,
     correo,
     clasificarDocumento: crearClasificadorFalso(o.banderasClasificacion ?? {
       suscripciones: suscripcionesActivas(), vuelos: vuelosActivos(), cobros: cobrosActivos(),
     }),
     servicios: {
-      indiceCorreo: crearRepositorioIndiceCorreo(crearAlmacenMemoria(ahora), { pepper: o.correoPepper, ahora }),
-      casos: crearRepositorioMemoria({ ahora }),
+      indiceCorreo,
+      casos: crearRepositorioMemoria({ ahora, indiceCorreo }),
       transcripcion: crearTranscripcionFija(),
       correo,
       pdf: crearPdfSimple(),

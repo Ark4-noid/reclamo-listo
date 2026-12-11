@@ -37,12 +37,12 @@ export const Plazo = z.object({
   norma: NormaId,
   supuestos: z.array(z.string().max(160)).max(3),
   avisoEl: z.iso.datetime().nullable(),
-  diasHabilesSinFeriados: z.boolean(),
-  accionDisponible: z.boolean(),
-  textoFecha: z.string().max(300).nullable(),
-  pregunta: z.string().max(200).nullable(),
-  cita: z.string().max(300),
-  fuenteUrl: z.url(),
+  diasHabilesSinFeriados: z.boolean().default(false),
+  accionDisponible: z.boolean().default(false),
+  textoFecha: z.string().max(300).nullable().default(null),
+  pregunta: z.string().max(200).nullable().default(null),
+  cita: z.string().max(300).default(''),
+  fuenteUrl: z.url().nullable().default(null),
 });
 export type Plazo = z.infer<typeof Plazo>;
 

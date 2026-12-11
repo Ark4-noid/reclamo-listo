@@ -122,7 +122,8 @@ export function crearAlmacenMemoria(ahora: () => Date = () => new Date()): Almac
     datos(claves, args) {
       const [caso, corrida, envio, eventos] = claves.map((_, i) => arg(claves, i));
       if (leer(caso!) !== arg(args, 0)) return 'conflicto';
-      if (entrada(corrida!) || entrada(envio!)) return 'ocupado';
+      if (entrada(corrida!)) return 'corrida';
+      if (entrada(envio!)) return 'envio';
       reescribir(caso!, arg(args, 1));
       datos.delete(eventos!);
       return 'ok';
