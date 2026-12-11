@@ -1,6 +1,6 @@
 // Fechas de calendario ('AAAA-MM-DD') y montos. Código puro: no depende de la zona horaria
 // del servidor ni de Intl (salvo `hoyEn`, que necesita la zona del país).
-import type { Fecha, Moneda, Pais } from '@/contracts';
+import type { Fecha, Moneda, Pais, PlazoRespuestaCarta } from '@/contracts';
 import { PAISES } from './paises';
 
 const MESES = [
@@ -52,12 +52,13 @@ export const DIAS_HABILES_SEGUIMIENTO = 5;
 /**
  * Instante del recordatorio de seguimiento para una carta enviada en `ahora`. Regla única:
  * la usa el Mensajero al programar el aviso y `GET /api/casos/:id` al anunciarlo antes de aprobar.
- * Con `segundos` (FOLLOWUP_SECONDS) es `ahora` + esos segundos; si no, 5 días hábiles después, a la misma hora.
+ * FOLLOWUP_SECONDS overrides the requested reply time; absent policy keeps five business days.
  */
-export function instanteSeguimiento(ahora: Date, pais: Pais, segundos?: number): Date {
+export function instanteSeguimiento(ahora: Date, pais: Pais, segundos?: number, plazo?: PlazoRespuestaCarta): Date {
   if (segundos) return new Date(ahora.getTime() + segundos * 1000);
+  if (plazo?.unidad === 'naturales') return new Date(ahora.getTime() + plazo.dias * MS_DIA);
   const hoy = hoyEn(pais, ahora);
-  return new Date(ahora.getTime() + diasEntre(hoy, sumarDiasHabiles(hoy, DIAS_HABILES_SEGUIMIENTO)) * MS_DIA);
+  return new Date(ahora.getTime() + diasEntre(hoy, sumarDiasHabiles(hoy, plazo?.dias ?? DIAS_HABILES_SEGUIMIENTO)) * MS_DIA);
 }
 
 /** Suma meses de calendario. Si el día no existe en el mes de destino, usa su último día (31 dic + 2 → 28 feb). */

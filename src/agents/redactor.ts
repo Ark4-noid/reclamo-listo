@@ -2,7 +2,7 @@
 // Los datos de la compra y lo que dispone la ley los arma el código (src/orchestrator/bloques).
 import { generateObject, type LanguageModel } from 'ai';
 import { z } from 'zod';
-import { textoCarta, type Hechos, type Norma, type Redactor, type RevisionCarta } from '@/contracts';
+import { conPlazoRespuesta, textoCarta, type Hechos, type Norma, type PlazoRespuestaCarta, type Redactor, type RevisionCarta } from '@/contracts';
 import { armarCarta } from '@/orchestrator/bloques';
 import { peticionDePlantilla } from '@/orchestrator/plantillas';
 import { MAX_PALABRAS } from '@/orchestrator/validadores';
@@ -25,8 +25,8 @@ const contar = (texto: string) => texto.split(/\s+/).filter(p => p.length > 0).l
  * Cuántas palabras puede usar cada párrafo libre para que la carta completa no pase de
  * `MAX_PALABRAS`: al tope se le resta lo que ya ocupan los bloques fijos y el cierre.
  */
-export function topesDePalabras(hechos: Hechos, normas: readonly Norma[], hoy: string): { falla: number; peticion: number } {
-  const fijo = contar(textoCarta(armarCarta({ hechos, normas, asunto: 'x', parrafoFalla: '', parrafoPeticion: '', version: 1, fecha: hoy, origen: 'redactor' })));
+export function topesDePalabras(hechos: Hechos, normas: readonly Norma[], hoy: string, plazo?: PlazoRespuestaCarta): { falla: number; peticion: number } {
+  const fijo = contar(textoCarta(conPlazoRespuesta(armarCarta({ hechos, normas, asunto: 'x', parrafoFalla: '', parrafoPeticion: '', version: 1, fecha: hoy, origen: 'redactor' }), plazo)));
   const libre = Math.max(2 * MIN_PALABRAS_PARRAFO, MAX_PALABRAS - fijo - MARGEN_PALABRAS);
   const peticion = Math.min(MAX_PALABRAS_PETICION, Math.max(MIN_PALABRAS_PARRAFO, Math.floor(libre * 0.4)));
   const falla = Math.min(MAX_PALABRAS_FALLA, Math.max(MIN_PALABRAS_PARRAFO, libre - peticion));
@@ -83,11 +83,11 @@ export function crearRedactor(modelo: LanguageModel): Redactor {
         nombre,
         hechos,
         peticionTexto: peticionDePlantilla(derecho.escenario, derecho.peticionRecomendada),
-        topes: topesDePalabras(hechos, normas, c.hoy),
+        topes: topesDePalabras(hechos, normas, c.hoy, c.plazoRespuesta),
         correccion,
       }),
       ...deCorrida(c.signal),
     });
-    return armarCarta({ hechos, normas, ...object, version, fecha: c.hoy, origen: 'redactor' });
+    return conPlazoRespuesta(armarCarta({ hechos, normas, ...object, version, fecha: c.hoy, origen: 'redactor' }), c.plazoRespuesta);
   };
 }

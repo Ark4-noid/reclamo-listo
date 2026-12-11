@@ -271,6 +271,8 @@ export type Imagen = { mime: string; bytes: Uint8Array };
 export type Contexto = {
   deps: Servicios;
   hoy: Fecha;
+  /** Requested reply time declared by the module, copied by the integrator. */
+  plazoRespuesta?: PlazoRespuestaCarta;
   signal: AbortSignal;                                   // se aborta al agotarse el presupuesto
   emitir: (e: EventoNuevo) => Promise<void>;             // no lanza: si la corrida es obsoleta, ignora
 };

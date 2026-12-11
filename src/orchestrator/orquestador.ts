@@ -88,7 +88,7 @@ export function crearOrquestador(agentes: Agentes, opciones: OpcionesOrquestador
       let transcrito: string | null = null;
       const emitirProgreso = async (e: Parameters<typeof eventoDeModulo>[0]) => { seguir(); await emitir(eventoDeModulo(e)); };
       function contextoAgente(signal: AbortSignal): Contexto {
-        return { hoy, signal, emitir: async e => {
+        return { hoy, signal, ...(modulo.plazoRespuesta ? { plazoRespuesta: structuredClone(modulo.plazoRespuesta) } : {}), emitir: async e => {
           try { if (!signal.aborted) await emitirProgreso(eventoDeModulo(e as Parameters<typeof eventoDeModulo>[0])); }
           catch { registrar(`[corrida ${runId}] evento de agente descartado`); }
         },
