@@ -22,6 +22,8 @@ export const RespuestasDatos = z.strictObject({
   senalados: z.array(z.number().int()).min(1).max(5).optional(),
 });
 export type RespuestasDatos = z.infer<typeof RespuestasDatos>;
+/** Input keeps its minimum length; redaction may legitimately leave a shorter stored text. */
+export const RespuestasDatosGuardadas = RespuestasDatos.extend({ relato: z.string().trim().max(4000).optional() });
 export const MAX_ENVIOS_DATOS = 8;
 
 export const CompletarDatosPeticion = z.object({
