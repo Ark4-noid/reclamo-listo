@@ -44,7 +44,8 @@ function datosDeVuelo(c: Caso): DatoFaltante[] {
 }
 
 /** Los metadatos no habilitan una función cuya implementación aún no se registró. */
-function pendiente(datos: DatosTipo): ModuloTipo {
+type MetadatosTipo = DatosTipo & Pick<ModuloTipo, 'conservaImagen' | 'adjuntaImagen'>;
+function pendiente(datos: MetadatosTipo): ModuloTipo {
   const noDisponible = (): never => { throw new ErrorReclamo('CAMINO_NO_DISPONIBLE'); };
   const modulo: ModuloTipo = { ...datos, procesar: async () => noDisponible(), validarCarta: noDisponible,
     cartaDePlantilla: noDisponible, documento: noDisponible, avisos: moduloDefecto.avisos,
@@ -54,12 +55,13 @@ function pendiente(datos: DatosTipo): ModuloTipo {
 }
 
 // C7/C8/C9 entregan su archivo y una línea registrarModuloTipo(modulo).
-const REGISTRO = new Map([...crearRegistroTipos<DatosTipo>([
+const REGISTRO = new Map([...crearRegistroTipos<MetadatosTipo>([
   ...(['defecto', 'retracto'] as const).map(tipo => ({ tipo, datosFaltantes: (c: Caso): DatoFaltante[] =>
     c.relatoEscrito || c.tieneAudio || c.relato ? [] : [{ campo: 'relato', pregunta: '¿Qué pasó con tu compra?' }] })),
   { tipo: 'plazos', datosFaltantes: () => [] },
   { tipo: 'vuelo', datosFaltantes: datosDeVuelo },
-  { tipo: 'cobro', datosFaltantes: (c): DatoFaltante[] => c.respuestas.reconoceComercio || c.cobro
+  { tipo: 'cobro', conservaImagen: false, adjuntaImagen: false,
+    datosFaltantes: (c): DatoFaltante[] => c.respuestas.reconoceComercio || c.cobro
     ? [] : [{ campo: 'reconoceComercio', pregunta: '¿Le compraste algo a este comercio?' }] },
 ]).entries()].map(([tipo, datos]) => [tipo, pendiente(datos)] as const));
 

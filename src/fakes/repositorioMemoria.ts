@@ -12,6 +12,7 @@ import {
 import { nuevoCasoId, nuevoRunId } from '@/lib/ids';
 import { aplicarDatos, esRecalculoPorDatos } from '@/services/datosCaso';
 import { huellaEntrada } from '@/services/entradaIdempotente';
+import { obtenerModuloTipo } from '@/services/tipos';
 
 export const VENCE_CANDADO_CORRIDA_MS = 150_000;
 export const VENCE_CANDADO_ENVIO_MS = 60_000;
@@ -185,6 +186,7 @@ export function crearRepositorioMemoria(opciones: OpcionesRepositorioMemoria = {
       });
       const eventos = terminales.map((e, i) => EventoCaso.parse({ ...e, seq: r.eventos.length + 1 + i, ts: marca, runId }));
 
+      if (obtenerModuloTipo(r.caso.tipo).conservaImagen === false) r.boleta = null;
       r.caso = caso;
       r.eventos.push(...eventos);
       r.candadoCorrida = null;

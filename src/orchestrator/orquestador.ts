@@ -1,5 +1,6 @@
 // R16: despacha por tipo; presupuesto, eventos y cierre atómico son comunes.
 import type { Agentes } from '@/agents/tipos';
+import { filtrarLecturaMovimientos } from '@/agents/lectorMovimientos';
 import { AgregadoPlazos, CorridaObsoleta, ErrorAgente, ErrorReclamo, mensajeError,
   type CierreCorrida, type CodigoError, type Contexto, type ErrorCaso,
   type EventoNuevo, type Pais, type ProcesarCaso } from '@/contracts';
@@ -105,6 +106,10 @@ export function crearOrquestador(agentes: Agentes, opciones: OpcionesOrquestador
           derechos: e => { comprobar(); return agentes.derechos(e, c); }, detective: e => { comprobar(); return agentes.detective(e, c); },
           redactor: e => { comprobar(); return agentes.redactor(e, c); }, revisor: e => { comprobar(); return agentes.revisor(e, c); },
           ...(agentes.cruce ? { cruce: (e: Parameters<NonNullable<Agentes['cruce']>>[0]) => { comprobar(); return agentes.cruce!(e, c); } } : {}),
+          ...(agentes.lectorMovimientos ? { lectorMovimientos: async (e: Parameters<NonNullable<Agentes['lectorMovimientos']>>[0]) => {
+            comprobar(); const lectura = await agentes.lectorMovimientos!(e, c); comprobar();
+            return filtrarLecturaMovimientos(lectura);
+          } } : {}),
         });
       }
 

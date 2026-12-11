@@ -16,6 +16,12 @@ type Tramite = {
 };
 
 export const TRAMITE: Readonly<Record<Organismo, Tramite>> = {
+  CONDUSEF: {
+    tuTramite: 'tu reclamación ante la CONDUSEF',
+    titulo: 'Sigamos: tu reclamación ante la CONDUSEF está lista',
+    yaEscrito: 'Tu reclamación ante la CONDUSEF, ya escrita. La presentas tú.',
+    etiquetaTexto: 'El texto de tu reclamación',
+  },
   PROFECO: {
     tuTramite: 'tu queja ante Profeco',
     titulo: 'Sigamos: tu queja ante Profeco está lista',
@@ -33,6 +39,8 @@ export const TRAMITE: Readonly<Record<Organismo, Tramite>> = {
 /** La bajada de la pantalla: qué hace la autoridad y quién presenta (siempre la persona). */
 export function bajadaEscalamiento(escalamiento: Pick<Escalamiento, 'via'>, tienda: string): string {
   switch (escalamiento.via) {
+    case 'condusef_portal':
+      return 'Presenta tu reclamación en el portal de la CONDUSEF. Nosotros te dejamos el texto y los pasos; la presentas tú.';
     case 'concilianet':
       return 'Profeco cita a la empresa a conciliar en línea. Es gratis. La presentas tú desde tu cuenta de Concilianet; nosotros te dejamos todo escrito.';
     case 'telefono_consumidor':

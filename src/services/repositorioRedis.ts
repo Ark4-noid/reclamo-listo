@@ -26,6 +26,7 @@ import { nuevoCasoId, nuevoRunId } from '@/lib/ids';
 import type { AlmacenRedis } from './redis/almacen';
 import { aplicarDatos, esRecalculoPorDatos } from './datosCaso';
 import { huellaEntrada } from './entradaIdempotente';
+import { obtenerModuloTipo } from './tipos';
 
 export const VENCE_CASO_S = 14 * 24 * 3600;
 export const VENCE_AUDIO_S = 3600;
@@ -99,14 +100,15 @@ export function crearRepositorioRedis(almacen: AlmacenRedis, opciones: OpcionesR
    */
   async function actualizar(
     id: string,
-    calcular: (caso: Caso) => { caso: Caso; eventos?: string[] } | null,
+    calcular: (caso: Caso) => { caso: Caso; eventos?: string[]; descartarImagen?: boolean } | null,
     corrida?: { runId: string; soltar: boolean },
   ): Promise<Caso> {
     for (let intento = 0; intento < MAX_INTENTOS; intento += 1) {
       const { crudo, caso } = await exigirCrudo(id);
       const nuevo = calcular(caso);
       if (nuevo === null) return caso;
-      const resultado = await almacen.ejecutar('confirmar', clavesDeCaso(id), [
+      const claves = [...clavesDeCaso(id), ...(nuevo.descartarImagen ? [clave.boleta(id)] : [])];
+      const resultado = await almacen.ejecutar('confirmar', claves, [
         crudo, JSON.stringify(nuevo.caso), corrida?.runId ?? '', corrida?.soltar ? '1' : '0', ...(nuevo.eventos ?? []),
       ]);
       if (resultado === 'ok') return nuevo.caso;
@@ -255,7 +257,8 @@ export function crearRepositorioRedis(almacen: AlmacenRedis, opciones: OpcionesR
           estado: cierre.estado,
           error: cierre.estado === 'error' ? cierre.error : null,
         });
-        return { caso: nuevo, eventos: terminales.map(e => serializarEvento(e, runId, marca)) };
+        return { caso: nuevo, eventos: terminales.map(e => serializarEvento(e, runId, marca)),
+          descartarImagen: obtenerModuloTipo(caso.tipo).conservaImagen === false };
       }, { runId, soltar: true });
     },
 
