@@ -253,6 +253,20 @@ test.describe('Suscripciones · «Cancela a tiempo» con servicios falsos', () =
       expect(page.viewportSize()?.width).toBe(390);
     });
 
+    // `next dev` compila cada ruta la primera vez que se pide. Sin esto, la primera lectura de
+    // `/api/suscripciones/:id` (y luego `/decidir`) carga varios segundos de compilación dentro de una
+    // aserción de 5 s: la página se queda en «Abriendo tu registro…» y la prueba vence sin que el
+    // producto falle. Se piden una vez con un id que no existe: responden 4xx y no cambian nada.
+    test.beforeAll(async ({ request }) => {
+      test.setTimeout(180_000);
+      const ID_INEXISTENTE = 'sus_calentar_rutas';
+      await request.get('/suscripcion');
+      await request.get(`/suscripcion/${ID_INEXISTENTE}`);
+      await request.get(`/api/suscripciones/${ID_INEXISTENTE}?desde=0`);
+      await request.post(`/api/suscripciones/${ID_INEXISTENTE}/procesar`, { data: {} });
+      await request.post(`/api/suscripciones/${ID_INEXISTENTE}/decidir`, { data: {} });
+    });
+
     const botonPrincipal = (page: Page) => page.getByRole('button', { name: 'Avísame a tiempo' });
 
     function registrarPeticiones(page: Page, sufijo: string): Request[] {
