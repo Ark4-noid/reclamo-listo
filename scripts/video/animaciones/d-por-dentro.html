@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>D · Por dentro</title>
+<link rel="stylesheet" href="comun.css">
+<style>
+  #titulo { left: 135px; top: 104px; font-size: 48px; line-height: 1; }
+  #esquema { left: 420px; top: 112px; font-size: 28px; line-height: 1; color: var(--muted); padding: 6px 14px;
+             border: 2px solid var(--line); border-radius: 999px; }
+  #ia { right: 135px; top: 108px; font-size: 30px; line-height: 1; font-weight: 700; color: var(--primary);
+        display: flex; gap: 12px; align-items: center; }
+
+  .par { top: 186px; width: 390px; height: 226px; background: var(--surface); border: 3px solid var(--line);
+         border-radius: 20px; padding: 18px 22px; }
+  .par .nombre { font-size: 28px; font-weight: 700; color: var(--muted); line-height: 1; }
+  .agente { position: absolute; left: 22px; width: 340px; height: 66px; border-radius: 14px; background: var(--surface-2);
+            display: flex; align-items: center; gap: 14px; padding: 0 16px; font-size: 32px; font-weight: 700; line-height: 1; }
+  .agente.a1 { top: 62px; }
+  .agente.a2 { top: 140px; }
+  .agente .icono { color: var(--primary); }
+  .agente.activo { background: var(--primary); color: var(--on-primary); }
+  .agente.activo .icono { color: var(--on-primary); }
+
+  #codigo { left: 135px; top: 470px; width: 620px; height: 325px; background: var(--text); color: var(--bg);
+            border-radius: 20px; padding: 26px 30px; }
+  #codigo .cab { display: flex; gap: 14px; align-items: center; font-size: 32px; font-weight: 700; line-height: 1; }
+  #codigo .sub { margin-top: 12px; font-size: 28px; line-height: 1; color: #c9d3d1; }
+  .fila { position: absolute; left: 30px; right: 30px; height: 44px; display: flex; justify-content: space-between;
+          align-items: baseline; font-family: var(--mono); font-size: 30px; line-height: 44px; }
+  .fila .k { color: #a6b6b3; }
+  .fila .v { color: var(--bg); font-weight: 700; }
+
+  #carta { left: 1035px; top: 470px; width: 750px; height: 325px; background: var(--paper); border: 3px solid var(--line);
+           border-radius: 20px; padding: 24px 30px; }
+  #carta .cab { display: flex; gap: 12px; align-items: center; font-size: 28px; font-weight: 700; color: var(--muted); line-height: 1; }
+  .dato { position: absolute; left: 30px; right: 30px; height: 42px; display: flex; gap: 16px; font-family: var(--serif);
+          font-size: 30px; line-height: 42px; }
+  .dato .k { color: var(--muted); width: 160px; flex: none; }
+  .dato .v { font-weight: 600; }
+  #prosa { position: absolute; left: 30px; top: 222px; font-family: var(--serif); font-size: 30px; line-height: 42px; white-space: nowrap; }
+  #cifra { padding: 0 6px; border-radius: 6px; font-weight: 600; }
+  #insignia { position: absolute; left: 30px; top: 272px; display: flex; gap: 10px; align-items: center; font-size: 28px;
+              font-weight: 700; line-height: 1; padding: 6px 14px; border-radius: 999px; }
+
+  .vuelo { position: absolute; font-family: var(--mono); font-size: 30px; font-weight: 700; line-height: 44px; padding: 0 12px;
+           border-radius: 10px; background: var(--primary-soft); color: var(--primary); border: 2px solid var(--primary); white-space: nowrap; }
+  #devuelta { position: absolute; left: 1080px; top: 412px; width: 40px; height: 60px; overflow: visible; }
+  #devuelta-texto { left: 1124px; top: 426px; font-size: 28px; font-weight: 700; line-height: 1; color: var(--error-fg); }
+  #carril { position: absolute; left: 770px; top: 602px; width: 250px; height: 60px; overflow: visible; }
+  .agente.rechazo { background: var(--error-bg); color: var(--error-fg); }
+  .agente.rechazo .icono { color: var(--error-fg); }
+
+  #candado { position: absolute; left: 1395px; top: 186px; width: 390px; height: 226px; border-radius: 20px;
+             border: 6px solid var(--accent); background: var(--surface); display: flex; flex-direction: column;
+             align-items: center; justify-content: center; gap: 16px; }
+  #candado .t { font-size: 32px; font-weight: 700; line-height: 1.15; text-align: center; }
+</style>
+</head>
+<body>
+<div id="escena">
+  <div id="titulo" class="abs display" data-qa="titulo">Por dentro</div>
+  <div id="esquema" class="abs" data-qa="esquema">Esquema</div>
+  <div id="ia" class="abs" data-qa="ia"></div>
+  <div id="pares"></div>
+
+  <div id="codigo" class="abs" data-qa="codigo" data-qa-forma>
+    <div class="cab" data-qa="codigo-cab" data-qa-grupo="codigo"></div>
+    <div class="sub" data-qa="codigo-sub" data-qa-grupo="codigo">Verificado contra la ley oficial</div>
+    <div class="fila" id="c-plazo" style="top:150px" data-qa="c-plazo" data-qa-grupo="codigo"><span class="k">plazo</span><span class="v">23/01/2027</span></div>
+    <div class="fila" id="c-monto" style="top:205px" data-qa="c-monto" data-qa-grupo="codigo"><span class="k">monto</span><span class="v">$8,999.00 MXN</span></div>
+    <div class="fila" id="c-art" style="top:260px" data-qa="c-art" data-qa-grupo="codigo"><span class="k">artículos</span><span class="v">LFPC 82, 92, 93</span></div>
+  </div>
+
+  <div id="carta" class="abs" data-qa="carta" data-qa-forma>
+    <div class="cab" data-qa="carta-cab" data-qa-grupo="carta"></div>
+    <div class="dato" id="d-plazo" style="top:70px" data-qa="d-plazo" data-qa-grupo="carta"><span class="k">Plazo</span><span class="v">23 de enero de 2027</span></div>
+    <div class="dato" id="d-monto" style="top:116px" data-qa="d-monto" data-qa-grupo="carta"><span class="k">Monto</span><span class="v">$8,999.00 MXN</span></div>
+    <div class="dato" id="d-art" style="top:162px" data-qa="d-art" data-qa-grupo="carta"><span class="k">Artículos</span><span class="v">82, 92 y 93 de la LFPC</span></div>
+    <div id="prosa" data-qa="prosa" data-qa-grupo="carta">«La pantalla me costó <span id="cifra">$8,899.00</span> y dejó de encender.»</div>
+    <div id="insignia" data-qa="insignia" data-qa-grupo="carta"></div>
+  </div>
+
+  <div id="v-plazo" class="vuelo">23/01/2027</div>
+  <div id="v-monto" class="vuelo">$8,999.00 MXN</div>
+  <div id="v-art" class="vuelo">LFPC 82, 92, 93</div>
+
+  <svg id="carril" viewBox="0 0 250 60">
+    <path d="M10 30 H226" stroke="#7c8a87" stroke-width="4" stroke-dasharray="10 10" fill="none"/>
+    <path d="M214 16 L236 30 L214 44" stroke="#7c8a87" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+  <svg id="devuelta" viewBox="0 0 40 60">
+    <path d="M20 56 V8 M8 20 L20 6 L32 20" stroke="#b4232a" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+  <div id="devuelta-texto" class="abs" data-qa="devuelta">Se devuelve para corregir</div>
+
+  <div id="candado" data-qa="candado" data-qa-forma>
+    <span id="candado-icono"></span>
+    <div class="t" data-qa="candado-t" data-qa-grupo="candado">Nada sale sin<br>tu aprobación</div>
+  </div>
+</div>
+<script src="iconos.js"></script>
+<script src="comun.js"></script>
+<script>
+  // D · Por dentro (20 s). Voz: «Por dentro, la inteligencia artificial escribe, pero no hace las cuentas. Los plazos,
+  // los montos y los artículos los calcula código verificado contra la ley oficial, y el revisor rechaza cualquier
+  // cifra que no coincida. Y nada sale sin tu aprobación.»
+  // Las cifras son las del caso de demostración (docs/spec/01-guion-demo.md §1). La cifra mal escrita es la
+  // ilustración del rechazo y se marca como «Esquema».
+  const T = RL.tiempos({
+    pares: 0.2, escribe: 2.2, codigo: 3.6, plazos: 5.6, montos: 6.3, articulos: 7.0,
+    revisor: 11.2, rechaza: 12.0, corrige: 14.2, aprobacion: 17.2,
+  });
+  const { prog, E, icono, lerp } = RL;
+  const $ = (id) => document.getElementById(id);
+
+  const PARES = [
+    { nombre: 'Entender', agentes: [['receipt-text', 'Lector'], ['audio-lines', 'Escucha']] },
+    { nombre: 'Investigar', agentes: [['book-open-check', 'Derechos'], ['search', 'Detective']] },
+    { nombre: 'Escribir', agentes: [['pen-line', 'Redactor'], ['shield-check', 'Revisor']] },
+    { nombre: 'Coordinar y enviar', agentes: [['workflow', 'Coordinador'], ['send', 'Mensajero']] },
+  ];
+  const X0 = 135, ANCHO = 390, SEP = 30;
+  $('pares').innerHTML = PARES.map((p, i) =>
+    '<div class="par abs" id="par' + i + '" style="left:' + (X0 + i * (ANCHO + SEP)) + 'px" data-qa="par' + i + '" data-qa-forma>' +
+    '<div class="nombre" data-qa="par' + i + '-n" data-qa-grupo="par' + i + '">' + p.nombre + '</div>' +
+    p.agentes.map((a, j) => '<div class="agente a' + (j + 1) + '" id="ag-' + a[1] + '" data-qa="ag-' + a[1] + '" data-qa-grupo="par' + i + '">' +
+      icono(a[0], 36) + '<span>' + a[1] + '</span></div>').join('') + '</div>').join('');
+  $('ia').innerHTML = icono('pen-line', 32) + '<span>La IA escribe</span>';
+  $('codigo').querySelector('.cab').innerHTML = icono('code-xml', 36) + '<span>Código: hace las cuentas</span>';
+  $('carta').querySelector('.cab').innerHTML = icono('pen-line', 30) + '<span>Carta · borrador del Redactor</span>';
+  $('candado-icono').innerHTML = icono('lock', 72, '#13201f', 2.2);
+
+  const entra = (el, t, a, dy = 24) => {
+    const p = prog(t, a, 0.45);
+    el.style.opacity = prog(t, a, 0.25, E.lineal);
+    el.style.transform = 'translateY(' + (1 - p) * dy + 'px)';
+  };
+
+  // vuelo de una cifra: del bloque de código a su renglón de la carta
+  function vuelo(el, t, a, origen, destino) {
+    const r0 = origen.getBoundingClientRect();
+    const r1 = destino.getBoundingClientRect();
+    const p = prog(t, a, 0.8, E.inOut);
+    const x = lerp(r0.right - el.offsetWidth, r1.left + 176, p);
+    const y = lerp(r0.top, r1.top - 1, p) - Math.sin(p * Math.PI) * 60;
+    el.style.left = x + 'px';
+    el.style.top = y + 'px';
+    el.style.opacity = t < a ? 0 : 1 - prog(t, a + 0.8, 0.12, E.lineal);
+  }
+
+  function render(t) {
+    entra($('titulo'), t, 0);
+    entra($('esquema'), t, 0.15);
+    PARES.forEach((_, i) => entra($('par' + i), t, T.pares + i * 0.25));
+    entra($('ia'), t, T.escribe - 0.3);
+
+    // el Redactor escribe; el Revisor revisa; el Redactor corrige
+    const redactor = (t >= T.escribe && t < T.codigo + 0.6) || (t >= T.rechaza + 0.9 && t < T.corrige + 0.6);
+    $('ag-Redactor').classList.toggle('activo', redactor);
+    $('ag-Revisor').classList.toggle('activo', t >= T.revisor && t < T.rechaza + 0.9);
+
+    // la carta aparece con el borrador; los datos llegan desde el código
+    entra($('carta'), t, T.escribe, 8);
+    entra($('prosa'), t, T.escribe + 0.4, 0);
+    entra($('codigo'), t, T.codigo, 8);
+    const filas = [['c-plazo', 'd-plazo', 'v-plazo', T.plazos], ['c-monto', 'd-monto', 'v-monto', T.montos], ['c-art', 'd-art', 'v-art', T.articulos]];
+    for (const [c, d, v, a] of filas) {
+      entra($(c), t, a - 0.3, 10);
+      vuelo($(v), t, a + 0.2, $(c), $(d));
+      $(d).style.opacity = prog(t, a + 0.85, 0.15, E.lineal);
+    }
+
+    // el Revisor compara la cifra de la prosa con la del código
+    const cifra = $('cifra');
+    const ins = $('insignia');
+    if (t < T.rechaza) {
+      cifra.textContent = '$8,899.00';
+      cifra.style.background = 'transparent';
+      cifra.style.color = 'inherit';
+      cifra.style.textDecoration = 'none';
+      ins.style.opacity = 0;
+    } else if (t < T.corrige) {
+      cifra.textContent = '$8,899.00';
+      cifra.style.background = '#fde4e3';
+      cifra.style.color = '#b4232a';
+      cifra.style.textDecoration = 'line-through';
+      ins.innerHTML = icono('shield-check', 28, '#b4232a') + '<span>No coincide con el código: $8,999.00</span>';
+      ins.style.background = '#fde4e3';
+      ins.style.color = '#b4232a';
+      ins.style.opacity = prog(t, T.rechaza, 0.2, E.lineal);
+    } else {
+      cifra.textContent = '$8,999.00';
+      cifra.style.background = '#ddf3e4';
+      cifra.style.color = '#18733d';
+      cifra.style.textDecoration = 'none';
+      ins.innerHTML = icono('shield-check', 28, '#18733d') + '<span>Coincide: el Revisor la aprueba</span>';
+      ins.style.background = '#ddf3e4';
+      ins.style.color = '#18733d';
+      ins.style.opacity = 1;
+    }
+
+    // devolución: el Revisor rechaza y el Redactor corrige
+    const devuelta = t >= T.rechaza + 0.3 && t < T.corrige;
+    $('ag-Revisor').classList.toggle('rechazo', t >= T.rechaza && t < T.rechaza + 0.9);
+    $('devuelta').style.opacity = devuelta ? prog(t, T.rechaza + 0.3, 0.25, E.lineal) : 0;
+    $('devuelta').style.transform = 'translateY(' + (1 - prog(t, T.rechaza + 0.3, 0.4)) * 20 + 'px)';
+    $('devuelta-texto').style.opacity = devuelta ? prog(t, T.rechaza + 0.45, 0.25, E.lineal) : 0;
+    $('carril').style.opacity = prog(t, T.plazos - 0.6, 0.3, E.lineal);
+
+    // candado: nada sale sin tu aprobación
+    const pc = prog(t, T.aprobacion, 0.5, E.outBack);
+    const cand = $('candado');
+    cand.style.opacity = prog(t, T.aprobacion, 0.25, E.lineal);
+    cand.style.transform = 'scale(' + (0.9 + 0.1 * pc) + ')';
+    $('par3').style.opacity = Math.min(parseFloat($('par3').style.opacity), 1 - prog(t, T.aprobacion, 0.25, E.lineal));
+  }
+
+  RL.registrar({ id: 'D', dur: 20, render });
+</script>
+</body>
+</html>
