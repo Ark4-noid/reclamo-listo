@@ -142,17 +142,18 @@ export function crearMensajero(o: OpcionesMensajero): { aprobarYEnviar: AprobarY
       const segunda = await comprobar();
       if (segunda.yaEnviado) return { caso: segunda.caso, pasos: pasosDe(segunda.caso) };
       let caso = segunda.caso;
-      const persona = caso.envio?.persona ?? caso.persona ?? personaNueva;
-      const pais = caso.envio?.pais ?? caso.pais;
+      const congelado = caso.envio?.cartaVersion === cartaVersion ? caso.envio : null;
+      const persona = congelado?.persona ?? caso.persona ?? personaNueva;
+      const pais = congelado?.pais ?? caso.pais;
       if (!persona) throw new ErrorReclamo('FALTA_PERSONA');
       if (!pais) throw new ErrorReclamo('DATOS_INVALIDOS');
-      caso = { ...caso, persona, pais, carta: caso.envio?.carta ?? caso.carta };
+      caso = { ...caso, persona, pais, carta: congelado?.carta ?? caso.carta };
       const carta = caso.carta;
       if (!carta) throw new ErrorReclamo('ESTADO_INVALIDO');
-      if (caso.envio) caso = await deps.casos.guardar(casoId, { persona, pais, carta });
+      if (congelado) caso = await deps.casos.guardar(casoId, { persona, pais, carta });
 
       // Un registro de otra versión de la carta no sirve: se empieza de cero.
-      const previo = caso.envio?.cartaVersion === cartaVersion ? caso.envio : null;
+      const previo = congelado;
       let envio: Envio;
 
       if (previo?.correo.estado === 'hecho') {
@@ -199,12 +200,12 @@ export function crearMensajero(o: OpcionesMensajero): { aprobarYEnviar: AprobarY
           persona, pais, carta, pdfBase64: Buffer.from(pdf).toString('base64'),
         };
         envio = { ...envio, persona, pais, carta, pdfBase64: Buffer.from(pdf).toString('base64') };
-        if (!previo || !previo.pdfBase64) {
-          caso = await deps.casos.guardar(casoId, { envio, persona, pais, carta });
-        } else if (previo.correo.estado === 'fallo') {
+        if (previo?.correo.estado === 'fallo') {
           // El intento anterior fue rechazado: no salió nada. Este es un intento nuevo, y su ventana
           // de idempotencia cuenta desde ahora (se registra ANTES del efecto, como el primero).
           envio = { ...envio, correo: { ...previo.correo, estado: 'pendiente', en: deps.ahora().toISOString() } };
+        }
+        if (!previo || !previo.pdfBase64 || previo.correo.estado === 'fallo') {
           caso = await deps.casos.guardar(casoId, { envio, persona, pais, carta });
         }
 

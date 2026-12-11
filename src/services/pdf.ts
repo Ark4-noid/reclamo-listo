@@ -75,7 +75,7 @@ type Estilo = { fuente: PDFFont; tamano: number; color?: ReturnType<typeof rgb> 
 export function crearServicioPdf(): ServicioPdf {
   return {
     async generar(caso: Caso) {
-      if (caso.envio?.pdfBase64) return new Uint8Array(Buffer.from(caso.envio.pdfBase64, 'base64'));
+      if (caso.envio?.pdfBase64 && caso.envio.cartaVersion === caso.carta?.version) return new Uint8Array(Buffer.from(caso.envio.pdfBase64, 'base64'));
       const carta = caso.carta;
       if (!carta) throw new ErrorReclamo('ESTADO_INVALIDO');
 

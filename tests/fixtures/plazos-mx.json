@@ -1,0 +1,155 @@
+[
+  {
+    "entrada": {
+      "pais": "MX",
+      "fechaCompra": "2026-12-01",
+      "modalidad": "a_distancia",
+      "tipo": "producto",
+      "ofrecidoConGarantia": true
+    },
+    "hoy": "2027-12-01",
+    "resultado": {
+      "pais": "MX",
+      "fechasCalculadas": true,
+      "plazos": [
+        {
+          "id": "retracto",
+          "titulo": "Arrepentirte de la compra",
+          "vence": "2026-12-08",
+          "desde": "2026-12-01",
+          "base": "compra",
+          "baseUsada": "compra",
+          "certeza": "estimada",
+          "estado": "pudo_terminar",
+          "diasRestantes": -358,
+          "diasHabilesSinFeriados": true,
+          "accionDisponible": true,
+          "textoFecha": "Según nuestra estimación, este plazo pudo terminar el 8 de diciembre de 2026.",
+          "pregunta": "¿Qué día lo recibiste?",
+          "norma": "mx-art56",
+          "cita": "artículo 56 de la Ley Federal de Protección al Consumidor",
+          "fuenteUrl": "https://www.ordenjuridico.gob.mx/Documentos/Federal/wo120869.doc",
+          "supuestos": [
+            "Estimación: no contamos feriados.",
+            "Contamos desde la fecha de tu compra. Si lo recibiste después, tienes más días."
+          ],
+          "avisoEl": null
+        },
+        {
+          "id": "reclamo_directo",
+          "titulo": "Reclamar si falla",
+          "vence": "2027-02-01",
+          "desde": "2026-12-01",
+          "base": "compra",
+          "baseUsada": "compra",
+          "certeza": "estimada",
+          "estado": "pudo_terminar",
+          "diasRestantes": -303,
+          "diasHabilesSinFeriados": false,
+          "accionDisponible": true,
+          "textoFecha": "Según nuestra estimación, este plazo pudo terminar el 1 de febrero de 2027.",
+          "pregunta": "¿Qué día lo recibiste?",
+          "norma": "mx-art93",
+          "cita": "artículo 93 de la Ley Federal de Protección al Consumidor",
+          "fuenteUrl": "https://www.diputados.gob.mx/LeyesBiblio/pdf/LFPC.pdf",
+          "supuestos": [
+            "Contamos desde la fecha de tu compra. Si lo recibiste después, tienes más días."
+          ],
+          "avisoEl": null
+        },
+        {
+          "id": "garantia_ofrecida",
+          "titulo": "Garantía del producto",
+          "vence": "2027-03-01",
+          "desde": "2026-12-01",
+          "base": "compra",
+          "baseUsada": "compra",
+          "certeza": "minimo_legal",
+          "estado": "pudo_terminar",
+          "diasRestantes": -275,
+          "diasHabilesSinFeriados": false,
+          "accionDisponible": true,
+          "textoFecha": "Según nuestra estimación, este plazo pudo terminar el 1 de marzo de 2027.",
+          "pregunta": "¿Qué día lo recibiste?",
+          "norma": "mx-art77",
+          "cita": "artículo 77 de la Ley Federal de Protección al Consumidor",
+          "fuenteUrl": "https://www.diputados.gob.mx/LeyesBiblio/pdf/LFPC.pdf",
+          "supuestos": [
+            "Es el mínimo que fija la ley: tu garantía puede durar más. Revisa la póliza.",
+            "Contamos desde la fecha de tu compra. Si lo recibiste después, tienes más días."
+          ],
+          "avisoEl": null
+        }
+      ],
+      "pasos": [],
+      "error": null,
+      "fechasDescartadas": []
+    }
+  },
+  {
+    "entrada": {
+      "pais": "MX",
+      "fechaCompra": "2026-12-10",
+      "fechaEntrega": "2026-12-01",
+      "modalidad": "a_distancia",
+      "tipo": "producto"
+    },
+    "hoy": "2026-12-11",
+    "resultado": {
+      "pais": "MX",
+      "fechasCalculadas": true,
+      "plazos": [
+        {
+          "id": "retracto",
+          "titulo": "Arrepentirte de la compra",
+          "vence": "2026-12-17",
+          "desde": "2026-12-10",
+          "base": "compra",
+          "baseUsada": "compra",
+          "certeza": "estimada",
+          "estado": "vigente",
+          "diasRestantes": 6,
+          "diasHabilesSinFeriados": true,
+          "accionDisponible": true,
+          "textoFecha": "Hasta el 17 de diciembre de 2026 (estimación)",
+          "pregunta": "¿Qué día lo recibiste?",
+          "norma": "mx-art56",
+          "cita": "artículo 56 de la Ley Federal de Protección al Consumidor",
+          "fuenteUrl": "https://www.ordenjuridico.gob.mx/Documentos/Federal/wo120869.doc",
+          "supuestos": [
+            "Estimación: no contamos feriados.",
+            "La fecha que nos diste no cuadra con la compra o con hoy: contamos desde la compra. Confírmala para afinar el plazo."
+          ],
+          "avisoEl": null
+        },
+        {
+          "id": "reclamo_directo",
+          "titulo": "Reclamar si falla",
+          "vence": "2027-02-10",
+          "desde": "2026-12-10",
+          "base": "compra",
+          "baseUsada": "compra",
+          "certeza": "estimada",
+          "estado": "vigente",
+          "diasRestantes": 61,
+          "diasHabilesSinFeriados": false,
+          "accionDisponible": true,
+          "textoFecha": "Hasta el 10 de febrero de 2027 (estimación)",
+          "pregunta": "¿Qué día lo recibiste?",
+          "norma": "mx-art93",
+          "cita": "artículo 93 de la Ley Federal de Protección al Consumidor",
+          "fuenteUrl": "https://www.diputados.gob.mx/LeyesBiblio/pdf/LFPC.pdf",
+          "supuestos": [
+            "La fecha que nos diste no cuadra con la compra o con hoy: contamos desde la compra. Confírmala para afinar el plazo."
+          ],
+          "avisoEl": null
+        }
+      ],
+      "pasos": [],
+      "error": null,
+      "fechasDescartadas": [
+        "fechaEntrega"
+      ]
+    }
+  }
+]

@@ -2,26 +2,24 @@
 // docs/spec/v2/10-cambios-de-revision.md, que manda). Sin red, sin reloj implícito y sin Next:
 // `hoy` llega siempre por parámetro y la tabla de normas también, para que este mismo código
 // corra en el servidor, en las pruebas y, copiado tal cual, en el panel de Deska.
-import type { Fecha } from '@/contracts';
+import type { Fecha, NormaId, Plazo, PlazoId, Certeza, BaseFecha, EstadoPlazo, PasoGeneral, ResultadoPlazos, ErrorEntradaPlazos } from '@/contracts';
+export type { Plazo, PlazoId, Certeza, BaseFecha, EstadoPlazo, PasoGeneral, ResultadoPlazos } from '@/contracts';
+export type ErrorEntrada = ErrorEntradaPlazos;
 import { diasEntre, fechaLarga, sumarDias, sumarDiasHabiles, sumarMeses } from '@/lib/fechas';
 
 // ---------------------------------------------------------------------------------------------
-// Tipos. `Plazo` vive aquí mientras `src/contracts` no lo tenga: el integrador (C0) lo unifica.
+// Tipos del cálculo. Plazo y ResultadoPlazos se comparten con src/contracts.
 // Campos de 06 §3 más `certeza` y `base` (R10), `cita` y `fuenteUrl` (cada artículo con su fuente).
 // ---------------------------------------------------------------------------------------------
 
 export type PaisPlazos = 'MX' | 'CL';
 export type Modalidad = 'a_distancia' | 'presencial' | 'desconocida';
 export type TipoCompra = 'producto' | 'servicio';
-export type PlazoId = 'retracto' | 'reclamo_directo' | 'garantia_legal' | 'garantia_ofrecida';
-export type Certeza = 'confirmada' | 'estimada' | 'minimo_legal';
 /** Qué fecha se usó como base del cálculo. */
-export type BaseFecha = 'entrega' | 'firma' | 'compra';
 /**
  * `pudo_terminar`: la fecha calculada ya pasó, pero el plazo es una estimación (base estimada,
  * mínimo legal o días hábiles sin feriados). R10: nunca se declara vencido ni oculta la acción.
  */
-export type EstadoPlazo = 'vigente' | 'por_vencer' | 'vencido' | 'pudo_terminar' | 'no_aplica' | 'falta_dato';
 
 export type EntradaPlazos = {
   pais: PaisPlazos;
@@ -40,67 +38,12 @@ export type EntradaPlazos = {
 
 /** Lo mínimo que el cálculo necesita de una norma. `Norma` y `NormaVerificada` lo cumplen. */
 export type NormaPlazo = {
-  id: string;
+  id: NormaId;
   pais: PaisPlazos;
   ley: string;
   articulo: string;
   cita: string;
   fuenteUrl: string;
-};
-
-export type Plazo = {
-  id: PlazoId;
-  titulo: string;
-  /** Fecha límite (inclusive: el plazo vence al final de ese día). `null`: no se puede calcular. */
-  vence: Fecha | null;
-  /** Fecha base usada. */
-  desde: Fecha | null;
-  base: BaseFecha | null;
-  /** Compatibilidad con 06 §3 (`firma` cuenta como `entrega`). */
-  baseUsada: 'entrega' | 'compra';
-  certeza: Certeza;
-  estado: EstadoPlazo;
-  diasRestantes: number | null;
-  /** El plazo se cuenta en días hábiles de lunes a viernes, sin feriados: siempre es estimación. */
-  diasHabilesSinFeriados: boolean;
-  /** «Arrepentirme» o «Hacer el reclamo» sigue visible. Falso solo si venció con certeza o no aplica. */
-  accionDisponible: boolean;
-  /** Texto de la fecha para mostrar tal cual («Hasta el…», «Al menos hasta el…»). */
-  textoFecha: string | null;
-  /** Pregunta que falta responder para afinar el plazo. */
-  pregunta: string | null;
-  norma: string;
-  cita: string;
-  fuenteUrl: string;
-  supuestos: string[];
-  /** Lo programa el mensajero (C6); el núcleo no conoce la hora ni la zona del aviso. */
-  avisoEl: null;
-};
-
-/** Paso general sin fechas (Chile con R11 apagado). */
-export type PasoGeneral = { texto: string; norma: string | null; cita: string | null; fuenteUrl: string | null };
-
-/** Error de entrada recuperable: la interfaz o el agente corrigen el dato y vuelven a pedir. */
-export type ErrorEntrada = {
-  codigo: 'PAIS_NO_VALIDO' | 'FECHA_INVALIDA' | 'FECHA_FUTURA' | 'DATO_INVALIDO';
-  campo: 'pais' | 'fechaCompra' | 'fechaEntrega' | 'fechaFirma' | 'garantiaMeses';
-  mensaje: string;
-};
-
-export type ResultadoPlazos = {
-  /** `null` solo cuando el país de la entrada no es uno de la lista cerrada (`error` lo explica). */
-  pais: PaisPlazos | null;
-  /** Falso cuando el país no tiene el cálculo de fechas encendido (solo hay `pasos`) o hay `error`. */
-  fechasCalculadas: boolean;
-  plazos: Plazo[];
-  pasos: PasoGeneral[];
-  /** Con error no se calcula nada ni se cierra ninguna acción. */
-  error: ErrorEntrada | null;
-  /**
-   * Fechas de entrega o firma que no cuadran (anteriores a la compra o posteriores a `hoy`).
-   * No se usan: el cálculo vuelve a la compra, queda `estimada` y pregunta la fecha de nuevo.
-   */
-  fechasDescartadas: ('fechaEntrega' | 'fechaFirma')[];
 };
 
 export type ContextoPlazos = {
@@ -111,7 +54,7 @@ export type ContextoPlazos = {
 
 /** Una regla de país: el punto de extensión de R11. */
 export type ReglaPais = (e: EntradaPlazos, hoy: Fecha, normas: BuscarNorma) => Plazo[];
-type BuscarNorma = (id: string) => NormaPlazo;
+type BuscarNorma = (id: NormaId) => NormaPlazo;
 
 // ---------------------------------------------------------------------------------------------
 // Textos
@@ -315,7 +258,7 @@ export const REGLAS: Readonly<Record<PaisPlazos, ReglaPais | null>> = {
 };
 
 function pasosChile(normas: BuscarNorma): PasoGeneral[] {
-  const paso = (texto: string, id: string | null): PasoGeneral => {
+  const paso = (texto: string, id: NormaId | null): PasoGeneral => {
     if (!id) return { texto, norma: null, cita: null, fuenteUrl: null };
     const n = normas(id);
     return { texto, norma: n.id, cita: n.cita, fuenteUrl: n.fuenteUrl };

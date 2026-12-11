@@ -5,9 +5,11 @@ import { casoEjemplo } from './casoEjemplo';
 export const PLAZOS_EJEMPLO: Plazo[] = [{
   id: 'retracto', titulo: 'Arrepentirte de la compra',
   vence: '2026-12-17', desde: '2026-12-10', baseUsada: 'entrega',
-  certeza: 'confirmada', base: '2026-12-10',
+  certeza: 'confirmada', base: 'entrega',
   estado: 'vigente', diasRestantes: 5, norma: 'mx-art56',
   supuestos: ['Si compraste a distancia', 'No contamos feriados'], avisoEl: '2026-12-15T15:00:00.000Z',
+  diasHabilesSinFeriados: true, accionDisponible: true, textoFecha: 'Hasta el 17 de diciembre de 2026', pregunta: null,
+  cita: 'Artículo 56 de la Ley Federal de Protección al Consumidor', fuenteUrl: 'https://www.diputados.gob.mx/LeyesBiblio/pdf/LFPC.pdf',
 }];
 
 export function casoV2Ejemplo(tipo: TipoCaso = 'defecto', cambios: Partial<Caso> = {}): Caso {
