@@ -41,6 +41,7 @@ test.describe('Entrada única · celular', () => {
   });
 
   test('EV-05 y EV-14 · R19: 6 toques con datos recordados, de la foto a «Aprobar y enviar»', async ({ page }) => {
+    test.setTimeout(180_000); // primera compilación de /caso/:id en next dev
     const toques = await contarToques(page);
     const sim = await simularEntrada(page);
     await page.goto('/');
@@ -54,7 +55,7 @@ test.describe('Entrada única · celular', () => {
     // Al detener parte solo: «Empezamos en 3…» con «Deshacer», que recibe el foco.
     await expect(cuenta(page)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Deshacer' })).toBeFocused();
-    await page.waitForURL(/\/caso\/[^/]+$/, { timeout: 45_000 });
+    await page.waitForURL(/\/caso\/[^/]+$/, { timeout: 90_000 });
     expect(sim.inicios).toHaveLength(1);
     const cuerpo = sim.inicios[0]?.postDataBuffer()?.toString('latin1') ?? '';
     expect(cuerpo).toContain('name="audio"');
@@ -69,7 +70,11 @@ test.describe('Entrada única · celular', () => {
     expect((await toques()) + sistema, 'R19: reclamo con voz y datos recordados').toBe(6);
   });
 
-  test('R19 · primera visita sin datos precargados: la entrada sigue en 5 toques y no pide datos', async ({ page }) => {
+  // R19 completo de primera visita (8 toques hasta enviar) queda PENDIENTE de integración: necesita las rutas
+  // reales de C2a (el caso nace sin persona) y la aprobación con nombre y correo de C3. Ninguna de las dos está en main.
+  test.fixme('R19 · primera visita: 8 toques hasta «Aprobar y enviar» (pendiente de C2a y C3)', () => {});
+
+  test('R19 · primera visita, tramo de la entrada: 5 toques y no pide datos', async ({ page }) => {
     const toques = await contarToques(page);
     const sim = await simularEntrada(page);
     await page.goto('/');
@@ -81,8 +86,8 @@ test.describe('Entrada única · celular', () => {
     await expect(cuenta(page)).toBeVisible();
     await page.waitForURL(/\/caso\/[^/]+$/, { timeout: 45_000 });
     expect(sim.inicios).toHaveLength(1);
-    // 3 de la app y 2 del sistema hasta que parte el equipo. Lo que sigue (enfocar «Tu nombre»,
-    // «Siguiente» y «Aprobar y enviar») es la aprobación con nombre y correo del corte C3: 8 en total.
+    // 3 de la app y 2 del sistema hasta que parte el equipo. Solo acredita este tramo: el resto
+    // (enfocar «Tu nombre», «Siguiente» y «Aprobar y enviar») se mide en la prueba pendiente de arriba.
     expect((await toques()) + 2).toBe(5);
   });
 
@@ -103,6 +108,23 @@ test.describe('Entrada única · celular', () => {
     await expect(page.getByText(/^Nota de voz lista/)).toBeVisible();
     // Queda el botón para seguir cuando la persona quiera.
     await expect(page.getByRole('button', { name: 'Hacer mi reclamo' })).toBeEnabled();
+  });
+
+  test('«Deshacer» mientras se lee la foto: una suscripción que llega después no inicia', async ({ page }) => {
+    const sim = await simularEntrada(page, { clasificacion: SUSCRIPCION, demora: 4000 });
+    await page.goto('/');
+    await tomarFoto(page);
+    await grabarYDetener(page, 800);
+    await expect(page.getByRole('status').filter({ hasText: 'Leyendo tu foto…' })).toBeVisible();
+    await page.getByRole('button', { name: 'Deshacer' }).click();
+
+    await expect(leida(page)).toBeVisible({ timeout: 10_000 });
+    await page.waitForTimeout(4000);
+    await expect(cuenta(page)).toHaveCount(0);
+    expect(sim.inicios).toHaveLength(0);
+    await expect(page).toHaveURL(/\/$/);
+    // Queda la acción explícita para seguir.
+    await expect(page.getByRole('button', { name: 'Seguir' })).toBeEnabled();
   });
 
   test('EV-07 · con relato escrito no hay cuenta: nada parte hasta «Hacer mi reclamo»', async ({ page }) => {
@@ -196,6 +218,23 @@ test.describe('Entrada única · celular', () => {
     await expect(page.getByRole('button', { name: 'Subir otra foto' })).toBeVisible();
     await page.waitForTimeout(1000);
     expect(sim.inicios).toHaveLength(0);
+  });
+
+  test('«Compré en México» envía el país corregido al iniciar', async ({ page }) => {
+    const sim = await simularEntrada(page, {
+      clasificacion: { ...TICKET, pais: 'CL', senales: ['Moneda CLP'] },
+      iniciar: { status: 201, body: { tipo: 'reclamo', id: 'caso_pais_mx', url: '/caso/caso_pais_mx' } },
+    });
+    await page.goto('/');
+    await tomarFoto(page);
+    await page.getByRole('button', { name: 'Compré en México' }).click();
+    await expect(page.getByRole('list', { name: 'Lo que leímos' })).toContainText('México');
+    await page.getByRole('textbox', { name: 'Cuéntanos qué pasó' }).fill('Compré una pantalla y a las dos semanas dejó de encender.');
+    await page.getByRole('button', { name: 'Hacer mi reclamo' }).click();
+    await page.waitForURL(/\/caso\/caso_pais_mx$/, { timeout: 45_000 });
+    expect(sim.inicios).toHaveLength(1);
+    const cuerpo = sim.inicios[0]?.postDataBuffer()?.toString('utf8') ?? '';
+    expect(cuerpo).toMatch(/name="pais"\r\n\r\nMX/);
   });
 
   test('EV-04 · una suscripción parte sola después de la foto, sin relato', async ({ page }) => {

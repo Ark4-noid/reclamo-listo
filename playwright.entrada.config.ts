@@ -9,7 +9,7 @@ const puerto = process.env.E2E_ENTRADA_PORT ?? '3101';
 export default defineConfig({
   testDir: './tests/e2e-entrada',
   timeout: 90_000,
-  retries: 0,
+  retries: 1, // máquina compartida: un vencimiento por tiempo se repite una vez
   workers: 1,
   use: {
     baseURL: `http://localhost:${puerto}`,

@@ -99,6 +99,17 @@ export async function contarToques(page: Page): Promise<() => Promise<number>> {
       },
       { capture: true },
     );
+    // «Siguiente» del teclado del celular: Enter o Tab dentro de un campo también es un toque (R19).
+    document.addEventListener(
+      'keydown',
+      e => {
+        const campo = (e.target as Element | null)?.closest('input, textarea');
+        if (campo && (e.key === 'Enter' || e.key === 'Tab')) {
+          sessionStorage.setItem(clave, String(Number(sessionStorage.getItem(clave) ?? 0) + 1));
+        }
+      },
+      { capture: true },
+    );
   });
   return () => page.evaluate(() => Number(sessionStorage.getItem('prueba:toques') ?? 0));
 }
