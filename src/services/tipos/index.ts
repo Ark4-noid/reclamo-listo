@@ -2,6 +2,7 @@ import { ErrorReclamo, type Caso, type TipoCaso } from '@/contracts';
 import type { DatosTipo, DatoFaltante, ModuloTipo } from './contrato';
 import { moduloDefecto } from './defecto';
 import { resumenDefecto } from './defecto/resumen';
+import { moduloPlazos } from './plazos';
 export type { DatosTipo, DatoFaltante, ModuloTipo, ContextoTipo, ResultadoTipo, DocumentoTipo,
   EntradaPlantillaTipo, EntradaAvisosTipo, PlanAvisosTipo, ContenidoAvisoTipo, TiemposEtapa,
   CambiosCorrida, AgentesModulo, EventoProgreso } from './contrato';
@@ -82,3 +83,4 @@ export function exigirModuloDisponible(tipo: TipoCaso): ModuloTipo {
 }
 
 registrarModuloTipo(moduloDefecto);
+registrarModuloTipo(moduloPlazos);

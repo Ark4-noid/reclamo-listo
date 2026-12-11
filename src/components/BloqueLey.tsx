@@ -1,11 +1,10 @@
-import { Scale } from 'lucide-react';
 import type { AnalisisDerecho, NormaVista, Pais } from '@/contracts';
 import { FichaNorma } from './FichaNorma';
-import { TituloBloque } from './TituloBloque';
 import { ADVERTENCIA_GARANTIA } from './textos';
 
 type Props = { derecho: AnalisisDerecho; normas: readonly NormaVista[]; pais: Pais };
 
+/** Contenido de «Lo que dice la ley». El título lo pone la pantalla. */
 export function BloqueLey({ derecho, normas, pais }: Props) {
   const fuera = derecho.escenario === 'fuera_de_alcance';
   const garantia = derecho.escenario === 'revisar_garantia';
@@ -13,9 +12,7 @@ export function BloqueLey({ derecho, normas, pais }: Props) {
   const explicacionEsAdvertencia = garantia && derecho.explicacionSimple.includes('No podemos determinar');
 
   return (
-    <section className="bloque flex flex-col gap-3" aria-labelledby="titulo-ley">
-      <TituloBloque id="titulo-ley" icono={Scale}>Lo que dice la ley</TituloBloque>
-
+    <>
       {fuera ? (
         <p className="aviso-ambar">{derecho.motivoFueraDeAlcance ?? derecho.explicacionSimple}</p>
       ) : (
@@ -39,6 +36,6 @@ export function BloqueLey({ derecho, normas, pais }: Props) {
           {derecho.advertencias.map(a => <li key={a}>{a}</li>)}
         </ul>
       )}
-    </section>
+    </>
   );
 }
