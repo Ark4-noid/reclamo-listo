@@ -7,7 +7,7 @@ type Props = { solicitud: SolicitudCancelacion; persona: Persona };
 export function HojaSolicitud({ solicitud, persona }: Props) {
   return (
     <div className="flex flex-col gap-3">
-      <article className="rounded-sm border-t-4 border-acento bg-papel px-5 py-6 font-carta text-lg leading-relaxed shadow-[0_1px_2px_rgb(20_33_31/0.08),0_8px_24px_rgb(20_33_31/0.10)]">
+      <article data-theme="light" className="rounded-sm border-t-4 border-acento bg-paper px-5 py-6 font-carta text-lg leading-relaxed shadow-[0_1px_2px_rgb(20_33_31/0.08),0_8px_24px_rgb(20_33_31/0.10)]">
         <p className="text-right">{fechaLarga(solicitud.fecha)}</p>
         <p className="mt-4 font-bold">{solicitud.destinatario}</p>
         <p className="mt-1"><span className="font-bold">Asunto:</span> {solicitud.asunto}</p>

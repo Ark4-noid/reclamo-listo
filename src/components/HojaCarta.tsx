@@ -12,7 +12,7 @@ export function HojaCarta({ carta, persona, pais }: Props) {
     <section className="flex flex-col gap-3" aria-labelledby="titulo-carta">
       <div className="px-1"><TituloBloque id="titulo-carta" icono={FileText}>Tu carta</TituloBloque></div>
 
-      <article className="rounded-sm border-t-4 border-acento bg-papel px-5 py-6 font-carta text-lg leading-relaxed shadow-[0_1px_2px_rgb(20_33_31/0.08),0_8px_24px_rgb(20_33_31/0.10)]">
+      <article data-theme="light" className="rounded-sm border-t-4 border-acento bg-paper px-5 py-6 font-carta text-lg leading-relaxed shadow-[0_1px_2px_rgb(20_33_31/0.08),0_8px_24px_rgb(20_33_31/0.10)]">
         <p className="text-right">{fechaLarga(carta.fecha)}</p>
         <p className="mt-4 font-bold">{carta.destinatario}</p>
         <p className="mt-1"><span className="font-bold">Asunto:</span> {carta.asunto}</p>
