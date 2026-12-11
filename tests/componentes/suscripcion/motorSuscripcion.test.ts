@@ -183,3 +183,69 @@ describe('motorSuscripcion — vigilando', () => {
     expect(s.lecturas).toBe(1);
   });
 });
+
+describe('motorSuscripcion — correcciones de la revisión', () => {
+  it('con el aviso a 60 s del cierre, lo lee a los 61 s: el tablero no suma su duración a la espera', async () => {
+    const { s, motor } = arrancar({ ...suscripcionEjemplo({ runId: 'run_s' }), estado: 'procesando', aviso: null });
+    await avanzar(0);
+    // El servidor cierra la corrida: aviso a 60 s de su hora.
+    const cierre = Date.now();
+    s.registro = vigilandoEn(60);
+    s.agregar(...eventosSuscripcionEjemplo().slice(1));
+    // El tablero tarda varios segundos en mostrar los pasos; el registro llega a la pantalla después.
+    await avanzar(30_000);
+    expect(motor.estado().suscripcion?.estado).toBe('vigilando');
+    await avanzar(cierre + 60_900 - Date.now());
+    expect(motor.estado().suscripcion?.estado).toBe('vigilando');
+    // Instante + 1 s de margen, más el segundo de sondeo que tardó en llegar el cierre.
+    await avanzar(1_200);
+    expect(motor.estado().suscripcion?.estado).toBe('toca_decidir');
+    motor.detener();
+  });
+
+  it('un GET pedido antes de decidir no pisa la decisión ni rearma el aviso', async () => {
+    const base = vigilandoEn(3_600);
+    let soltar!: (r: SuscripcionConEventos) => void;
+    let lecturas = 0;
+    const motor = crearMotorSuscripcion('sus_1', {
+      leer: () => {
+        lecturas += 1;
+        return lecturas === 1
+          ? Promise.resolve({ suscripcion: base, eventos: [], ahora: ahoraServidor() })
+          : new Promise(resolver => { soltar = resolver; });
+      },
+      procesar: () => Promise.resolve({}),
+    }, () => undefined);
+    motor.iniciar();
+    await avanzar(0);
+
+    const vieja = motor.leer(); // GET antiguo, en vuelo
+    const mantenida: Suscripcion = {
+      ...base, estado: 'mantenida',
+      decision: { opcion: 'mantener', en: ahoraServidor(), para: null, asunto: null, correo: null },
+    };
+    motor.aplicar(mantenida); // POST exitoso
+    soltar({ suscripcion: base, eventos: [], ahora: ahoraServidor() }); // respuesta del GET antiguo
+    await vieja;
+    await avanzar(0);
+
+    expect(motor.estado().suscripcion?.estado).toBe('mantenida');
+    expect(vi.getTimerCount()).toBe(0); // ni sondeo ni despertar
+    await avanzar(2 * 3_600_000);
+    expect(lecturas).toBe(2);
+    expect(motor.estado().suscripcion?.estado).toBe('mantenida');
+    motor.detener();
+  });
+
+  it('tras detener, reanudar y aplicar no arman nada', async () => {
+    const { motor, cambios } = arrancar(vigilandoEn(3_600));
+    await avanzar(0);
+    motor.detener();
+    expect(vi.getTimerCount()).toBe(0);
+    const publicados = cambios.length;
+    motor.reanudar();
+    motor.aplicar(suscripcionEjemplo({ estado: 'procesando', runId: 'run_s' }));
+    expect(vi.getTimerCount()).toBe(0);
+    expect(cambios.length).toBe(publicados);
+  });
+});

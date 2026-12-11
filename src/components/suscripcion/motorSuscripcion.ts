@@ -70,6 +70,8 @@ export function crearMotorSuscripcion(id: string, api: ApiSuscripcion, alCambiar
   let peticion: AbortController | null = null;
   let procesarPedido = false;
   let agotado = false;
+  // Sube cada vez que el registro llega por otra ruta (decidir): una lectura pedida antes ya no vale.
+  let generacion = 0;
   let tSondeo: Temporizador | undefined;
   let tVence: Temporizador | undefined;
 
@@ -138,6 +140,11 @@ export function crearMotorSuscripcion(id: string, api: ApiSuscripcion, alCambiar
     );
   }
 
+  /**
+   * Publica el registro. El despertar se arma solo con `ahora`, la hora del servidor de una lectura
+   * recién llegada: sin ella (fin de la animación, registro que vino de `decidir`) no se rearma,
+   * porque la espera se calcularía con una hora vieja y el aviso se leería tarde.
+   */
   function mostrar(s: Suscripcion, ahora: string | null) {
     publicar(ahora ? { suscripcion: s, ahora } : { suscripcion: s });
     if (s.estado === 'recibido') pedirProcesar();
@@ -147,7 +154,8 @@ export function crearMotorSuscripcion(id: string, api: ApiSuscripcion, alCambiar
       cancelar(tSondeo);
       cancelarVencimiento();
     }
-    vigilar(s, ahora ?? estado.ahora);
+    if (ahora) vigilar(s, ahora);
+    else if (s.estado !== 'vigilando') despertar.ver({ vigilando: false });
   }
 
   function drenar() {
@@ -234,6 +242,7 @@ export function crearMotorSuscripcion(id: string, api: ApiSuscripcion, alCambiar
     if (!vivo || leyendo) return;
     leyendo = true;
     const desde = ultimoSeq;
+    const mia = generacion;
     const control = new AbortController();
     peticion = control;
     const corte = despues(() => control.abort(), TIEMPO_PETICION_SUSCRIPCION_MS);
@@ -244,11 +253,12 @@ export function crearMotorSuscripcion(id: string, api: ApiSuscripcion, alCambiar
           control.signal.addEventListener('abort', () => rechazar(new ErrorRed()), { once: true });
         }),
       ]);
-      if (!vivo) return;
+      // Mientras se leía, el registro llegó por `decidir`: esta respuesta es anterior y se descarta.
+      if (!vivo || mia !== generacion) return;
       if (estado.conexion !== 'conectado') publicar({ conexion: 'conectado' });
       recibir(respuesta, desde);
     } catch (e) {
-      if (!vivo) return;
+      if (!vivo || mia !== generacion) return;
       if (e instanceof ErrorApi && e.codigo === 'SUSCRIPCION_NO_EXISTE') {
         despertar.detener();
         publicar({ conexion: 'no_existe' });
@@ -282,11 +292,16 @@ export function crearMotorSuscripcion(id: string, api: ApiSuscripcion, alCambiar
     estado: () => estado,
     leer,
     aplicar(s) {
+      if (!vivo) return;
+      // Una lectura en vuelo es anterior a este registro: no debe pisarlo ni rearmar el aviso.
+      generacion += 1;
+      peticion?.abort();
       cola = [];
       pendiente = null;
       mostrar(s, null);
     },
     reanudar() {
+      if (!vivo) return; // la página ya se desmontó: no se arma nada
       agotado = false;
       procesarPedido = true;
       cancelarVencimiento();
