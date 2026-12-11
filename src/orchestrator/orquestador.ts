@@ -1,12 +1,13 @@
 // R16: despacha por tipo; presupuesto, eventos y cierre atómico son comunes.
 import type { Agentes } from '@/agents/tipos';
 import { filtrarLecturaMovimientos } from '@/agents/lectorMovimientos';
-import { AgregadoPlazos, conPlazoRespuesta, CorridaObsoleta, ErrorAgente, ErrorReclamo, mensajeError,
-  type CierreCorrida, type CodigoError, type Contexto, type ErrorCaso,
+import { AgregadoPlazos, CodigoError, conPlazoRespuesta, CorridaObsoleta, ErrorAgente, ErrorReclamo, mensajeError,
+  type CierreCorrida, type Contexto, type ErrorCaso,
   type EventoNuevo, type Pais, type ProcesarCaso } from '@/contracts';
 import { hoyEn } from '@/lib/fechas';
 import { exigirDatosCompletos, exigirModuloDisponible, type AgentesModulo, type CambiosCorrida, type ResultadoTipo } from '@/services/tipos';
 import { cambiosDeModulo, eventoDeModulo } from '@/services/tipos/limites';
+import { sanearTextoConModulo } from '@/services/tipos/textoPersona';
 import { venceAgregadoPlazos } from '@/services/plazos/repositorio';
 import { TOTAL_MS, conSenal, crearPresupuesto } from './presupuesto';
 export { TIEMPOS } from './tiempos';
@@ -22,6 +23,16 @@ export type OpcionesOrquestador = {
 export const RESERVA_CIERRE_MS = 2_000;
 /** Lo más que se espera a cada escritura de cierre. */
 export const TOPE_CIERRE_MS = 5_000;
+
+/** Provider messages, stacks and causes can repeat personal content. Log only known codes. */
+function codigoSeguro(error: unknown): CodigoError {
+  if (error instanceof CierreSinRespuesta) return 'TIEMPO_AGOTADO';
+  if (error instanceof ErrorAgente || error instanceof ErrorReclamo) {
+    const codigo = CodigoError.safeParse(error.codigo);
+    if (codigo.success) return codigo.data;
+  }
+  return 'ERROR_INTERNO';
+}
 
 class CierreSinRespuesta extends Error {
   constructor(ms: number) {
@@ -69,7 +80,7 @@ export function crearOrquestador(agentes: Agentes, opciones: OpcionesOrquestador
         await deps.casos.agregarEvento(casoId, runId, evento);
       } catch (e) {
         // No lanza: si la corrida es obsoleta, el evento se ignora.
-        if (!(e instanceof CorridaObsoleta)) registrar(`[corrida ${runId}] evento ${evento.tipo} no guardado: ${e instanceof Error ? e.message : String(e)}`);
+        if (!(e instanceof CorridaObsoleta)) registrar(`[corrida ${runId}] evento ${evento.tipo} no guardado: ${codigoSeguro(e)}`);
       }
     };
     async function flujo(): Promise<ResultadoTipo> {
@@ -93,7 +104,7 @@ export function crearOrquestador(agentes: Agentes, opciones: OpcionesOrquestador
           catch { registrar(`[corrida ${runId}] evento de agente descartado`); }
         },
           deps: { ...deps, transcripcion: { transcribir: async (archivo, senal) => {
-            const texto = await deps.transcripcion.transcribir(archivo, senal);
+            const texto = sanearTextoConModulo(modulo, await deps.transcripcion.transcribir(archivo, senal));
             if (!signal.aborted) transcrito = texto;
             return texto;
           } } },
@@ -125,7 +136,7 @@ export function crearOrquestador(agentes: Agentes, opciones: OpcionesOrquestador
         try {
           return await conSenal(Promise.resolve().then(() => f(equipo)), signal);
         } catch (e) {
-          fin = signal.aborted ? 'tope agotado' : `falló: ${e instanceof Error ? e.message : String(e)}`;
+          fin = signal.aborted ? 'tope agotado' : `falló: ${codigoSeguro(e)}`;
           throw e;
         } finally {
           registrar(`[corrida ${runId}] ${etapa.padEnd(12)} ${String(presupuesto.transcurrido() - desde).padStart(6)} ms  ${fin}`);
@@ -176,7 +187,7 @@ export function crearOrquestador(agentes: Agentes, opciones: OpcionesOrquestador
     }
 
     function aErrorCaso(e: unknown): ErrorCaso {
-      const codigo: CodigoError = e instanceof ErrorAgente || e instanceof ErrorReclamo ? e.codigo : 'ERROR_INTERNO';
+      const codigo = codigoSeguro(e);
       return { codigo, mensaje: mensajeError(codigo, pais), agente: e instanceof ErrorAgente ? e.agente : null };
     }
 
@@ -189,7 +200,7 @@ export function crearOrquestador(agentes: Agentes, opciones: OpcionesOrquestador
       cierre = await Promise.race([corriendo, presupuesto.agotado]);
     } catch (e) {
       obsoleta = e instanceof CorridaObsoleta;
-      if (!obsoleta && !(e instanceof ErrorAgente) && !(e instanceof ErrorReclamo)) registrar(`[corrida ${runId}] error: ${e instanceof Error ? e.stack ?? e.message : String(e)}`);
+      if (!obsoleta && !(e instanceof ErrorAgente) && !(e instanceof ErrorReclamo)) registrar(`[corrida ${runId}] error: ${codigoSeguro(e)}`);
       cierre = { estado: 'error', error: aErrorCaso(e), cambios: { ...parcial } };
     }
     // Desde aquí la corrida no emite nada más: un agente que termine tarde no puede cambiar nada,
@@ -220,7 +231,7 @@ export function crearOrquestador(agentes: Agentes, opciones: OpcionesOrquestador
       if (await cerrar(cierre) === 'obsoleta') final = 'corrida obsoleta';
       else confirmada = true;
     } catch (e) {
-      registrar(`[corrida ${runId}] no se pudo cerrar en ${cierre.estado}: ${e instanceof Error ? e.message : String(e)}`);
+      registrar(`[corrida ${runId}] no se pudo cerrar en ${cierre.estado}: ${codigoSeguro(e)}`);
       if (e instanceof CierreSinRespuesta) {
         // La escritura sigue en curso y puede llegar a completarse: no se intenta otra encima.
         final = `sin cerrar (${describir(cierre)})`;
@@ -230,7 +241,7 @@ export function crearOrquestador(agentes: Agentes, opciones: OpcionesOrquestador
         try {
           final = await cerrar({ estado: 'error', error: { codigo, mensaje: mensajeError(codigo, pais), agente: null } }) === 'obsoleta' ? 'corrida obsoleta' : codigo;
         } catch (e2) {
-          registrar(`[corrida ${runId}] no se pudo cerrar en error: ${e2 instanceof Error ? e2.message : String(e2)}`);
+          registrar(`[corrida ${runId}] no se pudo cerrar en error: ${codigoSeguro(e2)}`);
           final = `sin cerrar (${codigo})`;
         }
       }

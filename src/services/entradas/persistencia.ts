@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { Clasificacion, ErrorReclamo, IniciarEntradaRespuesta, MimeAudio, MimeBoleta, Pais, type ArchivoFoto } from '@/contracts';
 import { nuevoCasoId } from '@/lib/ids';
 import type { AlmacenRedis } from '@/services/redis/almacen';
+import { sanearTextoDelTipo } from '@/services/tipos/textoPersona';
 
 export const VIDA_ENTRADA_MS = 3_600_000;
 const VIDA_RESULTADO_S = 45 * 86_400;
@@ -74,7 +75,9 @@ export function crearRepositorioEntradas(almacen: AlmacenRedis, ahora: () => Dat
     /** Freeze the first selection; the domain creates its receipt, record and files atomically. */
     async iniciarUnaVez(id: string, propuesto: PlanInicio, crear: (plan: PlanInicio) => Promise<IniciarEntradaRespuesta>) {
       const recibo = claveInicio(id);
-      const primero = await almacen.set(recibo, JSON.stringify(PlanInicio.parse(propuesto)), { nx: true, px: VIDA_ENTRADA_MS });
+      const plan = PlanInicio.parse(propuesto);
+      if (plan.tipo !== 'suscripcion') plan.relatoEscrito = sanearTextoDelTipo(plan.tipo === 'reclamo' ? 'defecto' : plan.tipo, plan.relatoEscrito);
+      const primero = await almacen.set(recibo, JSON.stringify(plan), { nx: true, px: VIDA_ENTRADA_MS });
       const crudo = await almacen.get(recibo);
       // A previous request may have completed and removed its plan while this one was reading.
       const anterior = await almacen.get(claveResultado(id));
