@@ -67,8 +67,10 @@ test('recorrido mínimo: cobro repetido → carta al comercio → aprobar → en
   const caso = await leerCaso(request, id);
   expect(caso.cobro).toMatchObject({ via: 'comercio', montoReclamado: 1299, senalados: [4] });
   expect(caso.envio.para).toBe('tienda-demo@example.com');
-  // EV-90: nada guardado lleva 8 dígitos seguidos.
-  expect(JSON.stringify(caso)).not.toMatch(/\d{8,}/);
+  // EV-90: ningún dato del caso lleva 8 dígitos seguidos. Se excluyen solo identificadores técnicos aleatorios
+  // (id, corrida, claves de envío y la huella del PDF), que pueden traer dígitos por azar.
+  const TECNICOS = new Set(['id', 'runId', 'pdfSha256', 'clave', 'idProveedor']);
+  expect(JSON.stringify(caso, (k, v) => (TECNICOS.has(k) ? undefined : v))).not.toMatch(/\d{8,}/);
 });
 
 test('revísalo tú: sin señal clara, la persona elige el cobro y la vía del banco', async ({ page, request }) => {
