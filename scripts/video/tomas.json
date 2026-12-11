@@ -1,0 +1,129 @@
+{
+  "_nota": [
+    "Contrato entre la grabación y el montaje (montaje.py). Los archivos van en <salida>/tomas/ (por defecto, la carpeta reclamo-listo-video/tomas).",
+    "Quien graba deja cada archivo con el nombre de 'archivo' y, si hace falta, ajusta 'desde' (segundo de inicio dentro del archivo) y 'duracion'. Los nombres c1, c2, c3 y e-* son los que ya usa el script de grabación con Playwright (marcas.json).",
+    "Si un archivo no existe, el montaje pone una tarjeta «TOMA PENDIENTE: <bloque>» con la duración correcta.",
+    "encaje: 'llenar' (cubre el cuadro 16:9, recorta lo que sobra), 'contener' (entra completo sobre fondo papel) o 'telefono' (grabación vertical de la app: alto completo de la zona segura, a la izquierda; los subtítulos van a la derecha).",
+    "dividida: [izquierda, derecha]: la app en teléfono a la izquierda y la otra toma (el buzón) a la derecha.",
+    "velocidad: factor de aceleración, o 'ajustar' para que la toma entera quepa en el bloque (redondeado hacia arriba a 0,1). El rótulo {velocidad} muestra el factor real (por ejemplo «×1,5»). audio: true conserva el sonido de la toma; voz_en_toma: true indica que esa toma ya trae la narración (Daniel a cámara) y entonces no se usa la voz sintética del bloque.",
+    "huecos (solo E): la toma de cada camino entra en el hueco que deja la animación, en la ventana que exporta render.py. Cada hueco es un nombre de archivo o {archivo, desde}. «Falla» usa por defecto la pantalla de revisión de c3 (es el camino del reclamo por falla)."
+  ],
+  "bloques": {
+    "A": {
+      "piezas": [
+        {
+          "archivo": "a-gancho.mp4",
+          "encaje": "llenar",
+          "audio": true
+        }
+      ],
+      "voz_en_toma": true
+    },
+    "B": {
+      "animacion": "B"
+    },
+    "C1": {
+      "piezas": [
+        {
+          "archivo": "c1-foto-ticket.mp4",
+          "encaje": "llenar",
+          "duracion": 3
+        },
+        {
+          "archivo": "c1.mp4",
+          "encaje": "telefono",
+          "audio": true
+        }
+      ],
+      "subtitulos": "derecha"
+    },
+    "C2": {
+      "piezas": [
+        {
+          "archivo": "c2.mp4",
+          "encaje": "telefono",
+          "velocidad": "ajustar"
+        }
+      ],
+      "subtitulos": "derecha",
+      "rotulos": [
+        {
+          "texto": "{velocidad}",
+          "desde": 0,
+          "hasta": 20
+        }
+      ]
+    },
+    "C3": {
+      "piezas": [
+        {
+          "archivo": "c3.mp4",
+          "encaje": "telefono",
+          "desde": 3.0
+        }
+      ],
+      "subtitulos": "derecha"
+    },
+    "C4": {
+      "piezas": [
+        {
+          "dividida": [
+            "c4.mp4",
+            "c4-buzon.mp4"
+          ]
+        }
+      ],
+      "subtitulos": "derecha",
+      "rotulos": [
+        {
+          "texto": "Un minuto después (en la vida real, 5 días hábiles)",
+          "desde": 0,
+          "hasta": 6
+        }
+      ]
+    },
+    "D": {
+      "animacion": "D"
+    },
+    "E": {
+      "animacion": "E",
+      "huecos": {
+        "falla": {
+          "archivo": "c3.mp4",
+          "desde": 0
+        },
+        "retracto": "e-plazos.mp4",
+        "vuelo": "e-vuelo.mp4",
+        "cobro": "e-cobro.mp4",
+        "suscripcion": "e-suscripcion.mp4"
+      }
+    },
+    "F": {
+      "piezas": [
+        {
+          "archivo": "f-deska.mp4",
+          "encaje": "contener"
+        }
+      ]
+    },
+    "G": {
+      "animacion": "G"
+    },
+    "H": {
+      "piezas": [
+        {
+          "archivo": "h-cierre.mp4",
+          "encaje": "llenar",
+          "audio": true
+        }
+      ],
+      "voz_en_toma": true,
+      "tarjeta_final": true
+    }
+  },
+  "final": {
+    "enlace": "reclamo-listo-omega.vercel.app",
+    "repo": "github.com/Ark4-noid/reclamo-listo",
+    "equipo": "Equipo Shinsekai · Deskathon 2026"
+  }
+}
