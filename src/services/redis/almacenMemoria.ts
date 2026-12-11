@@ -82,10 +82,48 @@ export function crearAlmacenMemoria(ahora: () => Date = () => new Date()): Almac
       else datos.set(clave, { valor: miembros, vence: Math.max(...miembros.values()) });
       return 'ok';
     },
+    plazos(claves, args) {
+      const operacion = arg(args, 0);
+      const principal = arg(claves, 0);
+      if (operacion === 'guardar') {
+        datos.set(principal, { valor: arg(args, 1), vence: Number(arg(args, 2)) });
+        const agenda = arg(claves, 1);
+        const previo = entrada(agenda)?.valor;
+        const miembros = previo instanceof Map ? previo : new Map<string, number>();
+        if (arg(args, 4) === '') miembros.delete(arg(args, 3));
+        else miembros.set(arg(args, 3), Number(arg(args, 4)));
+        datos.set(agenda, { valor: miembros, vence: null });
+        return 'ok';
+      }
+      if (operacion === 'hasta') {
+        const miembros = entrada(principal)?.valor;
+        return JSON.stringify(miembros instanceof Map ? [...miembros.entries()]
+          .filter(([, score]) => score <= Number(arg(args, 1)))
+          .sort((a, b) => a[1] - b[1] || a[0].localeCompare(b[0]))
+          .slice(0, Number(arg(args, 2))).map(([id]) => id) : []);
+      }
+      if (operacion === 'limpiar') {
+        if (!entrada(principal)) {
+          const miembros = entrada(arg(claves, 1))?.valor;
+          if (miembros instanceof Map) miembros.delete(arg(args, 1));
+        }
+        return 'ok';
+      }
+      if (operacion === 'reservar') {
+        const restante = pttl(principal);
+        if (restante <= 0) return 'vencido';
+        const reserva = arg(claves, 1);
+        if (entrada(reserva)) return 'ocupado';
+        datos.set(reserva, { valor: '1', vence: reloj() + restante });
+        return 'ok';
+      }
+      return 'invalido';
+    },
     datos(claves, args) {
       const [caso, corrida, envio, eventos] = claves.map((_, i) => arg(claves, i));
       if (leer(caso!) !== arg(args, 0)) return 'conflicto';
-      if (entrada(corrida!) || entrada(envio!)) return 'ocupado';
+      if (entrada(corrida!)) return 'corrida';
+      if (entrada(envio!)) return 'envio';
       reescribir(caso!, arg(args, 1));
       datos.delete(eventos!);
       return 'ok';

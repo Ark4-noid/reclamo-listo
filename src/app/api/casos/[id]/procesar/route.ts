@@ -1,6 +1,8 @@
 import { after } from 'next/server';
 import { ErrorReclamo, mensajeError, type ProcesarRespuesta } from '@/contracts';
+import { exigirDatosCompletos, obtenerModuloTipo } from '@/services/tipos';
 import { obtenerContenedor } from '@/lib/container';
+import { obtenerEnv } from '@/lib/env';
 import { ipDe, json, manejar } from '@/lib/http';
 
 export const runtime = 'nodejs';
@@ -18,6 +20,7 @@ export function POST(peticion: Request, { params }: Parametros): Promise<Respons
     const caso = await servicios.casos.leer(id);
     if (!caso) throw new ErrorReclamo('CASO_NO_EXISTE');
 
+    if (obtenerEnv().ENTRADA_UNICA && (caso.estado === 'recibido' || caso.estado === 'error')) exigirDatosCompletos(caso, obtenerModuloTipo(caso.tipo));
     const corrida = await servicios.casos.iniciarCorrida(id);
     switch (corrida.resultado) {
       case 'sin_reintentos':

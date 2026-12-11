@@ -7,6 +7,8 @@ import type { Imagen } from './agentes';
 import type { Clasificacion } from './documentos';
 import type { CompletarDatosPeticion } from './datos';
 import type { RepositorioIndiceCorreo } from './indiceCorreo';
+import type { AgregadoPlazos } from './plazosGuardados';
+import type { AlmacenMemoria } from '@/services/redis/almacenMemoria';
 
 export type ClasificarDocumento = (entrada: {
   imagen: Imagen;
@@ -31,6 +33,10 @@ export type CierreCorrida =
   | { estado: 'error'; error: ErrorCaso; cambios?: Partial<Caso> };
 
 export interface RepositorioCasos {
+  guardarPlazos(agregado: AgregadoPlazos, proximoAviso: Date | null): Promise<AgregadoPlazos>;
+  leerPlazos(id: string): Promise<AgregadoPlazos | null>;
+  plazosConAvisoHasta(hasta: Date, limite: number): Promise<string[]>;
+  reservarAvisoPlazo(id: string, clave: string): Promise<boolean>;
   crear(datos: NuevoCaso, opciones?: OpcionesCrear): Promise<Caso>;
 
   // Aplica la transición perezosa `enviado` → `toca_seguimiento` cuando ya pasó
@@ -146,6 +152,8 @@ export type ResponderSeguimiento = (
 
 // Lo que devuelve lib/container.ts (dueño: el integrador)
 export interface Contenedor {
+  /** USE_FAKES: misma instancia usada por el alta y la lectura C5 del índice. */
+  almacenIndiceCorreo?: AlmacenMemoria;
   /** Clasificador de entrada única. C2a conecta la implementación real. */
   clasificarDocumento?: ClasificarDocumento;
   servicios: Servicios;
