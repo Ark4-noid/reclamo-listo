@@ -12,10 +12,11 @@ import { datosFaltantes, exigirDatosCompletos, obtenerModuloTipo } from '@/servi
 import { bloqueLeyVuelo, validarCartaVuelo } from '@/services/vuelos/carta';
 import { OPCIONES_DURACION, leerMonto, minutosDelRelato, opcionDeMinutos, preguntasPendientes, preguntasVuelo, tipoDelRelato } from '@/services/vuelos/datos';
 import { calcularCompensacionVuelo } from '@/services/vuelos/calcular';
-import { RUTA_SIN_CONFIRMAR, moduloVuelo, vueloCalculado } from '@/services/vuelos/modulo';
-import { aerolineaDeResumen, datosDelPase, fechaDeTexto, numeroDeVuelo, rutaDeTexto, rutaNacional } from '@/services/vuelos/pase';
+import { moduloVuelo, vueloCalculado } from '@/services/vuelos/modulo';
+import { datosDelPase, fechaDeTexto, numeroDeVuelo, rutaDeTexto, rutaNacional } from '@/services/vuelos/pase';
 import { vistaCompensacion } from '@/services/vuelos/vista';
 import type { Agentes } from '@/agents/tipos';
+import type { LecturaPase } from '@/agents/lectorPase';
 
 const T0 = Date.parse('2026-12-12T15:00:00.000Z');
 const HOY = '2026-12-12';
@@ -33,13 +34,16 @@ const paseLeido: Boleta = {
   items: [{ descripcion: `AD 214 MEX → GDL · Pasajero ${NOMBRE_PASE}`, precio: null }],
   mencionaGarantia: false, paisDetectado: 'MX', confianza: 'alta', observaciones: `Pasajero: ${NOMBRE_PASE}. Reservación ${RESERVACION}`,
 };
+/** Lectura por defecto de las corridas: un pase con evidencia (aerolínea, número y ruta) sin fecha, para que la
+ * fecha salga del relato. La evidencia del vuelo sale solo de la lectura del pase (revisión del PR #92). */
+const PASE_SIN_FECHA: Boleta = { ...paseLeido, fechaCompra: null };
 const RELATO_RETRASO = 'Mi vuelo AD 214 de Ciudad de México a Guadalajara del 5 de diciembre se retrasó muchísimo.';
 const RELATO_CANCELADO = 'Aero Demo canceló mi vuelo AD 214 de Ciudad de México a Guadalajara del 5 de diciembre.';
 
 beforeEach(() => { vi.stubEnv('VUELOS', '1'); });
 afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 
-async function corrida(relato: string, respuestas: RespuestasDatos, opciones: { lector?: Boleta; sinPersona?: boolean; redactor?: Agentes['redactor']; clasificacion?: Clasificacion; vuelos?: '0' | '1' } = {}) {
+async function corrida(relato: string, respuestas: RespuestasDatos, opciones: { lector?: Boleta; sinPersona?: boolean; redactor?: Agentes['redactor']; clasificacion?: Clasificacion; vuelos?: '0' | '1'; lectorPase?: LecturaPase } = {}) {
   const c = crearContenedorFalso({ ahora: () => new Date(T0), correoSilencioso: true, permitidos: [persona.correo], pausaMs: () => 0 });
   const repo = c.servicios.casos;
   const creado = await repo.crear({
@@ -55,7 +59,7 @@ async function corrida(relato: string, respuestas: RespuestasDatos, opciones: { 
   if (opciones.vuelos) vi.stubEnv('VUELOS', opciones.vuelos);
   const inicio = await repo.iniciarCorrida(caso.id);
   if (inicio.resultado !== 'iniciada') throw new Error('No inició');
-  const agentes: Agentes = { ...crearAgentesFalsos(conDatos), ...(opciones.lector ? { lector: async () => opciones.lector! } : {}), ...(opciones.redactor ? { redactor: opciones.redactor } : {}) };
+  const agentes: Agentes = { ...crearAgentesFalsos(conDatos), lector: async () => opciones.lector ?? PASE_SIN_FECHA, ...(opciones.lectorPase ? { lectorPase: async () => opciones.lectorPase! } : {}), ...(opciones.redactor ? { redactor: opciones.redactor } : {}) };
   await crearOrquestador(agentes, { registrar: () => {} })(caso.id, inicio.runId, c.servicios);
   const final = (await repo.leer(caso.id))!;
   return { c, repo, preguntas, caso: final, eventos: await repo.leerEventos(caso.id, 0) };
@@ -103,16 +107,15 @@ describe('Datos que faltan (R17): una pregunta por pantalla', () => {
 
 describe('Pase de abordar: datos del vuelo sin datos personales', () => {
   it('lee aerolínea, número, fecha y ruta de un pase', () => {
-    expect(datosDelPase({ boleta: paseLeido, clasificacion, relato: null, hoy: HOY })).toEqual({
+    expect(datosDelPase({ boleta: paseLeido, relato: null, hoy: HOY })).toEqual({
       aerolinea: 'Aero Demo', numero: 'AD 214', fecha: '2026-12-05', origen: 'Ciudad de México', destino: 'Guadalajara', precioBoleto: null,
     });
   });
 
-  it('si lo leído no es un pase, usa la clasificación y el relato, nunca la tienda ni el total del ticket', () => {
+  it('si lo leído no es un pase, no hay datos del vuelo: el relato no los completa (revisión del PR #92)', () => {
     const ticket = { ...paseLeido, tienda: 'Tienda Centro', total: 8999, items: [{ descripcion: 'Pantalla LED 55', precio: 8999 }] };
-    expect(datosDelPase({ boleta: ticket, clasificacion, relato: RELATO_CANCELADO, hoy: HOY })).toMatchObject({
-      aerolinea: 'Aero Demo', numero: 'AD 214', fecha: '2026-12-05', origen: 'Ciudad de México', destino: 'Guadalajara', precioBoleto: null,
-    });
+    expect(datosDelPase({ boleta: ticket, relato: RELATO_CANCELADO, hoy: HOY })).toBeNull();
+    expect(datosDelPase({ boleta: null, relato: RELATO_CANCELADO, hoy: HOY })).toBeNull();
   });
 
   it.each([
@@ -126,7 +129,6 @@ describe('Pase de abordar: datos del vuelo sin datos personales', () => {
     expect(rutaDeTexto('de Monterrey a Cancún')).toEqual({ origen: 'Monterrey', destino: 'Cancún' });
     expect(fechaDeTexto('el 28 de diciembre', HOY)).toBe('2025-12-28');
     expect(fechaDeTexto('el 31 de febrero', HOY)).toBeNull();
-    expect(aerolineaDeResumen('Pase de abordar de Aero Demo, vuelo AD 214')).toBe('Aero Demo');
   });
 
   it('EV-81: un extremo fuera de México deja la ruta fuera de alcance', () => {
@@ -362,9 +364,12 @@ describe('Revisión PR #78: privacidad, bordes, ruta y fecha', () => {
   it('ruta no indicada o desconocida: no se da por mexicana ni se calcula', async () => {
     expect(rutaNacional('Origen no indicado', 'Destino no indicado')).toBe(false);
     expect(rutaDeTexto('AD 214 Ciudad de México → Atlantis')).toEqual({ origen: 'Ciudad de México', destino: 'Destino no indicado' });
-    const { caso } = await corrida('Aero Demo canceló mi vuelo AD 214 del 5 de diciembre.', CANCELADO);
-    expect(caso.vuelo!.compensacion).toBeNull();
-    expect(caso.derecho!.motivoFueraDeAlcance).toBe(RUTA_SIN_CONFIRMAR);
+    // Un pase sin ruta reconocida no es evidencia de vuelo (revisión del PR #92): sin carta ni cifra, aunque el relato la diga.
+    const sinRuta = { ...PASE_SIN_FECHA, items: [{ descripcion: 'AD 214 Ciudad de México → Atlantis', precio: null }], observaciones: null };
+    const { caso } = await corrida('Aero Demo canceló mi vuelo AD 214 de Ciudad de México a Guadalajara del 5 de diciembre.', CANCELADO, { lector: sinRuta });
+    expect(caso.error!.codigo).toBe('BOLETA_ILEGIBLE');
+    expect(caso.vuelo).toBeNull();
+    expect(caso.carta).toBeNull();
   });
 
   it('sin fecha en el pase ni en el relato no se inventa la de hoy', async () => {
@@ -375,10 +380,10 @@ describe('Revisión PR #78: privacidad, bordes, ruta y fecha', () => {
   });
 
   it('la fecha del pase manda sobre la del relato, y una fecha futura del documento no se usa', () => {
-    const conPase = (fechaCompra: string, relato: string) => datosDelPase({ boleta: { ...paseLeido, fechaCompra }, clasificacion, relato, hoy: HOY });
-    expect(conPase('2026-12-05', 'Mi vuelo del 3 de diciembre se canceló').fecha).toBe('2026-12-05');
-    expect(conPase('2026-12-20', 'Mi vuelo del 3 de diciembre se canceló').fecha).toBe('2026-12-03');
-    expect(conPase('2026-12-20', 'Mi vuelo se canceló').fecha).toBeNull();
+    const conPase = (fechaCompra: string, relato: string) => datosDelPase({ boleta: { ...paseLeido, fechaCompra }, relato, hoy: HOY })?.fecha;
+    expect(conPase('2026-12-05', 'Mi vuelo del 3 de diciembre se canceló')).toBe('2026-12-05');
+    expect(conPase('2026-12-20', 'Mi vuelo del 3 de diciembre se canceló')).toBe('2026-12-03');
+    expect(conPase('2026-12-20', 'Mi vuelo se canceló')).toBeNull();
   });
 
   it('la carta no afirma que el vuelo salió ni toma hechos de un párrafo libre del Redactor', async () => {
@@ -409,7 +414,7 @@ describe('Revisión PR #78: privacidad, bordes, ruta y fecha', () => {
   });
 
   it('fechaVuelo respondida (PR #83) manda sobre el pase y evita FALTA_FECHA', async () => {
-    expect(datosDelPase({ boleta: { ...paseLeido, fechaCompra: '2026-12-05' }, clasificacion, relato: null, hoy: HOY, fechaRespondida: '2026-12-04' }).fecha).toBe('2026-12-04');
+    expect(datosDelPase({ boleta: { ...paseLeido, fechaCompra: '2026-12-05' }, relato: null, hoy: HOY, fechaRespondida: '2026-12-04' })?.fecha).toBe('2026-12-04');
     const { caso } = await corrida('Aero Demo canceló mi vuelo AD 214 de Ciudad de México a Guadalajara.', { ...CANCELADO, fechaVuelo: '2026-12-05' });
     expect(caso.estado).toBe('listo_para_aprobar');
     expect(caso.vuelo!.fecha).toBe('2026-12-05');
@@ -477,7 +482,7 @@ describe('vuelo sobre la lectura de un ticket de tienda', () => {
   const TICKET: Clasificacion = { ...clasificacion, tipo: 'boleta', resumen: 'Ticket de Coppel por $8,999.00', senales: ['Moneda MXN'] };
 
   it('no toma la tienda como aerolínea: se detiene pidiendo el pase, sin carta ni destinatario de tienda', async () => {
-    const r = await corrida(RELATO_CANCELADO, { precioBoleto: 1749, causa: 'tecnica', eleccion: 'reembolso' }, { clasificacion: TICKET });
+    const r = await corrida(RELATO_CANCELADO, { precioBoleto: 1749, causa: 'tecnica', eleccion: 'reembolso' }, { clasificacion: TICKET, lector: casoEjemplo().boleta! });
     expect(r.caso.estado).toBe('error');
     expect(r.caso.error!.codigo).toBe('BOLETA_ILEGIBLE');
     expect(r.caso.carta).toBeNull();
@@ -509,12 +514,8 @@ describe('ticket de tienda con código de producto (TV55, LG55, HP214…)', () =
     ['clasificación automática equivocada (pase_abordar)', { ...clasificacion, tipo: 'pase_abordar', resumen: 'Pase de abordar de Tienda Centro, vuelo TV 55', senales: [] }],
   ];
 
-  it.each(PRODUCTOS)('datosDelPase con «%s»: ni aerolínea, ni precio, ni fecha del ticket', producto => {
-    const d = datosDelPase({ boleta: ticket(producto), clasificacion: CLASIFICACIONES[0]![1], relato: RELATO, hoy: HOY });
-    expect(d.aerolinea).toBe('La aerolínea');
-    expect(d.precioBoleto).toBeNull();
-    expect(d.fecha).toBe('2026-12-05');
-    expect(d.numero).toBe('AD 214');
+  it.each(PRODUCTOS)('datosDelPase con «%s»: sin datos del vuelo (ni aerolínea, ni precio, ni fecha del ticket)', producto => {
+    expect(datosDelPase({ boleta: ticket(producto), relato: RELATO, hoy: HOY })).toBeNull();
   });
 
   for (const [nombre, c] of CLASIFICACIONES) {
@@ -533,6 +534,87 @@ describe('ticket de tienda con código de producto (TV55, LG55, HP214…)', () =
     const r = await corrida(RELATO, DATOS, { clasificacion: CLASIFICACIONES[0]![1], lector: paseLeido });
     expect(r.caso.estado).toBe('listo_para_aprobar');
     expect(r.caso.carta!.destinatario).toBe('Aero Demo');
+  });
+});
+
+// Producción con IA real (VUELOS): clasificación «boleta» 0.95 y Lector común con legible: false → BOLETA_ILEGIBLE.
+describe('producción: el vuelo con la lectura propia del pase', () => {
+  const RELATO = 'Mi vuelo AD 214 de Ciudad de México a Guadalajara del 5 de diciembre de 2026 se retrasó más de 4 horas.';
+  const DATOS = { precioBoleto: 1749, minutosRetraso: 300, causa: 'tecnica', eleccion: 'reembolso' } as const;
+  const COMO_BOLETA: Clasificacion = { ...clasificacion, tipo: 'boleta', confianza: 0.95, resumen: 'Pase de abordar', senales: [] };
+  // Lo que responde el Lector común real ante un pase: no es un comprobante de compra.
+  const comunReal = Boleta.parse({ ...paseLeido, legible: false, tienda: null, items: [], folio: null, total: null, fechaCompra: null,
+    observaciones: 'La imagen es un pase de abordar, no un comprobante de compra.' });
+
+  it('reproduce la falla: solo con el Lector común, el pase termina en BOLETA_ILEGIBLE', async () => {
+    const r = await corrida(RELATO, DATOS, { clasificacion: COMO_BOLETA, lector: comunReal });
+    expect(r.caso.error!.codigo).toBe('BOLETA_ILEGIBLE');
+  });
+
+  it.each([
+    [{}], [{ aerolinea: 'AERO DEMO', numeroVuelo: 'AD214' }],
+    [{ aerolinea: 'Aero Demo S.A. de C.V.', origen: 'Ciudad de México (MEX)', destino: 'Guadalajara (GDL)' }],
+  ])('con la lectura del pase %o llega a la carta para Aero Demo, con la fecha del pase y $437.25', async cambios => {
+    const lectorPase: LecturaPase = { esPase: true, aerolinea: 'Aero Demo', numeroVuelo: 'AD 214', origen: 'MEX', destino: 'GDL', fecha: '2026-12-05', ...cambios };
+    const r = await corrida(RELATO, DATOS, { clasificacion: COMO_BOLETA, lector: comunReal, lectorPase });
+    expect(r.caso.error).toBeNull();
+    expect(r.caso.estado).toBe('listo_para_aprobar');
+    expect(r.caso.carta!.destinatario).toBe('Aero Demo');
+    expect(r.caso.vuelo!.fecha).toBe('2026-12-05');
+    expect(JSON.stringify(r.caso.vuelo!.compensacion)).toContain('437.25');
+  });
+
+  it.each([
+    ['un ticket (no es un pase)', { esPase: false, aerolinea: 'Tienda Centro', numeroVuelo: null, origen: null, destino: null, fecha: '2026-11-21' }],
+    ['un ticket con código de producto', { esPase: true, aerolinea: 'Tienda Centro', numeroVuelo: 'TV 55', origen: null, destino: null, fecha: '2026-11-21' }],
+  ] as [string, LecturaPase][])('%s sigue sin carta ni cifra', async (_n, lectorPase) => {
+    const r = await corrida(RELATO, DATOS, { clasificacion: COMO_BOLETA, lector: comunReal, lectorPase });
+    expect(r.caso.error!.codigo).toBe('BOLETA_ILEGIBLE');
+    expect(r.caso.carta).toBeNull();
+    expect(r.caso.vuelo).toBeNull();
+  });
+});
+
+// Revisión Codex del PR #92: la evidencia del vuelo sale solo de la lectura del pase. Una clasificación
+// pase_abordar decide el camino, pero su resumen nunca aporta aerolínea, número ni ruta.
+describe('desacuerdo entre clasificador y lector del pase', () => {
+  const RELATO = 'Mi vuelo AD 214 de Ciudad de México a Guadalajara del 5 de diciembre de 2026 se retrasó más de 4 horas.';
+  const DATOS = { precioBoleto: 1749, minutosRetraso: 300, causa: 'tecnica', eleccion: 'reembolso' } as const;
+  const COMO_PASE: Clasificacion = { ...clasificacion, tipo: 'pase_abordar', confianza: 0.95, resumen: 'AERO DEMO AD214 MEX-GDL', senales: [] };
+  const comunReal = Boleta.parse({ ...paseLeido, legible: false, tienda: null, razonSocial: null, items: [], folio: null, total: null,
+    fechaCompra: null, observaciones: null });
+  const TIENDA = { aerolinea: 'Tienda Centro', numeroVuelo: 'TV 55', origen: null, destino: null, fecha: '2026-11-21' };
+
+  const sinCartaNiCifra = async (r: Awaited<ReturnType<typeof corrida>>) => {
+    expect(r.caso.estado).toBe('error');
+    expect(r.caso.error!.codigo).toBe('BOLETA_ILEGIBLE');
+    expect(r.caso.carta).toBeNull();
+    expect(r.caso.canal).toBeNull();
+    expect(r.caso.vuelo).toBeNull();
+    expect(JSON.stringify(await r.repo.leer(r.caso.id)) + JSON.stringify(r.eventos)).not.toMatch(/437\.25|Tienda Centro/);
+  };
+
+  it.each([
+    ['dice que no es un pase', { esPase: false, ...TIENDA }],
+    ['devuelve una tienda y un código de producto sin ruta', { esPase: true, ...TIENDA }],
+    ['lee Aero Demo y el número, pero no la ruta', { esPase: true, aerolinea: 'Aero Demo', numeroVuelo: 'AD 214', origen: null, destino: null, fecha: '2026-12-05' }],
+    ['lee la ruta, pero no la aerolínea', { esPase: true, aerolinea: null, numeroVuelo: 'AD 214', origen: 'MEX', destino: 'GDL', fecha: '2026-12-05' }],
+  ] as [string, LecturaPase][])('resumen «AERO DEMO AD214 MEX-GDL» y el lector %s: sin carta ni cifra', async (_n, lectorPase) => {
+    await sinCartaNiCifra(await corrida(RELATO, DATOS, { clasificacion: COMO_PASE, lector: comunReal, lectorPase }));
+  });
+
+  it('resumen «AERO DEMO AD214 MEX-GDL» y el Lector común sin evidencia (sin lectura propia): sin carta ni cifra', async () => {
+    await sinCartaNiCifra(await corrida(RELATO, DATOS, { clasificacion: COMO_PASE, lector: comunReal }));
+  });
+
+  it('clasificador y lector de acuerdo: carta para Aero Demo con $437.25', async () => {
+    const lectorPase: LecturaPase = { esPase: true, aerolinea: 'Aero Demo', numeroVuelo: 'AD 214', origen: 'MEX', destino: 'GDL', fecha: '2026-12-05' };
+    const r = await corrida(RELATO, DATOS, { clasificacion: COMO_PASE, lector: comunReal, lectorPase });
+    expect(r.caso.error).toBeNull();
+    expect(r.caso.estado).toBe('listo_para_aprobar');
+    expect(r.caso.carta!.destinatario).toBe('Aero Demo');
+    expect(r.caso.vuelo!.numero).toBe('AD 214');
+    expect(JSON.stringify(r.caso.vuelo!.compensacion)).toContain('437.25');
   });
 });
 
