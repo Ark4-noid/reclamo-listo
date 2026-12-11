@@ -1,0 +1,83 @@
+{
+  "id": "sus_ejemplo_mx_000001",
+  "creadoEn": "2026-12-12T15:00:00.000Z",
+  "actualizadoEn": "2026-12-12T15:00:40.000Z",
+  "venceEn": "2027-01-26T15:00:00.000Z",
+  "estado": "vigilando",
+  "runId": "run_ejemplo",
+  "corridas": 1,
+  "persona": {
+    "nombre": "Mariana Torres",
+    "correo": "mariana@example.com"
+  },
+  "fechaCobroManual": null,
+  "lectura": {
+    "legible": true,
+    "servicio": "Cine Demo",
+    "plan": "Estándar",
+    "monto": 149,
+    "fechaInicio": "2026-12-12",
+    "diasPrueba": 7,
+    "fechaCobro": "2026-12-19",
+    "confianza": "alta",
+    "observaciones": null
+  },
+  "datos": {
+    "servicio": "Cine Demo",
+    "plan": "Estándar",
+    "monto": 149,
+    "moneda": "MXN",
+    "fechaInicio": "2026-12-12",
+    "diasPrueba": 7,
+    "fechaCobro": "2026-12-19",
+    "fechaCobroOrigen": "captura",
+    "discrepancias": []
+  },
+  "canal": {
+    "tipo": "pagina",
+    "urlCancelacion": "https://reclamo-listo-omega.vercel.app/demo/cine-demo/cancelar",
+    "pasos": [
+      "Entra a tu cuenta y abre «Membresía».",
+      "Toca «Cancelar membresía».",
+      "Confirma con «Finalizar cancelación»."
+    ],
+    "pasosVerificados": true,
+    "fuenteUrl": "https://reclamo-listo-omega.vercel.app/demo/cine-demo/ayuda",
+    "fuenteTitulo": "Cine Demo · Centro de ayuda",
+    "verificado": true,
+    "origen": "pagina",
+    "demostracion": true,
+    "descartados": [
+      {
+        "valor": "https://reclamo-listo-omega.vercel.app/demo/cine-demo/pausar",
+        "motivo": "Pausa la membresía; no la cancela."
+      }
+    ]
+  },
+  "solicitud": {
+    "asunto": "Solicitud de cancelación de mi suscripción a Cine Demo",
+    "destinatario": "Atención a clientes de Cine Demo",
+    "bloqueDatos": "Tengo una suscripción a Cine Demo, plan Estándar. Su cobro automático de $149.00 tiene fecha 19 de diciembre de 2026.",
+    "parrafoSolicitud": "Solicito la cancelación de mi suscripción y que no se realicen nuevos cargos automáticos.",
+    "correoContacto": "mariana@example.com",
+    "fecha": "2026-12-12",
+    "origen": "plantilla"
+  },
+  "aviso": {
+    "instante": "2026-12-18T15:00:00.000Z",
+    "instanteReal": "2026-12-18T15:00:00.000Z",
+    "adelantado": false,
+    "segundosAdelanto": null,
+    "programado": true,
+    "para": "mariana@example.com",
+    "asunto": "Cine Demo te cobra $149.00 el 19 de diciembre de 2026",
+    "correo": {
+      "estado": "pendiente",
+      "clave": "aviso-sus:sus_ejemplo_mx_000001",
+      "idProveedor": null,
+      "en": null
+    }
+  },
+  "decision": null,
+  "error": null
+}

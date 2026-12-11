@@ -14,6 +14,7 @@
     "test": "vitest run",
     "humo": "tsx scripts/humo.ts",
     "caso": "tsx scripts/caso.ts",
+    "retirar-avisos": "tsx scripts/retirar-avisos.ts",
     "e2e": "playwright test"
   },
   "dependencies": {
