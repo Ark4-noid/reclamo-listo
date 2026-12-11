@@ -60,8 +60,10 @@ describe('límites de autoridad del módulo', () => {
   });
 
   it('los tipos pendientes tienen resumen público pero no pueden adquirir trabajo', () => {
-    expect(moduloDisponible('vuelo')).toBe(false);
-    expect(() => exigirModuloDisponible('vuelo')).toThrow(expect.objectContaining({ codigo: 'CAMINO_NO_DISPONIBLE' }));
+    // vuelo ya está registrado (C8); cobro sigue pendiente hasta que entre C9.
+    expect(moduloDisponible('vuelo')).toBe(true);
+    expect(moduloDisponible('cobro')).toBe(false);
+    expect(() => exigirModuloDisponible('cobro')).toThrow(expect.objectContaining({ codigo: 'CAMINO_NO_DISPONIBLE' }));
     expect(resumenDeCaso(casoV2Ejemplo('plazos'), 'https://ejemplo.test')).toMatchObject({ estado: 'plazos_guardados', estadoTexto: 'Plazos guardados' });
   });
 
