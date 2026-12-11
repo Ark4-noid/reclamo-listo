@@ -59,6 +59,20 @@ describe('revisión #80 · 1 (bloqueante): lo dicho en el audio no se guarda con
     expect(t).toContain('no hice esa compra de Cine Demo');
   });
 
+  it.each([
+    '4111 / 1111 / 1111 / 1111',
+    '4111 - 1111 - 1111 - 1111',
+    '4111 guion 1111 guion 1111 guion 1111',
+    '4111 espacio 1111 espacio 1111 espacio 1111',
+    '٤١١١ ١١١١ ١١١١ ١١١١',
+    '4111\u00a0/\u00a01111 · 1111 — 1111',
+  ])('recotejo · 1: «%s» se enmascara dejando los últimos cuatro, en el saneador y en el validador', tarjeta => {
+    const t = taparDatos(`Mi tarjeta ${tarjeta}; revisen estos cargos.`);
+    expect(t).toContain('••••1111');
+    expect(t.replace(/\D/g, '')).not.toMatch(/\d{8,}/);
+    expect(cifrasLargas(`Cuenta ${tarjeta}.`)).toHaveLength(1);
+  });
+
   it('el relato guardado, los eventos y la carta no llevan los datos; el audio resuelve la vía en la misma corrida (10)', async () => {
     const r = await correr(base({ relatoEscrito: null, tieneAudio: true, respuestas: { senalados: [5] } }), estadoCuentaDemo(HOY), true);
     expect(r.error).toBeNull();
@@ -69,7 +83,7 @@ describe('revisión #80 · 1 (bloqueante): lo dicho en el audio no se guarda con
     expect(cifrasLargas(todo.replace(/"\d{4}-\d{2}-\d{2}"/g, ''))).toEqual([]);
   });
 
-  it('con orquestador y repositorio reales: caso, eventos, documento del PDF, correo y resumen público quedan limpios', async () => {
+  it('con orquestador y repositorio reales: el cierre en error, la marca manual, el envío y sus salidas quedan limpios', async () => {
     const c = crearContenedorFalso({ ahora: () => new Date('2026-12-11T17:00:00Z'), correoSilencioso: true, permitidos: ['mariana@example.com'] });
     const repo = c.servicios.casos;
     const creado = await repo.crear({
@@ -80,12 +94,26 @@ describe('revisión #80 · 1 (bloqueante): lo dicho en el audio no se guarda con
     expect(inicio.resultado).toBe('iniciada');
     if (inicio.resultado !== 'iniciada') return;
     const falsos = crearAgentesFalsos(creado);
-    await crearOrquestador({ ...falsos, escucha: async () => ({ ...casoEjemplo().relato!, transcripcion: TRANSCRIPCION }) }, { registrar: () => {} })(
-      creado.id, inicio.runId, c.servicios);
+    const dicho = `Mi tarjeta 4111 / 1111 / 1111 / 1111, titular ${TITULAR}, saldo ${SALDO}; no hice esa compra de Cine Demo.`;
+    const orquestar = crearOrquestador({ ...falsos, escucha: async () => ({ ...casoEjemplo().relato!, transcripcion: dicho }) }, { registrar: () => {} });
+    await orquestar(creado.id, inicio.runId, c.servicios);
+    // Primera corrida: el relato nunca selecciona, así que cierra en error pidiendo elegir y guarda lo parcial.
+    const enError = (await repo.leer(creado.id))!;
+    expect(enError.estado).toBe('error');
+    expect(enError.error?.codigo).toBe('COBRO_NO_ENCONTRADO');
+    expect(enError.carta).toBeNull();
+    const parcial = JSON.stringify({ caso: enError, eventos: await repo.leerEventos(creado.id) });
+    for (const s of [...SENSIBLE, '1111 / 1111']) expect(parcial).not.toContain(s);
+    expect(enError.relato?.transcripcion).toContain('••••1111');
+    // La persona marca el cobro a mano; la segunda corrida usa el relato ya saneado para la vía.
+    await repo.guardarDatos(creado.id, { respuestas: { senalados: [5] }, versionEsperada: enError.versionDatos });
+    const segunda = await repo.iniciarCorrida(creado.id);
+    expect(segunda.resultado).toBe('iniciada');
+    if (segunda.resultado !== 'iniciada') return;
+    await orquestar(creado.id, segunda.runId, c.servicios);
     const listo = (await repo.leer(creado.id))!;
     expect(listo.estado).toBe('listo_para_aprobar');
-    // El audio resolvió el cobro y la vía; el relato no queda guardado o queda saneado.
-    expect(listo.cobro).toMatchObject({ via: 'banco', senalados: [5] });
+    expect(listo.cobro).toMatchObject({ via: 'banco', viaOrigen: 'relato', senalados: [5] });
     const documento = moduloCobro.documento(listo, listo.carta!);
     await c.aprobarYEnviar(creado.id, listo.carta!.version, c.servicios);
     const enviado = (await repo.leer(creado.id))!;
@@ -116,8 +144,39 @@ describe('revisión #80 · 2 (bloqueante): una exclusión explícita no se convi
     expect(r.error?.codigo).toBe('COBRO_NO_ENCONTRADO');
   });
 
-  it('un relato afirmativo sigue contando como selección', async () => {
+  it.each([
+    'Me cobraron dos veces en Tienda Centro.',
+    'Me cobraron dos veces en Tienda Centro, pero no quiero que lo reclamen.',
+    'No quiero que reclamen el cargo de Tienda Centro.',
+    'Hay un cargo de $1,299.00 de Tienda Centro, no lo incluyas.',
+    'No estoy seguro de qué es este cargo de Cine Demo.',
+  ])('recotejo · 2: sin marcas manuales, «%s» no genera carta y no deja nada marcado', async relato => {
+    for (const respuestas of [{}, { reconoceComercio: 'si' as const }]) {
+      const r = await correr(base({ relatoEscrito: relato, respuestas }));
+      expect(r.error?.codigo).toBe('COBRO_NO_ENCONTRADO');
+      expect(r.resultado).toBeNull();
+      expect(r.parcial.carta).toBeUndefined();
+      expect(r.parcial.cobro?.anomalias.some(a => a.tipo === 'senalado')).toBe(false);
+      const guardado = Caso.parse({ ...base({ relatoEscrito: relato, respuestas }), ...r.parcial, estado: 'error',
+        error: { codigo: 'COBRO_NO_ENCONTRADO', mensaje: '¿Cuál?', agente: null } });
+      expect(moduloCobro.datosFaltantes(guardado).map(d => d.campo)).toContain('senalados');
+    }
+  });
+
+  it('el relato de voz tampoco selecciona: sin marca manual pide elegir', async () => {
+    const r = await correr(base({ relatoEscrito: null, tieneAudio: true }), estadoCuentaDemo(HOY), true);
+    expect(r.error?.codigo).toBe('COBRO_NO_ENCONTRADO');
+  });
+
+  it('lo dicho solo ordena las sugerencias: el comercio nombrado va primero, sin quedar marcado', async () => {
     const r = await correr(base({ relatoEscrito: 'Me cobraron dos veces en Tienda Centro.' }));
+    const cobro = r.parcial.cobro!;
+    expect(cobro.movimientos.find(m => m.n === cobro.senalados[0])?.comercio).toBe('Tienda Centro');
+    expect(cobro.anomalias.some(a => a.tipo === 'senalado')).toBe(false);
+  });
+
+  it('con la marca manual sí hay carta', async () => {
+    const r = await correr(base({ relatoEscrito: 'Me cobraron dos veces en Tienda Centro.', respuestas: { senalados: [4] } }));
     expect(r.resultado?.cambios.cobro).toMatchObject({ via: 'comercio', senalados: [4] });
   });
 });

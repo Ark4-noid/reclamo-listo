@@ -95,24 +95,47 @@ function plano(texto: string): string {
 }
 
 // --- Datos sensibles en texto libre (§5, EV-90) ------------------------------------------------
-// Una tarjeta o cuenta puede venir junta o en grupos separados por espacios, guiones, barras o puntos,
-// y en cualquier sistema de dígitos. Las fechas numéricas no son identificadores y se respetan.
-const CIFRAS = /\p{Nd}+(?:[\s\-/._·]{1,2}\p{Nd}+)*/gu;
-const FECHA_NUMERICA = /^(?:\p{Nd}{1,2}[/.-]\p{Nd}{1,2}[/.-]\p{Nd}{2,4}|\p{Nd}{4}[/.-]\p{Nd}{1,2}[/.-]\p{Nd}{1,2})$/u;
+// Mismo criterio que el lector de movimientos: se normalizan los dígitos de cualquier sistema y se miden las cifras
+// sin separadores. Una tarjeta o cuenta puede venir junta, en grupos con separadores de cualquier largo
+// («4111 / 1111 / …», «4111 - 1111») o, en una transcripción, con palabras de relleno («4111 guion 1111»).
+// Las corridas de 8 dígitos o más se enmascaran dejando los últimos cuatro. Fechas numéricas y montos se respetan.
+
+/** Dígitos de cualquier sistema Unicode → 0-9, tras NFKC (como `normalizarDigitos` del lector). */
+export function normalizarDigitos(texto: string): string {
+  return texto.normalize('NFKC').replace(/\p{Nd}/gu, digito => {
+    const punto = digito.codePointAt(0)!;
+    let cero = punto;
+    while (/\p{Nd}/u.test(String.fromCodePoint(cero - 1))) cero--;
+    return String((punto - cero) % 10);
+  });
+}
+
+const SEPARADOR = String.raw`(?:[\s\-‐-―−/\\._·,|:;]+|\s*\b(?:gui[oó]n|espacio|diagonal|barra|raya|punto)\b\s*)+`;
+const CORRIDA = new RegExp(String.raw`\d+(?:${SEPARADOR}\d+)*`, 'giu');
+const FECHA_NUMERICA = /^(?:\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}|\d{4}[/.-]\d{1,2}[/.-]\d{1,2})$/;
+const MONTO = /^(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?$/;
 const TITULAR = /\b(titular(?: de la (?:tarjeta|cuenta))?|a nombre de|mi nombre es|me llamo)\b[\s:]*(?:[\p{L}'’-]+\s*){1,4}/giu;
 const SALDO = /\b(saldo|disponible|l[ií]mite de cr[eé]dito)\b[^.;\n]{0,40}/giu;
 export const OMITIDO = '[dato omitido]';
 
-/** Secuencias con 8 dígitos o más, aunque vayan en grupos. No cuenta fechas numéricas. */
-export function cifrasLargas(texto: string): string[] {
-  return [...texto.normalize('NFKC').matchAll(CIFRAS)].map(m => m[0].trim())
-    .filter(t => digitos(t) >= 8 && !FECHA_NUMERICA.test(t));
+/** Una corrida es sensible si suma 8 dígitos o más y no es una fecha ni un monto de una sola cifra. */
+function sensible(corrida: string): boolean {
+  const limpia = corrida.trim();
+  const cantidad = limpia.replace(/\D/g, '').length;
+  return cantidad >= 8 && !FECHA_NUMERICA.test(limpia) && !(MONTO.test(limpia) && cantidad <= 10 && /[.,]/.test(limpia));
 }
 
-/** Tapa números largos, titular y saldo. Se aplica antes de guardar, emitir o usar un texto de la persona. */
+const enmascarar = (corrida: string) => `••••${corrida.replace(/\D/g, '').slice(-4)}`;
+
+/** Corridas con 8 dígitos o más (el validador las rechaza en la carta). */
+export function cifrasLargas(texto: string): string[] {
+  return [...normalizarDigitos(texto).matchAll(CORRIDA)].map(m => m[0]).filter(sensible).map(c => c.trim());
+}
+
+/** Tapa números largos (deja los últimos cuatro), titular y saldo. Único saneador de texto dicho o escrito. */
 export function taparDatos(texto: string): string {
-  return texto.normalize('NFKC')
-    .replace(CIFRAS, t => (digitos(t) >= 8 && !FECHA_NUMERICA.test(t.trim()) ? OMITIDO : t))
+  return normalizarDigitos(texto)
+    .replace(CORRIDA, c => (sensible(c) ? enmascarar(c) : c))
     .replace(TITULAR, (_t, etiqueta: string) => `${etiqueta} ${OMITIDO} `)
     .replace(SALDO, (_t, etiqueta: string) => `${etiqueta} ${OMITIDO}`)
     .replace(/[ \t]{2,}/g, ' ').trim();

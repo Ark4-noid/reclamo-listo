@@ -5,7 +5,7 @@ import {
   type Fecha, type Hechos,
 } from '@/contracts';
 import { diasEntre, fechaSinAnio, montoConMoneda, sumarDias } from '@/lib/fechas';
-import { detectarAnomalias, resolverViaCobro, type DeteccionCobros, type MovimientoCentavos } from '@/services/cobros';
+import { detectarAnomalias, resolverViaCobro, type DeteccionCobros, type MovimientoCentavos, type SenalCobro } from '@/services/cobros';
 import type { CambiosCorrida, ContextoTipo, ResultadoTipo } from '../contrato';
 import { canalDeRespaldo } from '../defecto/respaldos';
 import { TIEMPOS } from '../defecto/tiempos';
@@ -40,6 +40,13 @@ function cobroDe(filas: readonly MovimientoCentavos[], d: Pick<DeteccionCobros, 
     montoReclamado: aPesos(centavos), limite: null, ...(fechaCorte ? { fechaCorte } : {}),
   } satisfies Cobro;
   return { ...base, limite: plazosBanco(base, hoy)?.plazos.find(p => p.plazo === 'aclaracion')?.vence ?? null };
+}
+
+/** Filas que el relato menciona: solo suben al principio de las sugerencias; nunca quedan marcadas. */
+function sugeridasDelRelato(filas: readonly MovimientoCentavos[], senal: SenalCobro | undefined): MovimientoCentavos[] {
+  if (!senal) return [];
+  return filas.filter(f => (senal.comercio === undefined || f.comercio === senal.comercio)
+    && (senal.montoCentavos === undefined || f.montoCentavos === senal.montoCentavos));
 }
 
 const claveComercio = (filas: readonly MovimientoCentavos[], n: number) =>
@@ -108,9 +115,11 @@ export async function procesarCobro(caso: Caso, contexto: ContextoTipo): Promise
   const positivos = filas.filter(f => f.montoCentavos > 0).length;
   await inicio('coordinador', `Comparando ${positivos} cobros`);
   await paso('coordinador', 'Busco cobros repetidos, mensuales y el que me señalaste.', 'detectar_anomalias');
+  // Regla estructural (revisión #80): el relato NUNCA selecciona cobros. Lo dicho solo ordena las sugerencias de
+  // «Revísalo tú»; a la carta entran únicamente los cobros que la persona marca a mano (`respuestas.senalados`).
   const manual = caso.respuestas.senalados;
   const senal = senalDelRelato(relato, filas);
-  const r = detectarAnomalias({ movimientos: filas, ...(senal ? { senal } : {}), ...(manual?.length ? { senalados: manual } : {}) }, hoy);
+  const r = detectarAnomalias({ movimientos: filas, ...(manual?.length ? { senalados: manual } : {}) }, hoy);
   if (!r.deteccion && r.error.codigo === 'CAPTURA_SIN_MOVIMIENTOS') throw new ErrorReclamo('CAPTURA_SIN_MOVIMIENTOS');
   // La vía se resuelve con la respuesta de la persona o con el relato de ESTA corrida (también el recién transcrito).
   const delRelato: Reconoce | null = reconoceDelRelato(relato);
@@ -119,16 +128,14 @@ export async function procesarCobro(caso: Caso, contexto: ContextoTipo): Promise
     : delRelato ? { valor: delRelato, origen: 'relato' as const } : null;
   const viaProvisional: Pick<Cobro, 'via' | 'viaOrigen'> = { via: 'banco', viaOrigen: 'por_defecto' };
   const positivas = filas.filter(f => f.montoCentavos > 0);
-  // Nada se reclama sin una selección afirmativa: la de la persona o un relato que nombra el cobro sin negarlo.
-  const afirmativa = !!manual?.length || !!senal;
-  let deteccion = r.deteccion && afirmativa && !r.deteccion.requiereSeleccion && r.deteccion.senalados.length ? r.deteccion : null;
+  let deteccion = manual?.length && r.deteccion && !r.deteccion.requiereSeleccion && r.deteccion.senalados.length ? r.deteccion : null;
   // Una carta, un destinatario: si la selección mezcla comercios, solo entran los cargos del primero elegido.
   if (deteccion) deteccion = unSoloComercio(deteccion, filas, manual, hoy);
 
   if (!deteccion) {
     // «Revísalo tú»: se guardan las filas y las anomalías, sin anomalía `senalado`, y se pregunta.
-    const d = r.deteccion ?? { anomalias: [] };
-    const sugeridas = r.error?.movimientos ?? [];
+    const d = { anomalias: (r.deteccion?.anomalias ?? []).filter(a => a.tipo !== 'senalado') };
+    const sugeridas = [...sugeridasDelRelato(positivas, senal), ...(r.error?.movimientos ?? [])];
     const pendiente = cobroDe(positivas, d, candidatas(positivas, r.deteccion, sugeridas),
       viaProvisional.via, viaProvisional.viaOrigen, hoy, fechaCorte);
     guardarParcial({ cobro: pendiente });
