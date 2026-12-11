@@ -82,7 +82,8 @@ test.describe('Navegador · caso de México en 390 px', () => {
   test('inicio: textos, botón apagado y lo que falta', async ({ page }) => {
     await abrirInicio(page);
 
-    await expect(page.getByText('Reclamo Listo', { exact: true }).first()).toBeVisible();
+    // El nombre lo trae el logo del marco común; la página no lo repite.
+    await expect(page.getByRole('link', { name: 'Reclamo Listo, inicio' })).toBeVisible();
     await expect(page.getByRole('heading', { name: '¿Compraste algo y salió malo?' })).toBeVisible();
     await expect(page.getByText('Cuéntanos qué pasó. Nosotros hacemos el reclamo: lo escribimos, lo enviamos y te recordamos darle seguimiento.')).toBeVisible();
     await expect(page.getByRole('heading', { name: '1. Cuéntanos qué pasó' })).toBeVisible();

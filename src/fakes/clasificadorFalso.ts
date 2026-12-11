@@ -22,14 +22,14 @@ export function crearClasificadorFalso(banderas: BanderasClasificacion = {}): Cl
       || (documento.tipo === 'suscripcion' && banderas.suscripciones)
       || (documento.tipo === 'pase_abordar' && banderas.vuelos)
       || (documento.tipo === 'estado_cuenta' && banderas.cobros));
-    const paisDocumento = documento ? 'MX' : null;
+    const paisDocumento = documento ? (/chile|\bcl\b|\brut\b/.test(marcador) ? 'CL' : 'MX') : null;
     const paisZona = zonaHoraria === 'America/Santiago' || zonaHoraria === 'America/Punta_Arenas' ? 'CL' : null;
     return Clasificacion.parse({
       tipo: activo ? documento.tipo : 'otro',
       confianza: activo ? 0.98 : 0,
       pais: paisDocumento ?? paisZona ?? 'MX',
       paisOrigen: paisDocumento ? 'documento' : paisZona ? 'zona_horaria' : 'supuesto',
-      senales: activo ? ['Documento de demostración', 'Moneda MXN'] : [],
+      senales: activo ? ['Documento de demostración', paisDocumento === 'CL' ? 'Moneda CLP' : 'Moneda MXN'] : [],
       resumen: activo ? documento.resumen : 'No pudimos reconocer el documento',
     });
   };

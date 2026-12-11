@@ -37,7 +37,7 @@ Requiere la aplicación de escritorio de Deska y una cuenta.
 6. Cambia Deska entre tema claro y oscuro: el panel debe seguir legible en ambos (Deska exige que pase «en los dos temas»).
 7. Opcional: pega un enlace inventado. Debe decir «No encontramos ese reclamo. Revisa el enlace.» y no guardar nada.
 
-Puntos de color: gris = en preparación · ámbar = te toca a ti (aprobar o revisar) · color de acento de Deska = enviado o escalado · verde = resuelto · rojo = error.
+Puntos de color (desde la versión 0.1.1, con la marca nueva): gris = en preparación · maíz, con borde y la fila marcada = te toca a ti (aprobar o revisar) · petróleo = enviado, escalado o solo plazos guardados · verde = resuelto · rojo = error. El botón «Agregar» va en petróleo. Petróleo y maíz siguen el tema de Deska (claro u oscuro) con `light-dark()`; fondo, texto y bordes siguen siendo las variables de Deska.
 
 ## La captura
 
@@ -55,11 +55,16 @@ Es la misma toma que pide el guion del video (1:42 a 1:46).
 
 1. En *Loaded folders*, la carpeta debe estar en **Ready**.
 2. **Submit…** en la carpeta, o **Submit for review** en su página (en versiones antiguas de Deska el botón dice *Publish*).
-3. Escribe qué cambió (hasta 1.000 caracteres). Texto sugerido:
+3. Escribe qué cambió (hasta 1.000 caracteres). Texto sugerido para la **0.1.1**:
+
+   > Marca nueva de Reclamo Listo: ícono del ticket con visto y colores petróleo y maíz, legibles en los temas claro y oscuro. Muestra el estado «Plazos guardados» y acepta casos sin país. Sin cambios de permisos, sitios ni datos: solo lee el resumen público de cada reclamo.
+
+   Texto que se usó para la 0.1.0:
 
    > Primera versión. Muestra el estado de los reclamos de consumo hechos con Reclamo Listo: la persona pega el enlace de su reclamo y el panel consulta su estado cada minuto. Solo lee un resumen público sin datos personales. Trabajo futuro: acciones para agentes.
 
-4. Revisa lo que muestra Deska antes de confirmar: versión `0.1.0`, autor `Shinsekai`, permisos: ninguno, sitios: `reclamo-listo-omega.vercel.app`, y la captura.
+   Antes de enviar la 0.1.1, **vuelve a tomar `screenshots/1.png` en Deska**: la actual es real pero de la 0.1.0 (botón y punto con el acento de Deska, no en petróleo). Con la carpeta cargada, usa **Add screenshots**. No corras `verificar.ts` sin descartar después su cambio en ese archivo.
+4. Revisa lo que muestra Deska antes de confirmar: versión `0.1.1`, autor `Shinsekai`, color `#0e6b63`, permisos: ninguno, sitios: `reclamo-listo-omega.vercel.app`, y la captura.
 5. Confirma.
 
 Cosas que conviene saber:
@@ -94,3 +99,55 @@ CASO_ID=<id-del-caso> npx tsx tests/panel/real.ts
 - https://deska.dev/docs/panel-publishing
 - https://deska.dev/docs/panel-theming
 - https://deska.dev/docs/tutorial-first-panel
+
+---
+
+# Panel de Deska «Plazos del consumidor»
+
+Segundo paquete, en **`deska-panel/plazos/`** (id `reclamo-listo-plazos`). Expone dos acciones a los agentes de Deska: `calcular_plazos` y `armar_borrador_reclamo`.
+
+- Variante de **agente**: permiso `agent`, **sin red**. Deska no deja declarar `network` (ni `embeds`, `signedInEmbeds`, `account` u `open-url`) en un paquete con `agent`, y la regla queda fija para su `id`. Por eso es un paquete aparte y «Mis reclamos» no se toca.
+- El cálculo corre dentro del panel: `nucleo.js` es una **copia generada** del núcleo de la aplicación (`src/services/plazos`) y de su tabla de normas. No se edita a mano:
+
+  ```sh
+  npx tsx scripts/generar-panel-plazos.ts   # vuelve a generar nucleo.js
+  npm test                                  # tests/panel-plazos/igualdad.test.ts falla si la copia difiere
+  ```
+
+- No guarda datos personales fuera del equipo. La lista «Consultas de agentes» vive en `deska.storage` y no lleva tienda, producto ni relato.
+
+## Cargarlo como carpeta
+
+1. En Deska: **Marketplace → Yours → My panels → Create a panel → Load a folder** y elige `deska-panel/plazos/`.
+2. Debe quedar en **Ready**. Si aparece algún problema, cópialo tal cual para corregirlo.
+3. Recién cargado muestra el formulario «Tus plazos» y, abajo, «Consultas de agentes» vacía.
+4. Prueba el formulario: México, compra el 8 de diciembre, recibido el 11, «Compré a distancia» marcado → «Arrepentirte de la compra: Hasta el 18 de diciembre de 2026 (estimación)».
+5. Cambia Deska entre tema claro y oscuro: debe seguir legible en ambos.
+
+## Comprobar que un agente llama la acción
+
+1. **Try an action** (en *Build a panel*, en la página de la carpeta): ejecuta `calcular_plazos` con, por ejemplo,
+   `{ "pais": "MX", "fechaCompra": "2026-12-08", "fechaEntrega": "2026-12-11", "tipo": "producto", "enLinea": true }`.
+   Muestra la respuesta tal como la recibe un agente. Esto prueba el código, no que un agente la haya llamado.
+2. **De punta a punta:** abre una tarea supervisada y pide a su agente algo como «Usa el panel Plazos del consumidor para calcular los plazos de una licuadora comprada en línea el 8 de diciembre en México y recibida el 11». El agente lista los paneles con `panels_connected` y llama `panel_action` (la herramienta se ve como `reclamo_listo_plazos__calcular_plazos`). Las acciones son de lectura: Deska puede pedir aprobación en esa vuelta.
+3. **Dónde se ve que la llamó:**
+   - En el panel, «Consultas de agentes» suma una fila (acción, país, fecha de compra y resultado).
+   - La marca de MCP del panel abre «What agents did with Plazos del consumidor»: las últimas 20 acciones, con quién la llamó, la hora y si salió bien.
+   - En la página del panel en el Marketplace, «What it did on this computer» cuenta cada acción y cada llamada rechazada con su motivo.
+4. Repite con `armar_borrador_reclamo` (`peticion`: `cambio`, `devolucion`, `reparacion` o `arrepentirme`). La respuesta trae el borrador, la ley con su fuente y el enlace a https://reclamo-listo-omega.vercel.app para enviarlo de verdad.
+
+## Capturas
+
+`plazos/screenshots/1.png` (oscuro) y `2.png` (claro) salen de un navegador con un Deska simulado: **reemplázalas por capturas reales** antes de enviar (**Add screenshots** en la página de la carpeta). Para verlo sin Deska y regenerar las simuladas:
+
+```sh
+npx tsx tests/panel-plazos/verificar.ts
+```
+
+## Enviarlo a revisión (lo hace el coordinador)
+
+Igual que «Mis reclamos»: carpeta en **Ready**, **Submit for review**, versión `0.1.0`, autor `Shinsekai`, permisos: `agent`, sin sitios. Texto sugerido:
+
+> Primera versión. Calcula los plazos de garantía y de arrepentimiento de una compra en México (en Chile, pasos generales) y arma un borrador de reclamo con la ley y su fuente. Expone dos acciones de lectura a los agentes. Sin red: todo se calcula en el equipo. No es asesoría legal.
+
+Pendiente: `calcular_compensacion_vuelo` se publica en otra versión cuando exista el núcleo de vuelos.

@@ -27,7 +27,7 @@ export class ErrorRed extends Error {
   }
 }
 
-async function pedir<T>(ruta: string, opciones: RequestInit = {}): Promise<T> {
+export async function pedir<T>(ruta: string, opciones: RequestInit = {}): Promise<T> {
   let respuesta: Response;
   try {
     respuesta = await fetch(ruta, { cache: 'no-store', ...opciones });

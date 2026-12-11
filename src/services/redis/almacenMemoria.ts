@@ -57,6 +57,17 @@ export function crearAlmacenMemoria(ahora: () => Date = () => new Date()): Almac
   };
 
   const guiones: Record<NombreGuion, (claves: string[], args: string[]) => string> = {
+    crearIdempotente(claves, args) {
+      const referencia = leer(arg(claves, 0));
+      const existente = referencia ? leer(referencia) : null;
+      if (existente) return existente;
+      claves.forEach((clave, i) => {
+        const vence = Number(arg(args, i * 2 + 1));
+        if (vence <= reloj()) datos.delete(clave);
+        else datos.set(clave, { valor: arg(args, i * 2), vence });
+      });
+      return arg(args, 2);
+    },
     indexarCorreo(claves, args) {
       const clave = arg(claves, 0);
       const e = entrada(clave);
