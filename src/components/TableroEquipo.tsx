@@ -21,7 +21,7 @@ export function TableroEquipo({ eventos, runId, pais, nivel = 2 }: Props) {
 
   return (
     <div className="@container flex flex-col gap-4">
-      <div className="flex flex-col gap-3" aria-live="polite">
+      <div className="rl-rail flex flex-col gap-3" aria-live="polite">
         {ETAPAS.map((etapa, i) => (
           <EtapaEquipo
             key={etapa.id}

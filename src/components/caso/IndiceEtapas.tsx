@@ -8,13 +8,13 @@ type Props = { tablero: Tablero };
 /** Las tres etapas como línea vertical (columna izquierda en escritorio). Las terminadas muestran su resumen. */
 export function IndiceEtapas({ tablero }: Props) {
   return (
-    <ol aria-label="Etapas del equipo" className="flex flex-col gap-2.5">
+    <ol aria-label="Etapas del equipo" className="rl-rail flex flex-col gap-2.5 [--rail-gap:10px]">
       {ETAPAS.map((etapa, i) => {
         const estado = estadoEtapa(tablero, etapa.id);
         const nombre = ETAPA_NOMBRE[etapa.id];
         const tarjetas = etapa.agentes.map(a => tablero.tarjetas[a]);
         return (
-          <li key={etapa.id} aria-current={estado === 'activa' ? 'step' : undefined} className="flex flex-col gap-2.5">
+          <li key={etapa.id} aria-current={estado === 'activa' ? 'step' : undefined} data-etapa={estado} className="rl-rail-i flex flex-col gap-2.5">
             <p className={`flex items-center gap-2.5 text-[15px] font-bold ${estado === 'pendiente' ? 'text-muted' : 'text-text'}`}>
               <NumeroEtapa numero={i + 1} estado={estado} />
               <span>
