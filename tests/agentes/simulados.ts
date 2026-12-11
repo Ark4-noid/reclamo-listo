@@ -16,10 +16,28 @@ export type Turno =
   | { objeto: unknown }
   | { texto: string }
   | { herramientas: { nombre: string; entrada: unknown }[] }
+  | { busqueda: { consulta: string; resultados: { url: string; title: string }[]; texto: string; citas: Record<string, string>[] } }
   | { error: Error };
 
 function respuesta(turno: Turno, n: number) {
   if ('error' in turno) throw turno.error;
+  if ('busqueda' in turno) {
+    // Lo que entrega el proveedor de Anthropic tras una búsqueda suya: la llamada y su resultado (con el
+    // contenido cifrado) y el texto del modelo con las citas en `providerMetadata.anthropic.citations`.
+    const b = turno.busqueda;
+    const id = `busqueda-${n}`;
+    return {
+      content: [
+        { type: 'tool-call' as const, toolCallId: id, toolName: 'web_search', input: JSON.stringify({ query: b.consulta }), providerExecuted: true },
+        {
+          type: 'tool-result' as const, toolCallId: id, toolName: 'web_search', providerExecuted: true,
+          result: b.resultados.map(r => ({ ...r, pageAge: null, encryptedContent: 'Y2lmcmFkbw==', type: 'web_search_result' })),
+        },
+        { type: 'text' as const, text: b.texto, ...(b.citas.length > 0 ? { providerMetadata: { anthropic: { citations: b.citas } } } : {}) },
+      ],
+      finishReason: 'stop' as const, usage: USO, warnings: [],
+    };
+  }
   if ('herramientas' in turno) {
     return {
       content: turno.herramientas.map((h, i) => ({ type: 'tool-call' as const, toolCallId: `llamada-${n}-${i}`, toolName: h.nombre, input: JSON.stringify(h.entrada) })),
