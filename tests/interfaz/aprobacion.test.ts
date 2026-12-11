@@ -1,6 +1,7 @@
 // Corte C3 · reglas de la pantalla de aprobación (docs/spec/v2/01-flujo.md §3, EV-11; R5 y R17).
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Clasificacion } from '@/contracts';
+import { CLAVE_PRUEBA_EDICION, edicionCartaEnPrueba } from '@/components/aprobacion/edicionCarta';
 import {
   bloqueoAprobar, faltantesPersona, firmaDe, otroPais, paisDelCaso, paisSinCerteza, personaDe, pidePersona,
   textoFalta, versionEsperadaDatos,
@@ -109,5 +110,32 @@ describe('guarda única de la aprobación (revisión del PR #68)', () => {
   it('si falta un dato, lo dice; con todo listo, se puede', () => {
     expect(bloqueoAprobar({ faltan: ['correo'], editando: false, ocupado: false })).toBe('falta');
     expect(bloqueoAprobar({ faltan: [], editando: false, ocupado: false })).toBeNull();
+  });
+});
+
+describe('interruptor de pruebas de «Editar la carta» (recotejo #68)', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  const conClave = () => vi.stubGlobal('window', { localStorage: { getItem: (k: string) => (k === CLAVE_PRUEBA_EDICION ? '1' : null) } });
+
+  it('en un build de producción nunca se enciende, aunque la clave esté en el navegador', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    conClave();
+    expect(edicionCartaEnPrueba()).toBe(false);
+  });
+
+  it('en desarrollo (servidor de pruebas e2e) la enciende la clave explícita', () => {
+    vi.stubEnv('NODE_ENV', 'development');
+    conClave();
+    expect(edicionCartaEnPrueba()).toBe(true);
+  });
+
+  it('sin la clave, apagada', () => {
+    vi.stubEnv('NODE_ENV', 'development');
+    vi.stubGlobal('window', { localStorage: { getItem: () => null } });
+    expect(edicionCartaEnPrueba()).toBe(false);
   });
 });

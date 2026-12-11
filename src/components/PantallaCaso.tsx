@@ -8,6 +8,7 @@ import { Kicker } from './caso/Kicker';
 import { EncabezadoCaso } from './EncabezadoCaso';
 import { PantallaAprobacion } from './PantallaAprobacion';
 import { edicionCartaEnPrueba } from './aprobacion/edicionCarta';
+import { useBorradorPersona } from './aprobacion/useBorradorPersona';
 import { PantallaEnviado } from './PantallaEnviado';
 import { PantallaEquipo } from './PantallaEquipo';
 import { PantallaError } from './PantallaError';
@@ -28,6 +29,8 @@ export function PantallaCaso({ id }: Props) {
   const { caso, eventos, estadoConexion, seguimientoPrevisto, error, envio, aprobar, aplicarCaso, responder, reintentar } = useCaso(id);
   // «¿Ya te respondieron?»: pasa a la pregunta de seguimiento sin esperar la fecha.
   const [quiereResponder, setQuiereResponder] = useState(false);
+  // «Tus datos» sobrevive si la aprobación se desmonta (el caso pasa por procesando y vuelve, R17).
+  const [borradorPersona, setBorradorPersona] = useBorradorPersona();
 
   // El reclamo ya salió: el relato guardado para volver al inicio deja de hacer falta.
   const yaEnviado = caso !== null && ESTADOS_ENVIADOS.includes(caso.estado);
@@ -99,6 +102,8 @@ export function PantallaCaso({ id }: Props) {
         onCasoActualizado={aplicarCaso}
         // Apagada en producción hasta que PUT /carta esté en main; solo las pruebas e2e de edición la encienden.
         edicionCarta={edicionCartaEnPrueba()}
+        borrador={borradorPersona}
+        onBorrador={setBorradorPersona}
       />
     );
   } else {

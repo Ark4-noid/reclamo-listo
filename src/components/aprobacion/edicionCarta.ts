@@ -6,6 +6,8 @@
 export const CLAVE_PRUEBA_EDICION = 'reclamo-listo:prueba-edicion-carta';
 
 export function edicionCartaEnPrueba(): boolean {
+  // En un build de producción nunca se enciende, aunque alguien escriba la clave en su navegador.
+  if (process.env.NODE_ENV === 'production') return false;
   try {
     return typeof window !== 'undefined' && window.localStorage.getItem(CLAVE_PRUEBA_EDICION) === '1';
   } catch {

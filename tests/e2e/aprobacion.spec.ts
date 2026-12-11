@@ -445,6 +445,38 @@ test.describe('Aprobación · nombre, correo y un botón', () => {
     expect(datos, 'nunca llama a POST /datos').toEqual([]);
   });
 
+  test('recotejo #68 (R17) · 409 del país → el caso pasa por procesando → vuelve a aprobar: nombre y correo escritos siguen ahí', async ({ page }) => {
+    const { id } = await casoListo(page.request);
+    const clasificacion: Clasificacion = {
+      tipo: 'boleta', confianza: 0.9, pais: 'MX', paisOrigen: 'zona_horaria', senales: [], resumen: 'Ticket de Coppel',
+    };
+    // Tras el 409, las siguientes lecturas devuelven el caso en procesando (otro cambio lanzó una corrida) y luego listo.
+    let lecturasProcesando = 0;
+    await doblarLectura(page, id, () => {
+      if (lecturasProcesando > 0) {
+        lecturasProcesando -= 1;
+        return { persona: null, clasificacion, versionDatos: 1, estado: 'procesando' };
+      }
+      return { persona: null, clasificacion, versionDatos: 1 };
+    });
+    await page.route(u => u.pathname === `/api/casos/${id}/datos`, async route => {
+      lecturasProcesando = 3;
+      await route.fulfill({ status: 409, json: { error: { codigo: 'VERSION_DESACTUALIZADA', mensaje: 'Tus datos cambiaron.' } } });
+    });
+    await abrirAprobacion(page, id);
+    await page.getByLabel('Tu nombre').fill(PERSONA.nombre);
+    await page.getByLabel('Tu correo').fill(PERSONA.correo);
+
+    await page.getByRole('button', { name: 'Cambiar a Chile' }).click();
+    // La aprobación se desmonta mientras el caso está en procesando…
+    await expect(page.getByLabel('Tu nombre')).toHaveCount(0, { timeout: 15_000 });
+    // …y al volver a listo_para_aprobar, lo escrito sigue ahí, sin haberse guardado en el navegador.
+    await expect(page.getByRole('heading', { name: TITULO })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByLabel('Tu nombre')).toHaveValue(PERSONA.nombre);
+    await expect(page.getByLabel('Tu correo')).toHaveValue(PERSONA.correo);
+    expect(await page.evaluate(clave => localStorage.getItem(clave), CLAVE_PERSONA)).toBeNull();
+  });
+
   test('EV-21 · a 1280 px, carta y panel lado a lado y «Aprobar y enviar» sin scroll', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     const { id } = await casoListo(page.request);

@@ -16,7 +16,8 @@ import { TarjetaTuTurno } from './aprobacion/TarjetaTuTurno';
 import { useEsEscritorio } from './caso/useEsEscritorio';
 import { BloqueCanal } from './BloqueCanal';
 import { BloqueLey } from './BloqueLey';
-import { guardarPersona, leerPersona, olvidarPersona } from './borrador';
+import { guardarPersona, olvidarPersona } from './borrador';
+import { borradorInicial } from './aprobacion/useBorradorPersona';
 import { ErrorApi, completarDatos, editarCarta, leerCaso, urlPdf } from './clienteApi';
 import { HojaCarta } from './HojaCarta';
 import { fechaRecordatorio as diaRecordatorio } from './recordatorio';
@@ -47,22 +48,23 @@ type Props = {
    * botón ni se monta el editor. Cuando la ruta llegue, PantallaCaso la enciende.
    */
   edicionCarta?: boolean;
+  /** Nombre y correo escritos: los guarda el contenedor del caso para que sobrevivan si esta pantalla se desmonta. */
+  borrador: BorradorPersona;
+  onBorrador: (borrador: BorradorPersona) => void;
 };
-
-/** Lee nombre y correo recordados en este navegador (solo en el cliente: la pantalla no se arma en el servidor). */
-function borradorInicial(): BorradorPersona {
-  return typeof window === 'undefined' ? BORRADOR_VACIO : leerPersona();
-}
 
 export function PantallaAprobacion({
   caso, seguimientoPrevisto, envio, onAprobar, onCasoActualizado, contenidoTipo, hechosTipo, edicionCarta = false,
+  borrador, onBorrador: setBorrador,
 }: Props) {
   const escritorio = useEsEscritorio();
-  const [borrador, setBorrador] = useState<BorradorPersona>(borradorInicial);
   const [cambiandoPais, setCambiandoPais] = useState(false);
   const [editando, setEditando] = useState(false);
   // Hay nombre o correo recordados en este navegador: se ofrece olvidarlos.
-  const [recordados, setRecordados] = useState(() => borradorInicial().nombre !== '' || borradorInicial().correo !== '');
+  const [recordados, setRecordados] = useState(() => {
+    const guardado = borradorInicial();
+    return guardado.nombre !== '' || guardado.correo !== '';
+  });
   const [aviso, setAviso] = useState<string | null>(null);
   const barra = useRef<HTMLDivElement>(null);
 
