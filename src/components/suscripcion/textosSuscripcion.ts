@@ -95,13 +95,11 @@ export type HitoSuscripcion = { estado: 'hecho' | 'pendiente' | 'eventual'; cuan
 export const TEXTO_AVISO_POR_CORREO = 'Te avisamos por correo. Decides desde el correo: Cancelar o Mantener.';
 export const TEXTO_AVISO_SIN_CORREO = 'Te avisamos, con la cancelación lista';
 
-/**
- * Día en que saldría el aviso de una suscripción `preparada`, que todavía no lo tiene programado:
- * un día antes del cobro, como el aviso real.
- */
-export function diaDelAvisoPrevisto(datos: Pick<DatosSuscripcion, 'fechaCobro'>): string {
-  return fechaSinAnio(sumarDias(datos.fechaCobro, -1));
-}
+// R7: una suscripción `preparada` no tiene aviso programado. Nada de su pantalla sugiere que lo tenga:
+// el día del aviso solo se dice en `vigilando`, cuando el servidor lo programó.
+export const TITULO_PREPARADA = 'Ya leímos tu captura. ¿A quién le avisamos?';
+export const BAJADA_PREPARADA = 'Dejamos lista la cancelación. Todavía no hay ningún aviso programado: falta tu nombre y tu correo. No cancelamos nada sin que tú lo decidas.';
+export const HITO_PREPARADA_FALTA = { cuando: 'Falta tu correo', texto: 'Sin correo no hay aviso. Cuando nos lo des, te decimos qué día te avisamos.' } as const;
 
 export function lineaDeTiempo(s: Pick<Suscripcion, 'datos' | 'aviso' | 'estado'>): HitoSuscripcion[] {
   if (!s.datos) return [];
@@ -109,7 +107,7 @@ export function lineaDeTiempo(s: Pick<Suscripcion, 'datos' | 'aviso' | 'estado'>
   if (s.estado === 'preparada') {
     return [
       { estado: 'hecho', cuando: 'Hoy', texto: 'Leímos tu captura y dejamos lista la cancelación' },
-      { estado: 'pendiente', cuando: diaDelAvisoPrevisto(s.datos), texto: TEXTO_AVISO_POR_CORREO },
+      { estado: 'pendiente', ...HITO_PREPARADA_FALTA },
       cobro,
     ];
   }

@@ -8,7 +8,7 @@ import {
   TEXTO_CONTACTO_DISTINTO, enviarContactoSuscripcion, sinErrores, validarContacto,
 } from '@/components/suscripcion/contactoSuscripcion';
 import { crearMotorSuscripcion, type ApiSuscripcion, type EstadoMotorSuscripcion } from '@/components/suscripcion/motorSuscripcion';
-import { diaDelAvisoPrevisto, lineaDeTiempo, pasoDeLaBarra } from '@/components/suscripcion/textosSuscripcion';
+import { BAJADA_PREPARADA, TITULO_PREPARADA, lineaDeTiempo, pasoDeLaBarra } from '@/components/suscripcion/textosSuscripcion';
 import { suscripcionEjemplo, suscripcionEjemploPreparada } from '@/fakes';
 
 const INICIO = new Date('2026-12-12T15:00:00.000Z');
@@ -94,15 +94,18 @@ describe('EV-115 · primera visita: queda `preparada`', () => {
     expect(s.lecturas).toBe(2);
   });
 
-  it('la barra queda en «Te avisamos» y la línea de tiempo anuncia el aviso un día antes del cobro', () => {
+  it('la barra queda en «Te avisamos» y nada sugiere un aviso programado (R7)', () => {
     const p = preparada();
     expect(pasoDeLaBarra('preparada', false)).toEqual({ actual: 2, completo: false });
-    expect(diaDelAvisoPrevisto(p.datos!)).toBe('18 de diciembre');
-    expect(lineaDeTiempo(p)).toEqual([
+    const hitos = lineaDeTiempo(p);
+    expect(hitos).toEqual([
       { estado: 'hecho', cuando: 'Hoy', texto: 'Leímos tu captura y dejamos lista la cancelación' },
-      { estado: 'pendiente', cuando: '18 de diciembre', texto: 'Te avisamos por correo. Decides desde el correo: Cancelar o Mantener.' },
+      { estado: 'pendiente', cuando: 'Falta tu correo', texto: 'Sin correo no hay aviso. Cuando nos lo des, te decimos qué día te avisamos.' },
       { estado: 'eventual', cuando: '19 de diciembre', texto: 'Cine Demo cobra $149.00' },
     ]);
+    // Ni fecha del aviso ni «te avisamos el…», ni promesa de decidir desde el correo.
+    const textos = [TITULO_PREPARADA, BAJADA_PREPARADA, ...hitos.flatMap(h => [h.cuando, h.texto])].join(' ');
+    expect(textos).not.toMatch(/18 de diciembre|Te avisamos el|Decides desde el correo|Te avisamos por correo/);
   });
 });
 

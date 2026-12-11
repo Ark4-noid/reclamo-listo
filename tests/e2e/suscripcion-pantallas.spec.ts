@@ -44,7 +44,7 @@ const PANTALLAS: readonly Pantalla[] = [
     registro: () => suscripcionEjemplo({ id: ID, estado: 'procesando', datos: null, canal: null, solicitud: null, aviso: null }),
     titulo: /^Tu equipo está trabajando$/,
   },
-  { nombre: 'preparada', ahora: AHORA_REGISTRO, registro: preparada, titulo: /^Listo\. Te avisamos el 18 de diciembre\.$/ },
+  { nombre: 'preparada', ahora: AHORA_REGISTRO, registro: preparada, titulo: /^Ya leímos tu captura\. ¿A quién le avisamos\?$/ },
   { nombre: 'vigilando', ahora: AHORA_REGISTRO, registro: () => suscripcionEjemplo({ id: ID }), titulo: /^Listo\. Te avisamos el 18 de diciembre\.$/ },
   { nombre: 'decidir', ahora: AHORA_AVISO, registro: () => suscripcionEjemploTocaDecidir({ id: ID }), titulo: /^Mañana Cine Demo te cobra \$149\.00\.$/ },
   { nombre: 'cancelada', ahora: AHORA_AVISO, registro: () => suscripcionEjemploEnviada({ id: ID }), titulo: /^Solicitud enviada\. Falta cancelar en tu cuenta\.$/ },
@@ -209,9 +209,11 @@ test.describe('Suscripción · C4b · pantallas con la marca', () => {
     test('EV-115: primera visita, sin datos recordados: pide nombre y correo y «Decidir ahora» lleva al formulario', async ({ page }) => {
       const { contactos } = await servir(page, preparada(), AHORA_REGISTRO);
       await page.goto(`/suscripcion/${ID}`);
-      await expect(page.getByRole('heading', { level: 1, name: /^Listo\. Te avisamos el 18 de diciembre\.$/ })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: /^Ya leímos tu captura\. ¿A quién le avisamos\?$/ })).toBeVisible();
       await expect(page.getByText('Te toca a ti').first()).toBeVisible();
-      await expect(page.getByText('Te avisamos por correo. Decides desde el correo: Cancelar o Mantener.')).toBeVisible();
+      // R7: sin contacto no hay aviso, y la pantalla no lo sugiere.
+      await expect(page.getByText('Todavía no hay ningún aviso programado', { exact: false })).toBeVisible();
+      await expect(page.getByText(/Te avisamos el|18 de diciembre|Decides desde el correo/)).toHaveCount(0);
 
       const nombre = page.getByLabel('Tu nombre');
       const correo = page.getByLabel('¿A qué correo te avisamos?');
