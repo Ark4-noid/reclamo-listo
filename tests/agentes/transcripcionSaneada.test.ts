@@ -78,14 +78,16 @@ describe.each(['memoria', 'redis'] as const)('transcripción en el límite comú
   });
 
   it.each(['transcriptor', 'gancho', 'llamar', 'flujo'] as const)('el error de %s nunca imprime contenido original', async origen => {
+    const proveedor = () => Object.assign(new Error(RAW), { name: 'AI_APICallError', statusCode: 502,
+      responseHeaders: { 'x-request-id': 'req_011CZgRKP9aBcDeFgHiJkLmN' }, responseBody: RAW });
     let recuperada: string | null | undefined;
     registrarModuloTipo({ ...moduloDefecto, tipo: 'cobro', datosFaltantes: () => [],
       sanearTextoPersona: () => { if (origen === 'gancho') throw new Error(RAW); return SAFE; },
       procesar: async (_caso, c) => {
-        if (origen === 'flujo') throw new Error(RAW);
+        if (origen === 'flujo') throw proveedor();
         try {
           await c.llamar('escucha', tiempos, async a => {
-            if (origen === 'llamar') throw new ErrorAgente('ERROR_INTERNO', { seRecupera: true, mensaje: RAW, causa: new Error(RAW) });
+            if (origen === 'llamar') throw new ErrorAgente('ERROR_INTERNO', { seRecupera: true, mensaje: RAW, causa: proveedor() });
             return a.escucha({ audio: c.insumos.audio, relatoEscrito: null, pais: 'MX' });
           });
         } finally { recuperada = c.insumos.transcripcionRecuperada(); }
@@ -94,7 +96,7 @@ describe.each(['memoria', 'redis'] as const)('transcripción en el límite comú
     const casos = variante === 'memoria' ? crearRepositorioMemoria({ ahora }) : crearRepositorioRedis(crearAlmacenMemoria(ahora), { ahora });
     const modelo = modeloEnOrden({ error: new Error('No debería recibir texto') });
     const servicios: Servicios = { ...crearContenedorFalso({ ahora, correoSilencioso: true }).servicios, casos,
-      transcripcion: { transcribir: async () => { if (origen === 'transcriptor') throw new Error(RAW); return RAW; } } };
+      transcripcion: { transcribir: async () => { if (origen === 'transcriptor') throw proveedor(); return RAW; } } };
     const caso = await casos.crear({ tipo: 'cobro', pais: 'MX', persona: null, relatoEscrito: null,
       boleta: { mime: 'image/png', bytes: new Uint8Array([1]) }, audio });
     const corrida = await casos.iniciarCorrida(caso.id);
@@ -105,6 +107,11 @@ describe.each(['memoria', 'redis'] as const)('transcripción en el límite comú
     await crearOrquestador({ ...crearAgentesFalsos(caso), escucha: crearEscucha(modelo) })(caso.id, corrida.runId, servicios);
     expect(JSON.stringify([info.mock.calls, error.mock.calls, warn.mock.calls, await casos.leer(caso.id), await casos.leerEventos(caso.id)])).not.toContain('SECRETO');
     expect(info).toHaveBeenCalled();
+    if (origen !== 'gancho') {
+      const registros = JSON.stringify(info.mock.calls);
+      expect(registros).toContain('AI_APICallError');
+      expect(registros).toContain('http=502 peticion=req_011CZgRKP9aBcDeFgHiJkLmN');
+    }
     expect(modelo.doGenerateCalls).toHaveLength(0);
     if (origen !== 'flujo') expect(recuperada).toBeNull();
   });
