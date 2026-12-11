@@ -1,4 +1,4 @@
-import { Send } from 'lucide-react';
+import { Check, Send } from 'lucide-react';
 import { PasosEnvio } from '../PasosEnvio';
 import { Boton } from '../ui/Boton';
 import type { EstadoEnvio } from '../useCaso';
@@ -28,8 +28,16 @@ export function AccionAprobar({ envio, texto, deshabilitado, nota, onAprobar }: 
           {fallo.codigo === 'CORREO_FALLO' ? 'No pudimos enviar el correo. Tu carta está guardada.' : fallo.mensaje}
         </p>
       )}
-      <Boton variante="primario" bloque onClick={onAprobar} disabled={deshabilitado || enviando || enCurso} aria-describedby="nota-aprobar">
-        <Send aria-hidden strokeWidth={2} />
+      <Boton
+        variante="primario"
+        bloque
+        className="rl-btn--aprobar"
+        onClick={onAprobar}
+        disabled={deshabilitado || enviando || enCurso}
+        aria-busy={envio.fase === 'enviando' || undefined}
+        aria-describedby="nota-aprobar"
+      >
+        {envio.fase === 'hecho' ? <Check aria-hidden strokeWidth={2.5} className="rl-visto" /> : <Send aria-hidden strokeWidth={2} />}
         {texto}
       </Boton>
       <p id="nota-aprobar" className="rl-help text-center lg:text-left">{nota}</p>

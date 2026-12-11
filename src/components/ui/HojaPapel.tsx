@@ -10,7 +10,7 @@ export function HojaPapel({ className, ...resto }: Props) {
   return (
     <article
       data-theme="light"
-      className={['rl-paper px-[22px] py-[26px] font-serif text-base leading-relaxed lg:px-[52px] lg:py-[44px] lg:text-[17px]', className]
+      className={['rl-paper px-6 py-[26px] font-serif text-[17px] leading-[28px] lg:px-14 lg:py-12 lg:text-[18px] lg:leading-[30px]', className]
         .filter(Boolean)
         .join(' ')}
       {...resto}
