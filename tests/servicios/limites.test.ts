@@ -95,10 +95,10 @@ describe.runIf(process.env.PRUEBA_REDIS_REAL === '1')('límites · Redis real', 
     const prefijo = `prueba:${Date.now().toString(36)}:`;
     const ahora = () => new Date('2026-12-12T15:10:00.000Z');
     const limites = crearLimitesRedis(almacen, { limiteDiario: 150, ahora, prefijo });
-    const r = await Promise.all(Array.from({ length: 8 }, () => limites.permitir('201.0.0.1', 'crear')));
-    expect(r.filter(Boolean)).toHaveLength(5);
-    expect(await almacen.get(`${prefijo}limite:crear:ip:201.0.0.1:2026-12-12T15`)).toBe('8');
-    expect(await almacen.get(`${prefijo}limite:dia:2026-12-12`)).toBe('5');
+    const r = await Promise.all(Array.from({ length: 24 }, () => limites.permitir('201.0.0.1', 'crear')));
+    expect(r.filter(Boolean)).toHaveLength(20);
+    expect(await almacen.get(`${prefijo}limite:crear:ip:201.0.0.1:2026-12-12T15`)).toBe('24');
+    expect(await almacen.get(`${prefijo}limite:dia:2026-12-12`)).toBe('20');
     await almacen.del(`${prefijo}limite:crear:ip:201.0.0.1:2026-12-12T15`, `${prefijo}limite:dia:2026-12-12`);
   });
 });

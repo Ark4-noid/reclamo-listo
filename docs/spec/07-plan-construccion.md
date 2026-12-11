@@ -140,7 +140,7 @@ Orden:
 - PDF: caso de ejemplo; **texto máximo** (todos los campos en su tope) pagina sin cortar líneas; **tildes, ñ, ¿ y ¡** presentes en el texto extraído; emojis y comillas tipográficas no lo rompen; dos generaciones dan la misma huella.
 - Repositorio: `iniciarCorrida` concurrente entrega una sola corrida; escritura con `runId` viejo lanza `CorridaObsoleta`; la transición perezosa ocurre una sola vez; transiciones inválidas se rechazan.
 - Seguimiento: marcar resuelto cancela el aviso pendiente.
-- Límites: la sexta creación de la misma IP en una hora se rechaza; la cuarta corrida de un caso se rechaza.
+- Límites: la creación número 21 de la misma IP en una hora se rechaza; la cuarta corrida de un caso se rechaza.
 
 ## 6. Paquete 4 — Demo, pruebas de punta a punta y entrega
 
