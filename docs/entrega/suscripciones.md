@@ -51,6 +51,7 @@ Qué se omite lo deciden solo dos variables de la terminal; la prueba nunca lo d
 | 11 de diciembre | Con las rutas de N3 en `main` (PR #38): `SUSCRIPCIONES=1 E2E_SUSCRIPCIONES=api` | Las 5 pruebas por API de suscripciones pasan contra las rutas reales con falsos. Suite completa: 20 de 20 en una corrida; en otra falló una vez `api.spec.ts` «recargar a mitad de la corrida» (reclamos) y no se repitió |
 | 11 de diciembre | Sobre las pantallas de N2 (PR #45) con `main` integrado: `SUSCRIPCIONES=1 E2E_SUSCRIPCIONES=1` | Las 8 pruebas de suscripciones pasan sin cambiar una sola comprobación, con cero omisiones. Suite completa: 23 de 23 en dos corridas de tres; en la otra, 22 de 23 (ver abajo) |
 | 11 de diciembre | e2e de reclamos sobre esa rama | 15 de 15 con la bandera apagada y 15 de 15 con `SUSCRIPCIONES=1` |
+| 11 de diciembre | Con `main` integrado (pantallas #45, mensajero definitivo de N3 #44 y la corrección de CA-21 #49) | `tsc` y lint sin errores; `npm test` 742 pasan y 2 omitidas; e2e con la bandera apagada 15 de 15; con `SUSCRIPCIONES=1 E2E_SUSCRIPCIONES=1`, **23 de 23 tres veces seguidas**, cero omisiones. Ninguna comprobación cambió de resultado con el mensajero definitivo |
 | al fusionar | **A1**: el e2e pasa de registrar a «Solicitud enviada» en `main` | Se acredita cuando el PR #45 y este entren a `main` |
 | pendiente | Ventana de integración: tres corridas reales y regresión real de reclamos | — |
 
