@@ -51,26 +51,10 @@ export type OpcionesRepositorioSuscripciones = {
  */
 export const VENCE_ENVIO_EN_VUELO_MS = 330_000;
 
-/**
- * Lo que este repositorio ofrece además del contrato, para el mensajero:
- *   - `guardarConCandado` escribe solo si el candado de envío sigue siendo de `token` (lo comprueba el mismo
- *     guion que escribe). Quien perdió el candado por vencimiento no puede pisar lo que escribió el siguiente.
- *   - La marca de envío en vuelo sobrevive al candado: se pone antes de llamar al proveedor y se quita cuando
- *     la llamada termina, bien o mal. Si la función muere, vence sola.
- */
-export type RepositorioSuscripcionesCercado = RepositorioSuscripciones & {
-  /** Lanza ENVIO_EN_CURSO si el candado ya no es de `token`. */
-  guardarConCandado(id: string, token: string, cambios: Partial<Suscripcion>): Promise<Suscripcion>;
-  /** Devuelve la marca, o null si ya hay una llamada de envío en vuelo. */
-  marcarEnvioEnVuelo(id: string): Promise<string | null>;
-  desmarcarEnvioEnVuelo(id: string, marca: string): Promise<void>;
-  hayEnvioEnVuelo(id: string): Promise<boolean>;
-};
-
 type ArchivoGuardado = { mime: string; base64: string };
 type Leido = { crudo: string; suscripcion: Suscripcion };
 
-export function crearRepositorioSuscripciones(almacen: AlmacenRedis, opciones: OpcionesRepositorioSuscripciones = {}): RepositorioSuscripcionesCercado {
+export function crearRepositorioSuscripciones(almacen: AlmacenRedis, opciones: OpcionesRepositorioSuscripciones = {}): RepositorioSuscripciones {
   const ahora = opciones.ahora ?? (() => new Date());
   const idNuevo = opciones.nuevoId ?? nuevoCasoId;
   const idCorrida = opciones.nuevoRunId ?? nuevoRunId;
@@ -263,9 +247,25 @@ export function crearRepositorioSuscripciones(almacen: AlmacenRedis, opciones: O
       throw new Error(`No se pudo escribir la suscripción ${id}: demasiadas escrituras simultáneas`);
     },
 
-    async marcarEnvioEnVuelo(id) {
+    async marcarEnvioEnVuelo(id, token) {
       const marca = idCorrida();
-      return await almacen.set(clave.vuelo(id), marca, { nx: true, px: VENCE_ENVIO_EN_VUELO_MS }) ? marca : null;
+      if (!await almacen.set(clave.vuelo(id), marca, { nx: true, px: VENCE_ENVIO_EN_VUELO_MS })) return null;
+      // Con la marca ya puesta, una operación cercada comprueba que el candado sigue siendo de `token`:
+      // el guion `confirmar` reescribe el registro con el mismo texto, solo si el candado guarda ese token.
+      // El orden importa: quien tome el candado después de esta comprobación ya encuentra la marca.
+      try {
+        const claves = [clave.registro(id), clave.envio(id), clave.eventos(id)];
+        for (let intento = 0; intento < MAX_INTENTOS; intento += 1) {
+          const { crudo } = await exigirCrudo(id);
+          const resultado = await almacen.ejecutar('confirmar', claves, [crudo, crudo, token, '0']);
+          if (resultado === 'ok') return marca;
+          if (resultado === 'obsoleta') throw new ErrorReclamo('ENVIO_EN_CURSO'); // el candado venció o es de otro
+        }
+        throw new Error(`No se pudo comprobar el candado de envío de ${id}: demasiadas escrituras simultáneas`);
+      } catch (e) {
+        await almacen.ejecutar('soltar', [clave.vuelo(id)], [marca]);
+        throw e;
+      }
     },
 
     async desmarcarEnvioEnVuelo(id, marca) {

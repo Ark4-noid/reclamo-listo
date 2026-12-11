@@ -1,16 +1,47 @@
-// Banco de pruebas del mensajero de suscripciones: repositorio de Redis simulado, correo real sobre un
-// Resend simulado (con sus reglas de idempotencia) y ganchos para simular caídas.
-import { ErrorReclamo, type ServiciosSuscripcion, type Suscripcion, type ValidarSolicitud } from '@/contracts';
-import { PERSONA_EJEMPLO } from '@/fakes';
+// Banco de pruebas del mensajero de suscripciones: repositorio de Redis simulado (o el de memoria de los
+// falsos), correo real sobre un Resend simulado (con sus reglas de idempotencia) y ganchos para simular caídas.
+import {
+  ErrorReclamo, type RepositorioSuscripciones, type ServiciosSuscripcion, type Suscripcion, type ValidarSolicitud,
+} from '@/contracts';
+import { PERSONA_EJEMPLO, crearRepositorioSuscripcionesMemoria, resultadoSuscripcionEjemplo } from '@/fakes';
+import { hoyEn } from '@/lib/fechas';
+import { crearAlmacenMemoria } from '@/services/redis/almacenMemoria';
 import { crearCorreoResend } from '@/services';
 import { crearMensajeroSuscripciones } from '@/services/suscripciones';
-import type { RepositorioSuscripcionesCercado } from '@/services/suscripciones/repositorio';
 import { crearResendSimulado, type ResendSimulado } from '../ayudas';
-import { crearBancoSuscripciones, type BancoSuscripciones } from './ayudas';
+import { CAPTURA, T0, crearBancoSuscripciones, type BancoSuscripciones } from './ayudas';
 
 export const BUZON = 'buzon-demo@reclamolisto.test';
 export const URL_BASE = 'https://reclamolisto.test';
 export const HORA = 3600;
+
+/** Las dos implementaciones del contrato: la de Redis (sobre el almacén simulado) y la de memoria de los falsos. */
+export const REPOSITORIOS = ['redis', 'memoria'] as const;
+export type ClaseRepositorio = typeof REPOSITORIOS[number];
+
+/** El mismo banco que `crearBancoSuscripciones`, con el repositorio en memoria. `almacen` queda vacío. */
+function crearBancoMemoria(): BancoSuscripciones {
+  let ms = T0;
+  const ahora = () => new Date(ms);
+  let n = 0;
+  const repo = crearRepositorioSuscripcionesMemoria({
+    ahora, nuevoId: () => `sus_prueba_${String(n += 1).padStart(3, '0')}`, nuevoRunId: () => `run_${String(n += 1).padStart(3, '0')}`,
+  });
+  const crear = () => repo.crear({ persona: PERSONA_EJEMPLO, captura: CAPTURA });
+  return {
+    almacen: crearAlmacenMemoria(ahora), repo, ahora, crear,
+    avanzar(segundos) { ms += segundos * 1000; },
+    async vigilando(o = {}) {
+      const { id, persona } = await crear();
+      const corrida = await repo.iniciarCorrida(id);
+      if (corrida.resultado !== 'iniciada') throw new Error('no se pudo iniciar la corrida');
+      return repo.cerrarCorrida(id, corrida.runId, {
+        estado: 'vigilando',
+        cambios: resultadoSuscripcionEjemplo({ id, persona, hoy: hoyEn('MX', ahora()), cierre: ahora(), ...o }),
+      });
+    },
+  };
+}
 
 export type BancoMensajero = BancoSuscripciones & {
   resend: ResendSimulado;
@@ -26,20 +57,26 @@ export type BancoMensajero = BancoSuscripciones & {
    * detenida; `soltar()` la deja terminar.
    */
   retenerEnvio: () => { enVuelo: Promise<void>; soltar: () => void };
+  /**
+   * Detiene la próxima petición justo ANTES de poner la marca de envío en vuelo. `detenida` se resuelve
+   * cuando la petición ya está parada ahí; `soltar()` la deja seguir.
+   */
+  retenerAntesDeMarcar: () => { detenida: Promise<void>; soltar: () => void };
 };
 
-export function preparar(o: { permitidos?: string[] } = {}): BancoMensajero {
-  const b = crearBancoSuscripciones();
+export function preparar(o: { permitidos?: string[]; repositorio?: ClaseRepositorio } = {}): BancoMensajero {
+  const b = o.repositorio === 'memoria' ? crearBancoMemoria() : crearBancoSuscripciones();
   const resend = crearResendSimulado(b.ahora);
   let condicion: ((cambios: Partial<Suscripcion>) => boolean) | null = null;
-  const base = b.repo as RepositorioSuscripcionesCercado;
+  const base = b.repo;
   const morir = (cambios: Partial<Suscripcion>) => {
     if (!condicion?.(cambios)) return;
     condicion = null;
     throw new Error('la función murió antes de guardar');
   };
   let fallaIndice = false;
-  const repo: RepositorioSuscripcionesCercado = {
+  let antesDeMarcar: (() => Promise<void>) | null = null;
+  const repo: RepositorioSuscripciones = {
     ...base,
     async guardar(id, cambios) {
       morir(cambios);
@@ -48,6 +85,12 @@ export function preparar(o: { permitidos?: string[] } = {}): BancoMensajero {
     async guardarConCandado(id, token, cambios) {
       morir(cambios);
       return base.guardarConCandado(id, token, cambios);
+    },
+    async marcarEnvioEnVuelo(id, token) {
+      const gancho = antesDeMarcar;
+      antesDeMarcar = null;
+      await gancho?.();
+      return base.marcarEnvioEnVuelo(id, token);
     },
     async registrarAvisoProgramado(id) {
       if (fallaIndice) {
@@ -80,6 +123,17 @@ export function preparar(o: { permitidos?: string[] } = {}): BancoMensajero {
     fallarGuardar(cuando) { condicion = cuando; },
     fallarCancelar(estado, veces = 1) { fallaCancelar = { estado, veces }; },
     fallarIndice() { fallaIndice = true; },
+    retenerAntesDeMarcar() {
+      let detenida = () => {};
+      let soltar = () => {};
+      const parada = new Promise<void>(r => { detenida = r; });
+      const espera = new Promise<void>(r => { soltar = r; });
+      antesDeMarcar = async () => {
+        detenida();
+        await espera;
+      };
+      return { detenida: parada, soltar };
+    },
     retenerEnvio() {
       let detenida = () => {};
       let soltar = () => {};

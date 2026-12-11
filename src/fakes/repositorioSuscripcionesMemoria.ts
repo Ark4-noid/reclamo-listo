@@ -10,6 +10,7 @@ import { nuevoCasoId, nuevoRunId } from '@/lib/ids';
 
 const VENCE_CANDADO_CORRIDA_MS = 150_000;
 const VENCE_CANDADO_ENVIO_MS = 60_000;
+const VENCE_ENVIO_EN_VUELO_MS = 330_000;
 const MS_DIA = 86_400_000;
 
 type Registro = {
@@ -18,6 +19,7 @@ type Registro = {
   eventos: EventoCaso[];
   candadoCorrida: { runId: string; vence: number } | null;
   candadoEnvio: { token: string; vence: number } | null;
+  envioEnVuelo?: { marca: string; vence: number } | null;
 };
 
 export type OpcionesRepositorioSuscripcionesMemoria = {
@@ -74,6 +76,12 @@ export function crearRepositorioSuscripcionesMemoria(opciones: OpcionesRepositor
     r.suscripcion = Suscripcion.parse({ ...r.suscripcion, ...limpiar(cambios), actualizadoEn: iso() });
     return copia(r.suscripcion);
   }
+
+  /** El candado de envío existe, no venció y es de `token`. */
+  const candadoEnvioDe = (r: Registro, token: string): boolean =>
+    r.candadoEnvio !== null && r.candadoEnvio.token === token && r.candadoEnvio.vence > ahora().getTime();
+
+  const enVuelo = (r: Registro): boolean => !!r.envioEnVuelo && r.envioEnVuelo.vence > ahora().getTime();
 
   return {
     async crear(datos) {
@@ -187,6 +195,40 @@ export function crearRepositorioSuscripcionesMemoria(opciones: OpcionesRepositor
       const r = registros.get(id);
       // Solo lo suelta quien lo tomó: un candado vencido y readquirido es de otra petición.
       if (r && r.candadoEnvio?.token === token) r.candadoEnvio = null;
+    },
+
+    async guardarConCandado(id, token, cambios) {
+      const r = registro(id);
+      // Sin `await` entre la comprobación y la escritura: son un solo paso, como en el guion de Redis.
+      if (!candadoEnvioDe(r, token)) throw new ErrorReclamo('ENVIO_EN_CURSO');
+      const de = r.suscripcion.estado;
+      if (cambios.estado && cambios.estado !== de && (de === 'procesando' || !puedeTransicionarSuscripcion(de, cambios.estado))) {
+        throw new TransicionInvalida(de, cambios.estado);
+      }
+      return escribir(r, cambios);
+    },
+
+    async marcarEnvioEnVuelo(id, token) {
+      const r = registro(id);
+      if (enVuelo(r)) return null;
+      // La marca se pone primero y el candado se comprueba después, en el mismo orden que en Redis.
+      const marca = idCorrida();
+      r.envioEnVuelo = { marca, vence: ahora().getTime() + VENCE_ENVIO_EN_VUELO_MS };
+      if (!candadoEnvioDe(r, token)) {
+        r.envioEnVuelo = null;
+        throw new ErrorReclamo('ENVIO_EN_CURSO');
+      }
+      return marca;
+    },
+
+    async desmarcarEnvioEnVuelo(id, marca) {
+      const r = registros.get(id);
+      if (r && r.envioEnVuelo?.marca === marca) r.envioEnVuelo = null;
+    },
+
+    async hayEnvioEnVuelo(id) {
+      const r = buscar(id);
+      return r !== undefined && enVuelo(r);
     },
 
     async leerEventos(id, desde = 0) {

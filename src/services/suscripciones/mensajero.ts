@@ -20,7 +20,6 @@ import {
 } from '@/contracts';
 import { fechaLarga, hoyEn } from '@/lib/fechas';
 import { ErrorResend } from '../correo';
-import type { RepositorioSuscripcionesCercado } from './repositorio';
 
 /** Pasada esta ventana la clave de idempotencia ya no protege de un duplicado: no se reenvía. */
 export const VENTANA_REINTENTO_MS = 23 * 3_600_000;
@@ -103,27 +102,25 @@ function pasosDe(s: Suscripcion): PasoDecision[] {
 const esperar = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 const registrar = (que: string, e: unknown) => console.error(`[suscripciones] ${que}`, e instanceof Error ? e.message : e);
 
-/** El repositorio de Redis ofrece escritura condicionada al candado y la marca de envío; el de memoria, no. */
-const cercado = (repo: RepositorioSuscripciones): RepositorioSuscripcionesCercado | null =>
-  'guardarConCandado' in repo && 'marcarEnvioEnVuelo' in repo ? repo as RepositorioSuscripcionesCercado : null;
-
 /** Escribe solo si el candado de envío sigue siendo de `candado`. Si no, lanza ENVIO_EN_CURSO. */
 const escribir = (repo: RepositorioSuscripciones, id: string, candado: string, cambios: Partial<Suscripcion>) =>
-  cercado(repo)?.guardarConCandado(id, candado, cambios) ?? repo.guardar(id, cambios);
+  repo.guardarConCandado(id, candado, cambios);
 
-const hayEnvioEnVuelo = async (repo: RepositorioSuscripciones, id: string) => await cercado(repo)?.hayEnvioEnVuelo(id) ?? false;
+const hayEnvioEnVuelo = (repo: RepositorioSuscripciones, id: string) => repo.hayEnvioEnVuelo(id);
 
-/** Hace la llamada de envío con la marca puesta. Lanza ENVIO_EN_CURSO si ya hay otra en vuelo. */
-async function enVuelo<T>(repo: RepositorioSuscripciones, id: string, llamada: () => Promise<T>): Promise<T> {
-  const c = cercado(repo);
-  if (!c) return llamada();
-  const marca = await c.marcarEnvioEnVuelo(id);
+/**
+ * Hace la llamada de envío con la marca puesta. El repositorio pone la marca y DESPUÉS comprueba que el
+ * candado sigue siendo de `candado`: quien lo perdió no llega a llamar al proveedor. Lanza ENVIO_EN_CURSO
+ * si ya hay otra llamada en vuelo o si el candado se perdió.
+ */
+async function enVuelo<T>(repo: RepositorioSuscripciones, id: string, candado: string, llamada: () => Promise<T>): Promise<T> {
+  const marca = await repo.marcarEnvioEnVuelo(id, candado);
   if (marca === null) throw new ErrorReclamo('ENVIO_EN_CURSO');
   try {
     return await llamada();
   } finally {
     // La llamada terminó, bien o mal: ya no puede completarse después.
-    await c.desmarcarEnvioEnVuelo(id, marca).catch(e => registrar('no se pudo quitar la marca de envío en vuelo', e));
+    await repo.desmarcarEnvioEnVuelo(id, marca).catch(e => registrar('no se pudo quitar la marca de envío en vuelo', e));
   }
 }
 
@@ -135,8 +132,8 @@ export function crearMensajeroSuscripciones(o: OpcionesMensajeroSuscripciones): 
     repo.soltarCandadoEnvio(id, candado).catch(e => registrar('no se pudo soltar el candado de envío', e));
 
   /** El mensaje del aviso, siempre igual para un mismo registro: misma clave, mismo contenido. */
-  const enviarAviso = (s: Suscripcion, aviso: Aviso, correo: Efecto, deps: ServiciosSuscripcion) =>
-    enVuelo(deps.suscripciones, s.id, () => deps.correo.enviar({
+  const enviarAviso = (s: Suscripcion, aviso: Aviso, correo: Efecto, candado: string, deps: ServiciosSuscripcion) =>
+    enVuelo(deps.suscripciones, s.id, candado, () => deps.correo.enviar({
       para: aviso.para,
       asunto: aviso.asunto,
       texto: cuerpoAvisoSuscripcion(s, o.urlBase),
@@ -196,7 +193,7 @@ export function crearMensajeroSuscripciones(o: OpcionesMensajeroSuscripciones): 
       // 5. Mismo contenido, misma clave y el instante único.
       let idProveedor: string;
       try {
-        ({ id: idProveedor } = await enviarAviso(s, aviso, correo, deps));
+        ({ id: idProveedor } = await enviarAviso(s, aviso, correo, token, deps));
       } catch (e) {
         if (esCodigo(e, 'ENVIO_EN_CURSO')) return;
         // 6. `fallo` solo si este fue el primer intento y fue rechazado: entonces nada pudo ser aceptado.
@@ -244,7 +241,7 @@ export function crearMensajeroSuscripciones(o: OpcionesMensajeroSuscripciones): 
       if (fueraDeVentana(actual, ahora)) throw new ErrorReclamo('CORREO_FALLO');
       let idProveedor: string;
       try {
-        ({ id: idProveedor } = await enviarAviso(s, aviso, actual, deps));
+        ({ id: idProveedor } = await enviarAviso(s, aviso, actual, token, deps));
       } catch (e) {
         if (esCodigo(e, 'ENVIO_EN_CURSO')) throw e;
         // Ni siquiera un rechazo de este reintento prueba que el intento anterior no fue aceptado.
@@ -296,7 +293,7 @@ export function crearMensajeroSuscripciones(o: OpcionesMensajeroSuscripciones): 
         }
         const intento = correo;
         try {
-          const { id: idProveedor } = await enVuelo(repo, s.id, () => deps.correo.enviar({
+          const { id: idProveedor } = await enVuelo(repo, s.id, token, () => deps.correo.enviar({
             para: decision.para ?? o.buzonDemo,
             cc: permitido(s.persona.correo) ? s.persona.correo : undefined,
             responderA: s.persona.correo,
