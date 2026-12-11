@@ -2,11 +2,11 @@
 // Solo datos: `detectar_anomalias` lo agrega el corte C9 en este mismo archivo.
 // Cotejadas con el texto oficial el 11-12-2026 (docs/spec/v2/L0-verificacion.md).
 import {
-  FUENTE_OJN_LTOSF, VERIFICADO_L0, leyChile, type NormaVerificada,
+  FUENTE_LTOSF, VERIFICADO_L0, leyChile, type NormaVerificada,
 } from './norma-verificada';
 
 const LTOSF = 'Ley para la Transparencia y Ordenamiento de los Servicios Financieros';
-const VERSION_LTOSF = 'Texto vigente, última reforma de la ley DOF 24-01-2024; art. 23 reformado DOF 25-06-2009 y 10-01-2014';
+const VERSION_LTOSF = 'Texto vigente, última reforma de la ley DOF 14-11-2025; art. 23 reformado por última vez DOF 10-01-2014';
 const LEY_20009 = 'Ley N.º 20.009';
 const VERSION_20009 = 'Última versión desde 30-05-2024 (Ley 21.673)';
 const L20009 = 236736;
@@ -14,7 +14,7 @@ const L20009 = 236736;
 function ltosf(datos: Pick<NormaVerificada, 'id' | 'articulo' | 'resumen' | 'cuandoUsar' | 'citaTextual'>): NormaVerificada {
   return {
     pais: 'MX', ley: LTOSF, cita: `${datos.articulo} de la ${LTOSF}`,
-    version: VERSION_LTOSF, fuenteUrl: FUENTE_OJN_LTOSF, verificadoEl: VERIFICADO_L0, ...datos,
+    version: VERSION_LTOSF, fuenteUrl: FUENTE_LTOSF, verificadoEl: VERIFICADO_L0, ...datos,
   };
 }
 
@@ -86,10 +86,13 @@ export const NORMAS_COBROS: readonly NormaVerificada[] = [
     id: 'cl-ley20009-restitucion',
     articulo: 'artículo 5',
     resumen:
-      'Hasta el umbral que fija un reglamento (entre 15 y 35 UF), el emisor cancela los cargos o restituye los fondos ' +
-      'dentro de diez días hábiles desde el reclamo; quince si fueron avances en efectivo o giros en cajeros. Sobre el ' +
-      'umbral, restituye hasta el umbral en ese plazo y tiene siete días adicionales para el resto.',
-    cuandoUsar: 'Plazo de restitución del emisor (Chile). No se cita una cifra en UF: el umbral lo fija un reglamento.',
+      'Hasta el umbral que fija el reglamento vigente (la ley lo acota entre 15 y 35 UF), el emisor cancela los cargos ' +
+      'o restituye los fondos dentro de diez días hábiles desde el reclamo; quince si fueron avances en efectivo o giros ' +
+      'en cajeros. Sobre el umbral, restituye hasta el umbral en ese plazo y tiene siete días adicionales para restituir ' +
+      'el resto o, si tiene antecedentes de dolo o culpa grave del usuario, acudir al juez de policía local.',
+    cuandoUsar:
+      'Plazo de restitución del emisor (Chile). Se cita «el monto que fija el reglamento vigente», nunca una cifra en UF ' +
+      '(el umbral se revisa cada año; ver L0-verificacion.md).',
     citaTextual:
       'no podrán ser inferiores a 15 unidades de fomento, ni superiores a 35 unidades de fomento',
   }, 10124285),

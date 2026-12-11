@@ -8,7 +8,9 @@ import type { NormaVerificada } from '@/legal/norma-verificada';
 const TODAS: readonly NormaVerificada[] = [...NORMAS_PLAZOS, ...NORMAS_VUELOS_MX, ...NORMAS_COBROS];
 
 // Hosts oficiales aceptados como fuente (una reproducción privada no cuenta).
-const HOSTS_OFICIALES = new Set(['www.ordenjuridico.gob.mx', 'www.diputados.gob.mx', 'www.dof.gob.mx', 'www.bcn.cl']);
+const HOSTS_OFICIALES = new Set([
+  'www.ordenjuridico.gob.mx', 'www.diputados.gob.mx', 'www.dof.gob.mx', 'www.condusef.gob.mx', 'www.bcn.cl',
+]);
 
 // Ids que fija la spec v2 (06, 07 y 08).
 const IDS_SPEC = [

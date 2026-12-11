@@ -73,7 +73,7 @@ export const CompensacionVuelo = z.object({
 
 - Base del porcentaje: `parteNoRealizada` si existe; si no, `precioBoleto`.
 - Bordes exactos: 120 min cae en `de_1_a_2h`; 121, en `de_2_a_4h`; 240, en `de_2_a_4h`; 241, en `mas_de_4h` (la ley dice «mayor a»).
-  Nota de L0: el inciso a) dice «inferior a cuatro» y «menor a cuatro», y el b) «mayor a cuatro horas»; la demora de **exactamente 240 min** no cae en ninguno de los dos. Ubicarla en `de_2_a_4h` es la lectura prudente (no promete el 25 %) y se mantiene. Igual con 60 min: el inciso a) exige «superior a una hora», así que 60 cae en `menos_de_1h`.
+  Nota de L0: el inciso a) dice «inferior a cuatro» y «menor a cuatro», y el b) «mayor a cuatro horas»; la demora de **exactamente 240 min** no cae en ninguno de los dos. El texto oficial confirma el vacío que anota R12: con 240 min exactos no se calcula cifra y la carta cita el artículo (EV-123). Con 60 min, el inciso a) exige «superior a una hora»: no hay compensación legal. Con 120 min, el 7.5 % exige «mayor a dos horas»: no aplica.
 - Causa `no_informada`: se calcula como atribuible y se agrega el aviso «La aerolínea no te informó la causa. Si alega clima u otra causa ajena, la compensación puede no aplicar.»
 - `eleccion = 'no_eligio'` en más de 4 h o cancelación: se muestran las tres opciones con su consecuencia y la persona elige antes de la carta.
 

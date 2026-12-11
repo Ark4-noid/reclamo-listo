@@ -24,7 +24,8 @@ export const VERIFICADO_L0 = '2026-12-11';
 // (diputados.gob.mx) no aceptó conexiones; se usó Orden Jurídico Nacional (Secretaría de Gobernación).
 export const FUENTE_OJN_LFPC = 'https://www.ordenjuridico.gob.mx/Documentos/Federal/wo120869.doc';
 export const FUENTE_OJN_LAC = 'https://www.ordenjuridico.gob.mx/Documentos/Federal/wo83106.doc';
-export const FUENTE_OJN_LTOSF = 'https://www.ordenjuridico.gob.mx/Documentos/Federal/wo46.doc';
+// LTOSF: la Condusef publica el texto de la Cámara de Diputados con la última reforma (DOF 14-11-2025).
+export const FUENTE_LTOSF = 'https://www.condusef.gob.mx/documentos/marco_legal/LTOSF.pdf';
 
 // Chile: Biblioteca del Congreso Nacional (LeyChile), con el artículo exacto (`idParte`).
 // La Ley 19.496 vigente es el texto refundido del DFL 3 de 2019 (idNorma 1160403).

@@ -39,7 +39,7 @@ Estado: **cotejado con el texto oficial el 11-12-2026 (corte L0)**. México: igu
 
 ### México — Ley para la Transparencia y Ordenamiento de los Servicios Financieros
 
-Fuente oficial: https://www.diputados.gob.mx/LeyesBiblio/pdf/LTOSF.pdf (no aceptó conexiones el 11-12-2026). Texto leído: Orden Jurídico Nacional, https://www.ordenjuridico.gob.mx/Documentos/Federal/wo46.doc (última reforma de la ley DOF 24-01-2024; art. 23 reformado DOF 25-06-2009 y 10-01-2014)
+Fuente oficial: https://www.condusef.gob.mx/documentos/marco_legal/LTOSF.pdf (texto de la Cámara de Diputados, última reforma DOF 14-11-2025; leído el 11-12-2026). El art. 23 es idéntico en la copia de Orden Jurídico Nacional (https://www.ordenjuridico.gob.mx/Documentos/Federal/wo46.doc); su última reforma es DOF 10-01-2014
 
 | id | Parte | Qué establece (paráfrasis fiel) |
 |---|---|---|
@@ -59,7 +59,7 @@ Fuente oficial: https://www.bcn.cl/leychile/navegar?idNorma=236736 (última vers
 |---|---|---|---|
 | `cl-ley20009-aviso` | Art. 4, incisos 1.º y 2.º | Tras el aviso al emisor, el usuario tiene **30 días hábiles** para reclamar las operaciones que no autorizó; el reclamo puede incluir las de los **60 días corridos** anteriores al aviso. Los días hábiles son los bancarios (art. 1) | ✔ Corregido: se agrega el plazo de 30 días hábiles para reclamar |
 | `cl-ley20009-respaldo` | Art. 4, incisos 3.º y 4.º | El emisor puede pedir una declaración jurada simple. Para la restitución, la persona debe hacer una **denuncia** (Ministerio Público, Carabineros, PDI o tribunal con competencia criminal) y entregar el respaldo. Si pasan **30 días corridos desde el reclamo** sin respaldo, se entiende que se retracta | ✔ Corregido: eran «30 días hábiles desde el aviso» |
-| `cl-ley20009-restitucion` | Art. 5 | Hasta un **umbral que fija un reglamento, entre 15 y 35 UF**: cancelación o restitución en **10 días hábiles** desde el reclamo (15 si es avance en efectivo o giro en cajero). Sobre el umbral: hasta el umbral en ese plazo y el resto en **7 días adicionales** | ✔ Corregido: el tope no es 35 UF fijo. El valor vigente del umbral está en un reglamento que L0 no leyó: **no se cita una cifra en UF** |
+| `cl-ley20009-restitucion` | Art. 5 | Hasta un **umbral que fija un reglamento, entre 15 y 35 UF**: cancelación o restitución en **10 días hábiles** desde el reclamo (15 si es avance en efectivo o giro en cajero). Sobre el umbral: hasta el umbral en ese plazo y el resto en **7 días adicionales** | ✔ Corregido: la ley no fija 35 UF; manda un reglamento. Reglamento vigente: Decreto 435 exento de 2024, Ministerio de Hacienda, **35 UF**, vigente desde el 17-12-2024 (https://www.bcn.cl/leychile/navegar?idNorma=1209403, leído el 11-12-2026). Se revisa al menos una vez al año: **no se escribe en código** (R13) |
 
 Enlaces por artículo: art. 4 https://www.bcn.cl/leychile/navegar?idNorma=236736&idParte=10124283 · art. 5 https://www.bcn.cl/leychile/navegar?idNorma=236736&idParte=10124285. Los ids se mantienen; ahora llevan su artículo.
 
