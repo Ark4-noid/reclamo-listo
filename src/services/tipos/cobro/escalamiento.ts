@@ -6,8 +6,8 @@ import { fechaLarga, montoConMoneda } from '@/lib/fechas';
 import { bloqueFilas } from './carta';
 
 export const CONDUSEF = {
-  organismo: 'CONDUSEF',
-  via: 'condusef_portal',
+  organismo: 'CONDUSEF' as const,
+  via: 'condusef_portal' as const,
   portalNombre: 'Condusef',
   portalUrl: 'https://www.condusef.gob.mx',
   pasos: [
@@ -44,11 +44,10 @@ export function escalamientoCobro(caso: Caso, hoy: Fecha): Escalamiento {
       'Con base en el artículo 23 de la Ley para la Transparencia y Ordenamiento de los Servicios Financieros, solicito que se revise mi aclaración.',
       PROFECO.marcadorDomicilio,
     ].join('\n\n');
-    // El contrato agrega CONDUSEF en la cuarta entrega del integrador; hasta entonces este valor no pasa el esquema.
     return {
       organismo: CONDUSEF.organismo, via: CONDUSEF.via, portalNombre: CONDUSEF.portalNombre, portalUrl: CONDUSEF.portalUrl,
       texto, documentos: [...CONDUSEF.documentos], pasos: [...CONDUSEF.pasos],
-    } as unknown as Escalamiento;
+    };
   }
   const texto = [
     `Mi nombre es ${nombre}. Presento una queja contra ${comercio}.`,

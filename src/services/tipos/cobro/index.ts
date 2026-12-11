@@ -20,6 +20,9 @@ export function datosFaltantesCobro(caso: Caso): DatoFaltante[] {
 
 export const moduloCobro: ModuloTipo = {
   tipo: 'cobro',
+  // §5: la captura se borra al cerrar la corrida, también si falla (EV-91), y nunca se adjunta al correo (EV-92).
+  conservaImagen: false,
+  adjuntaImagen: false,
   datosFaltantes: datosFaltantesCobro,
   procesar: procesarCobro,
   validarCarta: validarCartaCobro,

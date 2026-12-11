@@ -2,24 +2,19 @@
 // Preferimos no detectar a reclamar un cobro legítimo: sin una selección inequívoca, se pregunta.
 import {
   ErrorReclamo, Relato, type AgenteId, type AnalisisDerecho, type CanalReclamo, type Caso, type Cobro,
-  type Fecha, type Hechos, type Imagen,
+  type Fecha, type Hechos,
 } from '@/contracts';
 import { diasEntre, fechaSinAnio, montoConMoneda, sumarDias } from '@/lib/fechas';
 import { detectarAnomalias, resolverViaCobro, type DeteccionCobros, type MovimientoCentavos } from '@/services/cobros';
-import type { AgentesModulo, CambiosCorrida, ContextoTipo, ResultadoTipo } from '../contrato';
+import type { CambiosCorrida, ContextoTipo, ResultadoTipo } from '../contrato';
 import { canalDeRespaldo } from '../defecto/respaldos';
 import { TIEMPOS } from '../defecto/tiempos';
 import {
   aMovimiento, aPesos, deMovimiento, filasSaneadas, reconoceDe, recortarAnomalias, senalDelRelato, textoRelato,
-  type LecturaMovimientos,
 } from './borde';
 import { esDuplicado } from './carta';
 import { normasDeVia, NORMAS_VIA } from './normas';
 import { plazosBanco } from './plazos';
-
-type LectorMovimientos = (e: { imagen: Imagen; pais: 'MX' }) => Promise<LecturaMovimientos>;
-/** El integrador agrega `lectorMovimientos` a `AgentesModulo` (cuarta entrega). Hasta entonces se busca por nombre. */
-type ConLector = AgentesModulo & { lectorMovimientos?: LectorMovimientos };
 
 export const SIN_CANAL_BANCO: CanalReclamo = {
   tipo: 'no_encontrado', correo: null, urlFormulario: null, nombreCanal: null, fuenteUrl: null, fuenteTitulo: null,
@@ -81,7 +76,7 @@ export async function procesarCobro(caso: Caso, contexto: ContextoTipo): Promise
     await inicio('lector', 'Leyendo tu estado de cuenta');
     await paso('lector', 'Leo solo fecha, comercio y monto. No leemos tu número de cuenta ni tu saldo.', 'ver_imagen');
     const lectura = await llamar('lector', TIEMPOS.lector, equipo => {
-      const leer = (equipo as ConLector).lectorMovimientos;
+      const leer = equipo.lectorMovimientos;
       if (!leer) throw new ErrorReclamo('CAPTURA_SIN_MOVIMIENTOS');
       return leer({ imagen, pais: 'MX' });
     });

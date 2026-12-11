@@ -53,6 +53,10 @@ describe('módulo de cobro: registro y borde', () => {
     expect(obtenerModuloTipo('cobro').procesar).toBe(moduloCobro.procesar);
     expect(moduloDisponible('cobro')).toBe(true);
   });
+  it('EV-91 y EV-92: declara que no conserva ni adjunta la captura', () => {
+    expect(moduloCobro.conservaImagen).toBe(false);
+    expect(moduloCobro.adjuntaImagen).toBe(false);
+  });
   it('convierte pesos a centavos con redondeo, sin error binario', () => {
     expect([1299, 642.5, 215.9, 0.29, 0.1 + 0.2, 1.005, 0.07].map(aCentavos)).toEqual([129900, 64250, 21590, 29, 30, 101, 7]);
   });
@@ -142,8 +146,13 @@ describe('módulo de cobro: corrida', () => {
     expect(cambios.cobro).toMatchObject({ via: 'banco', viaOrigen: 'relato', limite: sumarDias(fecha, 90), montoReclamado: 149 });
     expect(cambios.carta!.normasCitadas.every(id => id.startsWith('mx-ltosf23'))).toBe(true);
     expect(cambios.derecho!.advertencias.join(' ')).toMatch(/estimación/i);
-    expect(JSON.stringify(cambios)).not.toMatch(/profeco/i);
-    expect(cambios.escalamiento!.organismo).toBe('CONDUSEF');
+    expect(cambios.escalamiento).toMatchObject({ organismo: 'CONDUSEF', via: 'condusef_portal' });
+    // Condición de fusión: en la vía banco ningún dato persistido ni salida común menciona Profeco.
+    const caso = Caso.parse({ ...casoCobro(), ...cambios, estado: 'listo_para_aprobar' });
+    const salidas = [caso, moduloCobro.documento(caso, caso.carta!), moduloCobro.resumen(caso, 'https://ejemplo.test'),
+      moduloCobro.avisos(caso, { ahora: new Date(), enviadoEn: new Date().toISOString(), urlBase: 'https://ejemplo.test' }).correo];
+    expect(JSON.stringify(salidas)).not.toMatch(/profeco/i);
+    expect(moduloCobro.validarCarta(caso, HOY)).toEqual([]);
   });
   it('EV-125: con fecha de corte, el plazo se cuenta desde el corte', async () => {
     const lectura = estadoCuentaDemo(HOY);

@@ -5,7 +5,7 @@ import { monedaDe } from '@/lib/paises';
 import { obtenerModuloTipo } from '@/services/tipos';
 import { canalDeRespaldo } from '@/services/tipos/defecto/respaldos';
 import { resultadoEjemplo } from './casoEjemplo';
-import { estadoCuentaDemo } from './estadoCuentaDemo';
+import { estadoCuentaDemo } from '@/services/tipos/cobro/demo';
 
 /** Solo sustituye las E/S del equipo: las reglas y ganchos del módulo siguen siendo reales. */
 export function crearAgentesFalsos(caso: Caso): Agentes {

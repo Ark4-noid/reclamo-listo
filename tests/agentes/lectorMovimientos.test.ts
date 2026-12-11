@@ -5,6 +5,7 @@ import { LecturaMovimientos } from '@/contracts';
 import { crearAgentesFalsos } from '@/fakes/agentesFalsos';
 import { casoV2Ejemplo } from '@/fakes/casosV2Ejemplo';
 import { estadoCuentaDemo } from '@/fakes/estadoCuentaDemo';
+import { estadoCuentaDemo as estadoCuentaC9 } from '@/services/tipos/cobro/demo';
 import { contexto, modeloEnOrden, textoDe } from './simulados';
 
 const imagen = { mime: 'image/png', bytes: new Uint8Array([137, 80, 78, 71]) };
@@ -51,7 +52,7 @@ describe('lector de movimientos', () => {
   it('doble de cobros es ficticio, determinista y usa hoy; otros agentes conservan sus firmas', async () => {
     const { c } = contexto();
     const agente = crearAgentesFalsos(casoV2Ejemplo('cobro')).lectorMovimientos!;
-    expect(await agente({ imagen, pais: 'MX' }, c)).toEqual(estadoCuentaDemo(c.hoy));
+    expect(await agente({ imagen, pais: 'MX' }, c)).toEqual(estadoCuentaC9(c.hoy));
     expect(lectura.movimientos.slice(0, 2).map(m => m.monto)).toEqual([1299, 1299]);
     expect(crearAgentesFalsos(casoV2Ejemplo('defecto')).lectorMovimientos).toBeUndefined();
   });

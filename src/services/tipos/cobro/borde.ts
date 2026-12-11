@@ -1,12 +1,11 @@
 // Borde del módulo de cobros: convierte entre el contrato (unidades mayores) y el núcleo (centavos),
 // sanea textos y saca del relato, por código, las señales que el núcleo sabe usar.
-import type { Anomalia, Caso, Cobro, Fecha, Movimiento, RespuestasDatos } from '@/contracts';
+import type { Anomalia, Caso, Cobro, Fecha, LecturaMovimientos, Movimiento, RespuestasDatos } from '@/contracts';
 import type { MovimientoCentavos, SenalCobro } from '@/services/cobros';
 
 export type Reconoce = NonNullable<RespuestasDatos['reconoceComercio']>;
 
-/** Lo que devuelve el lector de estados de cuenta. Mientras el contrato no lo traiga, vive aquí. */
-export type LecturaMovimientos = { legible: boolean; movimientos: Movimiento[]; fechaCorte: Fecha | null };
+export type { LecturaMovimientos };
 
 export const MAX_FILAS = 40;
 export const MAX_ANOMALIAS = 5;
