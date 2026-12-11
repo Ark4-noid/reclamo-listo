@@ -39,19 +39,20 @@ const RELATO_CANCELADO = 'Aero Demo canceló mi vuelo AD 214 de Ciudad de Méxic
 beforeEach(() => { vi.stubEnv('VUELOS', '1'); });
 afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 
-async function corrida(relato: string, respuestas: RespuestasDatos, opciones: { lector?: Boleta; sinPersona?: boolean; redactor?: Agentes['redactor'] } = {}) {
+async function corrida(relato: string, respuestas: RespuestasDatos, opciones: { lector?: Boleta; sinPersona?: boolean; redactor?: Agentes['redactor']; clasificacion?: Clasificacion; vuelos?: '0' | '1' } = {}) {
   const c = crearContenedorFalso({ ahora: () => new Date(T0), correoSilencioso: true, permitidos: [persona.correo], pausaMs: () => 0 });
   const repo = c.servicios.casos;
   const creado = await repo.crear({
     tipo: 'vuelo', persona: opciones.sinPersona ? null : persona, pais: 'MX', relatoEscrito: relato,
     boleta: { mime: 'image/png', bytes: new Uint8Array([1]) }, audio: null,
   });
-  await repo.guardar(creado.id, { clasificacion });
+  await repo.guardar(creado.id, { clasificacion: opciones.clasificacion ?? clasificacion });
   const caso = (await repo.leer(creado.id))!;
   const preguntas = datosFaltantes(caso, obtenerModuloTipo('vuelo'));
   await repo.guardarDatos(caso.id, { versionEsperada: 0, respuestas });
   const conDatos = (await repo.leer(caso.id))!;
   exigirDatosCompletos(conDatos, obtenerModuloTipo('vuelo'));
+  if (opciones.vuelos) vi.stubEnv('VUELOS', opciones.vuelos);
   const inicio = await repo.iniciarCorrida(caso.id);
   if (inicio.resultado !== 'iniciada') throw new Error('No inició');
   const agentes: Agentes = { ...crearAgentesFalsos(conDatos), ...(opciones.lector ? { lector: async () => opciones.lector! } : {}), ...(opciones.redactor ? { redactor: opciones.redactor } : {}) };
@@ -414,3 +415,60 @@ describe('Revisión PR #78: privacidad, bordes, ruta y fecha', () => {
     expect(caso.vuelo!.fecha).toBe('2026-12-05');
   });
 });
+
+// Recotejo del PR #78: la clasificación con texto libre del clasificador (3 casos del revisor y un error).
+describe('EV-80 · la clasificación no conserva nombre ni reservación en ningún camino', () => {
+  const NOMBRE = 'Mariana Ruiz';
+  const sucia = (senales: string[] = []): Clasificacion => ({
+    ...clasificacion, resumen: `Pase de abordar de Aero Demo, vuelo AD 214, ${NOMBRE} ${RESERVACION}`, senales,
+  });
+  const PROHIBIDOS = ['Mariana', 'MARIANA', 'Ruiz', 'RUIZ', RESERVACION];
+  const DATOS = { precioBoleto: 1749, causa: 'tecnica', eleccion: 'reembolso' } as const;
+
+  async function revisar(r: Awaited<ReturnType<typeof corrida>>, enviar: boolean) {
+    if (enviar) {
+      const mensajero = crearMensajero({ buzonDemo: 'buzon-demo@reclamolisto.test', permitidos: [persona.correo], urlBase: 'https://ejemplo.test' });
+      await mensajero.aprobarYEnviar(r.caso.id, r.caso.carta!.version, r.c.servicios);
+    }
+    const final = (await r.repo.leer(r.caso.id))!;
+    const textos = {
+      caso: JSON.stringify(final),
+      eventos: JSON.stringify(await r.repo.leerEventos(r.caso.id, 0)),
+      correo: JSON.stringify(r.c.correo.enviados),
+      resumen: JSON.stringify(resumenDeCaso(final, 'https://ejemplo.test')),
+    };
+    for (const [donde, texto] of Object.entries(textos)) {
+      for (const dato of PROHIBIDOS) expect(texto, `${donde}: ${dato}`).not.toContain(dato);
+    }
+    return final;
+  }
+
+  it('éxito con el resumen contaminado (caso 1 del revisor)', async () => {
+    const r = await corrida(RELATO_CANCELADO, DATOS, { clasificacion: sucia() });
+    expect(r.caso.estado).toBe('listo_para_aprobar');
+    const final = await revisar(r, true);
+    expect(final.estado).toBe('enviado');
+    expect(final.clasificacion!.resumen).toBe('Pase de abordar de Aero Demo, vuelo AD 214');
+  });
+
+  it('éxito con resumen y señales contaminados (caso 2 del revisor)', async () => {
+    const r = await corrida(RELATO_CANCELADO, DATOS, { clasificacion: sucia([`Pasajera ${NOMBRE}`, `Reserva ${RESERVACION}`, 'Moneda MXN']) });
+    const final = await revisar(r, true);
+    expect(final.clasificacion!.senales).toEqual(['Moneda MXN']);
+  });
+
+  it('FALTA_FECHA con el resumen contaminado (caso 3 del revisor)', async () => {
+    const r = await corrida('Aero Demo canceló mi vuelo AD 214 de Ciudad de México a Guadalajara.', DATOS, { clasificacion: sucia([`Pasajera ${NOMBRE}`]) });
+    expect(r.caso.estado).toBe('error');
+    expect(r.caso.error!.codigo).toBe('FALTA_FECHA');
+    const final = await revisar(r, false);
+    expect(final.clasificacion!.resumen).toBe('Pase de abordar, vuelo AD 214');
+  });
+
+  it('error antes de leer el pase (bandera apagada) con el resumen contaminado', async () => {
+    const r = await corrida(RELATO_CANCELADO, DATOS, { clasificacion: sucia([`Reserva ${RESERVACION}`]), vuelos: '0' });
+    expect(r.caso.estado).toBe('error');
+    await revisar(r, false);
+  });
+});
+

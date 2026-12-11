@@ -195,3 +195,17 @@ export function boletaSinDatosPersonales(boleta: Boleta, datos: DatosPase): Bole
     items: [{ descripcion: `Vuelo ${datos.numero} · ${datos.origen} → ${datos.destino}`, precio: datos.precioBoleto }],
   };
 }
+
+/** Señales que no identifican a nadie: moneda, marca de demostración, tipo de documento y fechas. Lo demás se descarta. */
+const SENAL_SEGURA = /^(?:Moneda [A-Z]{3}|Documento de demostración|Pase de abordar|\d{1,2} de [a-z]+(?: de \d{4})?)$/u;
+
+/**
+ * EV-80, único punto de limpieza de la clasificación: el resumen se rehace solo con aerolínea y número de vuelo
+ * (o solo el número si aún no se leyó el pase) y las señales se filtran por una lista de formas seguras.
+ * El texto libre del clasificador (nombre del pasajero, clave de reservación) nunca se conserva.
+ */
+export function clasificacionSinDatosPersonales(c: Clasificacion, pase?: Pick<DatosPase, 'aerolinea' | 'numero'>): Clasificacion {
+  const numero = pase?.numero ?? numeroDeVuelo(c.resumen);
+  const resumen = pase ? `Pase de abordar de ${pase.aerolinea}, vuelo ${pase.numero}` : numero ? `Pase de abordar, vuelo ${numero}` : 'Pase de abordar';
+  return { ...c, resumen: corto(resumen, 120), senales: c.senales.filter(s => SENAL_SEGURA.test(s)) };
+}

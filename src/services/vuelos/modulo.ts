@@ -17,7 +17,7 @@ import { calcularCompensacionVuelo } from './calcular';
 import { cartaVuelo, conCifra, hechosDePlantilla, validarCartaVuelo } from './carta';
 import { TEXTO_CAUSA, TEXTO_ELECCION, pideEleccion, preguntasVuelo, situacionParcial } from './datos';
 import { escalamientoVuelo } from './escalamiento';
-import { alcanceRuta, boletaSinDatosPersonales, datosDelPase, rutaNacional, type DatosPase } from './pase';
+import { alcanceRuta, boletaSinDatosPersonales, clasificacionSinDatosPersonales, datosDelPase, rutaNacional, type DatosPase } from './pase';
 import { aCentavos, pesos, vistaCompensacion } from './vista';
 
 const MS_DIA = 86_400_000;
@@ -126,6 +126,9 @@ function cartaRevisada(vuelo: Vuelo, hechos: Hechos, hoy: Fecha, parrafo: string
 
 export async function procesarVuelo(caso: Caso, contexto: ContextoTipo): Promise<ResultadoTipo> {
   const { hoy, seguir, llamar, emitir, guardarParcial, insumos } = contexto;
+  // EV-80: la clasificación se limpia antes de cualquier salida (bandera, FALTA_FECHA, errores de agentes):
+  // el parcial es lo que se guarda si la corrida termina en error; el éxito la devuelve en cambios.
+  if (caso.clasificacion) guardarParcial({ clasificacion: clasificacionSinDatosPersonales(caso.clasificacion) });
   if (!vuelosActivos() || (caso.pais ?? 'MX') !== 'MX') throw new ErrorReclamo('CAMINO_NO_DISPONIBLE');
   const inicio = (agente: AgenteId, texto: string) => emitir({ tipo: 'agente.inicio', agente, texto: corto(texto, 120) });
   const paso = (agente: AgenteId, texto: string, herramienta: 'ver_imagen' | 'calcular_compensacion' | 'consultar_ley' | 'directorio' | 'escribir' | 'validar' | 'transcribir', enlace: string | null = null) =>
@@ -159,10 +162,8 @@ export async function procesarVuelo(caso: Caso, contexto: ContextoTipo): Promise
   if (!boleta?.legible) await aviso('lector', 'No pude leer todo el pase. Sigo con lo que contaste.');
   // EV-80: solo se guarda una boleta sin clave de reservación, observaciones ni nombres.
   if (boleta) guardarParcial({ boleta: boletaSinDatosPersonales(boleta, pase) });
-  // La clasificación guardada tampoco conserva texto libre del documento: su resumen se rehace con datos del vuelo.
-  if (caso.clasificacion) {
-    guardarParcial({ clasificacion: { ...caso.clasificacion, resumen: corto(`Pase de abordar de ${pase.aerolinea}, vuelo ${pase.numero}`, 120) } });
-  }
+  const clasificacion = caso.clasificacion ? clasificacionSinDatosPersonales(caso.clasificacion, pase) : null;
+  if (clasificacion) guardarParcial({ clasificacion });
   await resultado('lector', 'Pase de abordar leído', [
     dato('Aerolínea', pase.aerolinea), dato('Vuelo', pase.numero), dato('Fecha', fechaCorta(pase.fecha)),
     dato('Ruta', `${pase.origen} → ${pase.destino}`),
@@ -244,6 +245,7 @@ export async function procesarVuelo(caso: Caso, contexto: ContextoTipo): Promise
     estado: 'listo_para_aprobar',
     cambios: {
       vuelo, hechos, derecho, normas: normasVistas(vuelo), canal, carta,
+      ...(clasificacion ? { clasificacion } : {}),
       revision: { aprobada: true, problemas: [], indicaciones: null },
       escalamiento: moduloVuelo.escalamiento(listo, hoy),
     },

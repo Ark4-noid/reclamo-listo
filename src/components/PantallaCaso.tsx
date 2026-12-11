@@ -121,7 +121,8 @@ export function PantallaCaso({ id, plazos = false }: Props) {
         envio={envio}
         onAprobar={persona => void aprobar(persona)}
         onCasoActualizado={aplicarCaso}
-        contenidoTipo={contenidoPlazos(caso, plazos)}
+        // Cada tipo con su hueco: plazos (C7) aquí; el vuelo (C8) arma el suyo dentro de AprobacionVuelo.
+        contenidoTipo={caso.tipo === 'vuelo' ? undefined : contenidoPlazos(caso, plazos)}
         // Apagada en producción hasta que PUT /carta esté en main; solo las pruebas e2e de edición la encienden.
         edicionCarta={edicionCartaEnPrueba()}
         borrador={borradorPersona}
