@@ -1,8 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
-import { ImageUp, RotateCw } from 'lucide-react';
+import { CircleAlert, ImageUp, RotateCw } from 'lucide-react';
+import { Boton } from '../ui/Boton';
+import { EnlaceBoton } from '../ui/EnlaceBoton';
+import { Tarjeta } from '../ui/Tarjeta';
 import type { ErrorVisibleSuscripcion } from './motorSuscripcion';
 import { salidaDelError } from './textosSuscripcion';
 
@@ -12,6 +14,7 @@ type Props = {
   onReintentar: () => Promise<string | null>;
 };
 
+/** Título, motivo y una salida. Tarjeta centrada de 560 px en escritorio. */
 export function PantallaErrorSuscripcion({ error, onReintentar }: Props) {
   const [reintentando, setReintentando] = useState(false);
   const [problema, setProblema] = useState<string | null>(null);
@@ -25,18 +28,23 @@ export function PantallaErrorSuscripcion({ error, onReintentar }: Props) {
   const salida = salidaDelError(error.codigo);
 
   return (
-    <div className="flex animate-aparecer flex-col gap-4">
-      <h1 className="text-2xl font-bold leading-tight">No pudimos dejar listo tu aviso</h1>
+    <Tarjeta como="section" className="mx-auto grid w-full max-w-[560px] animate-aparecer gap-4" aria-labelledby="titulo-error">
+      <span aria-hidden className="grid size-11 place-items-center rounded-full bg-error-bg text-error-fg">
+        <CircleAlert className="size-6" />
+      </span>
+      <h1 id="titulo-error" className="text-[28px] leading-[1.2] font-bold tracking-[-0.02em] text-balance lg:text-[34px] lg:leading-[1.15]">
+        No pudimos dejar listo tu aviso
+      </h1>
       <p role="alert" className="aviso-rojo text-lg">{problema ?? error.mensaje}</p>
       {salida === 'subir_captura' ? (
-        <Link href="/suscripcion" className="boton"><ImageUp aria-hidden className="size-5" /> Subir otra captura</Link>
+        <EnlaceBoton href="/suscripcion" bloque><ImageUp aria-hidden /> Subir otra captura</EnlaceBoton>
       ) : salida === 'empezar_de_nuevo' ? (
-        <Link href="/suscripcion" className="boton">Empezar de nuevo</Link>
+        <EnlaceBoton href="/suscripcion" bloque>Empezar de nuevo</EnlaceBoton>
       ) : (
-        <button type="button" className="boton" onClick={() => void reintentar()} disabled={reintentando}>
-          <RotateCw aria-hidden className="size-5" /> {reintentando ? 'Intentando…' : 'Intentar de nuevo'}
-        </button>
+        <Boton bloque onClick={() => void reintentar()} disabled={reintentando}>
+          <RotateCw aria-hidden /> {reintentando ? 'Intentando…' : 'Intentar de nuevo'}
+        </Boton>
       )}
-    </div>
+    </Tarjeta>
   );
 }

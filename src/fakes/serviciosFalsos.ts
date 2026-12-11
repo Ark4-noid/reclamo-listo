@@ -57,7 +57,8 @@ export function crearCorreoConsola(opciones: OpcionesCorreoConsola): CorreoFalso
       if (!opciones.silencioso) {
         const adjuntos = (msg.adjuntos ?? []).map(a => a.nombre).join(', ') || 'sin adjuntos';
         const cuando = msg.programarPara ? ` · programado para ${msg.programarPara.toISOString()}` : '';
-        console.log(`[correo falso] ${registro.id} · para ${msg.para} · «${msg.asunto}» · ${adjuntos}${cuando}`);
+        // Sin destinatarios en el registro del servidor: una dirección de correo es un dato personal.
+        console.log(`[correo falso] ${registro.id} · «${msg.asunto}» · ${adjuntos}${cuando}`);
       }
       return { id: registro.id };
     },

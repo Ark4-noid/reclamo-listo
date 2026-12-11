@@ -20,7 +20,7 @@ export function crearRegistroTipos<T extends DatosTipo>(modulos: readonly T[]): 
 /** La ruta puede mostrar las preguntas antes de adquirir la corrida o gastar su presupuesto. */
 export function datosFaltantes(caso: Caso, modulo: DatosTipo): DatoFaltante[] {
   if (caso.tipo !== modulo.tipo) throw new ErrorReclamo('CAMINO_NO_DISPONIBLE');
-  return modulo.datosFaltantes(caso);
+  return modulo.datosFaltantes(structuredClone(caso));
 }
 
 export function exigirDatosCompletos(caso: Caso, modulo: DatosTipo): void {
