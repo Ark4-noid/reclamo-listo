@@ -3,7 +3,8 @@
 // El contenedor (src/lib/container.ts) importa de aquí exactamente estos dos nombres, con estas firmas:
 //   - crearProcesarSuscripcion(opciones) → ProcesarSuscripcion
 //   - validarSolicitud: ValidarSolicitud
-import type { AgentesSuscripcion } from '@/agents/suscripcion/tipos';
+import { modelosDeEntorno } from '@/agents';
+import { crearAgentesSuscripcion, type AgentesSuscripcion } from '@/agents/suscripcion';
 import type { ProcesarSuscripcion } from '@/contracts';
 import { crearOrquestadorSuscripcion, type OpcionesOrquestadorSuscripcion } from './orquestador';
 
@@ -17,13 +18,10 @@ export type OpcionesProcesarSuscripcion = {
   agentes?: () => AgentesSuscripcion;
 } & Pick<OpcionesOrquestadorSuscripcion, 'totalMs' | 'registrar'>;
 
-/**
- * Los agentes reales (Lector y Detective) llegan en los pasos 3 y 4 de N1. Mientras tanto, una corrida
- * real cierra en `ERROR_INTERNO`; con USE_FAKES=1 o USE_FAKE_ORCHESTRATOR=1 se usa el orquestador falso.
- */
-function agentesReales(): AgentesSuscripcion {
-  throw new Error('Los agentes de suscripciones todavía no existen (pasos 3 y 4 de N1). Usa USE_FAKES=1 o USE_FAKE_ORCHESTRATOR=1.');
-}
+// Se arman en la primera corrida, no al importar ni al armar el contenedor: así el entorno ya está cargado
+// y una clave que falta cierra la corrida en error en vez de tumbar el arranque.
+let reales: AgentesSuscripcion | null = null;
+const agentesReales = (): AgentesSuscripcion => (reales ??= crearAgentesSuscripcion(modelosDeEntorno()));
 
 /** Orquestador real de suscripciones. El contenedor lo llama al arrancar: aquí no se crea ningún modelo. */
 export function crearProcesarSuscripcion(opciones: OpcionesProcesarSuscripcion): ProcesarSuscripcion {
