@@ -1,5 +1,7 @@
 # 07 · Función 2: vuelo retrasado o cancelado (México)
 
+> **Modificado por la revisión:** bordes, base del porcentaje y causa no informada (R12), completar datos (R17). Ver [10-cambios-de-revision.md](10-cambios-de-revision.md), que manda sobre este documento.
+
 Bandera: `VUELOS=1`. Estimado: 8 a 12 h. Prioridad 2. Es la mejor escena para el video: una cifra exacta en pesos, calculada desde el pase de abordar.
 
 ## 1. Alcance

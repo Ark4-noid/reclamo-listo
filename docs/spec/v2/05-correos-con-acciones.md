@@ -1,5 +1,7 @@
 # 05 · Correos con acciones
 
+> **Modificado por la revisión:** registro pendiente/hecho (R1), GET sin efectos (R2), vida de los tokens (R8), secretos y EV-59 (R9). Ver [10-cambios-de-revision.md](10-cambios-de-revision.md), que manda sobre este documento.
+
 Los correos de recordatorio traen botones para responder sin abrir la app: **Sí / No** en el seguimiento de un reclamo y **Cancelar / Mantener** en el aviso de una suscripción.
 
 ## 1. Regla de seguridad

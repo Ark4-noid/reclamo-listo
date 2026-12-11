@@ -1,5 +1,7 @@
 # 08 · Función 3: cobros indebidos o duplicados
 
+> **Modificado por la revisión:** Chile (R13), México y fecha de corte (R14). Cobros se intenta con su propio worker (§0). Ver [10-cambios-de-revision.md](10-cambios-de-revision.md), que manda sobre este documento.
+
 Bandera: `COBROS=1`. Estimado: 10 a 13 h. Prioridad 3: **es la primera que se corta** si falta tiempo.
 
 ## 1. Qué hace

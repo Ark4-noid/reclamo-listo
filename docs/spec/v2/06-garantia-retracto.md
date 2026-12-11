@@ -1,5 +1,7 @@
 # 06 · Función 1: garantía y retracto («Tus plazos»)
 
+> **Modificado por la revisión:** avisos y cron (R2, R3), plazos durables (R8), certeza de los plazos de México (R10), Chile apagado (R11). Ver [10-cambios-de-revision.md](10-cambios-de-revision.md), que manda sobre este documento.
+
 Bandera: `PLAZOS=1`. Estimado: 5 a 7 h. Prioridad 1: se construye sí o sí.
 
 ## 1. Qué hace
