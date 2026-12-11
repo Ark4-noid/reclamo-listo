@@ -11,9 +11,14 @@ export default defineConfig({
   retries: 1, // máquina compartida: un vencimiento por tiempo se repite una vez
   workers: 1,
   use: { baseURL: `http://localhost:${puerto}`, trace: 'retain-on-failure' },
+  // El selector real va en proyectos propios, al final: en `next dev` una ruta sin uso un rato se descarta y su
+  // recompilación puede chocar con la siguiente petición (500 de Next, no de la app). Así los recorridos de
+  // aprobación corren seguidos, como antes.
   projects: [
-    { name: 'celular', use: { ...devices['Pixel 7'], viewport: { width: 375, height: 812 } } },
-    { name: 'escritorio', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 } } },
+    { name: 'celular', testIgnore: /selector\.spec/, use: { ...devices['Pixel 7'], viewport: { width: 375, height: 812 } } },
+    { name: 'escritorio', testIgnore: /selector\.spec/, use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 } } },
+    { name: 'celular-selector', testMatch: /selector\.spec/, use: { ...devices['Pixel 7'], viewport: { width: 375, height: 812 } } },
+    { name: 'escritorio-selector', testMatch: /selector\.spec/, use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 } } },
   ],
   webServer: {
     command: `npx next dev -p ${puerto}`,
