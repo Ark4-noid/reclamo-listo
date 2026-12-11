@@ -9,6 +9,7 @@ import { hoyEn } from '@/lib/fechas';
 import { FormularioAvisos } from './FormularioAvisos';
 import { PanelPlazos } from './PanelPlazos';
 import { ResumenCompra } from './ResumenCompra';
+import { rotuloCartaArrepentimiento } from './textosPlazos';
 import { completarDatosPlazos, leerPlazosGuardados, urlReclamoNuevo, type VistaPlazos } from './clientePlazos';
 
 const PREGUNTA_ENTREGA = '¿Qué día lo recibiste?';
@@ -18,7 +19,7 @@ function disponible(p: Plazo): boolean {
   return p.accionDisponible && (p.estado === 'vigente' || p.estado === 'por_vencer' || p.estado === 'pudo_terminar');
 }
 
-/** `/caso/:id` en `plazos_guardados`: los plazos del caso, con «Preparar mi carta de revocación», «Hacer el reclamo» y avisos. */
+/** `/caso/:id` en `plazos_guardados`: los plazos del caso, con «Preparar mi carta de revocación» (o de retracto), «Hacer el reclamo» y avisos. */
 export function VistaPlazosCaso({ caso }: { caso: Caso }) {
   const [vista, setVista] = useState<VistaPlazos | null>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -63,7 +64,7 @@ export function VistaPlazosCaso({ caso }: { caso: Caso }) {
           <Boton onClick={() => { void completar({ intencion: 'arrepentirse' }).catch(() => undefined); }} disabled={ocupado}>
             <Undo2 aria-hidden className="size-5" />
             {/* Segundo paso tras «Arrepentirme» del aviso: otro rótulo, que dice qué pasa al tocarlo. */}
-            {ocupado ? 'Preparando tu carta…' : 'Preparar mi carta de revocación'}
+            {ocupado ? 'Preparando tu carta…' : rotuloCartaArrepentimiento(pais)}
           </Boton>
           {error && <p role="alert" className="font-bold text-error-fg">{error}</p>}
         </div>

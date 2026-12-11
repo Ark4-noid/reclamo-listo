@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import { Mail } from 'lucide-react';
 import { Boton } from '@/components/ui/Boton';
-import { hoyLocal, textoDesdeIndice } from './inicioIndice';
+import { TEXTO_DESDE_INDICE } from './inicioIndice';
 import { Campo } from '@/components/ui/Campo';
 
 export const MENSAJE_ENVIADO = 'Si hay casos con ese correo, te llegan en unos minutos.';
@@ -40,9 +40,9 @@ export function FormularioMisEnlaces() {
       <h2 id="mis-enlaces" className="font-display text-[19px] leading-tight font-bold">
         Envíame mis enlaces
       </h2>
-      <p className="rl-help" suppressHydrationWarning>
+      <p className="rl-help">
         ¿Hiciste un caso en otro teléfono o se borró la lista? Te mandamos los enlaces de tus casos.
-        {' '}{textoDesdeIndice(hoyLocal())}
+        {' '}{TEXTO_DESDE_INDICE}
       </p>
       <form onSubmit={enviar} className="grid gap-3" noValidate>
         <Campo
