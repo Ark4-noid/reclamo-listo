@@ -30,4 +30,14 @@ describe('imágenes de demo por contenido', () => {
     expect(leida.items[0]!.descripcion).toContain('AD 214');
     expect(leida.fechaCompra).toBe('2026-12-05');
   });
+
+  it('el pase sin fecha impresa se reconoce como pase y el lector de prueba no le inventa fecha', async () => {
+    const sinFecha = new Uint8Array(readFileSync('demo/vuelo/pase-abordar-aero-demo-sin-fecha.png'));
+    expect(documentoDemo(sinFecha)).toBe('pase_abordar');
+    const lector = crearAgentesFalsos({ ...casoEjemplo(), tipo: 'vuelo', boleta: null }).lector;
+    const leida = await lector({ imagen: { mime: 'image/png', bytes: sinFecha }, pais: 'MX' }, { hoy: '2026-12-11' } as never);
+    expect(leida.tienda).toBe('Aero Demo');
+    expect(leida.fechaCompra).toBeNull();
+  });
 });
+

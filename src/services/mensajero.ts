@@ -5,7 +5,7 @@ import { registrarCorreoCaso } from '@/services/registrarCorreo';
 // ya fijado; un reintento reutiliza ese registro tal cual (misma clave, mismo destinatario, misma fecha).
 import { createHash } from 'node:crypto';
 import {
-  ESTADOS_ENVIADOS, ErrorReclamo,
+  ESTADOS_ENVIADOS, ErrorReclamo, nombreFotoDe,
   type AprobarYEnviar, type Caso, type Carta, type Efecto, type Envio, type Fecha, type MensajeCorreo,
   type PasoEnvio, type ProblemaCarta, type Seguimiento,
 } from '@/contracts';
@@ -187,7 +187,7 @@ export function crearMensajero(o: OpcionesMensajero): { aprobarYEnviar: AprobarY
           html: cuerpo.html,
           adjuntos: [
             { nombre: 'reclamo.pdf', mime: 'application/pdf', bytes: pdf },
-            ...(boleta ? [{ nombre: `ticket.${EXTENSION[boleta.mime] ?? 'jpg'}`, mime: boleta.mime, bytes: boleta.bytes }] : []),
+            ...(boleta ? [{ nombre: `${nombreFotoDe(caso.tipo)}.${EXTENSION[boleta.mime] ?? 'jpg'}`, mime: boleta.mime, bytes: boleta.bytes }] : []),
           ],
           claveIdempotencia: envio.correo.clave,
         };

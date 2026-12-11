@@ -1,14 +1,13 @@
 {
   "_nota": [
-    "Contrato entre la grabación y el montaje (montaje.py). Los archivos van en <salida>/tomas/ (por defecto, la carpeta reclamo-listo-video/tomas).",
+    "Contrato entre la grabación y el montaje (render.py y montaje.py). Los archivos van en <salida>/tomas/ (por defecto, la carpeta reclamo-listo-video/tomas).",
     "Quien graba deja cada archivo con el nombre de 'archivo' y, si hace falta, ajusta 'desde' (segundo de inicio dentro del archivo) y 'duracion'. Los nombres c1, c2, c3 y e-* son los que ya usa el script de grabación con Playwright (marcas.json).",
-    "Si un archivo no existe, el montaje pone una tarjeta «TOMA PENDIENTE: <bloque>» con la duración correcta.",
-    "encaje: 'llenar' (cubre el cuadro 16:9, recorta lo que sobra), 'contener' (entra completo sobre fondo papel) o 'telefono' (grabación vertical de la app al 92 % del alto del cuadro, a la izquierda; la columna derecha queda para los subtítulos y lo que acompaña a la toma).",
-    "dividida: [izquierda, derecha]: la app en teléfono a la izquierda y la otra toma (el buzón) en la columna derecha.",
-    "velocidad: factor de aceleración, o 'ajustar' para que la toma entera quepa en el bloque (redondeado hacia arriba a 0,1). El rótulo {velocidad} muestra el factor real (por ejemplo «×1,5»). audio: true conserva el sonido de la toma; voz_en_toma: true indica que esa toma ya trae la narración (Daniel a cámara) y entonces no se usa la voz sintética del bloque.",
-    "huecos (solo E): la toma de cada camino entra en el hueco que deja la animación, en la ventana que exporta render.py. Cada hueco es un nombre de archivo o {archivo, desde}. «Falla» usa por defecto la pantalla de revisión de c3 (es el camino del reclamo por falla).",
-    "fondo (con encaje 'telefono'): animación de render.py que va detrás del teléfono, por ejemplo C2 (la tarjeta con el agente que nombra la voz y su herramienta). Si la toma falta, queda la tarjeta de toma pendiente.",
-    "camara: claves {t, x, y, w} en segundos desde el inicio de la pieza; cada una es el rectángulo que se ve, con la proporción del lienzo. Sin fondo, el lienzo es el cuadro entero (1920 × 1080); con fondo, es solo la mitad del teléfono (780 × 1080, x < 780) y la columna derecha no se mueve. Entre claves la cámara se mueve con suavidad. Sirve para acercarse a texto chico de la app sin cambiarlo ni taparlo."
+    "Una pieza con 'archivo' entra a pantalla completa ('encaje': 'llenar' cubre el cuadro y recorta; 'contener' la deja entera sobre Tinta). Si el archivo falta, entra una tarjeta «Toma pendiente» con la duración correcta; con 'opcional': true la pieza se omite y la siguiente ocupa su lugar.",
+    "Una pieza con 'escena' es una animación de render.py que pone las tomas de la app dentro del marco de teléfono 3D, con la luz Maíz detrás (v3: nada de capturas planas). 'tomas' dice qué archivo va en cada lugar de la escena (telefono, y en C4 también buzon), desde qué segundo y a qué velocidad. render.py pasa cada toma a cuadros a 30 fps; si falta, el teléfono dice «Toma pendiente».",
+    "velocidad: factor de aceleración, o 'ajustar' para que la toma entera quepa en la escena (redondeado hacia arriba a 0,1). El rótulo {velocidad} muestra el factor real (por ejemplo «×1,2»). 'audio': 'telefono' conserva el sonido de esa toma (a su velocidad). voz_en_toma: true indica que la toma ya trae la narración (Daniel a cámara) y entonces no se usa la voz sintética del bloque.",
+    "camara (dentro de una toma): claves {t, escala, fx, fy}, con t en segundos desde el inicio de la escena; el teléfono se agranda 'escala' veces alrededor del punto (fx, fy) de su pantalla (fracciones de ancho y alto). Entre claves se mueve con suavidad. Sirve para acercarse a texto chico de la app sin cambiarlo ni taparlo.",
+    "prompt (C1): 'voz' muestra la onda de la nota de voz; 'relato' (plan B del guion, sin la entrada única) teclea demo/mx/relato.txt, el mismo relato que escribe la grabación.",
+    "E: cada camino es una toma de la escena (tomas.<camino>). Su pantalla real entra en un teléfono mientras la voz lo nombra; los caminos sin toma quedan con su objeto de papel (plan B del guion). «Falla» usa por defecto la pantalla de revisión de c3 (es el camino del reclamo por falla)."
   ],
   "bloques": {
     "A": {
@@ -29,12 +28,18 @@
         {
           "archivo": "c1-foto-ticket.mp4",
           "encaje": "llenar",
-          "duracion": 3
+          "duracion": 3,
+          "opcional": true
         },
         {
-          "archivo": "c1.mp4",
-          "encaje": "telefono",
-          "audio": true
+          "escena": "C1",
+          "tomas": {
+            "telefono": {
+              "archivo": "c1.mp4"
+            }
+          },
+          "audio": "telefono",
+          "prompt": "relato"
         }
       ],
       "subtitulos": "derecha"
@@ -42,10 +47,13 @@
     "C2": {
       "piezas": [
         {
-          "archivo": "c2.mp4",
-          "encaje": "telefono",
-          "velocidad": "ajustar",
-          "fondo": "C2"
+          "escena": "C2",
+          "tomas": {
+            "telefono": {
+              "archivo": "c2.mp4",
+              "velocidad": "ajustar"
+            }
+          }
         }
       ],
       "subtitulos": "derecha",
@@ -60,36 +68,39 @@
     "C3": {
       "piezas": [
         {
-          "archivo": "c3.mp4",
-          "encaje": "telefono",
-          "desde": 3.0,
-          "camara": [
-            {
-              "t": 0.5,
-              "x": 0,
-              "y": 0,
-              "w": 780
-            },
-            {
-              "t": 1.6,
-              "x": 160,
-              "y": 180,
-              "w": 520
-            },
-            {
-              "t": 4.6,
-              "x": 160,
-              "y": 180,
-              "w": 520
-            },
-            {
-              "t": 5.7,
-              "x": 0,
-              "y": 0,
-              "w": 780
+          "escena": "C3",
+          "tomas": {
+            "telefono": {
+              "archivo": "c3.mp4",
+              "desde": 3.0,
+              "camara": [
+                {
+                  "t": 1.2,
+                  "escala": 1,
+                  "fx": 0.5,
+                  "fy": 0.0
+                },
+                {
+                  "t": 2.3,
+                  "escala": 1.3,
+                  "fx": 0.5,
+                  "fy": 0.0
+                },
+                {
+                  "t": 4.6,
+                  "escala": 1.3,
+                  "fx": 0.5,
+                  "fy": 0.0
+                },
+                {
+                  "t": 5.6,
+                  "escala": 1,
+                  "fx": 0.5,
+                  "fy": 0.0
+                }
+              ]
             }
-          ],
-          "fondo": "C3"
+          }
         }
       ],
       "subtitulos": "derecha"
@@ -97,36 +108,46 @@
     "C4": {
       "piezas": [
         {
-          "dividida": [
-            "c4.mp4",
-            "c4-buzon.mp4"
-          ]
+          "escena": "C4",
+          "tomas": {
+            "telefono": {
+              "archivo": "c4.mp4"
+            },
+            "buzon": {
+              "archivo": "c4-buzon.mp4"
+            }
+          }
         }
       ],
-      "subtitulos": "derecha",
-      "rotulos": [
-        {
-          "texto": "Un minuto después (en la vida real, 5 días hábiles)",
-          "desde": 0,
-          "hasta": 6
-        }
-      ]
+      "subtitulos": "derecha"
     },
     "D": {
       "animacion": "D"
     },
     "E": {
-      "animacion": "E",
-      "huecos": {
-        "falla": {
-          "archivo": "c3.mp4",
-          "desde": 0
-        },
-        "retracto": "e-plazos.mp4",
-        "vuelo": "e-vuelo.mp4",
-        "cobro": "e-cobro.mp4",
-        "suscripcion": "e-suscripcion.mp4"
-      }
+      "piezas": [
+        {
+          "escena": "E",
+          "tomas": {
+            "falla": {
+              "archivo": "c3.mp4",
+              "desde": 0
+            },
+            "retracto": {
+              "archivo": "e-plazos.mp4"
+            },
+            "vuelo": {
+              "archivo": "e-vuelo.mp4"
+            },
+            "cobro": {
+              "archivo": "e-cobro.mp4"
+            },
+            "suscripcion": {
+              "archivo": "e-suscripcion.mp4"
+            }
+          }
+        }
+      ]
     },
     "F": {
       "piezas": [
@@ -140,15 +161,7 @@
       "animacion": "G"
     },
     "H": {
-      "piezas": [
-        {
-          "archivo": "h-cierre.mp4",
-          "encaje": "llenar",
-          "audio": true
-        }
-      ],
-      "voz_en_toma": true,
-      "tarjeta_final": true
+      "animacion": "H"
     }
   },
   "final": {

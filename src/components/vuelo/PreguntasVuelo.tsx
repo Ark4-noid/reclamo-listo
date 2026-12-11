@@ -11,6 +11,7 @@ import {
 } from '@/services/vuelos/datos';
 import { ErrorApi } from '../clienteApi';
 import { Boton } from '../ui/Boton';
+import { CampoFechaVuelo } from './CampoFechaVuelo';
 import { CampoPrecio } from './CampoPrecio';
 import { OpcionVuelo } from './OpcionVuelo';
 import { TarjetaPaseRecibido } from './TarjetaPaseRecibido';
@@ -32,7 +33,23 @@ const ICONO_ELECCION: Record<(typeof OPCIONES_ELECCION)[number]['eleccion'], Luc
   reembolso: Banknote, vuelo_sustituto: PlaneTakeoff, fecha_posterior: CalendarClock,
 };
 
+/** Campo de DATOS_INVALIDOS (PR #83) → la pregunta del vuelo que lo pide. */
+function campoDeError(campo: string | undefined): CampoVuelo | null {
+  if (campo === 'tipoVuelo') return 'minutosRetraso';
+  return campo === 'fechaVuelo' || campo === 'precioBoleto' || campo === 'minutosRetraso' || campo === 'causa' || campo === 'eleccion'
+    ? campo : null;
+}
+
+const MENSAJE_CAMPO: Record<CampoVuelo, string> = {
+  fechaVuelo: 'Revisa la fecha: tiene que ser un día que ya pasó, desde el año 2000.',
+  precioBoleto: 'Revisa el precio: escribe un monto en pesos entre $1 y $1,000,000.',
+  minutosRetraso: 'Vuelve a elegir cuánto se retrasó tu vuelo.',
+  causa: 'Vuelve a elegir la causa que te dio la aerolínea.',
+  eleccion: 'Vuelve a elegir qué prefieres.',
+};
+
 const TITULO: Record<CampoVuelo, string> = {
+  fechaVuelo: '¿Qué día era tu vuelo?',
   precioBoleto: '¿Cuánto pagaste por el boleto?',
   minutosRetraso: '¿Cuánto se retrasó tu vuelo?',
   causa: '¿Qué causa te dio la aerolínea?',
@@ -48,6 +65,8 @@ export function PreguntasVuelo({ caso, onRespondido }: Props) {
   const [historial, setHistorial] = useState<RespuestasDatos[]>([]);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** DATOS_INVALIDOS con `campo`: se vuelve a esa pregunta, se marca y se enfoca. */
+  const [errorCampo, setErrorCampo] = useState<{ campo: CampoVuelo; mensaje: string; valor?: RespuestasDatos[CampoVuelo] } | null>(null);
   const titulo = useRef<HTMLHeadingElement>(null);
   const enviado = useRef(false);
 
@@ -57,6 +76,10 @@ export function PreguntasVuelo({ caso, onRespondido }: Props) {
   const s = situacionParcial({ ...caso, respuestas: { ...caso.respuestas, ...locales } });
 
   useEffect(() => { titulo.current?.focus(); }, [actual]);
+  // Después del título: el campo que falló se lleva el foco.
+  useEffect(() => {
+    if (errorCampo && errorCampo.campo === actual) document.getElementById(`campo-${errorCampo.campo}`)?.focus();
+  }, [errorCampo, actual]);
 
   async function enviar(respuestas: RespuestasDatos) {
     if (enviado.current) return;
@@ -68,6 +91,18 @@ export function PreguntasVuelo({ caso, onRespondido }: Props) {
       onRespondido();
     } catch (e) {
       enviado.current = false;
+      const campo = e instanceof ErrorApi && e.codigo === 'DATOS_INVALIDOS' ? campoDeError(e.campo) : null;
+      if (campo) {
+        // Vuelve a la pregunta del dato que el servidor rechazó, con el resto de las respuestas intactas.
+        const sin = { ...respuestas };
+        delete sin[campo];
+        if (campo === 'minutosRetraso') delete sin.tipoVuelo;
+        setLocales(sin);
+        // El historial vuelve hasta esa pregunta: «Atrás» y el contador no repiten la misma pantalla.
+        setHistorial(h => h.filter(paso => !(campo in paso)).slice(0, -1));
+        setErrorCampo({ campo, mensaje: MENSAJE_CAMPO[campo], valor: respuestas[campo] });
+        return;
+      }
       // El texto común de DATOS_INVALIDOS habla de nombre, correo y foto: aquí se dice qué revisar del vuelo.
       setError(e instanceof ErrorApi && e.codigo === 'DATOS_INVALIDOS'
         ? 'Revisa el precio y tus respuestas sobre el vuelo, y vuelve a intentarlo.'
@@ -78,6 +113,7 @@ export function PreguntasVuelo({ caso, onRespondido }: Props) {
   }
 
   function responder(cambio: RespuestasDatos) {
+    setErrorCampo(null);
     const siguiente = { ...locales, ...cambio };
     if (cambio.tipoVuelo === 'cancelacion') delete siguiente.minutosRetraso;
     setHistorial(h => [...h, locales]);
@@ -91,7 +127,11 @@ export function PreguntasVuelo({ caso, onRespondido }: Props) {
     setError(null);
   }
 
+  const errorDe = (campo: CampoVuelo) => (errorCampo?.campo === campo ? errorCampo.mensaje : undefined);
+  const errorFuera = actual && actual !== 'fechaVuelo' && actual !== 'precioBoleto' ? errorDe(actual) : undefined;
+
   const lead: Record<CampoVuelo, string> = {
+    fechaVuelo: 'La necesitamos para tu carta. No la adivinamos: la eliges tú.',
     precioBoleto: 'Con el precio calculamos el mínimo que fija la ley.',
     minutosRetraso: 'Cuenta desde la hora en que debía salir.',
     causa: `${s.tipo === 'cancelacion' ? 'Nos contaste que cancelaron tu vuelo.' : s.tipo === 'retraso' ? 'Nos contaste que tu vuelo se retrasó.' : ''} La ley fija compensaciones cuando la causa es de la aerolínea.`.trim(),
@@ -120,8 +160,17 @@ export function PreguntasVuelo({ caso, onRespondido }: Props) {
             {TITULO[actual]}
           </h1>
           <p className="text-lg text-muted">{lead[actual]}</p>
+          {/* En las preguntas de opciones, el aviso del servidor se marca y recibe el foco. */}
+          {errorFuera && (
+            <p id={`campo-${actual}`} tabIndex={-1} role="alert" className="aviso-rojo outline-none" data-error-campo={actual}>{errorFuera}</p>
+          )}
+          {actual === 'fechaVuelo' && (
+            <CampoFechaVuelo key="fecha" inicial={locales.fechaVuelo ?? (errorCampo?.campo === 'fechaVuelo' && typeof errorCampo.valor === 'string' ? errorCampo.valor : null)} errorExterno={errorDe('fechaVuelo')}
+              onResponder={fechaVuelo => responder({ fechaVuelo })} />
+          )}
           {actual === 'precioBoleto' && (
-            <CampoPrecio key="precio" inicial={locales.precioBoleto ?? null} onResponder={precioBoleto => responder({ precioBoleto })} />
+            <CampoPrecio key="precio" inicial={locales.precioBoleto ?? (errorCampo?.campo === 'precioBoleto' && typeof errorCampo.valor === 'number' ? errorCampo.valor : null)} errorExterno={errorDe('precioBoleto')}
+              onResponder={precioBoleto => responder({ precioBoleto })} />
           )}
           {actual === 'minutosRetraso' && (
             <ul className="grid gap-2.5 lg:grid-cols-2">

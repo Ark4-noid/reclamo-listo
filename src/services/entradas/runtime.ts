@@ -7,6 +7,7 @@ import { crearAlmacenUpstash, type AlmacenRedis } from '@/services/redis/almacen
 import { crearAlmacenMemoria } from '@/services/redis/almacenMemoria';
 import { crearClasificadorReal } from './clasificador';
 import { crearContactoSuscripcion } from './contacto';
+import { opcionesJevDeEntorno } from './jev';
 import { crearCompletarDatos } from './datos';
 import { crearRepositorioEntradas } from './persistencia';
 import { crearServicioEntradas } from './servicio';
@@ -16,7 +17,7 @@ function crear(contenedor: Contenedor, almacen: AlmacenRedis) {
   const repo = crearRepositorioEntradas(almacen, contenedor.servicios.ahora);
   const clasificar = contenedor.clasificarDocumento
     ? contenedor.clasificarDocumento : crearClasificadorReal(modelosDeEntorno().fast);
-  const entradas = crearServicioEntradas({ repo, clasificar, banderas: env, contenedor });
+  const entradas = crearServicioEntradas({ repo, clasificar, banderas: env, contenedor, jev: opcionesJevDeEntorno() });
   const limites = crearLimitesRedis(almacen, { limiteDiario: env.DAILY_CASE_LIMIT, ahora: contenedor.servicios.ahora });
   const completarDatos = crearCompletarDatos((id, respuestas, versionEsperada) =>
     contenedor.servicios.casos.guardarDatos(id, { respuestas, versionEsperada }));
