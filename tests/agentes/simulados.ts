@@ -33,6 +33,7 @@ function respuesta(turno: Turno, n: number) {
           type: 'tool-result' as const, toolCallId: id, toolName: 'web_search', providerExecuted: true,
           result: b.resultados.map(r => ({ ...r, pageAge: null, encryptedContent: 'Y2lmcmFkbw==', type: 'web_search_result' })),
         },
+        ...b.resultados.map((r, i) => ({ type: 'source' as const, sourceType: 'url' as const, id: `fuente-${n}-${i}`, url: r.url, title: r.title })),
         { type: 'text' as const, text: b.texto, ...(b.citas.length > 0 ? { providerMetadata: { anthropic: { citations: b.citas } } } : {}) },
       ],
       finishReason: 'stop' as const, usage: USO, warnings: [],

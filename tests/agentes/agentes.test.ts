@@ -1,7 +1,8 @@
+import { MockLanguageModelV2 } from 'ai/test';
 import { describe, expect, it, vi } from 'vitest';
 import { crearAgentes, modelosDeEntorno } from '@/agents';
 import { crearDerechos } from '@/agents/derechos';
-import { citasDeBusqueda, crearDetective, verificarCanal } from '@/agents/detective';
+import { citasDeBusqueda, correosDe, crearDetective, verificarCanal } from '@/agents/detective';
 import { crearEscucha } from '@/agents/escucha';
 import { crearLector } from '@/agents/lector';
 import { crearRedactor, topesDePalabras } from '@/agents/redactor';
@@ -413,21 +414,18 @@ describe('Detective', () => {
     expect(CanalReclamo.parse(encontrado)).toMatchObject({ tipo: 'no_encontrado', origen: 'ninguno' });
   });
 
-  it('ofrece al modelo la búsqueda del proveedor, acotada a los dominios oficiales de la tienda', async () => {
+  it('el orden lo fija el código: primero una llamada en la que el modelo solo puede buscar; después, leer y consultar el directorio', async () => {
     const modelo = modeloQue(llamada => (llamada.tools?.length ? { texto: 'Nada.' } : canal({ tipo: 'no_encontrado', correo: null, fuenteUrl: null })));
     const encontrado = await crearDetective(modelo, { resolver: PUBLICO })(entrada, contexto().c);
-    const herramientas = modelo.doGenerateCalls[0]!.tools!;
-    expect(herramientas.map(h => h.name).sort()).toEqual(['consultarDirectorio', 'leerPagina', 'web_search']);
-    expect(herramientas.find(h => h.name === 'web_search')).toMatchObject({
+    const herramientasDe = (n: number) => (modelo.doGenerateCalls[n]!.tools ?? []).map(h => h.name).sort();
+    expect(herramientasDe(0)).toEqual(['web_search']);
+    expect(modelo.doGenerateCalls[0]!.tools![0]).toMatchObject({
       type: 'provider-defined', id: 'anthropic.web_search_20250305',
       args: { maxUses: 1, allowedDomains: ['coppel.com', 'centrodeayuda.coppel.com'] },
     });
-    // El prompt pide buscar primero, una sola vez, y sugiere la página del directorio si no hay resultados.
-    const pedido = textoDe(modelo.doGenerateCalls[0]!);
-    expect(pedido).toContain('Primero y obligatorio: haz UNA sola llamada a web_search');
-    expect(pedido).toContain('No abras ninguna página ni consultes el directorio antes de buscar');
-    expect(pedido).toContain(FUENTE);
-    expect(pedido).toContain('una búsqueda y dos lecturas de página');
+    expect(herramientasDe(1)).toEqual(['consultarDirectorio', 'leerPagina']);
+    expect(herramientasDe(2)).toEqual([]);
+    expect(modelo.doGenerateCalls).toHaveLength(3);
     // Sin nada confirmado, Coppel sale del directorio.
     expect(encontrado).toMatchObject({ origen: 'directorio', correo: 'atencion@coppel.com' });
   });
@@ -441,16 +439,26 @@ describe('Detective', () => {
     const buscar = (citas: Record<string, string>[], texto = 'El correo de atención es atencion@coppel.com.'): Turno => ({ busqueda: {
       consulta: 'correo atención a clientes reclamos Coppel', resultados: [{ url: CONTACTO, title: 'Contacto | Coppel' }], texto, citas,
     } });
-    const correr = async (turno: Turno, propuesto: Turno = canal({ fuenteUrl: CONTACTO })) => {
-      const pedir = fetchDe({});
-      const modelo = modeloEnOrden(turno, propuesto);
+    // El modelo responde según la fase: con solo web_search, busca; con las otras herramientas, lo que
+    // diga `fase2`; sin herramientas, escribe el canal.
+    const esBusqueda = (llamada: { tools?: { name: string }[] }) => llamada.tools?.some(h => h.name === 'web_search') ?? false;
+    const correr = async (
+      turno: Turno, propuesto: Turno = canal({ fuenteUrl: CONTACTO }),
+      o: { fase2?: Turno[]; paginas?: Record<string, string>; topeBusquedaMs?: number } = {},
+    ) => {
+      const pedir = fetchDe(o.paginas ?? {});
+      const fase2 = [...(o.fase2 ?? [{ texto: 'Nada.' }])];
+      const modelo = modeloQue(llamada => (esBusqueda(llamada) ? turno : llamada.tools?.length ? fase2.shift() ?? { texto: 'Nada.' } : propuesto));
       const { c, eventos } = contexto();
-      const encontrado = await crearDetective(modelo, { fetch: pedir, resolver: PUBLICO })(entrada, c);
-      return { encontrado, eventos, pedir, modelo };
+      const encontrado = await crearDetective(modelo, { fetch: pedir, resolver: PUBLICO, topeBusquedaMs: o.topeBusquedaMs })(entrada, c);
+      const fases = modelo.doGenerateCalls.map(ll => (esBusqueda(ll) ? 'buscar' : ll.tools?.length ? 'leer' : 'escribir'));
+      return { encontrado, eventos, pedir, modelo, fases };
     };
 
     it('el correo escrito en el texto citado de un resultado oficial queda confirmado «por búsqueda», con la dirección citada como fuente', async () => {
-      const { encontrado, eventos, pedir, modelo } = await correr(buscar([cita()]));
+      const { encontrado, eventos, pedir, modelo, fases } = await correr(buscar([cita()]));
+      // Con la cita basta: ni lee páginas ni consulta el directorio.
+      expect(fases).toEqual(['buscar', 'escribir']);
       expect(CanalReclamo.parse(encontrado)).toMatchObject({
         tipo: 'correo', correo: 'atencion@coppel.com', verificado: true, origen: 'busqueda',
         fuenteUrl: CONTACTO, fuenteTitulo: 'Contacto | Coppel', notas: NOTA_CITA_BUSQUEDA, descartados: [],
@@ -481,6 +489,77 @@ describe('Detective', () => {
       // Un correo distinto del directorio, sin cita que lo traiga, queda descartado.
       const { encontrado } = await correr(buscar([cita()]), canal({ correo: 'quejas@coppel.com', fuenteUrl: CONTACTO }));
       expect(encontrado).toMatchObject({ origen: 'directorio', descartados: [{ valor: 'quejas@coppel.com' }] });
+    });
+
+    it('orden efectivo de los pasos: buscar, luego leer; el directorio solo si hace falta', async () => {
+      const abrirContacto: Turno = { herramientas: [{ nombre: 'leerPagina', entrada: { url: CONTACTO } }] };
+      const directorio: Turno = { herramientas: [{ nombre: 'consultarDirectorio', entrada: {} }] };
+      // La búsqueda no cita el correo; la página leída sí lo trae.
+      const leyendo = await correr(buscar([], 'Conviene abrir la página de contacto.'), canal({ fuenteUrl: CONTACTO }), {
+        fase2: [abrirContacto, { texto: 'Está en la página de contacto.' }], paginas: { [CONTACTO]: PAGINA_COPPEL },
+      });
+      expect(leyendo.fases).toEqual(['buscar', 'leer', 'leer', 'escribir']);
+      expect(pasos(leyendo.eventos)).toEqual(['detective:buscar_web', 'detective:leer_pagina']);
+      expect(leyendo.encontrado).toMatchObject({ origen: 'busqueda', fuenteUrl: CONTACTO, notas: null });
+      // En la segunda fase el modelo recibe las direcciones que devolvió la búsqueda.
+      expect(textoDe(leyendo.modelo.doGenerateCalls[1]!)).toContain('https://www.coppel.com/contacto — Contacto | Coppel');
+
+      // Nada lo confirma: busca, lee, consulta el directorio.
+      const sinDato = await correr(buscar([]), canal({ fuenteUrl: CONTACTO }), { fase2: [abrirContacto, directorio, { texto: 'Uso el directorio.' }], paginas: { [CONTACTO]: '<p>Chatea con nosotros.</p>' } });
+      expect(pasos(sinDato.eventos)).toEqual(['detective:buscar_web', 'detective:leer_pagina', 'detective:directorio']);
+      expect(sinDato.encontrado).toMatchObject({ origen: 'directorio' });
+    });
+
+    it('si la búsqueda falla o no responde a tiempo, la corrida sigue con la segunda fase', async () => {
+      const abrir2: Turno = { herramientas: [{ nombre: 'leerPagina', entrada: { url: FUENTE } }] };
+      const o = { fase2: [abrir2, { texto: 'Está en el centro de ayuda.' }], paginas: { [FUENTE]: PAGINA_COPPEL } };
+      const conError = await correr({ error: new Error('web_search no disponible') }, canal(), o);
+      expect(conError.fases).toEqual(['buscar', 'leer', 'leer', 'escribir']);
+      expect(pasos(conError.eventos)).toEqual(['detective:leer_pagina']);
+      expect(conError.encontrado).toMatchObject({ origen: 'busqueda', correo: 'atencion@coppel.com', fuenteUrl: FUENTE });
+
+      // La búsqueda no responde nunca: vence su tope propio, no el de la corrida.
+      const pedir = fetchDe({ [FUENTE]: PAGINA_COPPEL });
+      const fase2 = [abrir2, { texto: 'Está en el centro de ayuda.' } as Turno];
+      const colgado = new MockLanguageModelV2({
+        doGenerate: async (llamada) => {
+          if (esBusqueda(llamada as never)) {
+            return new Promise<never>((_, reject) => llamada.abortSignal?.addEventListener('abort', () => reject(llamada.abortSignal!.reason)));
+          }
+          const turno = llamada.tools?.length ? fase2.shift()! : canal();
+          const contenido = 'herramientas' in turno
+            ? turno.herramientas.map((h, i) => ({ type: 'tool-call' as const, toolCallId: `ll-${i}`, toolName: h.nombre, input: JSON.stringify(h.entrada) }))
+            : [{ type: 'text' as const, text: 'texto' in turno ? turno.texto : JSON.stringify((turno as { objeto: unknown }).objeto) }];
+          return { content: contenido, finishReason: 'herramientas' in turno ? 'tool-calls' as const : 'stop' as const, usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 }, warnings: [] };
+        },
+      });
+      const encontrado = await crearDetective(colgado, { fetch: pedir, resolver: PUBLICO, topeBusquedaMs: 30 })(entrada, contexto().c);
+      expect(encontrado).toMatchObject({ origen: 'busqueda', correo: 'atencion@coppel.com', fuenteUrl: FUENTE });
+
+      // Si lo que venció fue la corrida entera, no sigue: lanza y el orquestador usa el directorio.
+      const corrida = new AbortController();
+      corrida.abort(new Error('tope de la corrida'));
+      await expect(crearDetective(modeloQue(() => ({ texto: 'x' })), { resolver: PUBLICO })(entrada, contexto({ signal: corrida.signal }).c)).rejects.toThrow();
+    });
+
+    it('un correo es el token completo: prefijos y sufijos no confirman, ni en citas ni en páginas leídas', () => {
+      const propuesto = { tipo: 'correo' as const, correo: 'quejas@coppel.com', urlFormulario: null, nombreCanal: null, fuenteUrl: CONTACTO, fuenteTitulo: null, descartados: [], notas: null };
+      const con = (texto: string) => [{ url: CONTACTO, titulo: null, texto }];
+      const ajenos = [
+        '+quejas@coppel.com', 'mis.quejas@coppel.com', 'mis-quejas@coppel.com', 'no_quejas@coppel.com', 'x%quejas@coppel.com',
+        'ñquejas@coppel.com', '1quejas@coppel.com', 'quejas@coppel.com.mx', 'quejas@coppel.com-x.mx', 'quejas@coppel.comercial',
+        'quejas@coppel.com_viejo', 'quejas@coppel.com@otro.com', 'otro@quejas@coppel.com',
+      ];
+      for (const ajeno of ajenos) {
+        expect(correosDe(`Escribe a ${ajeno} hoy`).has('quejas@coppel.com'), ajeno).toBe(false);
+        expect(verificarCanal(propuesto, con(`Escribe a ${ajeno} hoy`), 'Coppel', 'MX', ['coppel.com']), `página: ${ajeno}`).toMatchObject({ origen: 'directorio' });
+        expect(verificarCanal(propuesto, [], 'Coppel', 'MX', ['coppel.com'], [], con(`Escribe a ${ajeno} hoy`)), `cita: ${ajeno}`).toMatchObject({ origen: 'directorio' });
+      }
+      const propios = ['Escribe a quejas@coppel.com.', 'Correo:quejas@coppel.com, o llama', '(quejas@coppel.com)', '<quejas@coppel.com>', 'QUEJAS@COPPEL.COM', 'mailto:quejas@coppel.com'];
+      for (const propio of propios) {
+        expect(verificarCanal(propuesto, con(propio), 'Coppel', 'MX', ['coppel.com']), `página: ${propio}`).toMatchObject({ origen: 'busqueda', correo: 'quejas@coppel.com' });
+        expect(verificarCanal(propuesto, [], 'Coppel', 'MX', ['coppel.com'], [], con(propio)), `cita: ${propio}`).toMatchObject({ origen: 'busqueda', notas: NOTA_CITA_BUSQUEDA });
+      }
     });
 
     it('si además se leyó la página y trae el correo, gana la página leída; la nota de la cita no la puede poner el modelo', async () => {
