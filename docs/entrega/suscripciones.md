@@ -48,6 +48,7 @@ Qué se omite lo deciden solo dos variables de la terminal; la prueba nunca lo d
 |---|---|---|
 | 11 de diciembre | e2e de reclamos con la bandera apagada | 15 de 15 (8 de suscripciones omitidas) |
 | 11 de diciembre | e2e de reclamos con la bandera encendida, sin `E2E_SUSCRIPCIONES` | 15 de 15 (8 de suscripciones omitidas) |
+| 11 de diciembre | Con las rutas de N3 en `main` (PR #38): `SUSCRIPCIONES=1 E2E_SUSCRIPCIONES=api` | Las 5 pruebas por API de suscripciones pasan contra las rutas reales con falsos. Suite completa: 20 de 20 en una corrida; en otra falló una vez `api.spec.ts` «recargar a mitad de la corrida» (reclamos) y no se repitió |
 | pendiente | **A1**: el e2e pasa de registrar a «Solicitud enviada» en `main` | — |
 | pendiente | Ventana de integración: tres corridas reales y regresión real de reclamos | — |
 
