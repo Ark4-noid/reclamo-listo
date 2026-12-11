@@ -2,14 +2,16 @@
 
 import { useEffect, useRef } from 'react';
 import { Camera, ChevronRight, CircleHelp, MapPin } from 'lucide-react';
-import type { Pais } from '@/contracts';
+import type { Clasificacion, Pais } from '@/contracts';
+
+type PaisOrigen = Clasificacion['paisOrigen'];
 import type { TipoElegible } from './motorEntrada';
 import { NOMBRE_PAIS, PAIS_NO_HABILITADO, TIPOS } from './textosEntrada';
 
 type Props =
   | { motivo: 'pregunta'; opciones: readonly TipoElegible[]; onElegir: (t: TipoElegible) => void; onNinguno: () => void; onSubirOtra: () => void }
   | { motivo: 'no_reconocido'; onSubirOtra: () => void }
-  | { motivo: 'pais'; pais: Pais; onCompreEnMexico: () => void; onSubirOtra: () => void };
+  | { motivo: 'pais'; pais: Pais; origen?: PaisOrigen; onCompreEnMexico: () => void; onSubirOtra: () => void };
 
 const OPCION =
   'grid min-h-16 w-full grid-cols-[44px_minmax(0,1fr)_20px] items-center gap-3 rounded-md border-[1.5px] border-control bg-surface px-3.5 py-3 text-left hover:bg-surface-2';
@@ -60,7 +62,10 @@ export function PreguntaTipo(props: Props) {
           {PAIS_NO_HABILITADO}
         </h1>
         <p className="text-lg text-muted">
-          Tu foto parece de una compra en {NOMBRE_PAIS[props.pais]}. Todavía no podemos hacer ese trámite. Si compraste en México, dínoslo y seguimos.
+          {props.origen === 'documento'
+            ? `Tu foto parece de una compra en ${NOMBRE_PAIS[props.pais]}. Todavía no podemos hacer ese trámite. Si compraste en México, dínoslo y seguimos.`
+            // El país salió de la zona horaria del navegador, no de la foto: no se le atribuye a la foto ni a una compra.
+            : `Parece que estás en ${NOMBRE_PAIS[props.pais]}. ¿Dónde fue? Por ahora solo podemos ayudarte con lo que pasó en México.`}
         </p>
         <div className="grid gap-2 sm:flex sm:flex-wrap">
           <button type="button" className="rl-btn rl-btn--secondary" onClick={props.onCompreEnMexico}>

@@ -153,6 +153,7 @@ export function EntradaUnica({ config }: Props) {
       <PreguntaTipo
         motivo="pais"
         pais={estado.foto.clasificacion.pais}
+        origen={estado.foto.clasificacion.paisOrigen}
         onCompreEnMexico={() => despachar({ tipo: 'compre_en_mexico' })}
         onSubirOtra={subirOtra}
       />

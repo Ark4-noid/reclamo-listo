@@ -18,7 +18,7 @@ import { aerolineaConocida } from './aerolineas';
 import { cartaVuelo, conCifra, hechosDePlantilla, validarCartaVuelo } from './carta';
 import { TEXTO_CAUSA, TEXTO_ELECCION, pideEleccion, preguntasVuelo, situacionParcial } from './datos';
 import { escalamientoVuelo } from './escalamiento';
-import { alcanceRuta, boletaSinDatosPersonales, clasificacionSinDatosPersonales, datosDelPase, rutaNacional, type DatosPase } from './pase';
+import { alcanceRuta, boletaDeLecturaPase, boletaSinDatosPersonales, clasificacionSinDatosPersonales, datosDelPase, rutaNacional, type DatosPase } from './pase';
 import { aCentavos, pesos, vistaCompensacion } from './vista';
 
 const MS_DIA = 86_400_000;
@@ -146,8 +146,11 @@ export async function procesarVuelo(caso: Caso, contexto: ContextoTipo): Promise
   const audio = caso.tieneAudio ? insumos.audio : null;
   await inicio('lector', 'Leyendo tu pase de abordar');
   await inicio('escucha', 'Entendiendo lo que contaste');
+  // Lectura propia del pase (prompt y esquema de vuelo); el Lector común solo queda para los dobles sin ella.
   const leyendo = imagen
-    ? llamar('lector', TIEMPOS.lector, a => a.lector({ imagen, pais: 'MX' })).then(b => Boleta.parse(b))
+    ? llamar('lector', TIEMPOS.lector, a => (a.lectorPase
+      ? a.lectorPase({ imagen }).then(boletaDeLecturaPase)
+      : a.lector({ imagen, pais: 'MX' }))).then(b => Boleta.parse(b))
     : Promise.reject(new Error('Sin imagen'));
   const escuchando = audio
     ? llamar('escucha', TIEMPOS.escucha, a => a.escucha({ audio, relatoEscrito: caso.relatoEscrito, pais: 'MX' }))

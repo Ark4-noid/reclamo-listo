@@ -1,8 +1,9 @@
 // Del pase de abordar a los datos del vuelo (07 §4, Lector). El Lector común devuelve una Boleta;
 // aquí se interpreta como pase y se descarta todo lo que pueda identificar a la persona:
 // el nombre del pasajero y la clave de reservación nunca pasan a un texto guardado (EV-80).
+import type { LecturaPase } from '@/agents/lectorPase';
 import type { Boleta, Clasificacion, Fecha } from '@/contracts';
-import { aerolineaConocida, type AerolineaConocida } from './aerolineas';
+import { aerolineaConocida, aerolineaEnTexto, type AerolineaConocida } from './aerolineas';
 
 export type DatosPase = {
   aerolinea: string;
@@ -153,20 +154,54 @@ export const AEROLINEA_NO_RECONOCIDA = 'La aerolínea';
  * con forma de vuelo dentro de un ticket («TV 55», «LG 55», «HP 214») nunca basta.
  */
 export function paseLeido(boleta: Boleta | null): { aerolinea: AerolineaConocida; numero: string; origen: string; destino: string } | null {
-  if (!boleta?.legible) return null;
-  const aerolinea = aerolineaConocida(boleta.tienda);
-  const items = boleta.items.map(i => i.descripcion).join(' · ');
-  const numero = numeroDeVuelo(items);
-  const ruta = rutaDeTexto(items);
-  if (!aerolinea || !numero?.startsWith(`${aerolinea.codigo} `) || !ruta) return null;
-  if (ruta.origen === ORIGEN_NO_INDICADO || ruta.destino === DESTINO_NO_INDICADO) return null;
-  return { aerolinea, numero, origen: ruta.origen, destino: ruta.destino };
+  // El Lector común marca legible: false cuando la imagen «no es un comprobante de compra» (un pase no lo es),
+  // así que no se exige `legible`: se exige la evidencia completa. Las observaciones solo se leen aquí; nunca se guardan.
+  if (!boleta) return null;
+  const aerolinea = aerolineaConocida(boleta.tienda) ?? aerolineaConocida(boleta.razonSocial);
+  if (!aerolinea) return null;
+  const texto = [...boleta.items.map(i => i.descripcion), boleta.observaciones ?? ''].join(' · ');
+  const numero = numerosDeVuelo(texto).find(n => n.startsWith(`${aerolinea.codigo} `));
+  const ruta = rutaCompleta(texto);
+  return numero && ruta ? { aerolinea, numero, origen: ruta.origen, destino: ruta.destino } : null;
+}
+
+/**
+ * La lectura del Lector de pase en la forma que evalúa `paseLeido`: la misma regla de evidencia para los dos
+ * lectores. Si el modelo dice que no es un pase, no aporta aerolínea ni vuelo.
+ */
+export function boletaDeLecturaPase(l: LecturaPase): Boleta {
+  const tramo = l.esPase ? [l.numeroVuelo ? `Vuelo ${l.numeroVuelo.toUpperCase()}` : '', l.origen && l.destino ? `${l.origen} → ${l.destino}` : '']
+    .filter(Boolean).join(' · ') : '';
+  return {
+    legible: l.esPase, tienda: l.esPase ? l.aerolinea : null, razonSocial: null,
+    fechaCompra: l.esPase ? l.fecha : null, fechaEntrega: null, folio: null, moneda: null, total: null,
+    items: tramo ? [{ descripcion: tramo.slice(0, 160), precio: null }] : [],
+    mencionaGarantia: false, paisDetectado: 'MX', confianza: l.esPase ? 'alta' : 'baja', observaciones: null,
+  };
+}
+
+/** Todos los números con forma de vuelo de un texto («AD214», «AD 214», «AD-214»). */
+function numerosDeVuelo(texto: string): string[] {
+  return [...texto.matchAll(new RegExp(NUMERO_VUELO.source, 'g'))].map(m => `${m[1]} ${m[2]}`);
+}
+
+/**
+ * Origen y destino reconocidos los dos: por las formas de `rutaDeTexto` o, si la lectura los trae por separado
+ * («Ciudad de México (MEX)» … «Guadalajara (GDL)»), por los dos primeros códigos IATA conocidos y distintos.
+ */
+function rutaCompleta(texto: string): { origen: string; destino: string } | null {
+  const r = rutaDeTexto(texto);
+  if (r && r.origen !== ORIGEN_NO_INDICADO && r.destino !== DESTINO_NO_INDICADO) return r;
+  const codigos = [...new Set([...texto.matchAll(/\b[A-Z]{3}\b/g)].map(m => m[0]).filter(c => lugarConocido(c) !== null))];
+  return codigos.length >= 2 ? { origen: lugarConocido(codigos[0]!)!.nombre, destino: lugarConocido(codigos[1]!)!.nombre } : null;
 }
 
 /** Aerolínea de una clasificación pase_abordar, solo si está en la lista de canales. */
 function aerolineaClasificada(clasificacion: Clasificacion | null): AerolineaConocida | null {
-  if (clasificacion?.tipo !== 'pase_abordar' || !/^Pase de abordar\b/i.test(clasificacion.resumen)) return null;
-  return aerolineaConocida(aerolineaDeResumen(clasificacion.resumen));
+  // La redacción del resumen varía con la IA real («Pase de abordar AERO DEMO AD214 MEX-GDL»): se busca la aerolínea
+  // de la lista como palabras completas, normalizadas. Solo con una clasificación pase_abordar.
+  if (clasificacion?.tipo !== 'pase_abordar') return null;
+  return aerolineaEnTexto(clasificacion.resumen);
 }
 
 /**

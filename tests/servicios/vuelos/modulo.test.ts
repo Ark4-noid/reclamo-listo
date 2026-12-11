@@ -16,6 +16,7 @@ import { RUTA_SIN_CONFIRMAR, moduloVuelo, vueloCalculado } from '@/services/vuel
 import { aerolineaDeResumen, datosDelPase, fechaDeTexto, numeroDeVuelo, rutaDeTexto, rutaNacional } from '@/services/vuelos/pase';
 import { vistaCompensacion } from '@/services/vuelos/vista';
 import type { Agentes } from '@/agents/tipos';
+import type { LecturaPase } from '@/agents/lectorPase';
 
 const T0 = Date.parse('2026-12-12T15:00:00.000Z');
 const HOY = '2026-12-12';
@@ -39,7 +40,7 @@ const RELATO_CANCELADO = 'Aero Demo canceló mi vuelo AD 214 de Ciudad de Méxic
 beforeEach(() => { vi.stubEnv('VUELOS', '1'); });
 afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 
-async function corrida(relato: string, respuestas: RespuestasDatos, opciones: { lector?: Boleta; sinPersona?: boolean; redactor?: Agentes['redactor']; clasificacion?: Clasificacion; vuelos?: '0' | '1' } = {}) {
+async function corrida(relato: string, respuestas: RespuestasDatos, opciones: { lector?: Boleta; sinPersona?: boolean; redactor?: Agentes['redactor']; clasificacion?: Clasificacion; vuelos?: '0' | '1'; lectorPase?: LecturaPase } = {}) {
   const c = crearContenedorFalso({ ahora: () => new Date(T0), correoSilencioso: true, permitidos: [persona.correo], pausaMs: () => 0 });
   const repo = c.servicios.casos;
   const creado = await repo.crear({
@@ -55,7 +56,7 @@ async function corrida(relato: string, respuestas: RespuestasDatos, opciones: { 
   if (opciones.vuelos) vi.stubEnv('VUELOS', opciones.vuelos);
   const inicio = await repo.iniciarCorrida(caso.id);
   if (inicio.resultado !== 'iniciada') throw new Error('No inició');
-  const agentes: Agentes = { ...crearAgentesFalsos(conDatos), ...(opciones.lector ? { lector: async () => opciones.lector! } : {}), ...(opciones.redactor ? { redactor: opciones.redactor } : {}) };
+  const agentes: Agentes = { ...crearAgentesFalsos(conDatos), ...(opciones.lector ? { lector: async () => opciones.lector! } : {}), ...(opciones.lectorPase ? { lectorPase: async () => opciones.lectorPase! } : {}), ...(opciones.redactor ? { redactor: opciones.redactor } : {}) };
   await crearOrquestador(agentes, { registrar: () => {} })(caso.id, inicio.runId, c.servicios);
   const final = (await repo.leer(caso.id))!;
   return { c, repo, preguntas, caso: final, eventos: await repo.leerEventos(caso.id, 0) };
@@ -533,6 +534,44 @@ describe('ticket de tienda con código de producto (TV55, LG55, HP214…)', () =
     const r = await corrida(RELATO, DATOS, { clasificacion: CLASIFICACIONES[0]![1], lector: paseLeido });
     expect(r.caso.estado).toBe('listo_para_aprobar');
     expect(r.caso.carta!.destinatario).toBe('Aero Demo');
+  });
+});
+
+// Producción con IA real (VUELOS): clasificación «boleta» 0.95 y Lector común con legible: false → BOLETA_ILEGIBLE.
+describe('producción: el vuelo con la lectura propia del pase', () => {
+  const RELATO = 'Mi vuelo AD 214 de Ciudad de México a Guadalajara del 5 de diciembre de 2026 se retrasó más de 4 horas.';
+  const DATOS = { precioBoleto: 1749, minutosRetraso: 300, causa: 'tecnica', eleccion: 'reembolso' } as const;
+  const COMO_BOLETA: Clasificacion = { ...clasificacion, tipo: 'boleta', confianza: 0.95, resumen: 'Pase de abordar', senales: [] };
+  // Lo que responde el Lector común real ante un pase: no es un comprobante de compra.
+  const comunReal = Boleta.parse({ ...paseLeido, legible: false, tienda: null, items: [], folio: null, total: null, fechaCompra: null,
+    observaciones: 'La imagen es un pase de abordar, no un comprobante de compra.' });
+
+  it('reproduce la falla: solo con el Lector común, el pase termina en BOLETA_ILEGIBLE', async () => {
+    const r = await corrida(RELATO, DATOS, { clasificacion: COMO_BOLETA, lector: comunReal });
+    expect(r.caso.error!.codigo).toBe('BOLETA_ILEGIBLE');
+  });
+
+  it.each([
+    [{}], [{ aerolinea: 'AERO DEMO', numeroVuelo: 'AD214' }],
+    [{ aerolinea: 'Aero Demo S.A. de C.V.', origen: 'Ciudad de México (MEX)', destino: 'Guadalajara (GDL)' }],
+  ])('con la lectura del pase %o llega a la carta para Aero Demo, con la fecha del pase y $437.25', async cambios => {
+    const lectorPase: LecturaPase = { esPase: true, aerolinea: 'Aero Demo', numeroVuelo: 'AD 214', origen: 'MEX', destino: 'GDL', fecha: '2026-12-05', ...cambios };
+    const r = await corrida(RELATO, DATOS, { clasificacion: COMO_BOLETA, lector: comunReal, lectorPase });
+    expect(r.caso.error).toBeNull();
+    expect(r.caso.estado).toBe('listo_para_aprobar');
+    expect(r.caso.carta!.destinatario).toBe('Aero Demo');
+    expect(r.caso.vuelo!.fecha).toBe('2026-12-05');
+    expect(JSON.stringify(r.caso.vuelo!.compensacion)).toContain('437.25');
+  });
+
+  it.each([
+    ['un ticket (no es un pase)', { esPase: false, aerolinea: 'Tienda Centro', numeroVuelo: null, origen: null, destino: null, fecha: '2026-11-21' }],
+    ['un ticket con código de producto', { esPase: true, aerolinea: 'Tienda Centro', numeroVuelo: 'TV 55', origen: null, destino: null, fecha: '2026-11-21' }],
+  ] as [string, LecturaPase][])('%s sigue sin carta ni cifra', async (_n, lectorPase) => {
+    const r = await corrida(RELATO, DATOS, { clasificacion: COMO_BOLETA, lector: comunReal, lectorPase });
+    expect(r.caso.error!.codigo).toBe('BOLETA_ILEGIBLE');
+    expect(r.caso.carta).toBeNull();
+    expect(r.caso.vuelo).toBeNull();
   });
 });
 

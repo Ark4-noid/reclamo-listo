@@ -217,6 +217,14 @@ test.describe('Entrada única · celular', () => {
     expect(sim.inicios).toHaveLength(0);
   });
 
+  test('país por zona horaria: no se le atribuye a la foto ni a una compra', async ({ page }) => {
+    await simularEntrada(page, { clasificacion: { ...TICKET, pais: 'CL', paisOrigen: 'zona_horaria', senales: [] } });
+    await page.goto('/');
+    await tomarFoto(page);
+    await expect(page.getByText('Parece que estás en Chile. ¿Dónde fue?', { exact: false })).toBeVisible();
+    await expect(page.getByText(/Tu foto parece de una compra/)).toHaveCount(0);
+  });
+
   test('«Compré en México» envía el país corregido al iniciar', async ({ page }) => {
     const sim = await simularEntrada(page, {
       clasificacion: { ...TICKET, pais: 'CL', senales: ['Moneda CLP'] },
