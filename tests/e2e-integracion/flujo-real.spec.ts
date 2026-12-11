@@ -2,11 +2,11 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { CrearEntradaRespuesta, IniciarEntradaRespuesta } from '@/contracts';
 import {
-  approval, countdown, contarToques, grabarYDetener, leer, PERSONA, preparedSubscription,
-  registerContact, RELATO, startWritten, unknownPhoto, upload,
+  approval, approveThroughUi, countdown, grabarYDetener, leer, PERSONA, preparedSubscription,
+  recordTouchDetails, registerContact, RELATO, startWritten, unknownPhoto, upload,
 } from './apoyo';
 
-test('real claim: classify, three seconds, undo, manual type, team, API approval and sent', async ({ page }) => {
+test('real claim: classify, three seconds, undo, manual type, team, UI approval and sent', async ({ page }) => {
   await page.goto('/');
   const starts: string[] = [];
   let startedAt = 0;
@@ -33,12 +33,9 @@ test('real claim: classify, three seconds, undo, manual type, team, API approval
   await expect(approval(page)).toBeVisible({ timeout: 90_000 });
   expect(starts).toHaveLength(1);
   expect((await leer(page.request, id)).caso).toMatchObject({ persona: null, corridas: 1, estado: 'listo_para_aprobar' });
-  // Complete the server half too; the separate R19 regression checks the actual UI request.
-  const sent = await page.request.post(`/api/casos/${id}/aprobar`, { data: { cartaVersion: 1, persona: PERSONA } });
-  expect(sent.status(), await sent.text()).toBe(200);
-  await page.reload();
-  await expect(page.getByRole('heading', { name: 'Listo. Tu reclamo fue enviado.' })).toBeVisible();
-  expect((await leer(page.request, id)).caso).toMatchObject({ estado: 'enviado', persona: PERSONA });
+  await page.getByLabel('Tu nombre', { exact: true }).fill(PERSONA.nombre);
+  await page.getByLabel('Tu correo', { exact: true }).fill(PERSONA.correo);
+  await approveThroughUi(page);
 });
 
 test('real subscription: manual choice to preparada and Avísame aquí persists contact', async ({ page }) => {
@@ -82,27 +79,25 @@ test('R18: uncertain real classification requires a manual type; disabled paths 
 });
 
 test('R19: remembered identity, six touches must actually send through the UI', async ({ page }, info) => {
-  test.fail(true, 'PR #68: approval omits persona and currently returns 422 FALTA_PERSONA');
-  const touches = await contarToques(page);
+  const details = await recordTouchDetails(page);
   await page.goto('/');
   await page.evaluate(p => localStorage.setItem('reclamo-listo:persona', JSON.stringify(p)), PERSONA);
   await upload(page);
   await grabarYDetener(page);
   await page.waitForURL(/\/caso\/[^/]+$/);
   await expect(approval(page)).toBeVisible({ timeout: 90_000 });
-  const response = page.waitForResponse(r => /\/aprobar$/.test(new URL(r.url()).pathname));
-  await page.getByRole('button', { name: 'Aprobar y enviar' }).click();
-  const result = await response;
-  const app = await touches();
-  await info.attach('touches-and-approval', { body: JSON.stringify({ app, cameraSystem: 2, total: app + 2, status: result.status(), request: result.request().postDataJSON(), response: await result.json() }), contentType: 'application/json' });
+  await expect(page.getByLabel('Tu nombre', { exact: true })).toHaveValue(PERSONA.nombre);
+  await expect(page.getByLabel('Tu correo', { exact: true })).toHaveValue(PERSONA.correo);
+  const result = await approveThroughUi(page);
+  const events = await details();
+  const app = events.length;
+  await info.attach('touches-and-approval', { body: JSON.stringify({ app, events, cameraSystemModeled: ['Shutter', 'Use photo'], total: app + 2, ...result }), contentType: 'application/json' });
+  expect(events.map(event => event.kind)).toEqual(['pointerdown', 'pointerdown', 'pointerdown', 'pointerdown']);
   expect(app + 2, 'Four observed app presses plus shutter and Use photo; native camera is not emulated').toBe(6);
-  expect(result.status(), 'C3 approval must send the remembered identity').toBe(200);
-  await expect(page.getByRole('heading', { name: 'Listo. Tu reclamo fue enviado.' })).toBeVisible();
 });
 
-test('R19: first visit, eight touches without preloaded identity', async ({ page }) => {
-  test.fixme(true, 'PR #68: approval needs name/email, remembered identity and keyboard Next support');
-  const touches = await contarToques(page);
+test('R19: first visit, eight touches without preloaded identity', async ({ page }, info) => {
+  const details = await recordTouchDetails(page);
   await page.goto('/');
   expect(await page.evaluate(() => localStorage.getItem('reclamo-listo:persona'))).toBeNull();
   await upload(page);
@@ -121,9 +116,12 @@ test('R19: first visit, eight touches without preloaded identity', async ({ page
   await name.press('Enter'); // PR #68 maps mobile keyboard Next to the email field; R19 counts it.
   await expect(email).toBeFocused();
   await email.fill(PERSONA.correo);
-  await page.getByRole('button', { name: 'Aprobar y enviar' }).click();
-  await expect(page.getByRole('heading', { name: 'Listo. Tu reclamo fue enviado.' })).toBeVisible();
-  expect((await touches()) + 2).toBe(8);
+  const result = await approveThroughUi(page);
+  const events = await details();
+  const app = events.length;
+  await info.attach('touches-and-approval', { body: JSON.stringify({ app, events, keyboardNext: 'Observed Enter keydown; native mobile keyboard simulated', cameraSystemModeled: ['Shutter', 'Use photo'], total: app + 2, ...result }), contentType: 'application/json' });
+  expect(events.map(event => event.kind)).toEqual(['pointerdown', 'pointerdown', 'pointerdown', 'pointerdown', 'Enter', 'pointerdown']);
+  expect(app + 2).toBe(8);
 });
 
 test('R17: real datos preserves answers, rejects stale versions and does not spend another run', async ({ page }) => {
