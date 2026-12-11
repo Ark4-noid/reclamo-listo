@@ -79,8 +79,14 @@ export const SituacionVuelo = z.object({
   eleccion: EleccionVuelo,
   precioBoleto: PrecioBoleto,
   parteNoRealizada: z.number().positive().nullable(),
+  /**
+   * De dónde salió `minutosRetraso` y si es exacta o una cota («más de 4 horas» es estrictamente mayor que 240).
+   * Opcional: los casos guardados antes no lo traen y se leen como una cifra exacta.
+   */
+  duracionRetraso: z.object({ origen: z.enum(['respuesta', 'relato']), cota: z.enum(['exacta', 'mas_de', 'menos_de']) }).nullable().optional(),
 });
 export type SituacionVuelo = z.infer<typeof SituacionVuelo>;
+export type DuracionRetraso = NonNullable<SituacionVuelo['duracionRetraso']>;
 
 export const ConceptoCompensacion = z.object({
   tipo: z.enum(['descuento_minimo', 'indemnizacion_minima', 'reintegro', 'asistencia']),

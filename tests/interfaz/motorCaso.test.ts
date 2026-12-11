@@ -75,6 +75,25 @@ afterEach(() => {
 });
 
 describe('motorCaso — la corrida', () => {
+  // QA en producción: un vuelo con preguntas pendientes pedía `procesar` y el servidor respondía 422.
+  it('un vuelo en recibido con preguntas pendientes no pide procesar: primero se pregunta', async () => {
+    const vuelo = casoEjemplo({ estado: 'recibido', runId: null, corridas: 0, tipo: 'vuelo', respuestas: {}, vuelo: null,
+      relatoEscrito: 'Mi vuelo AD 214 de Ciudad de México a Guadalajara se retrasó más de 4 horas.' });
+    const { s, motor } = arrancar(vuelo);
+    await avanzar(3_000);
+    expect(s.procesar).toBe(0);
+    expect(motor.estado().error).toBeNull();
+  });
+
+  it('un vuelo en recibido con todo respondido sí pide procesar', async () => {
+    const vuelo = casoEjemplo({ estado: 'recibido', runId: null, corridas: 0, tipo: 'vuelo', vuelo: null,
+      relatoEscrito: 'Mi vuelo AD 214 de Ciudad de México a Guadalajara se retrasó más de 4 horas.',
+      respuestas: { precioBoleto: 1749, causa: 'tecnica', eleccion: 'reembolso' } });
+    const { s } = arrancar(vuelo);
+    await avanzar(3_000);
+    expect(s.procesar).toBe(1);
+  });
+
   it('en recibido llama una vez a procesar, muestra los eventos de a uno y hace la pausa final', async () => {
     const { s, motor } = arrancar(casoEjemplo({ estado: 'recibido', runId: null, corridas: 0 }));
     await avanzar(3_000);

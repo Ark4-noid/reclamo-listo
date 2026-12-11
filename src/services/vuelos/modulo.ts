@@ -93,6 +93,7 @@ export function situacionCompleta(caso: Caso, pase: DatosPase, transcripcion: st
   if (eleccion === 'no_eligio' && pideEleccion(parcial)) throw new ErrorReclamo('FALTA_ELECCION');
   return {
     tipo: parcial.tipo, minutosRetraso: parcial.tipo === 'retraso' ? parcial.minutosRetraso : null,
+    duracionRetraso: parcial.tipo === 'retraso' ? parcial.duracionRetraso : null,
     causa: parcial.causa, eleccion, precioBoleto: precio, parteNoRealizada: null,
   };
 }

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ClipboardList, FileText, FlaskConical, PenLine, Scale, Send } from 'lucide-react';
-import { AVISO_LEGAL, type Caso, type Pais, type Persona } from '@/contracts';
+import { avisoLegalDe, conMayuscula, destinatarioDe, type Caso, type Pais, type Persona } from '@/contracts';
 import { fechaSinAnio, monto } from '@/lib/fechas';
 import { AccionAprobar } from './aprobacion/AccionAprobar';
 import { CARTA_CAMBIO, EditorCarta } from './aprobacion/EditorCarta';
@@ -209,7 +209,7 @@ export function PantallaAprobacion({
       borrador={pide ? borrador : null}
       personaDelCaso={caso.persona}
       pais={pais}
-      quienResponde="La tienda te responde aquí"
+      quienResponde={`${conMayuscula(destinatarioDe(caso.tipo))} te responde aquí`}
       errorPersona={errorPersona}
       onCambiar={b => {
         setBorrador(b);
@@ -233,14 +233,14 @@ export function PantallaAprobacion({
         <BloqueLey derecho={derecho} normas={caso.normas} pais={pais} />
       </Plegable>
       <Plegable id="titulo-canal" titulo="A dónde va" icono={Send} plegado>
-        <BloqueCanal canal={canal} tienda={hechos.tienda} />
+        <BloqueCanal canal={canal} tienda={hechos.tienda} tipo={caso.tipo} />
       </Plegable>
       {!escritorio && tuTurno}
       <p className="text-[14px] text-muted">
         <FlaskConical aria-hidden className="mr-1.5 inline-block size-4 align-[-3px]" strokeWidth={2} />
-        <span className="font-semibold">Modo demostración:</span> el correo se envía a un buzón de prueba, no a la tienda.
+        <span className="font-semibold">Modo demostración:</span> el correo se envía a un buzón de prueba, no a {destinatarioDe(caso.tipo)}.
       </p>
-      <p className="text-[14px] text-muted">{AVISO_LEGAL}</p>
+      <p className="text-[14px] text-muted">{avisoLegalDe(caso.tipo)}</p>
     </>
   );
 

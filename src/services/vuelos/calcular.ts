@@ -1,6 +1,7 @@
 // Núcleo puro: 07-vuelos-mx, corregido por R12 y el cotejo L0. No decide la causa.
 import type { CodigoError, CompensacionVuelo, ConceptoCompensacion, SituacionVuelo } from '@/contracts';
 import { NORMAS_VUELOS_MX } from '@/legal/vuelos.mx';
+import { minutosParaTramo } from './datos';
 
 export interface OpcionesCalculoVuelo {
   /** Países confirmados por quien llama; no se infieren desde nombres de ciudades. */
@@ -159,6 +160,8 @@ export function calcularCompensacionVuelo(
     || (minutos != null && (!Number.isSafeInteger(minutos) || minutos < 0))) {
     return error('FALTA_DURACION_RETRASO', 'minutosRetraso', '¿Cuánto se retrasó tu vuelo?');
   }
+  // Una cota del relato («más de 4 horas») se compara como cota estricta: nunca cae en el borde.
+  const paraTramo = minutos == null ? null : minutosParaTramo(minutos, situacion.duracionRetraso);
   const parte = situacion.parteNoRealizada == null ? null : centavos(situacion.parteNoRealizada);
   if (situacion.parteNoRealizada != null && (parte === null || parte > precio
     || situacion.parteNoRealizada > situacion.precioBoleto!)) {
@@ -171,22 +174,22 @@ export function calcularCompensacionVuelo(
       ['La carta pide la causa por escrito y la asistencia que corresponda; no se calcula una cifra.']);
   }
   const condicionada = causa === 'no_informada';
-  if (!cancelacion && minutos! <= 60) {
+  if (!cancelacion && paraTramo! <= 60) {
     return resultado('menos_de_1h', [NORMA.retraso], [], condicionada,
       ['Hasta 60 minutos inclusive no se calcula compensación conforme a la fracción V, inciso a).']);
   }
-  if (!cancelacion && minutos! <= 120) {
+  if (!cancelacion && paraTramo! <= 120) {
     return resultado('de_1_a_2h', [NORMA.retraso], [asistencia(
       `${condicionada ? `${CONDICION}, p` : 'P'}odrías tener derecho a al menos descuentos para vuelos posteriores al mismo destino o alimentos y bebidas, según la política de la aerolínea.`,
       NATURALEZA.politica,
     )], condicionada);
   }
-  if (!cancelacion && minutos! < 240) {
+  if (!cancelacion && paraTramo! < 240) {
     return resultado('de_2_a_4h', [NORMA.retraso], [concepto(
       'descuento_minimo', precio, 75n, 1000n, 7.5, 'de descuento para un vuelo posterior al mismo destino', condicionada,
     )], condicionada);
   }
-  if (!cancelacion && minutos === 240) {
+  if (!cancelacion && paraTramo === 240) {
     return resultado('exactamente_4h', [NORMA.retraso, NORMA.largo], [], condicionada,
       ['Borde sin regla: exactamente 240 minutos. La carta cita el artículo 47 Bis y solicita la compensación que corresponda.']);
   }

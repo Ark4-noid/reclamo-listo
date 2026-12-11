@@ -3,7 +3,7 @@ import { registrarCorreoCaso } from '@/services/registrarCorreo';
 // sobre los servicios que reciben. Validan la carta con el módulo del tipo antes del envío.
 import { createHash } from 'node:crypto';
 import {
-  ESTADOS_ENVIADOS, ErrorReclamo,
+  ESTADOS_ENVIADOS, ErrorReclamo, nombreFotoDe,
   type AprobarYEnviar, type Caso, type Envio, type PasoEnvio, type ResponderSeguimiento, type Seguimiento,
 } from '@/contracts';
 import { fechaLarga, hoyEn } from '@/lib/fechas';
@@ -107,7 +107,7 @@ export function crearMensajeroFalso(o: OpcionesMensajeroFalso): { aprobarYEnviar
               `${persona.nombre}\n${persona.correo}`,
             adjuntos: [
               { nombre: 'reclamo.pdf', mime: 'application/pdf', bytes: pdf },
-              ...(boleta ? [{ nombre: 'ticket.jpg', mime: boleta.mime, bytes: boleta.bytes }] : []),
+              ...(boleta ? [{ nombre: `${nombreFotoDe(caso.tipo)}.jpg`, mime: boleta.mime, bytes: boleta.bytes }] : []),
             ],
             claveIdempotencia: correo.clave,
           });

@@ -1,6 +1,6 @@
 // Datos de un caso de vuelo (07 §5, R12, R17). Puro y sin dependencias de servidor:
 // lo usan el módulo, para declarar qué falta, y la pantalla, para hacer las preguntas.
-import { PRECIO_BOLETO_MAXIMO, PRECIO_BOLETO_MINIMO, type CausaVuelo, type Caso, type EleccionVuelo, type RespuestasDatos, type SituacionVuelo } from '@/contracts';
+import { PRECIO_BOLETO_MAXIMO, PRECIO_BOLETO_MINIMO, type CausaVuelo, type Caso, type DuracionRetraso, type EleccionVuelo, type RespuestasDatos, type SituacionVuelo } from '@/contracts';
 
 export type TipoVuelo = SituacionVuelo['tipo'];
 export type CampoVuelo = 'precioBoleto' | 'minutosRetraso' | 'causa' | 'eleccion';
@@ -10,6 +10,8 @@ export type PreguntaVuelo = { campo: CampoVuelo; pregunta: string };
 export type SituacionParcial = {
   tipo: TipoVuelo | null;
   minutosRetraso: number | null;
+  /** De dónde salieron los minutos y si son exactos o una cota; null si no se saben. */
+  duracionRetraso: DuracionRetraso | null;
   causa: CausaVuelo | null;
   eleccion: EleccionVuelo | null;
   precioBoleto: number | null;
@@ -76,10 +78,21 @@ export function tipoDelRelato(texto: string | null | undefined): TipoVuelo | nul
   return cancelado ? 'cancelacion' : 'retraso';
 }
 
-/** Minutos de demora dichos de forma explícita («3 horas», «4 h y media», «90 minutos»). */
+// Números escritos con letra antes de una unidad de tiempo («cuatro horas», «una hora y media»).
+const NUMEROS: Readonly<Record<string, number>> = {
+  un: 1, una: 1, uno: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12,
+};
+const UNIDAD = String.raw`(?:horas?|hrs?|h|minutos?|mins?)\b`;
+
+function normalDuracion(texto: string): string {
+  return texto.toLowerCase().replace(/(\d),(\d)/g, '$1.$2')
+    .replace(new RegExp(String.raw`\b(${Object.keys(NUMEROS).join('|')})\s+(?=${UNIDAD})`, 'g'), (_m, n: string) => `${NUMEROS[n]} `);
+}
+
+/** Minutos de demora dichos de forma explícita («3 horas», «4 h y media», «90 minutos», «cuatro horas»). */
 export function minutosDelRelato(texto: string | null | undefined): number | null {
   if (!texto) return null;
-  const t = texto.toLowerCase().replace(/(\d),(\d)/g, '$1.$2');
+  const t = normalDuracion(texto);
   const horas = /(\d+(?:\.\d+)?)\s*(?:horas?|hrs?|h)\b(\s*y\s*media)?/.exec(t);
   const minutos = /(\d+)\s*(?:minutos?|mins?)\b/.exec(t);
   if (horas?.[1]) {
@@ -93,6 +106,35 @@ export function minutosDelRelato(texto: string | null | undefined): number | nul
   return null;
 }
 
+/** Cortes de los tramos del artículo 47 Bis: una cifra exacta justo aquí no decide el tramo por sí sola. */
+export const CORTES_RETRASO: readonly number[] = [60, 120, 240];
+
+/**
+ * La duración del relato con su cota: «más de 4 horas» es estrictamente mayor que 240 (nunca el borde),
+ * «menos de 2 horas» o «casi 2 horas», estrictamente menor que 120. Sin cota, la cifra es exacta.
+ */
+export function duracionDelRelato(texto: string | null | undefined): { minutos: number; cota: DuracionRetraso['cota'] } | null {
+  const minutos = minutosDelRelato(texto);
+  if (minutos === null || !texto) return null;
+  const t = normalDuracion(texto);
+  // La misma cifra que toma `minutosDelRelato`: primero las horas, si no, los minutos.
+  const cifra = /\d+(?:\.\d+)?\s*(?:horas?|hrs?|h)\b/.exec(t) ?? /\d+\s*(?:minutos?|mins?)\b/.exec(t);
+  const antes = cifra ? t.slice(Math.max(0, cifra.index - 24), cifra.index) : '';
+  const cota = /\b(?:m[aá]s\s+de|arriba\s+de|por\s+encima\s+de)\s*$/.test(antes) ? 'mas_de'
+    : /\b(?:menos\s+de|casi)\s*$/.test(antes) ? 'menos_de' : 'exacta';
+  return { minutos, cota };
+}
+
+/**
+ * Minutos con los que se decide el tramo: una cota estricta se compara como tal («más de 240» cuenta como
+ * 241 para los cortes, «menos de 120», como 119). No se guarda: lo guardado es la cifra dicha y su cota.
+ */
+export function minutosParaTramo(minutos: number, duracion: DuracionRetraso | null | undefined): number {
+  if (duracion?.cota === 'mas_de') return minutos + 1;
+  if (duracion?.cota === 'menos_de') return Math.max(0, minutos - 1);
+  return minutos;
+}
+
 type CasoVuelo = Pick<Caso, 'respuestas' | 'vuelo' | 'relatoEscrito'> & { relato?: Caso['relato'] };
 
 export function situacionParcial(caso: CasoVuelo): SituacionParcial {
@@ -100,21 +142,34 @@ export function situacionParcial(caso: CasoVuelo): SituacionParcial {
   const s = caso.vuelo?.situacion ?? null;
   const texto = caso.relatoEscrito ?? caso.relato?.transcripcion ?? null;
   const tipo = r.tipoVuelo ?? s?.tipo ?? tipoDelRelato(texto);
-  const minutos = r.minutosRetraso ?? s?.minutosRetraso ?? (tipo === 'retraso' ? minutosDelRelato(texto) : null);
+  const { minutos, duracion } = duracionDeSituacion(r, s, tipo === 'retraso' ? texto : null);
   return {
     tipo,
     minutosRetraso: tipo === 'cancelacion' ? null : minutos,
+    duracionRetraso: tipo === 'cancelacion' ? null : duracion,
     causa: r.causa ?? s?.causa ?? null,
     eleccion: r.eleccion ?? s?.eleccion ?? null,
     precioBoleto: r.precioBoleto ?? caso.vuelo?.precioBoleto ?? s?.precioBoleto ?? null,
   };
 }
 
+/**
+ * La duración del retraso por orden de autoridad: la respuesta de la persona, lo ya guardado y, al final, el relato.
+ * Del relato, una cifra exacta justo en un corte (60, 120 o 240) no decide el tramo: queda en null y se pregunta.
+ */
+function duracionDeSituacion(r: RespuestasDatos, s: SituacionVuelo | null, texto: string | null): { minutos: number | null; duracion: DuracionRetraso | null } {
+  if (r.minutosRetraso !== undefined) return { minutos: r.minutosRetraso, duracion: { origen: 'respuesta', cota: 'exacta' } };
+  if (s?.minutosRetraso != null) return { minutos: s.minutosRetraso, duracion: s.duracionRetraso ?? null };
+  const delRelato = duracionDelRelato(texto);
+  if (!delRelato || (delRelato.cota === 'exacta' && CORTES_RETRASO.includes(delRelato.minutos))) return { minutos: null, duracion: null };
+  return { minutos: delRelato.minutos, duracion: { origen: 'relato', cota: delRelato.cota } };
+}
+
 /** Con esta situación, ¿la ley ofrece las opciones de la cancelación? (fr. V b y VI). */
 export function pideEleccion(s: SituacionParcial): boolean {
   if (s.causa === 'clima' || s.causa === 'autoridad') return false;
   if (s.tipo === 'cancelacion') return true;
-  return s.tipo === 'retraso' && s.minutosRetraso !== null && s.minutosRetraso > 240;
+  return s.tipo === 'retraso' && s.minutosRetraso !== null && minutosParaTramo(s.minutosRetraso, s.duracionRetraso) > 240;
 }
 
 /**

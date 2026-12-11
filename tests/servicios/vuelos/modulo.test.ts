@@ -10,7 +10,7 @@ import { crearServicioPdf } from '@/services/pdf';
 import { resumenDeCaso } from '@/services/resumen';
 import { datosFaltantes, exigirDatosCompletos, obtenerModuloTipo } from '@/services/tipos';
 import { bloqueLeyVuelo, validarCartaVuelo } from '@/services/vuelos/carta';
-import { OPCIONES_DURACION, leerMonto, minutosDelRelato, opcionDeMinutos, preguntasPendientes, preguntasVuelo, tipoDelRelato } from '@/services/vuelos/datos';
+import { OPCIONES_DURACION, duracionDelRelato, leerMonto, minutosDelRelato, opcionDeMinutos, preguntasPendientes, preguntasVuelo, tipoDelRelato } from '@/services/vuelos/datos';
 import { calcularCompensacionVuelo } from '@/services/vuelos/calcular';
 import { moduloVuelo, vueloCalculado } from '@/services/vuelos/modulo';
 import { datosDelPase, fechaDeTexto, numeroDeVuelo, rutaDeTexto, rutaNacional } from '@/services/vuelos/pase';
@@ -197,8 +197,10 @@ describe('Recorrido con el orquestador real y agentes de prueba', () => {
   });
 
   it('EV-123: 240 minutos exactos, sin cifra y con la cita del artículo', async () => {
-    const { caso } = await corrida('Mi vuelo AD 214 de Ciudad de México a Guadalajara del 5 de diciembre se retrasó 4 horas.', { precioBoleto: 1749, causa: 'tecnica' });
+    // «4 horas exactas» como respuesta explícita de la persona: el relato solo («4 horas») ya no decide el borde.
+    const { caso } = await corrida('Mi vuelo AD 214 de Ciudad de México a Guadalajara del 5 de diciembre se retrasó 4 horas.', { precioBoleto: 1749, causa: 'tecnica', minutosRetraso: 240 });
     expect(caso.vuelo!.situacion!.minutosRetraso).toBe(240);
+    expect(caso.vuelo!.situacion!.duracionRetraso).toEqual({ origen: 'respuesta', cota: 'exacta' });
     expect(caso.vuelo!.compensacion!.tramo).toBe('exactamente_4h');
     const texto = textoCarta(caso.carta!);
     expect(texto).not.toContain('$');
@@ -618,3 +620,64 @@ describe('desacuerdo entre clasificador y lector del pase', () => {
   });
 });
 
+
+// QA en producción (caso de IA real): «se retrasó más de 4 horas» se guardaba como 240 exactos, saltaba
+// «¿Cuánto se retrasó tu vuelo?» y «¿Qué prefieres?», y terminaba en el borde sin cifra.
+describe('duración del relato: una cota nunca cae en un borde', () => {
+  const relato = (duracion: string) => `Mi vuelo AD 214 de Ciudad de México a Guadalajara del 5 de diciembre se retrasó ${duracion}.`;
+  const BASE = { precioBoleto: 1749, causa: 'tecnica' } as const;
+  const campos = (duracion: string, respuestas: RespuestasDatos = BASE) =>
+    preguntasVuelo({ respuestas, vuelo: null, relatoEscrito: relato(duracion) }).map(p => p.campo);
+
+  it.each([
+    ['más de 4 horas', { minutos: 240, cota: 'mas_de' }], ['mas de cuatro horas', { minutos: 240, cota: 'mas_de' }],
+    ['menos de 2 horas', { minutos: 120, cota: 'menos_de' }], ['casi 4 horas', { minutos: 240, cota: 'menos_de' }],
+    ['4 horas', { minutos: 240, cota: 'exacta' }], ['3 horas y media', { minutos: 210, cota: 'exacta' }], ['muchísimo', null],
+  ] as const)('«%s» → %o', (duracion, esperado) => {
+    expect(duracionDelRelato(relato(duracion))).toEqual(esperado);
+  });
+
+  it('«más de 4 horas» no pregunta la duración, pero sí qué prefieres', () => {
+    expect(campos('más de 4 horas')).toEqual(['eleccion']);
+  });
+
+  it.each(['4 horas', '2 horas', '1 hora', 'cuatro horas'])('«%s» a secas cae en un corte: se pregunta cuánto se retrasó', duracion => {
+    expect(campos(duracion)).toContain('minutosRetraso');
+  });
+
+  it('«más de 4 horas» con «Mi dinero de vuelta» y $1,749 llega a $437.25 (tramo de más de 4 horas)', async () => {
+    const { caso } = await corrida(relato('más de 4 horas'), { ...BASE, eleccion: 'reembolso' });
+    expect(caso.estado).toBe('listo_para_aprobar');
+    expect(caso.vuelo!.situacion).toMatchObject({ minutosRetraso: 240, duracionRetraso: { origen: 'relato', cota: 'mas_de' }, eleccion: 'reembolso' });
+    expect(caso.vuelo!.compensacion!.tramo).toBe('mas_de_4h');
+    expect(JSON.stringify(caso.vuelo!.compensacion)).toContain('437.25');
+    expect(textoCarta(caso.carta!)).toContain('más de cuatro horas');
+    expect(textoCarta(caso.carta!)).not.toContain('una demora de cuatro horas');
+  });
+
+  it('«más de 4 horas» sin elección no corre: la elección no se salta ni sale «no_eligio»', async () => {
+    await expect(corrida(relato('más de 4 horas'), BASE)).rejects.toMatchObject({ codigo: 'FALTAN_DATOS' });
+  });
+
+  it('«más de 2 horas» queda en el tramo del descuento', async () => {
+    const { caso } = await corrida(relato('más de 2 horas'), BASE);
+    expect(caso.estado).toBe('listo_para_aprobar');
+    expect(caso.vuelo!.compensacion!.tramo).toBe('de_2_a_4h');
+  });
+
+  it('la respuesta explícita manda sobre el relato, y su cota es exacta', async () => {
+    const { caso } = await corrida(relato('más de 4 horas'), { ...BASE, minutosRetraso: 180 });
+    expect(caso.vuelo!.situacion!.duracionRetraso).toEqual({ origen: 'respuesta', cota: 'exacta' });
+    expect(caso.vuelo!.compensacion!.tramo).toBe('de_2_a_4h');
+  });
+
+  it('el cálculo respeta la cota guardada: 240 «más de» no es el borde; 240 exacto sí', () => {
+    const situacion = { tipo: 'retraso', minutosRetraso: 240, causa: 'tecnica', eleccion: 'reembolso', precioBoleto: 1749, parteNoRealizada: null } as const;
+    const ruta = { paisOrigen: 'MX', paisDestino: 'MX' } as const;
+    expect(calcularCompensacionVuelo({ ...situacion, duracionRetraso: { origen: 'relato', cota: 'mas_de' } }, ruta).compensacion!.tramo).toBe('mas_de_4h');
+    expect(calcularCompensacionVuelo({ ...situacion, duracionRetraso: { origen: 'respuesta', cota: 'exacta' } }, ruta).compensacion!.tramo).toBe('exactamente_4h');
+    expect(calcularCompensacionVuelo({ ...situacion, duracionRetraso: { origen: 'relato', cota: 'menos_de' } }, ruta).compensacion!.tramo).toBe('de_2_a_4h');
+    // Casos guardados antes, sin la cota: se leen como cifra exacta.
+    expect(calcularCompensacionVuelo(situacion, ruta).compensacion!.tramo).toBe('exactamente_4h');
+  });
+});
