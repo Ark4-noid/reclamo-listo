@@ -1,0 +1,21 @@
+{
+  "calculado": "2026-12-11T14:49:32-03:00",
+  "zona": "America/Santiago",
+  "commits_main": 213,
+  "commit_main": "5acd916749c8cb1e6140f68245ffeb6e94579a36",
+  "prs_fusionados": 76,
+  "pruebas": {
+    "pasan": 1664,
+    "omitidas": 2,
+    "total": 1666,
+    "corrida_ci": 48838959111,
+    "commit_ci": "5acd916749c8cb1e6140f68245ffeb6e94579a36",
+    "fecha_ci": "2026-12-11T17:40:54Z",
+    "url_ci": "https://github.com/Ark4-noid/reclamo-listo/actions/runs/48838959111"
+  },
+  "fuentes": {
+    "commits_main": "git rev-list --count origin/main",
+    "prs_fusionados": "gh pr list --state merged --limit 500",
+    "pruebas": "último job verde de ci.yml en main: gh run view <corrida> --log, paso «Run unit tests» (línea Tests N passed)"
+  }
+}

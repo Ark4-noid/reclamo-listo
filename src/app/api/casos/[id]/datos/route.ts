@@ -10,12 +10,30 @@ export const runtime = 'nodejs';
 export const maxDuration = 300;
 type Parametros = { params: Promise<{ id: string }> };
 
+function datosInvalidos(campo: string): Response {
+  return json({ error: { codigo: 'DATOS_INVALIDOS', mensaje: 'Revisa el dato indicado.', campo } }, 400);
+}
+
 export function POST(peticion: Request, { params }: Parametros): Promise<Response> {
   return manejarEntrada(async () => {
     const { id } = await params;
     const { completarDatos, limites, contenedor } = obtenerEntradas();
     if (!await limites.permitir(ipDePlataforma(peticion), 'procesar')) throw new ErrorReclamo('LIMITE_ALCANZADO');
-    const { respuestas, versionEsperada } = CompletarDatosPeticion.parse(await leerJsonAcotado(peticion, 16_384));
+    let entrada: unknown;
+    try { entrada = await leerJsonAcotado(peticion, 16_384); }
+    catch (error) {
+      if (error instanceof SyntaxError || (error instanceof ErrorReclamo && error.codigo === 'DATOS_INVALIDOS')) return datosInvalidos('cuerpo');
+      throw error;
+    }
+    const validada = CompletarDatosPeticion.safeParse(entrada);
+    if (!validada.success) {
+      const ruta = validada.error.issues[0]?.path ?? [];
+      // Schema paths contain declared field names, not user values or unknown keys.
+      const campo = ruta[0] === 'respuestas' ? (typeof ruta[1] === 'string' ? ruta[1] : 'respuestas')
+        : ruta[0] === 'versionEsperada' ? 'versionEsperada' : 'cuerpo';
+      return datosInvalidos(campo);
+    }
+    const { respuestas, versionEsperada } = validada.data;
     if (respuestas.pais && !obtenerEnv().PAISES_HABILITADOS.includes(respuestas.pais)) throw new ErrorReclamo('CAMINO_NO_DISPONIBLE');
     const respuesta = await completarDatos(id, respuestas, versionEsperada);
     const trabajo = await prepararProcesamiento(contenedor, {

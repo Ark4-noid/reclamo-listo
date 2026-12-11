@@ -1,6 +1,20 @@
 {
   "_nota": "Tiempos internos de cada animación anclados a una palabra de la voz de su bloque: inicio de la palabra (vez-ésima aparición) más el desfase, en segundos desde el inicio del bloque. Las claves son las de RL.tiempos() en cada HTML; las que no están aquí quedan con su valor por defecto.",
   "B": {},
+  "C2": {
+    "equipo": { "palabra": "equipo", "desfase": -0.25 },
+    "lector": { "palabra": "uno", "desfase": -0.1 },
+    "escucha": { "palabra": "otro", "desfase": -0.1 },
+    "derechos": { "palabra": "este", "desfase": -0.1 },
+    "detective": { "palabra": "este", "vez": 2, "desfase": -0.1 },
+    "redactor": { "palabra": "uno", "vez": 2, "desfase": -0.1 },
+    "revisor": { "palabra": "otro", "vez": 2, "desfase": -0.1 },
+    "fin": { "palabra": "dato", "vez": 2, "desfase": 0.6 }
+  },
+  "C3": {
+    "ley": { "palabra": "revisas", "desfase": -0.1 },
+    "turno": { "palabra": "decides", "desfase": -0.1 }
+  },
   "D": {
     "escribe": { "palabra": "escribe", "desfase": -0.1 },
     "codigo": { "palabra": "cuentas", "desfase": -0.2 },
