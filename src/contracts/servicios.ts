@@ -36,6 +36,8 @@ export interface RepositorioCasos {
   // Aplica la transición perezosa `enviado` → `toca_seguimiento` cuando ya pasó
   // `seguimiento.programadoPara` (una sola vez) y devuelve el caso ya actualizado.
   leer(id: string): Promise<Caso | null>;
+  /** Lectura pura para enlaces de correo: no ejecuta transiciones perezosas ni escribe. */
+  leerSinEfectos(id: string): Promise<Caso | null>;
 
   /** R17: CAS de versión, tope 8 y acumulación; no toca corridas ni envíos ya iniciados. */
   guardarDatos(id: string, peticion: CompletarDatosPeticion): Promise<Caso>;
@@ -170,6 +172,7 @@ export interface RepositorioSuscripciones {
   // Aplica la transición perezosa `vigilando` → `toca_decidir` cuando ahora ≥ `aviso.instante`
   // (una sola vez; no depende del correo) y devuelve el registro ya actualizado.
   leer(id: string): Promise<Suscripcion | null>;
+  leerSinEfectos(id: string): Promise<Suscripcion | null>;
 
   // Adquisición atómica de la corrida (candado de 150 s). Mismos resultados que en reclamos:
   // 'iniciada': generó runId, borró eventos previos, sumó 1 a corridas, estado → procesando y,

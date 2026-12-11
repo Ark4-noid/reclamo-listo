@@ -170,6 +170,10 @@ export function crearRepositorioRedis(almacen: AlmacenRedis, opciones: OpcionesR
       return caso;
     },
 
+    async leerSinEfectos(id) {
+      return (await leerCrudo(id))?.caso ?? null;
+    },
+
     async leer(id) {
       const leido = await leerCrudo(id);
       if (!leido) return null;

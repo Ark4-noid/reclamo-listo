@@ -116,6 +116,12 @@ export function crearRepositorioSuscripcionesMemoria(opciones: OpcionesRepositor
       return copia(suscripcion);
     },
 
+    async leerSinEfectos(id) {
+      const r = registros.get(id);
+      if (!r || Date.parse(r.suscripcion.venceEn) <= ahora().getTime() || preparadaVencida(r.suscripcion, ahora())) return null;
+      return decodificarSuscripcion(copia(r.suscripcion));
+    },
+
     async leer(id) {
       const r = buscar(id);
       if (!r) return null;

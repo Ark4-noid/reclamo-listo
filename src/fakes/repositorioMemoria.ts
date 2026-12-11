@@ -100,6 +100,11 @@ export function crearRepositorioMemoria(opciones: OpcionesRepositorioMemoria = {
       return copia(caso);
     },
 
+    async leerSinEfectos(id) {
+      const r = registros.get(id);
+      return r ? decodificarCaso(copia(r.caso)) : null;
+    },
+
     async leer(id) {
       const r = registros.get(id);
       if (!r) return null;

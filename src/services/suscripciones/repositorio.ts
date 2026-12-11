@@ -178,6 +178,10 @@ export function crearRepositorioSuscripciones(almacen: AlmacenRedis, opciones: O
       return suscripcion;
     },
 
+    async leerSinEfectos(id) {
+      return (await leerCrudo(id))?.suscripcion ?? null;
+    },
+
     async leer(id) {
       const leido = await leerCrudo(id);
       if (!leido) return null;
