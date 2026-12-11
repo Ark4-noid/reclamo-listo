@@ -36,9 +36,12 @@ export function TarjetaPlazo({ plazo, accion }: Props) {
         <h3 id={idTitulo} className="font-display text-[19px] font-bold leading-tight">{plazo.titulo}</h3>
       </div>
 
-      <p className={`font-display font-bold leading-tight ${pasado ? 'text-lg text-muted' : 'text-[26px] tracking-tight'}`}>
-        {plazo.textoFecha}
-      </p>
+      {plazo.textoFecha && (
+        <p className={`font-display font-bold leading-tight ${pasado ? 'text-lg text-muted' : 'text-[26px] tracking-tight'}`}>
+          {plazo.textoFecha}
+        </p>
+      )}
+      {plazo.estado === 'falta_dato' && plazo.pregunta && <p className="text-[15px]">{plazo.pregunta}</p>}
       {base && <p className="text-[15px] text-muted">{base}</p>}
 
       <div><ChipPlazo plazo={plazo} /></div>
