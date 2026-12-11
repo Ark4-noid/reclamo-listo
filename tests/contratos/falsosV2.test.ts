@@ -37,7 +37,7 @@ describe('falsos v2', () => {
     const anterior = obtenerModuloTipo(tipo);
     const procesar = vi.fn(async () => ({ estado: tipo === 'plazos' ? 'plazos_guardados' as const : 'listo_para_aprobar' as const,
       cambios: casoV2Ejemplo(tipo) }));
-    registrarModuloTipo({ ...moduloDefecto, tipo, datosFaltantes: () => [], procesar });
+    registrarModuloTipo({ ...moduloDefecto, tipo, datosFaltantes: () => [], validarCarta: () => [], procesar });
     try {
     const c = crearContenedorFalso({ ahora, correoSilencioso: true });
     const caso = await c.servicios.casos.crear(datos(tipo));

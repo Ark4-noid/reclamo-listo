@@ -88,10 +88,9 @@ describe('panel.json', () => {
     }
   });
 
-  it('publica calcular_plazos y armar_borrador_reclamo; vuelos no, mientras no exista su núcleo', () => {
+  it('publica solo calcular_plazos y armar_borrador_reclamo, aunque haya otros núcleos en el servidor', () => {
     const nombres = manifiesto.agent.actions.map(a => a.name).sort();
     expect(nombres).toEqual(['armar_borrador_reclamo', 'calcular_plazos']);
-    expect(existsSync(join(CARPETA_PLAZOS, '..', '..', 'src', 'services', 'vuelos'))).toBe(false);
   });
 
   it('el panel abre en un tamaño admitido', () => {
