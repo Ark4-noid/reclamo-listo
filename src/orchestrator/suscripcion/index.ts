@@ -1,11 +1,12 @@
-// ARRANQUE (paquete N0). El paquete N1 reemplaza el cuerpo de este archivo con el orquestador real
-// (docs/spec/suscripciones/02-agentes-y-contratos.md, secciones 2 a 5).
+// Entrada del paquete N1 de «Cancela a tiempo» (docs/spec/suscripciones/02-agentes-y-contratos.md, secciones 2 a 5).
 //
-// El contenedor (src/lib/container.ts) importa de aquí exactamente estos dos nombres, con estas firmas.
-// N1 debe conservarlos para no tener que tocar el contenedor:
+// El contenedor (src/lib/container.ts) importa de aquí exactamente estos dos nombres, con estas firmas:
 //   - crearProcesarSuscripcion(opciones) → ProcesarSuscripcion
-//   - validarSolicitud: ValidarSolicitud (ya es el real: ./validadores)
+//   - validarSolicitud: ValidarSolicitud
+import { modelosDeEntorno } from '@/agents';
+import { crearAgentesSuscripcion, type AgentesSuscripcion } from '@/agents/suscripcion';
 import type { ProcesarSuscripcion } from '@/contracts';
+import { crearOrquestadorSuscripcion, type OpcionesOrquestadorSuscripcion } from './orquestador';
 
 export type OpcionesProcesarSuscripcion = {
   /**
@@ -13,15 +14,19 @@ export type OpcionesProcesarSuscripcion = {
    * Si no puede, el cierre guarda `aviso.correo = null`. Lo arma el contenedor.
    */
   puedeRecibirAviso: (correo: string) => boolean;
-};
+  /** Agentes ya armados. Sin ellos se usan los reales. Se piden dentro de la corrida, no al arrancar. */
+  agentes?: () => AgentesSuscripcion;
+} & Pick<OpcionesOrquestadorSuscripcion, 'totalMs' | 'registrar'>;
 
-/** Orquestador real de suscripciones. Pendiente del paquete N1. */
+// Se arman en la primera corrida, no al importar ni al armar el contenedor: así el entorno ya está cargado
+// y una clave que falta cierra la corrida en error en vez de tumbar el arranque.
+let reales: AgentesSuscripcion | null = null;
+const agentesReales = (): AgentesSuscripcion => (reales ??= crearAgentesSuscripcion(modelosDeEntorno()));
+
+/** Orquestador real de suscripciones. El contenedor lo llama al arrancar: aquí no se crea ningún modelo. */
 export function crearProcesarSuscripcion(opciones: OpcionesProcesarSuscripcion): ProcesarSuscripcion {
-  void opciones;
-  return async () => {
-    throw new Error('procesarSuscripcion todavía no existe (paquete N1). Usa USE_FAKES=1 o USE_FAKE_ORCHESTRATOR=1.');
-  };
+  return crearOrquestadorSuscripcion(opciones.agentes ?? agentesReales, opciones);
 }
 
-// Validadores reales de la solicitud (paso 1 de N1). El contenedor se los pasa a `decidir`.
+// Validadores reales de la solicitud. El contenedor se los pasa a `decidir`.
 export { validarSolicitud } from './validadores';
