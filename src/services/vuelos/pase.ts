@@ -1,6 +1,7 @@
 // Del pase de abordar a los datos del vuelo (07 §4, Lector). El Lector común devuelve una Boleta;
 // aquí se interpreta como pase y se descarta todo lo que pueda identificar a la persona:
 // el nombre del pasajero y la clave de reservación nunca pasan a un texto guardado (EV-80).
+import type { LecturaPase } from '@/agents/lectorPase';
 import type { Boleta, Clasificacion, Fecha } from '@/contracts';
 import { aerolineaConocida, type AerolineaConocida } from './aerolineas';
 
@@ -138,65 +139,92 @@ export function fechaDeTexto(texto: string | null | undefined, hoy: Fecha): Fech
   return Number.isNaN(d.getTime()) || d.getUTCDate() !== dia ? null : fecha;
 }
 
-/** «Pase de abordar de Aero Demo, vuelo AD 214» → «Aero Demo». */
-export function aerolineaDeResumen(resumen: string | null | undefined): string | null {
-  const m = /(?:\bde|aerol[ií]nea)\s+((?:\p{Lu}[\p{L}]*\s?){1,3}?)(?:,|\s+vuelo|\s*$)/u.exec(resumen ?? '');
-  return m?.[1] ? corto(m[1].trim(), 80) : null;
-}
-
-/** Sin pase reconocido no hay aerolínea: el módulo se detiene y pide una foto del pase (nunca escribe a una tienda). */
-export const AEROLINEA_NO_RECONOCIDA = 'La aerolínea';
-
 /**
  * Evidencia positiva de que lo leído es un pase de abordar (PR #89): una aerolínea de la lista de canales,
  * un número de vuelo con el prefijo de esa aerolínea y origen y destino reconocidos. Un código de producto
  * con forma de vuelo dentro de un ticket («TV 55», «LG 55», «HP 214») nunca basta.
  */
 export function paseLeido(boleta: Boleta | null): { aerolinea: AerolineaConocida; numero: string; origen: string; destino: string } | null {
-  if (!boleta?.legible) return null;
-  const aerolinea = aerolineaConocida(boleta.tienda);
-  const items = boleta.items.map(i => i.descripcion).join(' · ');
-  const numero = numeroDeVuelo(items);
-  const ruta = rutaDeTexto(items);
-  if (!aerolinea || !numero?.startsWith(`${aerolinea.codigo} `) || !ruta) return null;
-  if (ruta.origen === ORIGEN_NO_INDICADO || ruta.destino === DESTINO_NO_INDICADO) return null;
-  return { aerolinea, numero, origen: ruta.origen, destino: ruta.destino };
-}
-
-/** Aerolínea de una clasificación pase_abordar, solo si está en la lista de canales. */
-function aerolineaClasificada(clasificacion: Clasificacion | null): AerolineaConocida | null {
-  if (clasificacion?.tipo !== 'pase_abordar' || !/^Pase de abordar\b/i.test(clasificacion.resumen)) return null;
-  return aerolineaConocida(aerolineaDeResumen(clasificacion.resumen));
+  // El Lector común marca legible: false cuando la imagen «no es un comprobante de compra» (un pase no lo es),
+  // así que no se exige `legible`: se exige la evidencia completa. Las observaciones solo se leen aquí; nunca se guardan.
+  if (!boleta) return null;
+  const aerolinea = aerolineaConocida(boleta.tienda) ?? aerolineaConocida(boleta.razonSocial);
+  if (!aerolinea) return null;
+  const texto = [...boleta.items.map(i => i.descripcion), boleta.observaciones ?? ''].join(' · ');
+  const numero = numerosDeVuelo(texto).find(n => n.startsWith(`${aerolinea.codigo} `));
+  const ruta = rutaCompleta(texto);
+  return numero && ruta ? { aerolinea, numero, origen: ruta.origen, destino: ruta.destino } : null;
 }
 
 /**
- * Junta lo que se sabe del vuelo. La aerolínea sale del pase leído con evidencia o de una clasificación
- * pase_abordar, y siempre es una de la lista de canales: nunca la tienda de un ticket. Fecha, precio y número
- * del documento solo se toman de un pase leído con evidencia. Nunca `folio` (clave de reservación),
- * `observaciones` ni nombres de personas.
+ * Un pase bien leído de una aerolínea que no está en la lista de canales: el lector dice que es un pase
+ * (`legible`, que con la lectura propia es `esPase`), trae la aerolínea escrita, un número de vuelo y origen y
+ * destino reconocidos, pero la aerolínea no es conocida. No es una foto ilegible. Como en `paseLeido`, todo sale
+ * de la lectura del pase: nunca del resumen del clasificador ni del relato (revisión del PR #92).
+ */
+export function paseDeOtraAerolinea(boleta: Boleta | null): boolean {
+  if (!boleta?.legible || !boleta.tienda?.trim() || aerolineaConocida(boleta.tienda) || aerolineaConocida(boleta.razonSocial)) return false;
+  const texto = [...boleta.items.map(i => i.descripcion), boleta.observaciones ?? ''].join(' · ');
+  return numerosDeVuelo(texto).length > 0 && rutaCompleta(texto) !== null;
+}
+
+/**
+ * La lectura del Lector de pase en la forma que evalúa `paseLeido`: la misma regla de evidencia para los dos
+ * lectores. Si el modelo dice que no es un pase, no aporta aerolínea ni vuelo.
+ */
+export function boletaDeLecturaPase(l: LecturaPase): Boleta {
+  const tramo = l.esPase ? [l.numeroVuelo ? `Vuelo ${l.numeroVuelo.toUpperCase()}` : '', l.origen && l.destino ? `${l.origen} → ${l.destino}` : '']
+    .filter(Boolean).join(' · ') : '';
+  return {
+    legible: l.esPase, tienda: l.esPase ? l.aerolinea : null, razonSocial: null,
+    fechaCompra: l.esPase ? l.fecha : null, fechaEntrega: null, folio: null, moneda: null, total: null,
+    items: tramo ? [{ descripcion: tramo.slice(0, 160), precio: null }] : [],
+    mencionaGarantia: false, paisDetectado: 'MX', confianza: l.esPase ? 'alta' : 'baja', observaciones: null,
+  };
+}
+
+/** Todos los números con forma de vuelo de un texto («AD214», «AD 214», «AD-214»). */
+function numerosDeVuelo(texto: string): string[] {
+  return [...texto.matchAll(new RegExp(NUMERO_VUELO.source, 'g'))].map(m => `${m[1]} ${m[2]}`);
+}
+
+/**
+ * Origen y destino reconocidos los dos: por las formas de `rutaDeTexto` o, si la lectura los trae por separado
+ * («Ciudad de México (MEX)» … «Guadalajara (GDL)»), por los dos primeros códigos IATA conocidos y distintos.
+ */
+function rutaCompleta(texto: string): { origen: string; destino: string } | null {
+  const r = rutaDeTexto(texto);
+  if (r && r.origen !== ORIGEN_NO_INDICADO && r.destino !== DESTINO_NO_INDICADO) return r;
+  const codigos = [...new Set([...texto.matchAll(/\b[A-Z]{3}\b/g)].map(m => m[0]).filter(c => lugarConocido(c) !== null))];
+  return codigos.length >= 2 ? { origen: lugarConocido(codigos[0]!)!.nombre, destino: lugarConocido(codigos[1]!)!.nombre } : null;
+}
+
+/**
+ * Junta lo que se sabe del vuelo. La evidencia del vuelo (aerolínea, número, origen y destino) sale solo de la
+ * lectura del pase: sin un pase leído con evidencia devuelve null y el módulo se detiene sin carta ni cifra.
+ * La clasificación decide el camino (que es un pase), pero nunca aporta aerolínea, número ni ruta, ni completa
+ * una lectura que no los tiene (revisión del PR #92). La fecha puede venir de la persona o del relato.
+ * Nunca `folio` (clave de reservación), `observaciones` ni nombres de personas.
  */
 export function datosDelPase(e: {
-  boleta: Boleta | null; clasificacion: Clasificacion | null; relato: string | null; hoy: Fecha;
+  boleta: Boleta | null; relato: string | null; hoy: Fecha;
   /** RespuestasDatos.fechaVuelo (PR #83): la que la persona confirma manda sobre lo leído. */
   fechaRespondida?: Fecha | null;
-}): DatosPase {
-  const { boleta, clasificacion, relato, hoy } = e;
+}): DatosPase | null {
+  const { boleta, relato, hoy } = e;
   const pase = paseLeido(boleta);
-  const resumen = clasificacion?.tipo === 'pase_abordar' ? clasificacion.resumen : '';
-  const fuentes = [resumen, relato ?? ''];
-  const numero = pase?.numero ?? fuentes.map(numeroDeVuelo).find(n => n !== null) ?? 'Sin número';
-  const ruta = pase ?? fuentes.map(rutaDeTexto).find(r => r !== null) ?? { origen: ORIGEN_NO_INDICADO, destino: DESTINO_NO_INDICADO };
+  if (!pase) return null;
   // La fecha del documento manda sobre la del relato; una fecha futura no es la de un vuelo que ya falló.
-  const delPase = pase && boleta?.fechaCompra && boleta.fechaCompra <= hoy ? boleta.fechaCompra : null;
+  const delPase = boleta?.fechaCompra && boleta.fechaCompra <= hoy ? boleta.fechaCompra : null;
   const respondida = e.fechaRespondida && e.fechaRespondida <= hoy ? e.fechaRespondida : null;
   const fecha = respondida ?? delPase ?? fechaDeTexto(relato, hoy);
-  const precio = pase && boleta?.total && boleta.total > 0 && boleta.moneda !== 'CLP' ? boleta.total : null;
+  const precio = boleta?.total && boleta.total > 0 && boleta.moneda !== 'CLP' ? boleta.total : null;
   return {
-    aerolinea: (pase?.aerolinea ?? aerolineaClasificada(clasificacion))?.nombre ?? AEROLINEA_NO_RECONOCIDA,
-    numero: corto(numero, 10),
+    aerolinea: pase.aerolinea.nombre,
+    numero: corto(pase.numero, 10),
     fecha,
-    origen: corto(ruta.origen, 60),
-    destino: corto(ruta.destino, 60),
+    origen: corto(pase.origen, 60),
+    destino: corto(pase.destino, 60),
     precioBoleto: precio,
   };
 }

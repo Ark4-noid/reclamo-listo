@@ -1,7 +1,7 @@
 'use client';
 
 import { ChevronDown, Download, FlaskConical } from 'lucide-react';
-import type { Caso } from '@/contracts';
+import { conMayuscula, destinatarioDe, nombreFotoDe, type Caso } from '@/contracts';
 import { fechaSinAnio, hoyEn } from '@/lib/fechas';
 import { clasesBoton } from '@/components/ui/clasesBoton';
 import { EnlaceCaso } from './caso/EnlaceCaso';
@@ -53,11 +53,11 @@ export function PantallaEnviado({ caso, onYaRespondieron }: Props) {
           <Kicker id="titulo-correo" className="mb-1">El correo que salió</Kicker>
           <p><b>Para:</b> {envio.para} (buzón de prueba)</p>
           <p><b>Asunto:</b> {envio.asunto}</p>
-          <p><b>Adjuntos:</b> reclamo.pdf, ticket.jpg</p>
+          <p><b>Adjuntos:</b> reclamo.pdf, {nombreFotoDe(caso.tipo)}.jpg</p>
           <p><b>Te responden a:</b> {caso.persona.correo}</p>
           <p className="mt-2 flex items-start gap-2 rounded-sm bg-primary-soft p-3">
             <FlaskConical aria-hidden className="mt-0.5 size-4 shrink-0" />
-            <span><b>Modo demostración:</b> el correo se envía a un buzón de prueba, no a la tienda.</span>
+            <span><b>Modo demostración:</b> el correo se envía a un buzón de prueba, no a {destinatarioDe(caso.tipo)}.</span>
           </p>
         </section>
 
@@ -65,7 +65,7 @@ export function PantallaEnviado({ caso, onYaRespondieron }: Props) {
           <Download aria-hidden />
           Descargar PDF
         </a>
-        <p className="text-[15px] text-muted">La tienda te responderá a tu correo. Nosotros no vemos tu buzón: por eso te recordamos revisarlo.</p>
+        <p className="text-[15px] text-muted">{conMayuscula(destinatarioDe(caso.tipo))} te responderá a tu correo. Nosotros no vemos tu buzón: por eso te recordamos revisarlo.</p>
 
         <details className="group rl-card shadow-none">
           <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2.5 rounded-lg px-3.5 py-3 font-bold [&::-webkit-details-marker]:hidden">

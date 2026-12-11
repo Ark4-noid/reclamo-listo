@@ -68,3 +68,35 @@ describe('ganchos de datos para vuelos', () => {
       respuestas: { fechaVuelo: '2026-12-10', precioBoleto: 1 } });
   });
 });
+
+// Revisión del PR #90: la fecha del vuelo se valida en el servidor con el «hoy» del país del caso, antes de guardarla.
+describe('fechaVuelo en el servidor', () => {
+  async function casoVuelo(pais: 'MX' = 'MX') {
+    const creado = await c.servicios.casos.crear({ tipo: 'vuelo', persona: null, pais, relatoEscrito: 'Mi vuelo AD 214.', boleta: { mime: 'image/png', bytes: new Uint8Array([1]) }, audio: null });
+    return creado.id;
+  }
+  const enviarA = (id: string, fechaVuelo: string) => POST(new Request('https://ejemplo.test/datos', { method: 'POST',
+    body: JSON.stringify({ respuestas: { fechaVuelo }, versionEsperada: 0 }), headers: { 'content-type': 'application/json' } }),
+  { params: Promise.resolve({ id }) });
+
+  it.each([
+    ['un día futuro en México (aunque ya sea hoy en otra zona, p. ej. Pacific/Kiritimati)', '2026-12-13'],
+    ['una fecha anterior al año 2000', '1999-12-31'],
+  ])('%s: 400 DATOS_INVALIDOS con campo fechaVuelo y nada se guarda', async (_n, fecha) => {
+    const id = await casoVuelo();
+    const r = await enviarA(id, fecha);
+    expect(r.status).toBe(400);
+    expect(RespuestaError.parse(await r.json()).error).toMatchObject({ codigo: 'DATOS_INVALIDOS', campo: 'fechaVuelo' });
+    const caso = (await c.servicios.casos.leer(id))!;
+    expect(caso.respuestas.fechaVuelo).toBeUndefined();
+    expect(caso.versionDatos).toBe(0);
+  });
+
+  it.each([['2026-12-12'], ['2000-01-01'], ['2026-12-05']])('%s (hoy en México o antes) se acepta', async fecha => {
+    const id = await casoVuelo();
+    const r = await enviarA(id, fecha);
+    expect(r.status).toBe(200);
+    expect((await c.servicios.casos.leer(id))!.respuestas.fechaVuelo).toBe(fecha);
+  });
+});
+
