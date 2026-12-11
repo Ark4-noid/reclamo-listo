@@ -55,7 +55,11 @@ export function crearTranscripcionElevenLabs(o: OpcionesTranscripcion): Servicio
         throw new ErrorReclamo('TRANSCRIPCION_FALLO', { causa: e });
       }
       if (!respuesta.ok) {
-        throw new ErrorReclamo('TRANSCRIPCION_FALLO', { causa: new Error(`ElevenLabs respondió ${respuesta.status}`) });
+        const causa = Object.assign(new Error('Transcription provider request failed'), {
+          name: 'TranscripcionProveedorError', statusCode: respuesta.status,
+          responseHeaders: { 'request-id': respuesta.headers.get('request-id') ?? respuesta.headers.get('x-request-id') },
+        });
+        throw new ErrorReclamo('TRANSCRIPCION_FALLO', { causa });
       }
       const texto = (datos as { text?: unknown } | null)?.text;
       if (typeof texto !== 'string') {
