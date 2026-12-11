@@ -82,12 +82,82 @@ describe('decidir', () => {
     }
   });
 
+  it('rechazo definitivo al cancelar el aviso (clave sin permiso, 401): la decisión sigue y el aviso queda sin cancelar', async () => {
+    for (const estado of [401, 403, 422]) {
+      for (const opcion of ['cancelar', 'mantener'] as const) {
+        const b = preparar();
+        const id = await conAviso(b);
+        b.fallarCancelar(estado, 5);
+        const { suscripcion, pasos } = await mensajero().decidir(id, opcion, b.deps);
+
+        // El registro no miente: el aviso sigue aceptado por el proveedor, no cancelado, y lo dice.
+        expect(b.resend.cancelados).toEqual([]);
+        expect(suscripcion.estado).toBe(opcion === 'cancelar' ? 'solicitud_enviada' : 'mantenida');
+        expect(suscripcion.aviso).toMatchObject({ sinCancelar: true, correo: { estado: 'hecho', idProveedor: 're_1' } });
+        expect(suscripcion.decision).toMatchObject({ opcion });
+        expect(() => Suscripcion.parse(suscripcion)).not.toThrow();
+        expect(pasos[0]).toEqual({ paso: 'aviso', ok: false, texto: 'No pudimos retirar el aviso programado' });
+        expect(solicitudes(b)).toHaveLength(opcion === 'cancelar' ? 1 : 0);
+        if (opcion === 'cancelar') expect(pasos[1]).toEqual({ paso: 'solicitud', ok: true, texto: `Solicitud enviada a ${BUZON}` });
+        expect(await leer(b, id)).toEqual(suscripcion);
+
+        // Repetir devuelve lo mismo sin tocar al proveedor; la opción contraria sigue excluida.
+        const llamadas = b.resend.llamadas.length;
+        const repetida = await mensajero().decidir(id, opcion, b.deps);
+        expect(repetida.suscripcion).toEqual(suscripcion);
+        expect(repetida.pasos).toEqual(pasos);
+        expect(await codigo(mensajero().decidir(id, opcion === 'cancelar' ? 'mantener' : 'cancelar', b.deps))).toBe('DECISION_YA_TOMADA');
+        expect(b.resend.llamadas).toHaveLength(llamadas);
+      }
+    }
+  });
+
+  it('aviso sin cancelar y la solicitud falla a medias: la opción queda congelada y el reintento termina sin volver a cancelar', async () => {
+    const b = preparar();
+    const id = await conAviso(b);
+    b.fallarCancelar(401);
+    b.resend.fallarProximo('application_error', 500);
+    expect(await codigo(mensajero().decidir(id, 'cancelar', b.deps))).toBe('CORREO_FALLO');
+    expect(await leer(b, id)).toMatchObject({
+      estado: 'vigilando', aviso: { sinCancelar: true, correo: { estado: 'hecho' } }, decision: { opcion: 'cancelar', correo: { estado: 'pendiente' } },
+    });
+    expect(await codigo(mensajero().decidir(id, 'mantener', b.deps))).toBe('DECISION_YA_TOMADA');
+
+    const { suscripcion, pasos } = await mensajero().decidir(id, 'cancelar', b.deps);
+    expect(suscripcion).toMatchObject({ estado: 'solicitud_enviada', aviso: { sinCancelar: true, correo: { estado: 'hecho' } } });
+    expect(pasos.map(p => [p.paso, p.ok])).toEqual([['aviso', false], ['solicitud', true]]);
+    expect(solicitudes(b)).toHaveLength(1);
+    expect(b.resend.cancelados).toEqual([]);
+  });
+
+  it('falla transitoria al cancelar (429, 408, 500): CORREO_FALLO, sin decisión ni marca, y el reintento cancela de verdad', async () => {
+    for (const estado of [429, 408, 500]) {
+      for (const opcion of ['cancelar', 'mantener'] as const) {
+        const b = preparar();
+        const id = await conAviso(b);
+        const antes = await leer(b, id);
+        b.fallarCancelar(estado);
+        expect(await codigo(mensajero().decidir(id, opcion, b.deps))).toBe('CORREO_FALLO');
+        expect(await leer(b, id)).toEqual(antes);
+        expect(solicitudes(b)).toHaveLength(0);
+
+        const { suscripcion, pasos } = await mensajero().decidir(id, opcion, b.deps);
+        expect(suscripcion.estado).toBe(opcion === 'cancelar' ? 'solicitud_enviada' : 'mantenida');
+        expect(suscripcion.aviso!.correo).toMatchObject({ estado: 'cancelado' });
+        expect(suscripcion.aviso!.sinCancelar).toBeUndefined();
+        expect(pasos[0]).toEqual({ paso: 'aviso', ok: true, texto: 'Aviso retirado' });
+        expect(b.resend.cancelados).toEqual(['re_1']);
+      }
+    }
+  });
+
   it('el aviso ya no existe en Resend (404 al cancelar): se deja como está y la decisión sigue', async () => {
     const b = preparar();
     const id = await conAviso(b);
     b.fallarCancelar(404);
     const { suscripcion } = await mensajero().decidir(id, 'mantener', b.deps);
     expect(suscripcion).toMatchObject({ estado: 'mantenida', aviso: { correo: { estado: 'hecho', idProveedor: 're_1' } } });
+    expect(suscripcion.aviso!.sinCancelar).toBeUndefined(); // no hay nada programado: no hace falta avisar
   });
 
   it('exclusión: «Cancelar» muere tras enviar → «Mantener» responde DECISION_YA_TOMADA → repetir «Cancelar» termina sin segundo envío', async () => {

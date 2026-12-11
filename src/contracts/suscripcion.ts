@@ -93,6 +93,8 @@ export const Aviso = z.object({
   para: z.email(),
   asunto: z.string().max(160),
   correo: Efecto.nullable(),                             // clave `aviso-sus:{id}`. null = correo no permitido
+  // true = al decidir, el proveedor rechazó de forma definitiva cancelar el aviso programado: puede llegar igual.
+  sinCancelar: z.boolean().optional(),
 });
 export type Aviso = z.infer<typeof Aviso>;
 

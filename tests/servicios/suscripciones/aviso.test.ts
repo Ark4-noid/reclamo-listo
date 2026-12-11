@@ -184,6 +184,16 @@ describe('retirarAvisos', () => {
     expect(await m.retirarAvisos(b.deps)).toEqual({ cancelados: 2, fallidos: [] });
   });
 
+  it('si Resend rechaza la cancelación de forma definitiva (401), el id queda en fallidos y el registro no cambia', async () => {
+    const b = preparar();
+    const s = await b.vigilando({ segundosAviso: 7200 });
+    await mensajero().asegurarAviso(s.id, b.deps);
+    const antes = await leer(b, s.id);
+    b.fallarCancelar(401);
+    expect(await mensajero().retirarAvisos(b.deps)).toEqual({ cancelados: 0, fallidos: [s.id] });
+    expect(await leer(b, s.id)).toEqual(antes); // sigue `hecho`, sin marca: no hubo decisión
+  });
+
   it('un registro vencido del índice se ignora', async () => {
     const b = preparar();
     const s = await b.vigilando({ segundosAviso: 7200 });

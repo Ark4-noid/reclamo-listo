@@ -65,8 +65,9 @@ describe('solicitud: un reintento rechazado no borra un envío anterior incierto
   });
 });
 
-describe('cancelar el aviso: solo se sigue con pruebas de que ya no está programado', () => {
-  it.each([429, 403, 401, 422, 500])('Resend responde %i al cancelar: CORREO_FALLO, nada guardado y el aviso sigue vivo', async (estado) => {
+// Un rechazo definitivo (401, 403, 422) ya no detiene la decisión: el aviso queda `sinCancelar` (ver decidir.test.ts).
+describe('cancelar el aviso: una falla transitoria no cierra nada mientras el aviso siga programado', () => {
+  it.each([429, 408, 500, 503])('Resend responde %i al cancelar: CORREO_FALLO, nada guardado y el aviso sigue vivo', async (estado) => {
     for (const opcion of ['mantener', 'cancelar'] as const) {
       const b = preparar();
       const id = await conAviso(b);

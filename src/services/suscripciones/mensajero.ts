@@ -11,7 +11,9 @@
 //      instante original aunque un reintento posterior sea rechazado; `fallo` se guarda solo cuando se sabe
 //      que ningún intento pudo ser aceptado, o cuando ya no queda nada que cancelar.
 //   5. No se cierra una decisión mientras un aviso futuro pueda seguir programado ni mientras una llamada de
-//      envío siga en vuelo (la marca de envío en vuelo sobrevive al candado).
+//      envío siga en vuelo (la marca de envío en vuelo sobrevive al candado). Única excepción: si el proveedor
+//      rechaza la cancelación de forma definitiva (por ejemplo, una clave sin permiso), repetirla no cambia
+//      nada. La decisión sigue y el aviso queda marcado `sinCancelar`: el registro no dice que se retiró.
 import {
   ESTADOS_SUSCRIPCION_FINALES, ErrorReclamo, textoSolicitud,
   type AsegurarAviso, type Aviso, type Decision, type DecidirRespuesta, type DecidirSuscripcion, type Efecto,
@@ -19,7 +21,7 @@ import {
   type ValidarSolicitud,
 } from '@/contracts';
 import { fechaLarga, hoyEn } from '@/lib/fechas';
-import { ErrorResend } from '../correo';
+import { ErrorResend, cancelacionRechazada } from '../correo';
 
 /** Pasada esta ventana la clave de idempotencia ya no protege de un duplicado: no se reenvía. */
 export const VENTANA_REINTENTO_MS = 23 * 3_600_000;
@@ -79,9 +81,13 @@ function envioRechazado(e: unknown): boolean {
 
 /**
  * Al cancelar, la única respuesta que prueba que no queda nada programado es que el correo no existe (404).
- * Cualquier otro error (límite de ritmo, autenticación, permisos, validación, red) deja el aviso programado.
+ * Cualquier otro error (límite de ritmo, autenticación, permisos, validación, red) deja el aviso programado:
+ * si es transitorio se reintenta; si es definitivo (`cancelacionRechazada`), el aviso queda `sinCancelar`.
  */
 const avisoNoExiste = (e: unknown): boolean => e instanceof ErrorResend && e.estado === 404;
+
+/** Resultado de retirar un aviso. `sinCancelar`: el proveedor rechazó la cancelación de forma definitiva. */
+type AvisoRetirado = { correo: Efecto | null; sinCancelar: boolean };
 
 const esCodigo = (e: unknown, codigo: string): boolean => e instanceof ErrorReclamo && e.codigo === codigo;
 
@@ -89,8 +95,9 @@ function pasosDe(s: Suscripcion): PasoDecision[] {
   const aviso = s.aviso?.correo ?? null;
   const pasos: PasoDecision[] = [{
     paso: 'aviso',
-    ok: aviso?.estado !== 'pendiente',
-    texto: aviso?.estado === 'cancelado' ? 'Aviso retirado' : aviso?.estado === 'hecho' ? 'El aviso ya había salido' : 'Sin aviso por retirar',
+    ok: aviso?.estado !== 'pendiente' && !s.aviso?.sinCancelar,
+    texto: s.aviso?.sinCancelar ? 'No pudimos retirar el aviso programado'
+      : aviso?.estado === 'cancelado' ? 'Aviso retirado' : aviso?.estado === 'hecho' ? 'El aviso ya había salido' : 'Sin aviso por retirar',
   }];
   if (s.decision?.opcion === 'cancelar') {
     const hecho = s.decision.correo?.estado === 'hecho';
@@ -217,21 +224,23 @@ export function crearMensajeroSuscripciones(o: OpcionesMensajeroSuscripciones): 
 
   /**
    * Deja el aviso sin poder salir y devuelve el efecto como debe guardarse. Lanza CORREO_FALLO, sin cerrar
-   * nada, mientras un aviso futuro pueda seguir programado: cancelación que no se pudo confirmar, o intento
-   * de resultado incierto que no se puede reconciliar.
+   * nada, mientras un reintento pueda cambiar el resultado: falla transitoria al cancelar, o intento de
+   * resultado incierto que no se puede reconciliar. Si el proveedor rechaza la cancelación de forma
+   * definitiva devuelve `sinCancelar`: el efecto queda como estaba (sigue programado) y quien llama decide.
    */
-  async function retirarAviso(s: Suscripcion, aviso: Aviso, token: string, deps: ServiciosSuscripcion): Promise<Efecto | null> {
+  async function retirarAviso(s: Suscripcion, aviso: Aviso, token: string, deps: ServiciosSuscripcion): Promise<AvisoRetirado> {
     const repo = deps.suscripciones;
     const correo = aviso.correo;
-    if (correo === null) return null;
+    const retirado = (efecto: Efecto | null): AvisoRetirado => ({ correo: efecto, sinCancelar: false });
+    if (correo === null) return retirado(null);
     // `fallo` se guarda solo cuando nada pudo ser aceptado o ya no hay nada que cancelar (ver `asegurarAviso`).
-    if (correo.estado === 'cancelado' || correo.estado === 'fallo') return correo;
+    if (correo.estado === 'cancelado' || correo.estado === 'fallo') return retirado(correo);
     // Nunca se intentó: `asegurarAviso` ya no lo enviará porque habrá decisión.
-    if (correo.estado === 'pendiente' && correo.en === null) return { ...correo, estado: 'cancelado' };
+    if (correo.estado === 'pendiente' && correo.en === null) return retirado({ ...correo, estado: 'cancelado' });
     const ahora = deps.ahora();
     const vivo = aviso.programado && Date.parse(aviso.instante) > ahora.getTime();
     // Ya salió, o era inmediato: no queda nada que cancelar.
-    if (!vivo) return correo.estado === 'hecho' ? correo : { ...correo, estado: 'cancelado' };
+    if (!vivo) return retirado(correo.estado === 'hecho' ? correo : { ...correo, estado: 'cancelado' });
 
     let actual = correo;
     if (actual.estado === 'pendiente') {
@@ -254,11 +263,17 @@ export function crearMensajeroSuscripciones(o: OpcionesMensajeroSuscripciones): 
     try {
       await deps.correo.cancelar(actual.idProveedor);
     } catch (e) {
-      if (!avisoNoExiste(e)) throw new ErrorReclamo('CORREO_FALLO', { causa: e });
-      registrar('el aviso ya no existe en Resend', e);
-      return actual; // no hay nada programado: se deja como está
+      if (avisoNoExiste(e)) {
+        registrar('el aviso ya no existe en Resend', e);
+        return retirado(actual); // no hay nada programado: se deja como está
+      }
+      // Falla transitoria: no se confirma nada y la misma solicitud se puede repetir.
+      if (!cancelacionRechazada(e)) throw new ErrorReclamo('CORREO_FALLO', { causa: e });
+      // Rechazo definitivo: repetir no lo arregla. El registro dice la verdad: no quedó cancelado.
+      registrar(`Resend no permitió cancelar el aviso (${s.id})`, e);
+      return { correo: actual, sinCancelar: true };
     }
-    return { ...actual, estado: 'cancelado' };
+    return retirado({ ...actual, estado: 'cancelado' });
   }
 
   // --- decidir (sección 6) ---------------------------------------------------------------------------------
@@ -348,7 +363,9 @@ export function crearMensajeroSuscripciones(o: OpcionesMensajeroSuscripciones): 
         // Misma opción («Cancelar») a medias: continúa en el envío.
       } else {
         // 3. Retira el aviso si todavía puede salir. Si no se puede confirmar, no se cierra nada.
-        const aviso: Aviso = { ...s.aviso, correo: await retirarAviso(s, s.aviso, token, deps) };
+        // Un rechazo definitivo de la cancelación no detiene la decisión: el aviso queda marcado `sinCancelar`.
+        const retiro = await retirarAviso(s, s.aviso, token, deps);
+        const aviso: Aviso = { ...s.aviso, correo: retiro.correo, ...(retiro.sinCancelar ? { sinCancelar: true } : {}) };
         // 4. Congela la opción antes de cualquier efecto, en la misma escritura que deja el aviso retirado.
         const en = deps.ahora().toISOString();
         if (opcion === 'mantener') {
@@ -393,8 +410,10 @@ export function crearMensajeroSuscripciones(o: OpcionesMensajeroSuscripciones): 
         const candidato = correo.estado === 'hecho' || (correo.estado === 'pendiente' && correo.en !== null);
         if (!candidato || !s.aviso.programado || Date.parse(s.aviso.instante) <= deps.ahora().getTime()) continue;
         // Lanza si no se puede confirmar que dejó de estar programado: el id queda en `fallidos`.
-        const retirado = await retirarAviso(s, s.aviso, candado, deps);
-        if (retirado?.estado === 'cancelado') {
+        const { correo: retirado, sinCancelar } = await retirarAviso(s, s.aviso, candado, deps);
+        if (sinCancelar) {
+          fallidos.push(id); // el proveedor no permitió cancelarlo: sigue programado
+        } else if (retirado?.estado === 'cancelado') {
           await escribir(repo, id, candado, { aviso: { ...s.aviso, correo: retirado } });
           cancelados += 1;
         }
