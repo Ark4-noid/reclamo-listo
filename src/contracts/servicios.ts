@@ -184,6 +184,21 @@ export interface RepositorioSuscripciones {
   leerEventos(id: string, desde?: number): Promise<EventoCaso[]>;
   leerCaptura(id: string): Promise<Archivo | null>;
 
+  // Escritura CERCADA: como `guardar`, pero solo escribe si el candado de envío sigue siendo de `token`
+  // (la comprobación y la escritura son un solo paso). Si venció o es de otra petición, lanza ENVIO_EN_CURSO
+  // y no escribe nada. Es la única escritura que usa el mensajero mientras tiene el candado.
+  guardarConCandado(id: string, token: string, cambios: Partial<Suscripcion>): Promise<Suscripcion>;
+
+  // Marca de «envío en vuelo» (330 s): sobrevive al candado. Se pone antes de llamar al proveedor de correo
+  // y se quita cuando la llamada termina, bien o mal; si la función muere, vence sola.
+  //   - `marcarEnvioEnVuelo` devuelve la marca, o null si ya hay un envío en vuelo. DESPUÉS de poner la marca
+  //     comprueba que el candado de envío sigue siendo de `token`; si no, quita la marca y lanza ENVIO_EN_CURSO.
+  //     Así, quien perdió el candado no llega a llamar al proveedor, y quien lo tome después ve la marca.
+  //   - `desmarcarEnvioEnVuelo` solo la quita si sigue siendo `marca`.
+  marcarEnvioEnVuelo(id: string, token: string): Promise<string | null>;
+  desmarcarEnvioEnVuelo(id: string, marca: string): Promise<void>;
+  hayEnvioEnVuelo(id: string): Promise<boolean>;
+
   // Índice para el retroceso: registros cuyo aviso quedó programado en el proveedor.
   registrarAvisoProgramado(id: string): Promise<void>;
   listarAvisosProgramados(): Promise<string[]>;
