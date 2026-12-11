@@ -341,3 +341,61 @@ describe('motorCaso — lectura del recordatorio en enviado', () => {
 function SEGUNDOS(n: number): number {
   return n * 1_000;
 }
+
+describe('motorCaso — ritmo de la etapa «Escribir»', () => {
+  const pasoDe = (agente: 'redactor' | 'revisor', texto: string): EventoNuevo =>
+    ({ tipo: 'agente.paso', agente, texto, herramienta: null, enlace: null });
+
+  it('deja cada paso a la vista y la aprobación llega como mucho 2 s después que antes', async () => {
+    const { s, motor } = arrancar(enProceso(), x => x.agregar('run_a', { tipo: 'caso.estado', estado: 'procesando' }));
+    await avanzar(0);
+    expect(motor.estado().eventos).toHaveLength(1);
+
+    // Redactor y Revisor terminan entre dos lecturas: todo llega junto con el cierre.
+    const tanda: EventoNuevo[] = [
+      { tipo: 'agente.inicio', agente: 'redactor', texto: 'Escribiendo tu carta' },
+      pasoDe('redactor', 'Ordenando los hechos…'),
+      { tipo: 'agente.resultado', agente: 'redactor', texto: 'Carta escrita', datos: [] },
+      { tipo: 'agente.inicio', agente: 'revisor', texto: 'Revisando la carta' },
+      pasoDe('revisor', 'Comparando monto, fecha y citas…'),
+      pasoDe('revisor', 'Revisando el tono…'),
+      { tipo: 'agente.resultado', agente: 'revisor', texto: 'Carta aprobada', datos: [] },
+      { tipo: 'caso.listo' },
+    ];
+    s.agregar('run_a', ...tanda);
+    s.caso = casoEjemplo({ runId: 'run_a' });
+    await avanzar(1_000); // la lectura trae la tanda y muestra el primer evento
+    const llegada = Date.now();
+    expect(motor.estado().eventos).toHaveLength(2);
+
+    // El paso del Redactor aparece a los 250 ms. Tres pasos a 1,2 s atrasarían 2,85 s: el margen
+    // de 2 s se reparte y cada uno queda 916 ms como lo último del tablero (antes, 250 ms).
+    await avanzar(ENTRE_EVENTOS_MS);
+    expect(motor.estado().eventos).toHaveLength(3);
+    await avanzar(900);
+    expect(motor.estado().eventos).toHaveLength(3);
+    await avanzar(50);
+    expect(motor.estado().eventos).toHaveLength(4);
+
+    // Con el ritmo de antes: 8 eventos cada 250 ms y 1 s de pausa.
+    const antes = tanda.length * ENTRE_EVENTOS_MS + PAUSA_FINAL_MS;
+    await avanzar(llegada + antes - Date.now());
+    expect(motor.estado().caso?.estado).toBe('procesando');
+    await avanzar(2_000);
+    expect(motor.estado().eventos).toHaveLength(1 + tanda.length);
+    expect(motor.estado().caso?.estado).toBe('listo_para_aprobar');
+  });
+
+  it('los pasos de las otras etapas siguen cada 250 ms', async () => {
+    const { s, motor } = arrancar(enProceso(), x => x.agregar('run_a', { tipo: 'caso.estado', estado: 'procesando' }));
+    await avanzar(0);
+    s.agregar('run_a',
+      { tipo: 'agente.inicio', agente: 'detective', texto: 'Buscando el canal' },
+      { tipo: 'agente.paso', agente: 'detective', texto: 'Abriendo el directorio…', herramienta: null, enlace: null },
+      { tipo: 'agente.paso', agente: 'detective', texto: 'Comparando correos…', herramienta: null, enlace: null },
+    );
+    await avanzar(1_000);
+    await avanzar(2 * ENTRE_EVENTOS_MS);
+    expect(motor.estado().eventos).toHaveLength(4);
+  });
+});
