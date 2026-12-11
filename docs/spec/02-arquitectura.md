@@ -204,7 +204,7 @@ Para el video: `FOLLOWUP_SECONDS=60`, dicho en pantalla.
 
 - **Modo demostración** (`EMAIL_MODE=demo`, único modo): ningún correo sale hacia direcciones fuera de `DEMO_INBOX` y `ALLOWED_RECIPIENTS`. Se comprueba en un solo lugar. Con otro valor, la aplicación no arranca.
 - **Sin dominio verificado en Resend**: solo se puede enviar desde `onboarding@resend.dev` al **correo exacto del dueño de la cuenta**. Ese correo es entonces `DEMO_INBOX` y el único valor útil de `ALLOWED_RECIPIENTS`. Otros buzones o alias fallan con 403 aunque estén en nuestra lista.
-- **Límites por IP**, por acción: crear 5 por hora, procesar 10 por hora, aprobar 10 por hora. Tope diario de casos `DAILY_CASE_LIMIT` (150). Máximo 3 corridas por caso.
+- **Límites por IP**, por acción: crear 20 por hora, procesar 40 por hora, aprobar 40 por hora. Tope diario de casos `DAILY_CASE_LIMIT` (150). Máximo 3 corridas por caso.
 - **Recursos agotados**: se activa `MAINTENANCE=1` y la aplicación muestra «Estamos en mantenimiento». **No se pasa producción a servicios falsos en silencio.**
 - **Lectura de páginas web**: solo `https`, solo dominios oficiales del directorio (también tras redirecciones), tope de 6 s y 500 KB, solo texto.
 - **Claves**: solo en variables de entorno de Vercel. Nada con prefijo `NEXT_PUBLIC_` salvo la URL base.
