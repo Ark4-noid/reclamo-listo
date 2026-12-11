@@ -3,9 +3,10 @@
 // después de generar la carta (`carta`, `hechos`, `persona`, `creadoEn`). El adjunto del correo,
 // un reintento y una descarga posterior dan la misma huella.
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
-import { AVISO_LEGAL, ErrorReclamo, parrafosCarta, type Caso, type ServicioPdf } from '@/contracts';
-import { fechaLarga, montoConMoneda } from '@/lib/fechas';
+import { AVISO_LEGAL, ErrorReclamo, type Caso, type ServicioPdf } from '@/contracts';
+import { fechaLarga } from '@/lib/fechas';
 import { PAISES } from '@/lib/paises';
+import { obtenerModuloTipo } from './tipos';
 
 export const PAGINA = { ancho: 612, alto: 792, margen: 72 } as const;
 const ANCHO_UTIL = PAGINA.ancho - PAGINA.margen * 2;
@@ -78,11 +79,12 @@ export function crearServicioPdf(): ServicioPdf {
       if (caso.envio?.pdfBase64 && caso.envio.cartaVersion === caso.carta?.version) return new Uint8Array(Buffer.from(caso.envio.pdfBase64, 'base64'));
       const carta = caso.carta;
       if (!carta) throw new ErrorReclamo('ESTADO_INVALIDO');
+      const contenido = obtenerModuloTipo(caso.tipo).documento(caso, carta);
 
       // Sin fechas variables en los metadatos: la huella depende solo del contenido.
       const doc = await PDFDocument.create({ updateMetadata: false });
       const fija = new Date(caso.creadoEn);
-      doc.setTitle('Reclamo de consumo');
+      doc.setTitle(aWinAnsi(contenido.titulo));
       doc.setAuthor(aWinAnsi((caso.persona?.nombre ?? '[Tu nombre]')));
       doc.setSubject(aWinAnsi(carta.asunto));
       doc.setProducer('Reclamo Listo');
@@ -142,7 +144,7 @@ export function crearServicioPdf(): ServicioPdf {
       const etiqueta: Estilo = { fuente: negrita, tamano: 9, color: GRIS };
 
       // Encabezado, lugar y fecha.
-      bloque('Reclamo de consumo', { fuente: negrita, tamano: 18 });
+      bloque(contenido.titulo, { fuente: negrita, tamano: 18 });
       regla(6);
       const lugarFecha = aWinAnsi(`${PAISES[caso.pais ?? caso.hechos?.pais ?? 'MX'].nombre}, ${fechaLarga(carta.fecha)}`);
       y -= altoLinea(cuerpo.tamano);
@@ -156,21 +158,13 @@ export function crearServicioPdf(): ServicioPdf {
       bloque(carta.asunto, fuerte, { despues: 6 });
 
       // Datos de la compra.
-      const h = caso.hechos;
-      if (h) {
-        const filas: [string, string][] = [
-          ['Tienda', h.tienda],
-          ['Producto', h.producto],
-          ['Fecha de compra', fechaLarga(h.fechaCompra)],
-          ['Fecha de recepción', fechaLarga(h.fechaRecepcion)],
-          ...(h.precio !== null ? [['Monto pagado', montoConMoneda(h.precio, h.moneda)] as [string, string]] : []),
-          ...(h.folio ? [[`Folio del ${PAISES[caso.pais ?? caso.hechos?.pais ?? 'MX'].comprobante}`, h.folio] as [string, string]] : []),
-        ];
+      const filas = contenido.filas;
+      if (filas.length > 0) {
         const valor: Estilo = { fuente: normal, tamano: 10 };
         const xValor = PAGINA.margen + ANCHO_ETIQUETA;
         asegurar(altoLinea(etiqueta.tamano) + altoLinea(valor.tamano) + 16);
         regla(4);
-        bloque('DATOS DE LA COMPRA', etiqueta, { despues: 2 });
+        bloque(contenido.tituloDatos, etiqueta, { despues: 2 });
         for (const [nombre, dato] of filas) {
           asegurar(altoLinea(valor.tamano));
           const inicio = y;
@@ -190,7 +184,7 @@ export function crearServicioPdf(): ServicioPdf {
       }
 
       // Texto de la carta: los mismos párrafos que la pantalla y el correo.
-      for (const parrafo of parrafosCarta(carta)) bloque(parrafo, cuerpo, { despues: 10 });
+      for (const parrafo of contenido.parrafos) bloque(parrafo, cuerpo, { despues: 10 });
 
       // Firma: no se separa del nombre.
       asegurar(altoLinea(11) * 3 + 10);

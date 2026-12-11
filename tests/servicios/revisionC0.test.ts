@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Caso, decodificarCaso, ResultadoPlazos } from '@/contracts';
+import { Caso, CompletarDatosPeticion, decodificarCaso, Plazo, ResultadoPlazos } from '@/contracts';
 import { casoEjemploEnviado, crearContenedorFalso, crearPdfSimple } from '@/fakes';
 import { crearMensajero } from '@/services/mensajero';
 import { crearServicioPdf } from '@/services/pdf';
@@ -105,4 +105,13 @@ it('menores: clasificador permite CL documental y países aceptan minúsculas/co
   const c = await crearClasificadorFalso()({ imagen: { mime: 'image/png', bytes: new Uint8Array([1]) }, nombreArchivo: 'boleta-chile.png' });
   expect(c).toMatchObject({ tipo: 'boleta', pais: 'CL', paisOrigen: 'documento' });
   expect(leerEnv({ USE_FAKES: '1', PLAZOS_PAISES: 'mx,cl,' }).PLAZOS_PAISES).toEqual(['MX', 'CL']);
+});
+
+it('R5: lectura tolerante de respuestas y plazos anteriores; petición de datos sigue estricta', () => {
+  const caso = decodificarCaso({ ...fixtures.listo as object, respuestas: { preguntaFutura: 'desconocida', precioBoleto: 1000 } });
+  expect(caso.respuestas).toEqual({ precioBoleto: 1000 });
+  expect(CompletarDatosPeticion.safeParse({ versionEsperada: 0, respuestas: { preguntaFutura: 'desconocida' } }).success).toBe(false);
+  const entrada = JSON.parse(readFileSync('tests/fixtures/plazos-mx.json', 'utf8'))[0].resultado.plazos[0];
+  for (const campo of ['diasHabilesSinFeriados', 'accionDisponible', 'textoFecha', 'pregunta', 'cita', 'fuenteUrl']) delete entrada[campo];
+  expect(Plazo.parse(entrada)).toMatchObject({ diasHabilesSinFeriados: false, accionDisponible: false, textoFecha: null, pregunta: null, cita: '', fuenteUrl: null });
 });

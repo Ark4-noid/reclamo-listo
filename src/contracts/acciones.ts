@@ -7,9 +7,9 @@ export type OpcionAccion = z.infer<typeof OpcionAccion>;
 export const CargaAccion = z.strictObject({
   v: z.literal(1),
   t: z.enum(['caso', 'suscripcion']),
-  id: z.string().min(1),
+  id: z.string().regex(/^[A-Za-z0-9_-]{21,128}$/),
   a: OpcionAccion,
-  exp: z.number().int(),
+  exp: z.number().int().positive(),
   jti: z.string().regex(/^[A-Za-z0-9_-]{21}[AQgw]$/),
 }).refine(c => c.t === 'caso'
   ? c.a === 'resuelto' || c.a === 'sin_respuesta'

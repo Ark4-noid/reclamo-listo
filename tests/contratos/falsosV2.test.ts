@@ -4,6 +4,8 @@ import { casoEjemplo, casoV2Ejemplo, crearClasificadorFalso, crearContenedorFals
 import { crearAlmacenMemoria } from '@/services/redis/almacenMemoria';
 import { crearRepositorioRedis } from '@/services/repositorioRedis';
 import { crearMensajero } from '@/services/mensajero';
+import { obtenerModuloTipo, registrarModuloTipo } from '@/services/tipos';
+import { moduloDefecto } from '@/services/tipos/defecto';
 
 const ahora = () => new Date('2026-12-12T15:00:00.000Z');
 const imagen = { mime: 'image/png', bytes: new Uint8Array([1]) };
@@ -31,7 +33,12 @@ describe('falsos v2', () => {
     expect((await c.clasificarDocumento({ imagen, nombreArchivo: 'AD 214' })).tipo).toBe('pase_abordar');
   });
 
-  it.each(['plazos', 'retracto', 'vuelo', 'cobro'] as const)('el orquestador falso entrega %s sin enviar nada', async tipo => {
+  it.each(['plazos', 'retracto', 'vuelo', 'cobro'] as const)('el orquestador falso entrega %s desde su módulo sin enviar nada', async tipo => {
+    const anterior = obtenerModuloTipo(tipo);
+    const procesar = vi.fn(async () => ({ estado: tipo === 'plazos' ? 'plazos_guardados' as const : 'listo_para_aprobar' as const,
+      cambios: casoV2Ejemplo(tipo) }));
+    registrarModuloTipo({ ...moduloDefecto, tipo, datosFaltantes: () => [], procesar });
+    try {
     const c = crearContenedorFalso({ ahora, correoSilencioso: true });
     const caso = await c.servicios.casos.crear(datos(tipo));
     const corrida = await c.servicios.casos.iniciarCorrida(caso.id);
@@ -42,6 +49,8 @@ describe('falsos v2', () => {
     expect(resultado).toMatchObject({ tipo, estado: tipo === 'plazos' ? 'plazos_guardados' : 'listo_para_aprobar', persona: null });
     expect(Caso.safeParse(resultado).success).toBe(true);
     expect(enviar).not.toHaveBeenCalled();
+    expect(procesar).toHaveBeenCalledOnce();
+    } finally { registrarModuloTipo(anterior); }
   });
 
   it('los casos Redis anteriores reciben los valores por defecto al leer', async () => {

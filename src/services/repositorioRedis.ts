@@ -194,7 +194,8 @@ export function crearRepositorioRedis(almacen: AlmacenRedis, opciones: OpcionesR
         const nuevo = aplicarDatos(caso, peticion, ahora());
         const resultado = await almacen.ejecutar('datos', [clave.caso(id), clave.corrida(id), clave.envio(id), clave.eventos(id)], [crudo, JSON.stringify(nuevo)]);
         if (resultado === 'ok') return nuevo;
-        if (resultado === 'ocupado') throw new ErrorReclamo('ENVIO_EN_CURSO');
+        if (resultado === 'corrida') throw new ErrorReclamo('EN_CURSO');
+        if (resultado === 'envio') throw new ErrorReclamo('ENVIO_EN_CURSO');
       }
       throw new ErrorReclamo('VERSION_DESACTUALIZADA');
     },

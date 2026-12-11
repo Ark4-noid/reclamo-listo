@@ -65,7 +65,8 @@ return 'ok'`,
   // CAS de R17, excluyente con corrida y aprobación. KEYS: caso, corrida, envío, eventos.
   datos: `
 if redis.call('GET', KEYS[1]) ~= ARGV[1] then return 'conflicto' end
-if redis.call('EXISTS', KEYS[2]) == 1 or redis.call('EXISTS', KEYS[3]) == 1 then return 'ocupado' end
+if redis.call('EXISTS', KEYS[2]) == 1 then return 'corrida' end
+if redis.call('EXISTS', KEYS[3]) == 1 then return 'envio' end
 redis.call('SET', KEYS[1], ARGV[2], 'KEEPTTL')
 redis.call('DEL', KEYS[4])
 return 'ok'`,
