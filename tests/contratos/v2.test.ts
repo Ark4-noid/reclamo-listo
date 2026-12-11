@@ -63,9 +63,14 @@ describe('contratos v2 y compatibilidad', () => {
   it('entrada: valida el archivo y conserva clasificación, elección y modo', () => {
     const foto = { mime: 'image/png', bytes: new Uint8Array([1]) };
     expect(CrearEntradaPeticion.parse({ foto }).foto).toEqual(foto);
+    expect(CrearEntradaPeticion.parse({ foto, zonaHoraria: ' America/Santiago ' }).zonaHoraria).toBe('America/Santiago');
+    expect(CrearEntradaPeticion.safeParse({ foto, zonaHoraria: '' }).success).toBe(false);
+    expect(CrearEntradaPeticion.safeParse({ foto, zonaHoraria: 'a'.repeat(101) }).success).toBe(false);
     expect(CrearEntradaPeticion.safeParse({ foto: { ...foto, mime: 'image/heic' } }).success).toBe(false);
     expect(CrearEntradaPeticion.safeParse({ foto: { ...foto, bytes: new Uint8Array(1_000_001) } }).success).toBe(false);
     expect(IniciarEntradaPeticion.parse({ modo: 'plazos' })).toEqual({ modo: 'plazos' });
+    expect(IniciarEntradaPeticion.parse({ pais: 'MX' }).pais).toBe('MX');
+    expect(IniciarEntradaPeticion.safeParse({ pais: 'US' }).success).toBe(false);
     expect(IniciarEntradaPeticion.parse({ tipoElegido: 'boleta', relato: 'Mi pantalla dejó de encender.' }).tipoElegido).toBe('boleta');
     expect(IniciarEntradaRespuesta.parse({ tipo: 'vuelo', id: 'id', url: '/caso/id' }).tipo).toBe('vuelo');
     expect(CrearEntradaRespuesta.safeParse({ id: 'id', clasificacion: { confianza: 2 } }).success).toBe(false);
@@ -85,7 +90,7 @@ describe('contratos v2 y compatibilidad', () => {
   });
 
   it('EV-57: la carga de un caso no autoriza decisiones de suscripción', () => {
-    const carga = { v: 1, t: 'caso', id: 'x'.repeat(21), a: 'resuelto', exp: 2_000_000_000, jti: 'j'.repeat(22) };
+    const carga = { v: 1, t: 'caso', id: 'x'.repeat(21), a: 'resuelto', exp: 2_000_000_000, jti: `${'j'.repeat(21)}g` };
     expect(CargaAccion.safeParse(carga).success).toBe(true);
     expect(CargaAccion.safeParse({ ...carga, a: 'cancelar' }).success).toBe(false);
     expect(CargaAccion.safeParse({ ...carga, t: 'suscripcion' }).success).toBe(false);

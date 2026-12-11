@@ -8,7 +8,7 @@ const obligatoria = z.preprocess(v => (typeof v === 'string' ? v.trim() : v), z.
 const secretoOpcional = opcional.refine(v => v === undefined || v.length >= 32,
   'El secreto debe tener al menos 32 caracteres');
 const paises = z.preprocess(
-  v => typeof v === 'string' && v.trim() ? v.split(',').map(p => p.trim()) : ['MX'],
+  v => typeof v === 'string' && v.trim() ? v.split(',').map(p => p.trim().toUpperCase()).filter(Boolean) : ['MX'],
   z.array(z.enum(['MX', 'CL'])).min(1).transform(v => [...new Set(v)]),
 );
 const bandera = z.preprocess(v => v === '1' || v === 'true', z.boolean());

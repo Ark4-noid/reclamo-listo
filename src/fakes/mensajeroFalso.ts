@@ -52,19 +52,20 @@ export function crearMensajeroFalso(o: OpcionesMensajeroFalso): { aprobarYEnviar
       const segunda = await comprobar();
       if (segunda.listo) return { caso: segunda.caso, pasos: pasosDe(segunda.caso) };
       let caso = segunda.caso;
-      const persona = caso.envio?.persona ?? caso.persona ?? personaNueva;
-      const pais = caso.envio?.pais ?? caso.pais;
+      const congelado = caso.envio?.cartaVersion === cartaVersion ? caso.envio : null;
+      const persona = congelado?.persona ?? caso.persona ?? personaNueva;
+      const pais = congelado?.pais ?? caso.pais;
       if (!persona) throw new ErrorReclamo('FALTA_PERSONA');
       if (!pais) throw new ErrorReclamo('DATOS_INVALIDOS');
-      caso = { ...caso, persona, pais, carta: caso.envio?.carta ?? caso.carta };
+      caso = { ...caso, persona, pais, carta: congelado?.carta ?? caso.carta };
       const carta = caso.carta!;
-      if (caso.envio) caso = await deps.casos.guardar(casoId, { persona, pais, carta });
+      if (congelado) caso = await deps.casos.guardar(casoId, { persona, pais, carta });
 
-      const pdf = caso.envio?.pdfBase64 ? new Uint8Array(Buffer.from(caso.envio.pdfBase64, 'base64')) : await deps.pdf.generar(caso);
+      const pdf = congelado?.pdfBase64 ? new Uint8Array(Buffer.from(congelado.pdfBase64, 'base64')) : await deps.pdf.generar(caso);
       const pdfSha256 = createHash('sha256').update(pdf).digest('hex');
 
       // Registro durable ANTES del efecto. Si había uno pendiente, se reutiliza tal cual.
-      let envio: Envio = caso.envio ?? {
+      let envio: Envio = congelado ?? {
         modo: 'demo',
         cartaVersion,
         para: o.buzonDemo,
@@ -77,7 +78,8 @@ export function crearMensajeroFalso(o: OpcionesMensajeroFalso): { aprobarYEnviar
         persona, pais, carta, pdfBase64: Buffer.from(pdf).toString('base64'),
       };
       envio = { ...envio, persona, pais, carta, pdfBase64: Buffer.from(pdf).toString('base64') };
-      if (!caso.envio || !caso.envio.pdfBase64) caso = await deps.casos.guardar(casoId, { envio, persona, pais, carta });
+      if (congelado?.correo.estado === 'fallo') envio = { ...envio, correo: { ...envio.correo, estado: 'pendiente', en: deps.ahora().toISOString() } };
+      if (!congelado || !congelado.pdfBase64 || congelado.correo.estado === 'fallo') caso = await deps.casos.guardar(casoId, { envio, persona, pais, carta });
 
       let correo = envio.correo;
       if (correo.estado !== 'hecho') {

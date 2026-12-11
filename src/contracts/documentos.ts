@@ -17,22 +17,51 @@ export type Clasificacion = z.infer<typeof Clasificacion>;
 
 export const PlazoId = z.enum(['retracto', 'reclamo_directo', 'garantia_legal', 'garantia_ofrecida']);
 export type PlazoId = z.infer<typeof PlazoId>;
+export const Certeza = z.enum(['confirmada', 'estimada', 'minimo_legal']);
+export type Certeza = z.infer<typeof Certeza>;
+export const BaseFecha = z.enum(['entrega', 'firma', 'compra']);
+export type BaseFecha = z.infer<typeof BaseFecha>;
+export const EstadoPlazo = z.enum(['vigente', 'por_vencer', 'vencido', 'pudo_terminar', 'no_aplica', 'falta_dato']);
+export type EstadoPlazo = z.infer<typeof EstadoPlazo>;
 
 export const Plazo = z.object({
   id: PlazoId,
   titulo: z.string().max(60),
   vence: z.iso.date().nullable(),
   desde: z.iso.date().nullable(),
-  baseUsada: z.enum(['entrega', 'compra', 'firma']),
-  certeza: z.enum(['confirmada', 'estimada', 'minimo_legal']),
-  base: z.iso.date().nullable(),
-  estado: z.enum(['vigente', 'por_vencer', 'vencido', 'no_aplica', 'falta_dato']),
+  baseUsada: z.enum(['entrega', 'compra']),
+  certeza: Certeza,
+  base: BaseFecha.nullable(),
+  estado: EstadoPlazo,
   diasRestantes: z.number().int().nullable(),
   norma: NormaId,
   supuestos: z.array(z.string().max(160)).max(3),
   avisoEl: z.iso.datetime().nullable(),
+  diasHabilesSinFeriados: z.boolean(),
+  accionDisponible: z.boolean(),
+  textoFecha: z.string().max(300).nullable(),
+  pregunta: z.string().max(200).nullable(),
+  cita: z.string().max(300),
+  fuenteUrl: z.url(),
 });
 export type Plazo = z.infer<typeof Plazo>;
+
+export const PasoGeneral = z.object({
+  texto: z.string(), norma: NormaId.nullable(), cita: z.string().nullable(), fuenteUrl: z.url().nullable(),
+});
+export type PasoGeneral = z.infer<typeof PasoGeneral>;
+export const ErrorEntradaPlazos = z.object({
+  codigo: z.enum(['PAIS_NO_VALIDO', 'FECHA_INVALIDA', 'FECHA_FUTURA', 'DATO_INVALIDO']),
+  campo: z.enum(['pais', 'fechaCompra', 'fechaEntrega', 'fechaFirma', 'garantiaMeses']),
+  mensaje: z.string(),
+});
+export type ErrorEntradaPlazos = z.infer<typeof ErrorEntradaPlazos>;
+export const ResultadoPlazos = z.object({
+  pais: Pais.nullable(), fechasCalculadas: z.boolean(), plazos: z.array(Plazo).max(4),
+  pasos: z.array(PasoGeneral), error: ErrorEntradaPlazos.nullable(),
+  fechasDescartadas: z.array(z.enum(['fechaEntrega', 'fechaFirma'])).max(2),
+});
+export type ResultadoPlazos = z.infer<typeof ResultadoPlazos>;
 
 export const CausaVuelo = z.enum(['tecnica', 'operacion', 'no_informada', 'clima', 'autoridad']);
 export type CausaVuelo = z.infer<typeof CausaVuelo>;
@@ -53,7 +82,7 @@ export const ConceptoCompensacion = z.object({
   tipo: z.enum(['descuento_minimo', 'indemnizacion_minima', 'reintegro', 'asistencia']),
   porcentaje: z.number().nullable(),
   monto: z.number().nullable(),
-  base: z.number().positive().nullable().optional(),
+  base: z.number().positive().nullable().default(null),
   texto: z.string().max(200),
 });
 export type ConceptoCompensacion = z.infer<typeof ConceptoCompensacion>;
@@ -64,7 +93,7 @@ export const CompensacionVuelo = z.object({
   conceptos: z.array(ConceptoCompensacion).max(4),
   formula: z.string().max(120),
   avisos: z.array(z.string().max(200)).max(3),
-  condicionada: z.boolean().optional(),
+  condicionada: z.boolean().default(false),
 });
 export type CompensacionVuelo = z.infer<typeof CompensacionVuelo>;
 

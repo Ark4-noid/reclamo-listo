@@ -8,6 +8,7 @@ import {
 } from '@/contracts';
 import { nuevoCasoId, nuevoRunId } from '@/lib/ids';
 import { aplicarDatos, esRecalculoPorDatos } from '@/services/datosCaso';
+import { huellaEntrada } from '@/services/entradaIdempotente';
 
 export const VENCE_CANDADO_CORRIDA_MS = 150_000;
 export const VENCE_CANDADO_ENVIO_MS = 60_000;
@@ -32,6 +33,7 @@ export function crearRepositorioMemoria(opciones: OpcionesRepositorioMemoria = {
   const idCaso = opciones.nuevoId ?? nuevoCasoId;
   const idCorrida = opciones.nuevoRunId ?? nuevoRunId;
   const registros = new Map<string, Registro>();
+  const recibos = new Map<string, string>();
 
   const iso = () => ahora().toISOString();
   const copia = <T>(v: T): T => structuredClone(v);
@@ -62,8 +64,11 @@ export function crearRepositorioMemoria(opciones: OpcionesRepositorioMemoria = {
   }
 
   return {
-    async crear(datos) {
+    async crear(datos, opcionesCrear) {
       const d = NuevoCaso.parse(datos);
+      const huella = opcionesCrear?.claveIdempotencia !== undefined ? huellaEntrada(opcionesCrear.claveIdempotencia) : null;
+      const existente = huella ? registros.get(recibos.get(huella) ?? '') : undefined;
+      if (existente) return decodificarCaso(copia(existente.caso));
       const marca = iso();
       const caso = Caso.parse({
         id: idCaso(),
@@ -91,7 +96,13 @@ export function crearRepositorioMemoria(opciones: OpcionesRepositorioMemoria = {
         candadoCorrida: null,
         candadoEnvio: null,
       });
+      if (huella) recibos.set(huella, caso.id);
       return copia(caso);
+    },
+
+    async leerSinEfectos(id) {
+      const r = registros.get(id);
+      return r ? decodificarCaso(copia(r.caso)) : null;
     },
 
     async leer(id) {

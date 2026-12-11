@@ -96,12 +96,16 @@ export const SeguimientoRespuesta = z.object({ caso: Caso });
 export type SeguimientoRespuesta = z.infer<typeof SeguimientoRespuesta>;
 
 // --- Entrada única (multipart; el tipo y peso de los archivos se validan aparte) ---
-export const CrearEntradaPeticion = z.object({ foto: ArchivoFoto });
+export const CrearEntradaPeticion = z.object({
+  foto: ArchivoFoto,
+  zonaHoraria: z.string().trim().min(1).max(100).optional(),
+});
 export type CrearEntradaPeticion = z.infer<typeof CrearEntradaPeticion>;
 export const CrearEntradaRespuesta = z.object({ id: z.string(), clasificacion: Clasificacion });
 export type CrearEntradaRespuesta = z.infer<typeof CrearEntradaRespuesta>;
 
 export const IniciarEntradaCampos = z.object({
+  pais: Pais.optional(),
   relato: z.string().trim().min(RELATO_MIN).max(RELATO_MAX).optional(),
   tipoElegido: TipoDocumento.exclude(['otro']).optional(),
   modo: z.literal('plazos').optional(),
