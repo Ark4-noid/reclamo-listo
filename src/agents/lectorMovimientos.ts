@@ -12,20 +12,64 @@ function normalizarDigitos(texto: string): string {
   });
 }
 
-/** Free-text digits form one ordered stream: splitting across fields or rows cannot evade EV-90. */
+const digitosDe = (texto: string) => texto.replace(/\D/g, '');
+const normalizarComercio = (texto: string) => texto.normalize('NFD').replace(/\p{M}/gu, '').toUpperCase();
+
+function tarjetaPartida(a: string, b: string): boolean {
+  const primero = digitosDe(a), segundo = digitosDe(b);
+  const numero = primero + segundo;
+  if (!primero || !segundo || numero.length < 13 || numero.length > 19) return false;
+  let suma = 0, doblar = false;
+  for (let i = numero.length - 1; i >= 0; i--) {
+    let digito = Number(numero[i]);
+    if (doblar) { digito *= 2; if (digito > 9) digito -= 9; }
+    suma += digito;
+    doblar = !doblar;
+  }
+  return suma % 10 === 0;
+}
+
+function sanearCampo(texto: string, completo: boolean): string {
+  if (completo) return texto.replace(/\d/g, '•');
+  const cantidad = digitosDe(texto).length;
+  if (cantidad < 8) return texto;
+  let ocultar = cantidad - 4;
+  return texto.replace(/\d/g, d => ocultar-- > 0 ? '•' : d);
+}
+
+/**
+ * (a) Each field is sanitized independently: 8+ digits after Unicode/separator normalization
+ * keep only the last four; shorter references stay intact, regardless of row position.
+ * (b) Only a 13–19 digit Luhn-valid concatenation across the two fields of a row or fields
+ * of contiguous rows triggers full masking. Mark text values before changing any row, so
+ * equal fragments are masked equally everywhere, never by their position in a global stream.
+ */
 export function filtrarLecturaMovimientos(valor: unknown): LecturaMovimientos {
   const resultado = LecturaMovimientos.safeParse(structuredClone(valor));
   if (!resultado.success) throw new ErrorReclamo('DATOS_INVALIDOS');
   const lectura = resultado.data;
-  const campos = lectura.movimientos.flatMap(fila => (['comercio', 'comercioNormalizado'] as const).map(campo => ({ fila, campo })));
-  for (const { fila, campo } of campos) fila[campo] = normalizarDigitos(fila[campo]);
-  // Ignore every non-digit when measuring, including letters and any separator. Dates and money
-  // have their own schema and are deliberately excluded from this free-text stream.
-  const digitos = campos.map(({ fila, campo }) => fila[campo].replace(/\D/g, '')).join('');
-  if (digitos.length >= 8) {
-    let ocultar = digitos.length - 4;
-    for (const { fila, campo } of campos) {
-      fila[campo] = fila[campo].replace(/\d/g, d => ocultar-- > 0 ? '•' : d);
+  const filas = lectura.movimientos.map(m => [normalizarDigitos(m.comercio), normalizarDigitos(m.comercioNormalizado)] as const);
+  const completos = new Set<string>();
+  const comprobar = (a: string, b: string) => {
+    if (tarjetaPartida(a, b)) { completos.add(a); completos.add(b); }
+  };
+  for (let i = 0; i < filas.length; i++) {
+    const fila = filas[i]!;
+    comprobar(fila[0], fila[1]);
+    // Also check the normalized label we will regenerate if the model supplied different digits.
+    // This makes the output safe and stable when the bound reader sanitizes it a second time.
+    if (digitosDe(fila[0]) !== digitosDe(fila[1])) comprobar(fila[0], normalizarComercio(fila[0]));
+    const siguiente = filas[i + 1];
+    if (siguiente) for (const a of fila) for (const b of siguiente) comprobar(a, b);
+  }
+  for (let i = 0; i < filas.length; i++) {
+    const [comercio, normalizado] = filas[i]!;
+    const m = lectura.movimientos[i]!;
+    m.comercio = sanearCampo(comercio, completos.has(comercio));
+    m.comercioNormalizado = sanearCampo(normalizado, completos.has(normalizado));
+    // The normalized label may not introduce or retain different digits from the merchant.
+    if (digitosDe(m.comercioNormalizado) !== digitosDe(m.comercio)) {
+      m.comercioNormalizado = normalizarComercio(m.comercio);
     }
   }
   const saneada = LecturaMovimientos.safeParse(lectura);

@@ -42,7 +42,7 @@ describe('lector de movimientos', () => {
 
   it.each([' ', '-', '\u00a0', '.', '/', '_', '−', '·', ' /_ letras · '])('sonda separador %j: ningún carácter no numérico evade el saneamiento', separador => {
     const comercioNormalizado = ['4152', '3134', '5678', '9012'].join(separador);
-    const resultado = filtrarLecturaMovimientos({ ...lectura, movimientos: [{ ...lectura.movimientos[0], comercioNormalizado }] });
+    const resultado = filtrarLecturaMovimientos({ ...lectura, movimientos: [{ ...lectura.movimientos[0], comercio: comercioNormalizado, comercioNormalizado }] });
     expect(resultado.movimientos[0]!.comercioNormalizado.replace(/\D/g, '')).toBe('9012');
   });
 
@@ -65,7 +65,7 @@ describe('lector de movimientos', () => {
     expect(filtrarLecturaMovimientos(resultado)).toEqual(resultado);
   });
 
-  it.each([4, 8])('sanea fragmentos %i+%i entre campos o filas; no modifica el objeto del agente', n => {
+  it.each([4, 8])('referencias de %i dígitos no válidas por Luhn se sanean por campo, sin mutar el original', n => {
     for (const entreFilas of [false, true]) {
       const filas = [{ ...lectura.movimientos[0]!, comercio: '4'.repeat(n), comercioNormalizado: 'DEMO' }];
       if (entreFilas) filas.push({ ...filas[0]!, n: 2, comercio: '5'.repeat(n) });
@@ -73,16 +73,18 @@ describe('lector de movimientos', () => {
       const entrada = { ...lectura, movimientos: filas };
       const original = structuredClone(entrada);
       const resultado = filtrarLecturaMovimientos(entrada);
-      expect(resultado.movimientos.flatMap(m => [m.comercio, m.comercioNormalizado]).join('').replace(/\D/g, '')).toBe('5555');
+      expect(resultado.movimientos[0]!.comercio).toBe(n === 4 ? '4444' : '••••4444');
+      expect(resultado.movimientos[0]!.comercioNormalizado.replace(/\D/g, '')).toBe('4444');
+      if (entreFilas) expect(resultado.movimientos[1]!.comercio).toBe(n === 4 ? '5555' : '••••5555');
       expect(entrada).toEqual(original);
       expect(filtrarLecturaMovimientos(resultado)).toEqual(resultado);
     }
   });
 
-  it('también cubre un número repartido entre muchas filas contiguas', () => {
+  it('no acumula referencias cortas de muchas filas en un número artificial', () => {
     const resultado = filtrarLecturaMovimientos({ ...lectura, movimientos: [1, 2, 3, 4].map(n =>
       ({ ...lectura.movimientos[0]!, n, comercio: '42', comercioNormalizado: 'DEMO' })) });
-    expect(resultado.movimientos.map(m => m.comercio).join('').replace(/\D/g, '')).toBe('4242');
+    expect(resultado.movimientos.map(m => m.comercio)).toEqual(['42', '42', '42', '42']);
   });
 
   it('rechaza números fuera de rango y limita a 40 filas', () => {
