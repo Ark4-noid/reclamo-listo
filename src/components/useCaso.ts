@@ -2,7 +2,7 @@
 
 // Une el motor de lecturas (motorCaso.ts) con React y agrega las acciones de la persona.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Caso, CodigoError, EventoCaso, PasoEnvio } from '@/contracts';
+import type { Caso, CodigoError, EventoCaso, PasoEnvio, Persona } from '@/contracts';
 import { ErrorApi, aprobarCaso, leerCaso, procesarCaso, responderSeguimiento } from './clienteApi';
 import {
   ESTADO_INICIAL, crearMotorCaso,
@@ -29,7 +29,10 @@ export type UseCaso = {
   /** Error que la pantalla debe mostrar: el del caso o uno que ocurrió en esta página. */
   error: ErrorVisible | null;
   envio: EstadoEnvio;
-  aprobar: () => Promise<void>;
+  /** `persona`: solo si el caso no la trae (se pide en la aprobación). */
+  aprobar: (persona?: Persona) => Promise<void>;
+  /** Muestra un caso que devolvió otra acción (cambio de país, carta editada) y sigue la corrida si la hay. */
+  aplicarCaso: (caso: Caso) => void;
   /** Devuelve el texto del error, o null si salió bien. */
   responder: (respuesta: 'resuelto' | 'sin_respuesta') => Promise<string | null>;
   reintentar: () => Promise<void>;
@@ -64,14 +67,14 @@ export function useCaso(id: string): UseCaso {
     };
   }, [id]);
 
-  const aprobar = useCallback(async () => {
+  const aprobar = useCallback(async (persona?: Persona) => {
     const m = motor.current;
     const carta = m?.estado().caso?.carta;
     if (ocupado.current || !m || !carta) return;
     ocupado.current = true; // no admite segundo toque
     setEnvio({ fase: 'enviando' });
     try {
-      const respuesta = await aprobarCaso(id, carta.version);
+      const respuesta = await aprobarCaso(id, carta.version, persona);
       setEnvio({ fase: 'hecho', pasos: respuesta.pasos });
       await esperar(PAUSA_ENVIADO_MS); // deja ver la lista marcada antes de la confirmación
       m.aplicar(respuesta.caso);
@@ -101,6 +104,14 @@ export function useCaso(id: string): UseCaso {
       ocupado.current = false;
     }
   }, [id]);
+
+  const aplicarCaso = useCallback((nuevo: Caso) => {
+    const m = motor.current;
+    if (!m) return;
+    m.aplicar(nuevo);
+    // Cambiar el país vuelve a correr al equipo: la página sigue la corrida nueva.
+    if (nuevo.estado === 'recibido' || nuevo.estado === 'procesando') m.reanudar();
+  }, []);
 
   const responder = useCallback(async (respuesta: 'resuelto' | 'sin_respuesta') => {
     const m = motor.current;
@@ -141,5 +152,5 @@ export function useCaso(id: string): UseCaso {
   const error: ErrorVisible | null = estado.error
     ?? (caso?.estado === 'error' && caso.error ? { codigo: caso.error.codigo, mensaje: caso.error.mensaje } : null);
 
-  return { caso, eventos: estado.eventos, estadoConexion: estado.estadoConexion, seguimientoPrevisto: estado.seguimientoPrevisto, error, envio, aprobar, responder, reintentar };
+  return { caso, eventos: estado.eventos, estadoConexion: estado.estadoConexion, seguimientoPrevisto: estado.seguimientoPrevisto, error, envio, aprobar, aplicarCaso, responder, reintentar };
 }

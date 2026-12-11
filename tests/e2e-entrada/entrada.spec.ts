@@ -40,7 +40,8 @@ test.describe('Entrada única · celular', () => {
     expect(sim.entradas[0]?.headers()['content-type']).toContain('multipart/form-data');
   });
 
-  test('EV-05 y EV-14 · R19: 6 toques con datos recordados, de la foto a «Aprobar y enviar»', async ({ page }) => {
+  // Simulated iniciar checks the UI contract; the real-route R19 gate is in e2e-integracion.
+  test('EV-05 y EV-14 · 6 toques con datos recordados (iniciar simulado)', async ({ page }) => {
     test.setTimeout(180_000); // primera compilación de /caso/:id en next dev
     const toques = await contarToques(page);
     const sim = await simularEntrada(page);
@@ -70,9 +71,8 @@ test.describe('Entrada única · celular', () => {
     expect((await toques()) + sistema, 'R19: reclamo con voz y datos recordados').toBe(6);
   });
 
-  // R19 completo de primera visita (8 toques hasta enviar) queda PENDIENTE de integración: necesita las rutas
-  // reales de C2a (el caso nace sin persona) y la aprobación con nombre y correo de C3. Ninguna de las dos está en main.
-  test.fixme('R19 · primera visita: 8 toques hasta «Aprobar y enviar» (pendiente de C2a y C3)', () => {});
+  // Full first-visit R19 regression now lives in tests/e2e-integracion/flujo-real.spec.ts.
+  // It uses the real C2a routes and remains fixme only until the C3 approval UI (PR #68) lands.
 
   test('R19 · primera visita, tramo de la entrada: 5 toques y no pide datos', async ({ page }) => {
     const toques = await contarToques(page);

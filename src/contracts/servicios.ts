@@ -120,7 +120,7 @@ export interface ServicioPdf {
   generar(caso: Caso): Promise<Uint8Array>;    // determinista: mismo caso, mismos bytes
 }
 
-export type AccionLimitada = 'crear' | 'procesar' | 'aprobar';
+export type AccionLimitada = 'crear' | 'procesar' | 'aprobar' | 'avisos';
 
 export interface ServicioLimites {
   permitir(ip: string, accion: AccionLimitada): Promise<boolean>;

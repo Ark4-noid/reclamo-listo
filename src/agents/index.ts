@@ -6,6 +6,7 @@ import { crearDerechos } from './derechos';
 import { crearDetective, type OpcionesDetective } from './detective';
 import { crearEscucha } from './escucha';
 import { crearLector } from './lector';
+import { crearLectorMovimientos } from './lectorMovimientos';
 import { crearRedactor } from './redactor';
 import { crearRevisor } from './revisor';
 import type { Agentes } from './tipos';
@@ -20,6 +21,7 @@ export function crearAgentes(modelos: Modelos, opciones: { detective?: OpcionesD
   return {
     escucha: crearEscucha(modelos.fast),
     lector: crearLector(modelos.main),
+    lectorMovimientos: crearLectorMovimientos(modelos.main),
     derechos: crearDerechos(modelos.main),
     detective: crearDetective(modelos.main, opciones.detective),
     redactor: crearRedactor(modelos.main),
@@ -42,6 +44,7 @@ const real = (): Agentes => (reales ??= crearAgentes(modelosDeEntorno()));
 export const agentes: Agentes = {
   escucha: (e, c) => real().escucha(e, c),
   lector: (e, c) => real().lector(e, c),
+  lectorMovimientos: (e, c) => real().lectorMovimientos!(e, c),
   derechos: (e, c) => real().derechos(e, c),
   detective: (e, c) => real().detective(e, c),
   redactor: (e, c) => real().redactor(e, c),

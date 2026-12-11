@@ -7,6 +7,7 @@ import {
   type AprobarYEnviar, type Caso, type Envio, type PasoEnvio, type ResponderSeguimiento, type Seguimiento,
 } from '@/contracts';
 import { fechaLarga, hoyEn } from '@/lib/fechas';
+import { conBotonesSeguimiento } from '@/services/acciones/botones';
 import { obtenerModuloTipo } from '@/services/tipos';
 
 export type OpcionesMensajeroFalso = {
@@ -93,7 +94,7 @@ export function crearMensajeroFalso(o: OpcionesMensajeroFalso): { aprobarYEnviar
       if (!congelado) await registrarCorreoCaso(caso, deps);
       let correo = envio.correo;
       if (correo.estado !== 'hecho') {
-        const boleta = await deps.casos.leerBoleta(casoId);
+        const boleta = obtenerModuloTipo(caso.tipo).adjuntaImagen === false ? null : await deps.casos.leerBoleta(casoId);
         try {
           const { id } = await deps.correo.enviar({
             para: envio.para,
@@ -150,7 +151,7 @@ export function crearMensajeroFalso(o: OpcionesMensajeroFalso): { aprobarYEnviar
         try {
           const { id } = await deps.correo.enviar({
             para: persona.correo,
-            ...planAvisos.correo,
+            ...conBotonesSeguimiento(planAvisos.correo, caso, o.urlBase), // C6
             programarPara: new Date(seguimiento.programadoPara),
             claveIdempotencia: aviso.clave,
           });

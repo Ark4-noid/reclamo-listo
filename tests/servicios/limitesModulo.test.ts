@@ -6,6 +6,7 @@ import { casoV2Ejemplo, crearContenedorFalso } from '@/fakes';
 import { crearAgentesFalsos } from '@/fakes/agentesFalsos';
 import { crearOrquestador } from '@/orchestrator/orquestador';
 import { resumenDeCaso } from '@/services/resumen';
+import { resumenDefecto } from '@/services/tipos/defecto/resumen';
 import { moduloMinimo } from '../fixtures/moduloMinimo';
 import { resultadoEjemplo } from '@/fakes/casoEjemplo';
 
@@ -135,7 +136,9 @@ describe('límites de autoridad del módulo', () => {
   it('los tipos pendientes tienen resumen público pero no pueden adquirir trabajo', () => {
     expect(moduloDisponible('vuelo')).toBe(false);
     expect(() => exigirModuloDisponible('vuelo')).toThrow(expect.objectContaining({ codigo: 'CAMINO_NO_DISPONIBLE' }));
-    expect(resumenDeCaso(casoV2Ejemplo('plazos'), 'https://ejemplo.test')).toMatchObject({ estado: 'plazos_guardados', estadoTexto: 'Plazos guardados' });
+    // `plazos` ya tiene módulo (C7): el tipo pendiente de ejemplo es `vuelo`, que usa el resumen por defecto.
+    const vuelo = casoV2Ejemplo('vuelo');
+    expect(resumenDeCaso(vuelo, 'https://ejemplo.test')).toEqual(resumenDefecto(vuelo, 'https://ejemplo.test'));
   });
 
   it.each(['bien', 'reintento', 'fallo', 'sin_tiempo'] as const)('persistencia posterior al cierre: %s no revierte la corrida', async escenario => {

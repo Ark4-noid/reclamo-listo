@@ -10,6 +10,7 @@ import {
   type PasoEnvio, type ProblemaCarta, type Seguimiento,
 } from '@/contracts';
 import { fechaLarga, hoyEn } from '@/lib/fechas';
+import { conBotonesSeguimiento } from '@/services/acciones/botones';
 import { obtenerModuloTipo } from './tipos';
 import { cuerpoCarta as cuerpoCartaComun } from './cuerpoCarta';
 import { ErrorResend, destinosPermitidos } from './correo';
@@ -175,7 +176,7 @@ export function crearMensajero(o: OpcionesMensajero): { aprobarYEnviar: AprobarY
         }
 
         // Paso 7: el envío, con la clave de idempotencia del registro.
-        const boleta = await deps.casos.leerBoleta(casoId);
+        const boleta = obtenerModuloTipo(caso.tipo).adjuntaImagen === false ? null : await deps.casos.leerBoleta(casoId);
         const cuerpo = cuerpoCarta(caso, carta, envio.canalMostrado);
         const mensaje: MensajeCorreo = {
           para: envio.para,
@@ -235,7 +236,7 @@ export function crearMensajero(o: OpcionesMensajero): { aprobarYEnviar: AprobarY
       // Paso 10: aviso programado. Uno hecho se salta; uno pendiente se intenta con los mismos datos;
       // uno fallido no se reintenta. Si falla no es fatal: el seguimiento funciona igual por la página.
       if (seguimiento.aviso?.estado === 'pendiente' && planAvisos.correo) {
-        const cuerpo = planAvisos.correo;
+        const cuerpo = conBotonesSeguimiento(planAvisos.correo, caso, o.urlBase); // C6 (R9: sin secreto, igual que antes)
         let aviso: Efecto = seguimiento.aviso;
         try {
           const { id } = await deps.correo.enviar({

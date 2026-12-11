@@ -147,7 +147,10 @@ export function crearAlmacenMemoria(ahora: () => Date = () => new Date()): Almac
       if (args.length > 4 && resto <= 0) return 'obsoleta';
       reescribir(caso, arg(args, 1));
       if (args.length > 4) agregar(eventos, args.slice(4), resto);
-      if (arg(args, 3) === '1') datos.delete(candado);
+      if (arg(args, 3) === '1') {
+        datos.delete(candado);
+        if (claves[3]) datos.delete(claves[3]);
+      }
       return 'ok';
     },
     evento(claves, args) {
