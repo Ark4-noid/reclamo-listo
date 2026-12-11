@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Camera, CircleCheck, ImageIcon, LoaderCircle, Upload } from 'lucide-react';
+import { Camera, Check, CircleCheck, ImageIcon, LoaderCircle, Upload } from 'lucide-react';
 import type { FotoEntrada } from './motorEntrada';
 import { AYUDA_SUBIDA, LEYENDO } from './textosEntrada';
+import css from './ZonaFoto.module.css';
 
 type Props = {
   foto: FotoEntrada;
@@ -119,9 +120,17 @@ export function ZonaFoto({ foto, miniatura, resumen, senales, onArchivo, onNoEsE
       <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3.5 rounded-lg border border-line bg-surface p-3">
         {entradas}
         {miniatura ? (
-          // Vista previa local de la foto elegida: no pasa por el optimizador de imágenes.
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={miniatura} alt="Tu foto" className="h-24 w-[76px] shrink-0 rounded-[8px] border border-line bg-paper object-cover" />
+          <span className={css.marcoFoto}>
+            {/* Vista previa local de la foto elegida: no pasa por el optimizador de imágenes. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={miniatura} alt="Tu foto" className={`h-24 w-[76px] shrink-0 rounded-[8px] border border-line bg-paper object-cover ${css.miniatura}`} />
+            {!leida && <span aria-hidden className={css.escaneo} />}
+            {leida && (
+              <span aria-hidden className={css.visto}>
+                <Check strokeWidth={3} />
+              </span>
+            )}
+          </span>
         ) : (
           <span aria-hidden className="grid h-24 w-[76px] place-items-center rounded-[8px] border border-line bg-surface-2 text-muted">
             <ImageIcon className="size-7" />
@@ -172,13 +181,16 @@ export function ZonaFoto({ foto, miniatura, resumen, senales, onArchivo, onNoEsE
   return (
     <div className="grid gap-3">
       {entradas}
-      <div className={`[@media(pointer:coarse)_and_(not_(any-pointer:fine))]:hidden grid justify-items-center gap-3 rounded-lg border-2 border-dashed px-5 py-7 text-center lg:px-6 lg:py-10 ${arrastrando ? 'border-primary bg-primary-soft' : 'border-control bg-surface-2'}`} data-zona="arrastre">
-        <span aria-hidden className="grid size-14 place-items-center rounded-full bg-primary-soft text-primary">
-          <Upload className="size-7" />
+      <div
+        className={css.ventana}
+        data-zona="arrastre"
+        data-arrastrando={arrastrando ? '' : undefined}
+      >
+        <span aria-hidden className={css.icono}>
+          <Upload />
         </span>
-        <p className="max-w-[38ch]">
-          <b>Arrastra tu foto aquí</b>, pégala con <kbd className="rounded-xs border border-line bg-surface px-1.5 font-mono text-sm">Ctrl</kbd> +{' '}
-          <kbd className="rounded-xs border border-line bg-surface px-1.5 font-mono text-sm">V</kbd> o elige un archivo.
+        <p className="max-w-[38ch] text-[17px]">
+          <b>Arrastra tu foto aquí</b>, pégala con <kbd className={css.tecla}>Ctrl</kbd> + <kbd className={css.tecla}>V</kbd> o elige un archivo.
         </p>
         <button type="button" className="rl-btn rl-btn--primary" onClick={() => galeria.current?.click()} disabled={deshabilitado}>
           <ImageIcon aria-hidden />
@@ -189,14 +201,14 @@ export function ZonaFoto({ foto, miniatura, resumen, senales, onArchivo, onNoEsE
       <div className="hidden gap-2 [@media(pointer:coarse)_and_(not_(any-pointer:fine))]:grid" data-zona="camara">
         <button
           type="button"
-          className="rl-btn rl-btn--primary rl-btn--block min-h-16 text-[19px]"
+          className={`rl-btn rl-btn--primary rl-btn--block ${css.tomar}`}
           onClick={() => camara.current?.click()}
           disabled={deshabilitado}
         >
           <Camera aria-hidden />
           Tomar foto
         </button>
-        <button type="button" className="rl-btn rl-btn--ghost justify-self-center" onClick={() => galeria.current?.click()} disabled={deshabilitado}>
+        <button type="button" className={`rl-btn rl-btn--secondary rl-btn--block ${css.elegir}`} onClick={() => galeria.current?.click()} disabled={deshabilitado}>
           <ImageIcon aria-hidden />
           Elegir de mis fotos
         </button>
