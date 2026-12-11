@@ -5,6 +5,7 @@ import {
 } from '@/contracts';
 import { LFPC } from '@/legal';
 import { fechaLarga, fechaSinAnio, monto, montoConMoneda } from '@/lib/fechas';
+import { textoPlazoSinAnio, venceAclaracion } from './plazos';
 import type { EntradaPlantillaTipo } from '../contrato';
 import {
   problema, revisarDatosPersonales, revisarEnlaces, revisarInstrucciones, revisarListaNegra,
@@ -72,16 +73,14 @@ function parrafoHechos(cobro: Cobro, comercio: string): string {
   return `El cargo de ${comercio} no corresponde a lo que acordé pagar.`.slice(0, 500);
 }
 
-/** Without the year in the statement the deadline is an estimate: the letter states it as a condition, never as a fact. */
-export const PLAZO_SIN_ANIO = 'Mi estado de cuenta no muestra el año de la operación: si el cargo es de este año, '
-  + 'presento esta solicitud dentro de los noventa días naturales que prevé.';
-
-function bloqueLey(via: Cobro['via'], anioSupuesto: boolean): string {
+/** Without the year in the statement, `plazoSinAnio` (from `textoPlazoSinAnio`) replaces the claim of being on time. */
+function bloqueLey(via: Cobro['via'], plazoSinAnio: string | null): string {
   if (via === 'comercio') {
     return `Con base en el artículo 7 de la ${LFPC}, el proveedor debe respetar los precios y condiciones ofrecidos.`;
   }
-  if (anioSupuesto) {
-    return `Con base en el artículo 23, fracción I, de la ${LTOSF}, presento esta solicitud de aclaración. ${PLAZO_SIN_ANIO} ` +
+  if (plazoSinAnio) {
+    return `Con base en el artículo 23, fracción I, de la ${LTOSF}, presento esta solicitud de aclaración. ` +
+      `Mi estado de cuenta no muestra el año de la operación. ${plazoSinAnio} ` +
       'Solicito el dictamen por escrito dentro del plazo de su fracción II. ' +
       'Conforme a su fracción V, mientras la aclaración no se resuelva, solicito que esta cantidad no se reporte como vencida.';
   }
@@ -108,7 +107,7 @@ export function cartaCobro(caso: Caso, entrada: EntradaPlantillaTipo): Carta {
       : esDuplicado(cobro) ? 'Solicitud de devolución de un cobro duplicado' : 'Solicitud de devolución de un cobro indebido',
     destinatario: (cobro.via === 'banco' ? 'Área de aclaraciones del banco emisor de mi tarjeta' : `Atención a clientes de ${comercio}`).slice(0, 160),
     bloqueCompra: bloqueFilas(cobro),
-    bloqueLey: bloqueLey(cobro.via, cobro.anioSupuesto === true),
+    bloqueLey: bloqueLey(cobro.via, cobro.anioSupuesto ? textoPlazoSinAnio(venceAclaracion(cobro, entrada.hoy), entrada.hoy) : null),
     parrafoFalla: parrafoHechos(cobro, comercio),
     parrafoPeticion: peticion(cobro),
     plazoRespuestaDiasHabiles: 5,

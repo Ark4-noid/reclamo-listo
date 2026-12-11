@@ -15,7 +15,7 @@ import {
 } from './borde';
 import { esDuplicado } from './carta';
 import { normasDeVia, NORMAS_VIA } from './normas';
-import { plazosBanco } from './plazos';
+import { plazosBanco, textoPlazoSinAnio } from './plazos';
 
 export const SIN_CANAL_BANCO: CanalReclamo = {
   tipo: 'no_encontrado', correo: null, urlFormulario: null, nombreCanal: null, fuenteUrl: null, fuenteTitulo: null,
@@ -209,7 +209,7 @@ export async function procesarCobro(caso: Caso, contexto: ContextoTipo): Promise
   await paso('derechos', aclaracion?.certeza === 'confirmada' ? 'Cuento 90 días naturales desde la fecha de corte.'
     : 'Sin fecha de corte: cuento 90 días desde la operación, como estimación.', 'calcular_plazo');
   await resultado('derechos', cobro.anioSupuesto
-    ? `Si el cargo es de este año, aclaración con tu banco hasta el ${fechaSinAnio(limite)}`
+    ? textoPlazoSinAnio(limite, hoy)
     : `Aclaración con tu banco: hasta el ${fechaSinAnio(limite)}`);
 
   const comercio = cobro.movimientos.find(m => cobro.senalados.includes(m.n))!.comercio;

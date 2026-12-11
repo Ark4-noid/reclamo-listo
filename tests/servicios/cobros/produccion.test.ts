@@ -6,10 +6,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Caso, ErrorAgente, ErrorReclamo } from '@/contracts';
 import { crearLectorMovimientos, fechaSinAnioConocido, monedaDeFila, montoDeTexto } from '@/agents/lectorMovimientos';
-import { PLAZO_SIN_ANIO, bloqueFilas, cartaCobro } from '@/services/tipos/cobro/carta';
+import { readFileSync } from 'node:fs';
+import { textoPlazoSinAnio } from '@/services/tipos/cobro/plazos';
+import { bloqueFilas, cartaCobro } from '@/services/tipos/cobro/carta';
 import { PROMPT_CLASIFICADOR } from '@/services/entradas/clasificador';
 import { casoEjemplo } from '@/fakes/casoEjemplo';
-import type { CambiosCorrida, ContextoTipo } from '@/services/tipos';
+import type { CambiosCorrida, ContextoTipo, EventoProgreso } from '@/services/tipos';
 import { moduloCobro } from '@/services/tipos/cobro';
 import { contexto, modeloEnOrden, modeloQue, textoDe, type Turno } from '../../agentes/simulados';
 
@@ -44,7 +46,8 @@ function casoCobro(): Caso {
 let avisos: string[] = [];
 afterEach(() => { vi.restoreAllMocks(); });
 
-async function correr(modelo: ReturnType<typeof modeloQue>, opciones: { restante?: number; signal?: AbortSignal } = {}) {
+type Opciones = { restante?: number; signal?: AbortSignal; caso?: Caso; emitir?: (e: EventoProgreso) => void };
+async function correr(modelo: ReturnType<typeof modeloQue>, opciones: Opciones = {}) {
   avisos = [];
   vi.spyOn(console, 'warn').mockImplementation((...a: unknown[]) => { avisos.push(a.map(String).join(' ')); });
   const lector = crearLectorMovimientos(modelo);
@@ -55,14 +58,15 @@ async function correr(modelo: ReturnType<typeof modeloQue>, opciones: { restante
   } as unknown as ContextoTipo['agentes'];
   const parcial: CambiosCorrida = {};
   const ctx: ContextoTipo = {
-    hoy: HOY, signal: new AbortController().signal, emitir: async () => {}, agentes, modulo: moduloCobro,
+    hoy: HOY, signal: new AbortController().signal, emitir: async e => { opciones.emitir?.(e); }, agentes, modulo: moduloCobro,
     insumos: { imagen: { mime: 'image/png', bytes: new Uint8Array([1]) }, audio: null, plazosGuardados: null, transcripcionRecuperada: () => null },
     descartarAudio: async () => {}, seguir: () => {}, restante: () => opciones.restante ?? 90_000,
     guardarParcial: cambios => { Object.assign(parcial, structuredClone(cambios)); },
     llamar: (_e, _t, f) => f(agentes),
   };
-  const error = await moduloCobro.procesar(casoCobro(), ctx).then(() => null, (e: unknown) => e);
-  return { error, parcial, llamadas: modelo.doGenerateCalls.length };
+  let cambios: CambiosCorrida | null = null;
+  const error = await moduloCobro.procesar(opciones.caso ?? casoCobro(), ctx).then(r => { cambios = r.cambios; return null; }, (e: unknown) => e);
+  return { error, parcial, cambios: cambios as CambiosCorrida | null, llamadas: modelo.doGenerateCalls.length };
 }
 const codigo = (e: unknown) => (e instanceof ErrorReclamo || e instanceof ErrorAgente ? e.codigo : String(e));
 /** «Revísalo tú» con las seis filas: la lectura se recuperó y la persona elige el cobro. */
@@ -180,17 +184,34 @@ describe('cobro en producción: una lectura sin cargos nunca es un «sin movimie
     expect(carta).not.toContain('Fecha de corte');
   });
 
-  it('sin año escrito: carta, PDF y pantalla nunca afirman estar dentro de los noventa días', async () => {
-    const r = await correr(modeloEnOrden(salida(f => f, { anioVisible: false })));
-    const cobro = { ...r.parcial.cobro!, senalados: [4], via: 'banco' as const, viaOrigen: 'persona' as const };
-    const caso = { ...casoCobro(), cobro };
-    const carta = cartaCobro(caso, { hoy: HOY, version: 1, nombre: 'Persona Demo' });
-    expect(carta.bloqueLey).toContain(PLAZO_SIN_ANIO);
-    expect(carta.bloqueLey).not.toContain('presento esta solicitud de aclaración dentro de los');
-    expect(moduloCobro.validarCarta({ ...caso, carta }, HOY)).toEqual([]);
-    const pdf = JSON.stringify(moduloCobro.documento(caso, carta));
-    expect(pdf).toContain('si el cargo es de este año');
-    expect(pdf).not.toContain('aclaración dentro de los noventa');
+  it.each([
+    ['2026-01-15', 'Según nuestra estimación, este plazo pudo terminar el 15 de abril. Confírmalo con tu banco al presentar tu solicitud.'],
+    ['2026-12-01', 'Si el cargo es de este año, el plazo de 90 días termina el 1 de marzo (estimación).'],
+  ])('sin año escrito, cargo del %s: carta, PDF, tablero y pantalla dan la estimación sin afirmar dentro ni fuera', async (fecha, esperado) => {
+    const turno: Turno = { objeto: { legible: true, anioVisible: false, fechaCorte: null, movimientos: [
+      { n: 1, fecha, comercio: 'TIENDA CENTRO', tipo: 'cargo', monto: 1299, moneda: 'MXN' },
+    ] } };
+    const pasos: string[] = [];
+    const r = await correr(modeloEnOrden(turno), {
+      caso: { ...casoCobro(), respuestas: { senalados: [1], reconoceComercio: 'no' } },
+      emitir: e => { if (e.tipo === 'agente.resultado') pasos.push(e.texto); },
+    });
+    expect(r.error).toBeNull();
+    const cambios = r.cambios!;
+    const cobro = cambios.cobro!;
+    expect(cobro).toMatchObject({ anioSupuesto: true, via: 'banco', senalados: [1] });
+    const caso = { ...casoCobro(), ...cambios };
+    const pdf = JSON.stringify(moduloCobro.documento(caso, cambios.carta!));
+    // La pantalla (PlazoBanco) muestra el mismo texto: lo arma con textoPlazoSinAnio a partir del mismo vencimiento.
+    const pantalla = textoPlazoSinAnio(cobro.limite!, HOY);
+    const componente = readFileSync('src/components/cobros/PlazoBanco.tsx', 'utf8');
+    expect(componente).toContain('textoPlazoSinAnio(vence, hoy)');
+    expect(componente).not.toMatch(/estás dentro del plazo/);
+    for (const texto of [cambios.carta!.bloqueLey!, pdf, pantalla, pasos.join(' | ')]) {
+      expect(texto).toContain(esperado);
+      expect(texto).not.toMatch(/dentro de los noventa días|estás dentro del plazo|fuera de plazo/);
+    }
+    expect(moduloCobro.validarCarta(caso, HOY)).toEqual([]);
     // Con el año visible, la carta conserva la afirmación de siempre.
     const conAnio = cartaCobro({ ...caso, cobro: { ...cobro, anioSupuesto: undefined } }, { hoy: HOY, version: 1, nombre: 'Persona Demo' });
     expect(conAnio.bloqueLey).toContain('presento esta solicitud de aclaración dentro de los noventa días naturales');

@@ -1,6 +1,7 @@
 // Plazo de aclaración ante el banco (art. 23 LTOSF, R14): desde la fecha de corte si se leyó;
 // si no, desde la operación, como estimación conservadora que no cierra ninguna vía.
 import type { Cobro, Fecha } from '@/contracts';
+import { fechaSinAnio, sumarDias } from '@/lib/fechas';
 import { calcularPlazosCobro, type PlazoCobro, type PlazosCobro } from '@/services/cobros';
 
 export function fechasDelCobro(cobro: Pick<Cobro, 'movimientos' | 'senalados' | 'fechaCorte'>): { fechaOperacion: Fecha; fechaCorte: Fecha | null } {
@@ -20,4 +21,20 @@ export function plazosBanco(cobro: Pick<Cobro, 'movimientos' | 'senalados' | 'fe
 
 export function plazoAclaracion(cobro: Pick<Cobro, 'movimientos' | 'senalados' | 'fechaCorte'>, hoy: Fecha): PlazoCobro | null {
   return plazosBanco(cobro, hoy)?.plazos.find(p => p.plazo === 'aclaracion') ?? null;
+}
+
+/** End of the 90-day clarification window as computed (with the assumed year when the statement shows none). */
+export function venceAclaracion(cobro: Pick<Cobro, 'movimientos' | 'senalados' | 'fechaCorte' | 'limite'>, hoy: Fecha): Fecha {
+  return plazoAclaracion(cobro, hoy)?.vence ?? cobro.limite ?? sumarDias(fechasDelCobro(cobro).fechaOperacion, 90);
+}
+
+/**
+ * Deadline text when the statement shows no year (R10, as for any estimated deadline): never states that the
+ * request is inside or outside the window. The date is shown as an estimate; if it already passed, the person
+ * confirms it with the bank. No route is hidden or closed. Same text in the letter, the PDF, the board and the screen.
+ */
+export function textoPlazoSinAnio(vence: Fecha, hoy: Fecha): string {
+  return vence >= hoy
+    ? `Si el cargo es de este año, el plazo de 90 días termina el ${fechaSinAnio(vence)} (estimación).`
+    : `Según nuestra estimación, este plazo pudo terminar el ${fechaSinAnio(vence)}. Confírmalo con tu banco al presentar tu solicitud.`;
 }

@@ -1,7 +1,7 @@
 import type { Cobro, Fecha } from '@/contracts';
 import { fechaSinAnio } from '@/lib/fechas';
 import { normaVista } from '@/services/tipos/cobro/normas';
-import { plazoAclaracion } from '@/services/tipos/cobro/plazos';
+import { plazoAclaracion, textoPlazoSinAnio } from '@/services/tipos/cobro/plazos';
 import { SUSPENSION } from './textosCobro';
 
 type Props = { cobro: Cobro; hoy: Fecha };
@@ -16,14 +16,14 @@ export function PlazoBanco({ cobro, hoy }: Props) {
   return (
     <section className="flex flex-col gap-2 rounded-xl border border-line bg-surface-2 p-4" aria-labelledby="titulo-plazo">
       <h2 id="titulo-plazo" className="font-bold">Tu plazo con el banco</h2>
-      {vence && (
+      {vence && (cobro.anioSupuesto ? (
+        <p className="text-[15px]">{intro}. Tu estado de cuenta no muestra el año. {textoPlazoSinAnio(vence, hoy)}</p>
+      ) : (
         <p className="text-[15px]">
           {intro}: {estimada ? 'calculamos que tienes' : 'tienes'} hasta el <b>{fechaSinAnio(vence)}</b>
-          {cobro.anioSupuesto
-            ? ' (estimación: tu estado de cuenta no muestra el año; si el cargo es de este año, estás dentro del plazo de noventa días).'
-            : estimada ? ' (estimación desde la fecha del cobro; no cierra ninguna vía).' : ' (90 días naturales desde la fecha de corte).'}
+          {estimada ? ' (estimación desde la fecha del cobro; no cierra ninguna vía).' : ' (90 días naturales desde la fecha de corte).'}
         </p>
-      )}
+      ))}
       {cobro.via === 'banco' && <p className="text-[15px]">{SUSPENSION}</p>}
       <p className="text-[15px]">
         <b>{norma.cita.replace(/^a/, 'A')}.</b>{' '}
