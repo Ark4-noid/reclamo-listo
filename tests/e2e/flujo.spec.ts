@@ -61,6 +61,13 @@ function traspasoADerechos(page: Page) {
     .filter({ hasText: 'comprada el 21 de noviembre en Coppel' });
 }
 
+/** En celular, «Lo que entendimos», «Lo que dice la ley» y «A dónde va» van plegados (v2, 02-ui-responsiva.md §3). */
+async function abrirPlegables(page: Page): Promise<void> {
+  for (const plegable of await page.locator('main details[data-plegable]').all()) {
+    if ((await plegable.getAttribute('open')) === null) await plegable.locator('summary').first().click();
+  }
+}
+
 function idDelCaso(page: Page): string {
   const id = new URL(page.url()).pathname.split('/').filter(Boolean).at(-1);
   if (!id) throw new Error(`No hay id de caso en ${page.url()}`);
@@ -148,6 +155,7 @@ test.describe('Navegador · caso de México en 390 px', () => {
     // Con el caso en `procesando`, la página recargada no vuelve a llamar a `procesar` (05-ui.md, sección 3).
     expect(await estados(llamadasProcesar), 'una sola llamada a procesar en todo el recorrido').toEqual([202]);
 
+    await abrirPlegables(page);
     await expect(page.getByText('Lo que entendimos')).toBeVisible();
     await expect(page.getByText('$8,999.00').first()).toBeVisible();
     await expect(page.getByText('21 de noviembre').first()).toBeVisible();
