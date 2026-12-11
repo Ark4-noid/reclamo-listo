@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { Copy } from 'lucide-react';
 
 type Props = {
   texto: string;
@@ -44,6 +45,7 @@ export function BotonCopiar({ texto, etiqueta, className = 'boton-secundario' }:
 
   return (
     <button type="button" className={className} onClick={() => void copiar(texto).then(ok => setEstado(ok ? 'copiado' : 'fallo'))}>
+      {estado === 'inicial' && <Copy aria-hidden className="size-5 shrink-0" />}
       <span aria-live="polite">
         {estado === 'copiado' ? 'Copiado ✓' : estado === 'fallo' ? 'No se pudo copiar. Selecciona el texto.' : etiqueta}
       </span>
