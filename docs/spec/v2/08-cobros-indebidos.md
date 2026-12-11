@@ -33,17 +33,17 @@ flowchart TD
 
 ## 3. Base legal
 
-Estado al 11-12-2026: ◐ confirmado en las fuentes de la tabla; **los textos oficiales no se pudieron abrir** y se cotejan en la tarea L0 del plan.
+Estado: **cotejado con el texto oficial el 11-12-2026 (corte L0)**. México: igual, con un matiz en el derecho a no pagar. Chile: tres correcciones. Detalle y citas en [`L0-verificacion.md`](L0-verificacion.md); datos en `src/legal/cobros.ts`.
 
 ### México — Ley para la Transparencia y Ordenamiento de los Servicios Financieros
 
-Fuente oficial: https://www.diputados.gob.mx/LeyesBiblio/pdf/LTOSF.pdf · reproducción consultada: https://mley.mx/LTOSF/articulo/23/
+Fuente oficial: https://www.diputados.gob.mx/LeyesBiblio/pdf/LTOSF.pdf (no aceptó conexiones el 11-12-2026). Texto leído: Orden Jurídico Nacional, https://www.ordenjuridico.gob.mx/Documentos/Federal/wo46.doc (última reforma de la ley DOF 24-01-2024; art. 23 reformado DOF 25-06-2009 y 10-01-2014)
 
 | id | Parte | Qué establece (paráfrasis fiel) |
 |---|---|---|
-| `mx-ltosf23-plazo` | Art. 23, fracción I | El cliente puede pedir la aclaración de un movimiento dentro de **noventa días naturales** desde la fecha de corte o desde la operación. Mientras se resuelve, tiene derecho a **no pagar** la cantidad en aclaración |
-| `mx-ltosf23-dictamen` | Art. 23, fracción II | La institución tiene un máximo de **cuarenta y cinco días** para entregar su dictamen (hasta **ciento ochenta días naturales** si la operación fue en el extranjero) |
-| `mx-ltosf23-buro` | Art. 23, fracción V | Mientras la aclaración no se resuelva, la institución **no puede reportar como vencida** esa cantidad a las sociedades de información crediticia |
+| `mx-ltosf23-plazo` | Art. 23, fracción I | El cliente puede pedir la aclaración de un movimiento dentro de **noventa días naturales** desde la fecha de corte o desde la operación, por escrito, correo u otro medio que compruebe la recepción. **En los cargos que determine la Condusef** en sus disposiciones, mientras se resuelve tiene derecho a **no pagar** la cantidad en aclaración ni otra relacionada (✔ corregido en L0: el derecho a no pagar no es general) |
+| `mx-ltosf23-dictamen` | Art. 23, fracción II | La institución tiene un máximo de **cuarenta y cinco días** para entregar su dictamen (hasta **ciento ochenta días naturales** si la operación fue en el extranjero) (✔ igual) |
+| `mx-ltosf23-buro` | Art. 23, fracción V | Mientras la aclaración no se resuelva, la institución **no puede reportar como vencida** esa cantidad a las sociedades de información crediticia (✔ igual) |
 
 No se usa: «te abonan en 48 horas». No está en el artículo.
 
@@ -51,15 +51,15 @@ Vía comercio en México: `mx-art7` (el proveedor debe respetar precios y condic
 
 ### Chile — Ley 20.009 (modificada por la Ley 21.673)
 
-Fuente oficial: https://www.bcn.cl/leychile/navegar?idNorma=236736 · resumen consultado: https://www.sernac.cl/604/w3-article-86590.html (SERNAC, 14-07-2025)
+Fuente oficial: https://www.bcn.cl/leychile/navegar?idNorma=236736 (última versión desde 30-05-2024, Ley 21.673). Texto leído en LeyChile el 11-12-2026
 
-| id | Qué establece (según el resumen del SERNAC) |
-|---|---|
-| `cl-ley20009-aviso` | El usuario puede reclamar operaciones realizadas en los **60 días** anteriores al aviso al emisor |
-| `cl-ley20009-respaldo` | El emisor puede pedir una declaración jurada. La persona debe presentar una **denuncia** (Ministerio Público, Carabineros, PDI o tribunal) y entregar el respaldo; si no lo hace dentro de **30 días hábiles** desde el aviso, el reclamo se entiende desistido |
-| `cl-ley20009-restitucion` | Hasta **35 UF**: restitución en **10 días hábiles** (15 si es avance o giro en cajero). Sobre 35 UF: las primeras 35 UF en ese plazo y el resto en 7 días hábiles más |
+| id | Artículo | Qué establece (texto oficial) | Estado |
+|---|---|---|---|
+| `cl-ley20009-aviso` | Art. 4, incisos 1.º y 2.º | Tras el aviso al emisor, el usuario tiene **30 días hábiles** para reclamar las operaciones que no autorizó; el reclamo puede incluir las de los **60 días corridos** anteriores al aviso. Los días hábiles son los bancarios (art. 1) | ✔ Corregido: se agrega el plazo de 30 días hábiles para reclamar |
+| `cl-ley20009-respaldo` | Art. 4, incisos 3.º y 4.º | El emisor puede pedir una declaración jurada simple. Para la restitución, la persona debe hacer una **denuncia** (Ministerio Público, Carabineros, PDI o tribunal con competencia criminal) y entregar el respaldo. Si pasan **30 días corridos desde el reclamo** sin respaldo, se entiende que se retracta | ✔ Corregido: eran «30 días hábiles desde el aviso» |
+| `cl-ley20009-restitucion` | Art. 5 | Hasta un **umbral que fija un reglamento, entre 15 y 35 UF**: cancelación o restitución en **10 días hábiles** desde el reclamo (15 si es avance en efectivo o giro en cajero). Sobre el umbral: hasta el umbral en ese plazo y el resto en **7 días adicionales** | ✔ Corregido: el tope no es 35 UF fijo. El valor vigente del umbral está en un reglamento que L0 no leyó: **no se cita una cifra en UF** |
 
-Los ids de Chile son provisionales: **no llevan número de artículo** hasta leer el texto en BCN (L0). Si no se logra, la parte chilena de esta función se entrega solo como **pasos y texto**, sin citar artículos.
+Enlaces por artículo: art. 4 https://www.bcn.cl/leychile/navegar?idNorma=236736&idParte=10124283 · art. 5 https://www.bcn.cl/leychile/navegar?idNorma=236736&idParte=10124285. Los ids se mantienen; ahora llevan su artículo.
 
 Vía comercio en Chile: `cl-art12` (respetar lo ofrecido o convenido), de la spec del MVP.
 

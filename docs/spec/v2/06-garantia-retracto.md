@@ -15,38 +15,39 @@ Nunca se dice «perdiste tu derecho» ni «fuera de plazo» (regla D7 del MVP). 
 
 ## 2. Base legal
 
-Estado de la verificación al 11-12-2026: los plazos se confirmaron en las fuentes de la tabla. **El texto oficial de los artículos marcados con ◐ no se pudo abrir** (los servidores no respondieron); se confirman en la tarea L0 del plan antes de escribir `src/legal`.
+Estado de la verificación: **cotejado con el texto oficial el 11-12-2026 (corte L0)**. Detalle, citas textuales y diferencias en [`L0-verificacion.md`](L0-verificacion.md). Los datos viven en `src/legal/plazos.ts`.
 
 ### México — Ley Federal de Protección al Consumidor
 
-Fuente oficial: https://www.diputados.gob.mx/LeyesBiblio/pdf/LFPC.pdf
+Fuente oficial: https://www.diputados.gob.mx/LeyesBiblio/pdf/LFPC.pdf (no aceptó conexiones el 11-12-2026). Texto leído: Orden Jurídico Nacional, https://www.ordenjuridico.gob.mx/Documentos/Federal/wo120869.doc
 
 | id | Artículo | Qué establece (paráfrasis fiel) | Estado |
 |---|---|---|---|
-| `mx-art56` (nuevo) | Art. 56 | En ventas a domicilio, mediatas o indirectas, el contrato se perfecciona a los **cinco días hábiles** desde la entrega del bien o la firma del contrato, lo último que ocurra. En ese lapso el consumidor puede **revocar su consentimiento sin responsabilidad**, con aviso por un medio fehaciente. El proveedor reintegra el precio; **el flete y el seguro corren por cuenta del consumidor**. En servicios no aplica si la prestación está a diez días hábiles o menos de la orden de compra | ◐ Texto reproducido en https://mley.mx/LFPC/articulo/56/ (reforma DOF 11-01-2018). Ya figuraba como «verificado y no usado» en `../04-base-legal.md` |
-| `mx-art93` (existe) | Art. 93 | La reclamación del art. 92 se presenta dentro de los **dos meses** siguientes a la recepción del producto | ✔ En la base actual |
-| `mx-art77` (existe) | Art. 77 | Cuando un bien se ofrece con garantía, esta no puede ser menor a **noventa días** desde la entrega | ✔ En la base actual |
+| `mx-art56` (nuevo) | Art. 56 | En ventas a domicilio, mediatas o indirectas, el contrato se perfecciona a los **cinco días hábiles** desde la entrega del bien o la firma del contrato, lo último que ocurra. En ese lapso el consumidor puede **revocar su consentimiento sin responsabilidad**, con aviso por un medio fehaciente. El proveedor reintegra el precio; **el flete y el seguro corren por cuenta del consumidor**. En servicios no aplica si la prestación está a diez días hábiles o menos de la orden de compra | ✔ Igual al texto oficial (art. reformado DOF 04-02-2004 y 11-01-2018). https://www.ordenjuridico.gob.mx/Documentos/Federal/wo120869.doc · 11-12-2026 |
+| `mx-art93` (existe) | Art. 93 | La reclamación del art. 92 se presenta dentro de los **dos meses** siguientes a la recepción del producto | ✔ En la base actual; recotejado en L0, igual |
+| `mx-art77` (existe) | Art. 77 | Cuando un bien se ofrece con garantía, esta no puede ser menor a **noventa días** desde la entrega | ✔ En la base actual; recotejado en L0, igual |
 
 Cuidados de redacción:
 
 - El art. 56 habla de ventas a domicilio, mediatas o indirectas. La pantalla dice **«Si compraste a distancia»**, no «toda compra por internet». La carta dice «con fundamento en el artículo 56… revoco mi consentimiento», sin afirmar el resultado.
 - En México no hay una «garantía legal» general: hay dos relojes distintos. **Reclamación directa** (2 meses, art. 93) y **garantía ofrecida** (mínimo 90 días, art. 77, solo si consta que se ofreció). La garantía real puede ser mayor: el texto lo dice.
 - Se avisa que el flete de devolución lo paga la persona.
+- El capítulo no se aplica a bienes perecederos recibidos y pagados de contado (art. 51 de la LFPC, verificado en L0).
 
 ### Chile — Ley 19.496
 
-Fuente oficial: https://www.bcn.cl/leychile/navegar?idNorma=1160403
+Fuente oficial: https://www.bcn.cl/leychile/navegar?idNorma=1160403 (texto refundido por el DFL 3; última versión desde 11-07-2025)
 
 | id | Artículo | Qué establece (paráfrasis fiel) | Estado |
 |---|---|---|---|
-| `cl-art3bis` (nuevo) | Art. 3.º bis | En compras a distancia, el consumidor puede poner término al contrato dentro de **10 días** desde que recibe el producto o contrata el servicio. Si el proveedor no envió la confirmación escrita del contrato, el plazo se extiende a **90 días**. También aplica a compras presenciales sin acceso directo al producto | ◐ Confirmado en la ficha del SERNAC: https://www.sernac.cl/portal/618/w3-propertyvalue-20982.html. Texto del artículo, exclusiones y plazo de devolución del dinero: pendientes de L0 |
-| `cl-art21` (existe en la spec, no en el código) | Art. 21 | La garantía legal se ejerce dentro de los **seis meses** siguientes a la recepción | ✔ En `../04-base-legal.md` |
-| `cl-art20` (ídem) | Art. 20 | Triple opción: reparación, cambio o devolución | ✔ Ídem |
+| `cl-art3bis` (nuevo) | Art. 3.º bis | En compras a distancia, el consumidor puede poner término al contrato dentro de **10 días** desde que recibe el producto o contrata el servicio. Si el proveedor no envió la confirmación escrita del contrato, el plazo se extiende a **90 días**. También aplica a compras presenciales sin acceso directo al producto. El proveedor devuelve lo pagado **antes de 45 días** desde la comunicación del retracto | ✔ Corregido en L0 (se agregan exclusiones y plazo de devolución). https://www.bcn.cl/leychile/navegar?idNorma=1160403&idParte=10239814 · 11-12-2026 |
+| `cl-art21` (existe en la spec, no en el código) | Art. 21 | La garantía legal se ejerce dentro de los **seis meses** siguientes a la recepción | ✔ Igual al texto oficial (seis meses desde la Ley 21.398). https://www.bcn.cl/leychile/navegar?idNorma=1160403&idParte=10239858 · 11-12-2026 |
+| `cl-art20` (ídem) | Art. 20 | Triple opción, a elección del consumidor: reparación gratuita, cambio o devolución | ✔ Igual. https://www.bcn.cl/leychile/navegar?idNorma=1160403&idParte=10239857 · 11-12-2026 |
 
 Cuidados:
 
-- Exclusiones del retracto (productos a medida, perecibles, servicios que el proveedor excluyó de forma inequívoca): no se resuelven por código. La pantalla pregunta **«¿Es un producto hecho a medida o un servicio?»** solo cuando la persona pide el retracto; si responde que sí, la carta se redacta como solicitud y lleva la advertencia «Puede que este producto esté excluido del retracto».
-- **Chile no existe todavía en `src/legal`** (solo `base.mx.ts`). Construir la parte chilena de esta función incluye crear `base.cl.ts` con los ids de arriba. Costo en `09-plan.md`.
+- Exclusiones del retracto según el texto oficial: bienes que por su naturaleza no se pueden devolver, que se deterioran o caducan con rapidez, confeccionados según las especificaciones del consumidor, **o de uso personal**; y servicios que el proveedor excluyó de forma inequívoca antes de contratar. No se resuelven por código. La pantalla pregunta **«¿Es un producto hecho a medida o un servicio?»** solo cuando la persona pide el retracto; si responde que sí, la carta se redacta como solicitud y lleva la advertencia «Puede que este producto esté excluido del retracto». Nota de L0: como el texto oficial excluye también los bienes de uso personal, la pregunta debería nombrarlos; lo decide C7.
+- En `src/legal/plazos.ts` ya están los datos verificados de `cl-art3bis`, `cl-art20` y `cl-art21` (L0). **`base.cl.ts` sigue sin existir** (solo `base.mx.ts`). Construir la parte chilena de esta función incluye crear `base.cl.ts` con los ids de arriba. Costo en `09-plan.md`.
 
 ## 3. Cálculo de plazos (código, no modelo)
 
