@@ -8,27 +8,33 @@ Cada falla se anota en [`errores.md`](errores.md), en el paquete dueño.
 
 ## Pruebas manuales pendientes
 
-Lo que las pruebas automáticas no cubren. `npm run e2e` corre con servicios falsos, en Chromium y con un micrófono simulado: nada de esta lista está probado todavía.
+Lo que las pruebas automáticas no cubren. `npm run e2e` corre con servicios falsos, en Chromium y con un micrófono simulado. Lo marcado con [x] ya se probó a mano; el resto sigue pendiente.
 
-### H1 — integración real (viernes 12:00), en este orden
+Límite a tener en cuenta al ensayar: **20 casos nuevos por hora desde una misma dirección IP**.
 
-- [ ] **1. `npm run humo`** con las claves cargadas: los siete puntos en ✓ (modelos, visión, búsqueda web, Redis, correo con adjuntos, correo programado y su cancelación, transcripción). Cada ✗ se anota con su plan B de `docs/spec/08-riesgos.md`.
-- [ ] **2. `npm run caso -- demo/mx` tres veces seguidas**: cada corrida termina en **80 s o menos** y ninguna pasa de 100 s. Resultado esperado: dentro de plazo, arts. 82, 92 y 93, límite 23 de enero de 2027, canal oficial de Coppel. Anotar la duración total y por etapa de las tres.
+### H1 — integración real, en este orden
+
+**H1 y H2 cumplidos el jueves 10 de diciembre**, según el integrador: tres corridas completas seguidas en producción, de 19,7 s, 22,5 s y 19,4 s. Además, dos recorridos en el navegador a 390 px ([`recorrido-real.md`](recorrido-real.md)).
+
+- [x] **1. `npm run humo`** con las claves cargadas: los siete puntos en ✓ (modelos, visión, búsqueda web, Redis, correo con adjuntos, correo programado y su cancelación, transcripción). Cada ✗ se anota con su plan B de `docs/spec/08-riesgos.md`.
+- [x] **2. `npm run caso -- demo/mx` tres veces seguidas**: cada corrida termina en **80 s o menos** y ninguna pasa de 100 s. Resultado esperado: dentro de plazo, arts. 82, 92 y 93, límite 23 de enero de 2027, canal oficial de Coppel. Anotar la duración total y por etapa de las tres.
 
   | Corrida | Total (s) | Etapa más lenta | ¿Resultado esperado? |
   |---|---|---|---|
-  | 1 | | | |
-  | 2 | | | |
-  | 3 | | | |
+  | 1 | 19,7 | sin anotar | sí |
+  | 2 | 22,5 | sin anotar | sí |
+  | 3 | 19,4 | sin anotar | sí |
 
-- [ ] **3. Recorrido en producción** (despliegue de Vercel, servicios reales, relato escrito): inicio → equipo → aprobar → llega **un** correo al buzón de demostración con la carta, `reclamo.pdf` y la foto del ticket. Es el recorrido de la sección 2.
+- [x] **3. Recorrido en producción** (despliegue de Vercel, servicios reales, relato escrito): inicio → equipo → aprobar → llega **un** correo al buzón de demostración con la carta, `reclamo.pdf` y la foto del ticket. Es el recorrido de la sección 2.
 
 ### Nota de voz con micrófono real
 
-- [ ] **Chrome** (computador o Android): el navegador pide permiso; grabar unos 12 s con el relato; «Escuchar» reproduce la nota; el caso se crea y la transcripción dice lo mismo que se habló (tienda, fechas, monto y petición correctos en «Lo que entendimos»).
-- [ ] **Safari de iPhone**: lo mismo. Safari graba en otro formato (`audio/mp4`): confirmar que la nota se envía y se transcribe.
+Daniel la probó con un micrófono real y funcionó. Los botones de la nota son de solo ícono: aquí se nombran por lo que hacen.
+
+- [x] **Con micrófono real** (prueba de Daniel): el navegador pide permiso; grabar unos 12 s con el relato; el botón de reproducir (▶) deja escuchar la nota; el caso se crea y la transcripción dice lo mismo que se habló (tienda, fechas, monto y petición correctos en «Lo que entendimos»).
+- [ ] **Safari de iPhone**: lo mismo, si la prueba anterior no fue ahí. Safari graba en otro formato (`audio/mp4`): confirmar que la nota se envía y se transcribe.
 - [ ] Permiso de micrófono **negado**: aparece «No pudimos usar el micrófono. Escríbenos qué pasó.» y se puede seguir con el relato escrito.
-- [ ] «Grabar de nuevo» y «Mejor lo escribo» funcionan después de una grabación real.
+- [ ] Los botones de grabar de nuevo (micrófono) y de borrar la nota (papelera) funcionan después de una grabación real, y se entiende qué hace cada uno sin texto.
 - [ ] A los 90 s la grabación se detiene sola con «Llegaste al máximo de un minuto y medio.» (una vez basta).
 
 ### iPhone
