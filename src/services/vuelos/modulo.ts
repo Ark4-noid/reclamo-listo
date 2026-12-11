@@ -14,6 +14,7 @@ import { moduloDefecto } from '@/services/tipos/defecto';
 import { canalDeRespaldo } from '@/services/tipos/defecto/respaldos';
 import { URL_AYUDA_AERO_DEMO, canalAeroDemo, esAeroDemo } from './aeroDemo';
 import { calcularCompensacionVuelo } from './calcular';
+import { aerolineaConocida } from './aerolineas';
 import { cartaVuelo, conCifra, hechosDePlantilla, validarCartaVuelo } from './carta';
 import { TEXTO_CAUSA, TEXTO_ELECCION, pideEleccion, preguntasVuelo, situacionParcial } from './datos';
 import { escalamientoVuelo } from './escalamiento';
@@ -117,6 +118,8 @@ export function vueloCalculado(pase: PaseConFecha, situacion: SituacionVuelo, pr
 
 /** Carta revisada: la del Redactor si pasa todo; si no, la plantilla. */
 function cartaRevisada(vuelo: Vuelo, hechos: Hechos, hoy: Fecha, parrafo: string | null, aprobadaPorRevisor: boolean): { carta: Carta; usoRedactor: boolean } {
+  // Cinturón (PR #89): pase lo que pase aguas arriba, la carta solo se dirige a una aerolínea de la lista de canales.
+  if (!aerolineaConocida(vuelo.aerolinea)) throw new ErrorReclamo('BOLETA_ILEGIBLE');
   const conRedactor = parrafo && aprobadaPorRevisor ? cartaVuelo({ vuelo, hoy, version: 1, parrafoFalla: parrafo }) : null;
   if (conRedactor && validarCartaVuelo({ carta: conRedactor, vuelo, hechos }).length === 0) return { carta: conRedactor, usoRedactor: true };
   const plantilla = cartaVuelo({ vuelo, hoy, version: 1 });
@@ -157,6 +160,9 @@ export async function procesarVuelo(caso: Caso, contexto: ContextoTipo): Promise
   const relato = caso.relatoEscrito ?? transcripcion ?? insumos.transcripcionRecuperada();
   const leido = datosDelPase({ boleta, clasificacion: caso.clasificacion, relato, hoy, fechaRespondida: caso.respuestas.fechaVuelo ?? null });
   // Sin la fecha del vuelo en el pase ni en el relato no se inventa una (ni se usa la de hoy).
+  // Sin un pase reconocido (p. ej., la foto es un ticket de tienda) no hay destinatario: se pide la foto del pase.
+  // Cinturón: la aerolínea tiene que estar en la lista de canales, antes de guardar nada del vuelo.
+  if (!aerolineaConocida(leido.aerolinea)) throw new ErrorReclamo('BOLETA_ILEGIBLE');
   if (leido.fecha === null) throw new ErrorReclamo('FALTA_FECHA');
   const pase: PaseConFecha = { ...leido, fecha: leido.fecha };
   if (!boleta?.legible) await aviso('lector', 'No pude leer todo el pase. Sigo con lo que contaste.');

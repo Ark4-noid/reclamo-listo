@@ -100,7 +100,7 @@ export function PreguntasVuelo({ caso, onRespondido }: Props) {
 
   return (
     <section className="mx-auto grid w-full max-w-[560px] gap-5 lg:max-w-[720px]" aria-labelledby="titulo-vuelo-pregunta">
-      <TarjetaPaseRecibido resumen={caso.clasificacion?.resumen ?? null} />
+      <TarjetaPaseRecibido resumen={caso.clasificacion?.tipo === 'pase_abordar' ? caso.clasificacion.resumen : null} />
       {actual === null ? (
         <div className="grid gap-3">
           <h1 id="titulo-vuelo-pregunta" ref={titulo} tabIndex={-1} className="text-3xl font-bold text-balance outline-none lg:text-4xl">
