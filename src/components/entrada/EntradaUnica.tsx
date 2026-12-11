@@ -20,7 +20,7 @@ import {
 } from './motorEntrada';
 import {
   AYUDA_ORDEN, BAJADA_INICIO, FORMATO_NO_LEGIBLE, FRASE_APROBACION, FRASE_CONFIANZA, NOMBRE_PAIS, POR_TIPO,
-  TIPOS, TITULO_INICIO,
+  TIPOS, TITULO_INICIO, ejemploRelato,
 } from './textosEntrada';
 
 type Props = { config: ConfigEntrada };
@@ -215,7 +215,7 @@ export function EntradaUnica({ config }: Props) {
               maxLength={RELATO_MAX}
               rows={4}
               disabled={bloqueado}
-              placeholder="Ejemplo: El 21 de noviembre compré una pantalla. A las dos semanas dejó de encender. Quiero que me la cambien."
+              placeholder={ejemploRelato(tipo)}
             />
           </div>
         )}

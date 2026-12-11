@@ -43,6 +43,12 @@
   --color-done-bg: var(--ui-done-bg);
   --color-error-fg: var(--ui-error-fg);
   --color-error-bg: var(--ui-error-bg);
+  /* v2 · La luz de Maíz: bg-glass, border-glass-line, border-live, bg-gain, text-on-gain */
+  --color-glass: var(--ui-glass);
+  --color-glass-line: var(--ui-glass-line);
+  --color-live: var(--ui-live);
+  --color-gain: var(--ui-gain-bg);
+  --color-on-gain: var(--ui-gain-fg);
 
   /* Alias de los colores del MVP: las pantallas que aún no se rehacen toman la marca
      y el modo oscuro sin tocar sus clases (docs/spec/v2/03-marca-en-app.md §2). */
@@ -87,6 +93,15 @@
   --text-4xl--line-height: var(--ui-leading-4xl);
   --text-5xl: var(--ui-text-5xl);
   --text-5xl--line-height: var(--ui-leading-5xl);
+  --text-6xl: var(--ui-text-6xl);
+  --text-6xl--line-height: var(--ui-leading-6xl);
+  --text-hero: var(--ui-text-hero);
+  --text-hero--line-height: var(--ui-leading-hero);
+
+  /* Tracking v2: tracking-display (títulos de 28 px o más), tracking-hero, tracking-eyebrow */
+  --tracking-display: var(--ui-tracking-display);
+  --tracking-hero: var(--ui-tracking-hero);
+  --tracking-eyebrow: var(--ui-tracking-eyebrow);
 
   /* Radios: rounded-sm (campos), rounded-md (botones), rounded-lg (tarjetas) */
   --radius-xs: var(--ui-radius-xs);
@@ -94,16 +109,20 @@
   --radius-md: var(--ui-radius-md);
   --radius-lg: var(--ui-radius-lg);
   --radius-xl: var(--ui-radius-xl);
+  --radius-2xl: var(--ui-radius-2xl);
 
   /* Sombras: shadow-sm, shadow-paper… */
   --shadow-sm: var(--ui-shadow-sm);
   --shadow-md: var(--ui-shadow-md);
   --shadow-lg: var(--ui-shadow-lg);
   --shadow-paper: var(--ui-shadow-paper);
+  --shadow-glow: var(--ui-shadow-glow);
+  --shadow-3d: var(--ui-shadow-3d);
 
   /* Movimiento */
   --ease-out: var(--ui-ease-out);
   --ease-in-out: var(--ui-ease-in-out);
+  --ease-enter: var(--ui-ease-enter);
   --animate-spin-ring: rl-spin 1.1s linear infinite;
   --animate-pulse-ring: rl-pulse var(--ui-dur-pulse) var(--ui-ease-out) infinite;
   --animate-rise: rl-rise var(--ui-dur-slow) var(--ui-ease-out) both;
@@ -117,6 +136,11 @@
 @keyframes aparecer {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
+}
+/* v2: el resplandor deriva y respira (dirección §4.1) */
+@keyframes rl-respirar {
+  0%   { transform: translate3d(-4%, 2%, 0) rotate(-6deg) scale(1); }
+  100% { transform: translate3d(4%, -3%, 0) rotate(8deg) scale(1.12); }
 }
 @keyframes latir {
   0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ui-primary) 28%, transparent); }
@@ -135,6 +159,12 @@
     color: var(--ui-text);
     font-size: 16px;
     line-height: 1.5;
+    /* v2 (dirección §6, fila 5): montos y fechas con cifras de ancho fijo en toda la app. */
+    font-variant-numeric: tabular-nums;
+  }
+  /* La hoja de la carta conserva las cifras proporcionales de su serif. */
+  .rl-paper {
+    font-variant-numeric: normal;
   }
   h1, h2, h3 {
     font-family: var(--ui-font-display);
@@ -252,6 +282,56 @@
   .rl-paper { background: var(--ui-paper); color: var(--ui-text); border-radius: 6px; box-shadow: var(--ui-shadow-paper); }
 
   /* =========================================================
+     v2 · La luz de Maíz (docs de dirección de arte v2, §4)
+     ========================================================= */
+  /* Escenario: contiene el resplandor detrás de su protagonista. */
+  .rl-stage { position: relative; isolation: isolate; }
+  /* El resplandor: UNO por pantalla, detrás de lo que te toca mirar. Va con aria-hidden. */
+  .rl-glow {
+    position: absolute; inset: -18% -12%; z-index: -1; pointer-events: none;
+    filter: blur(56px) saturate(125%); opacity: .95;
+  }
+  .rl-glow::before, .rl-glow::after {
+    content: ""; position: absolute; inset: 0; border-radius: 50%;
+    background:
+      radial-gradient(38% 46% at 38% 44%, var(--ui-glow-a), transparent 70%),
+      radial-gradient(30% 40% at 64% 58%, var(--ui-glow-b), transparent 72%),
+      radial-gradient(46% 52% at 52% 86%, var(--ui-glow-c), transparent 70%);
+    animation: rl-respirar var(--ui-dur-breathe) var(--ui-ease-breathe) infinite alternate;
+    will-change: transform;
+  }
+  .rl-glow::after { transform: rotate(180deg) scale(.8); opacity: .55; animation-delay: -4.5s; }
+
+  /* El vidrio: lo que hace el sistema (agentes, encabezado, fichas). El borde es decorativo:
+     un control dentro conserva su propio borde --ui-control. */
+  .rl-glass {
+    background: var(--ui-glass);
+    -webkit-backdrop-filter: blur(var(--ui-blur-glass)) saturate(140%);
+    backdrop-filter: blur(var(--ui-blur-glass)) saturate(140%);
+    border: 1px solid var(--ui-glass-line);
+    box-shadow: inset 0 1px 0 var(--ui-glass-hi), var(--ui-shadow-md);
+    border-radius: var(--ui-radius-xl);
+  }
+
+  /* La cifra «en juego»: nunca «recuperado». Subrayado Maíz con tinta encima (9,96:1). */
+  .rl-gain {
+    font: 800 var(--ui-text-6xl)/1 var(--ui-font-display);
+    letter-spacing: var(--ui-tracking-display);
+    font-variant-numeric: tabular-nums;
+    color: var(--ui-text);
+    background: linear-gradient(transparent 78%, var(--ui-gain-bg) 78% 92%, transparent 92%);
+  }
+
+  /* H1 del héroe de la landing: escala de héroe. Queda fuera de la regla de títulos de pantalla. */
+  .rl-hero-title {
+    font-family: var(--ui-font-display);
+    font-weight: 800;
+    font-size: var(--ui-text-hero);
+    line-height: var(--ui-leading-hero);
+    letter-spacing: var(--ui-tracking-hero);
+  }
+
+  /* =========================================================
      Clases del MVP, ya con la marca. Las pantallas las cambian por .rl-* al rehacer su layout.
      ========================================================= */
   .boton {
@@ -306,4 +386,26 @@
     transition-duration: 0.01ms !important;
   }
   .is-working .rl-av::after { animation: none; border-style: dashed; }
+  /* El resplandor se congela, no salta al último cuadro. */
+  .rl-glow::before, .rl-glow::after { animation: none; }
+}
+
+/* =========================================================
+   v2 · Títulos de pantalla (dirección §6, fila 5)
+   Todo H1 del <main> de la app (dentro del marco #contenido) usa el tracking display y,
+   desde lg, la escala 5xl. Las páginas (demo), que imitan servicios ajenos, quedan fuera.
+   Va en la capa utilities con un :not(.clase) para ganarle (por especificidad) a las
+   utilidades de tamaño y tracking que cada pantalla escribió en su H1. Para escapar de
+   esta regla, la clase .rl-hero-title (el héroe de la landing).
+   ========================================================= */
+@layer utilities {
+  :where(#contenido main, main#contenido) h1:not(.rl-hero-title) {
+    letter-spacing: var(--ui-tracking-display);
+  }
+  @media (min-width: 64rem) {
+    :where(#contenido main, main#contenido) h1:not(.rl-hero-title) {
+      font-size: var(--ui-text-5xl);
+      line-height: var(--ui-leading-5xl);
+    }
+  }
 }
