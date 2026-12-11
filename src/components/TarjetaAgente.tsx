@@ -14,7 +14,7 @@ const MARCO: Readonly<Record<EstadoTarjeta, string>> = {
 const ETIQUETA: Readonly<Record<EstadoTarjeta, string>> = {
   espera: 'bg-fondo text-tinta-suave',
   trabajando: 'bg-acento-suave text-acento-fuerte',
-  listo: 'bg-acento text-white',
+  listo: 'bg-acento text-on-primary',
   problema: 'bg-rojo-suave text-rojo',
 };
 
@@ -62,7 +62,7 @@ export function TarjetaAgente({ tarjeta, pais }: Props) {
                 const enCurso = trabajando && i === tarjeta.pasos.length - 1;
                 return (
                   <li key={paso.seq} className="flex animate-aparecer items-start gap-2.5">
-                    <span className={`mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg ${enCurso ? 'bg-acento text-white' : 'bg-acento-suave text-acento-fuerte'}`}>
+                    <span className={`mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg ${enCurso ? 'bg-acento text-on-primary' : 'bg-acento-suave text-acento-fuerte'}`}>
                       {paso.herramienta
                         ? <IconoHerramienta herramienta={paso.herramienta} />
                         : <span aria-hidden className="size-1.5 rounded-full bg-current" />}

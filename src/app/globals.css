@@ -1,94 +1,301 @@
 @import "tailwindcss";
+@import "./tokens.css";
 
-@theme {
-  --color-fondo: #f5f7f5;
-  --color-papel: #ffffff;
-  --color-tinta: #14211f;
-  --color-tinta-suave: #47565a;
-  --color-borde: #d6dedb;
-  --color-acento: #0f766e;
-  --color-acento-fuerte: #0b5c56;
-  --color-acento-suave: #e3f3f0;
-  --color-ambar: #92400e;
-  --color-ambar-suave: #fef3c7;
-  --color-ambar-borde: #f1c56b;
-  --color-rojo: #b42318;
-  --color-rojo-suave: #fdecea;
-  --color-rojo-borde: #f0a8a0;
-  --font-carta: Georgia, "Times New Roman", Times, serif;
-  --animate-aparecer: aparecer 0.32s ease-out both;
-  --animate-latir: latir 1.6s ease-in-out infinite;
-
-  @keyframes aparecer {
-    from { opacity: 0; transform: translateY(6px); }
-    to { opacity: 1; transform: translateY(0); }
-  }
-  @keyframes latir {
-    0%, 100% { box-shadow: 0 0 0 0 rgb(15 118 110 / 0.28); }
-    50% { box-shadow: 0 0 0 6px rgb(15 118 110 / 0); }
+/* dark: sigue al sistema, igual que tokens.css. Dentro de [data-theme="light"] no aplica.
+   Casi nada lo necesita: los tokens cambian solos. */
+@custom-variant dark {
+  @media (prefers-color-scheme: dark) {
+    &:not(:where([data-theme="light"], [data-theme="light"] *)) {
+      @slot;
+    }
   }
 }
 
-html {
-  -webkit-text-size-adjust: 100%;
+/* `inline`: cada utilidad lee la variable --ui-* en el elemento donde se usa, así un
+   contenedor con data-theme="light" cambia de verdad los colores de lo que lleva dentro. */
+@theme inline {
+  /* Colores: bg-primary, text-muted, border-control, bg-turn-bg… */
+  --color-bg: var(--ui-bg);
+  --color-surface: var(--ui-surface);
+  --color-surface-2: var(--ui-surface-2);
+  --color-line: var(--ui-line);
+  --color-control: var(--ui-control);
+  --color-text: var(--ui-text);
+  --color-muted: var(--ui-muted);
+  --color-primary: var(--ui-primary);
+  --color-primary-hover: var(--ui-primary-hover);
+  --color-on-primary: var(--ui-on-primary);
+  --color-primary-soft: var(--ui-primary-soft);
+  --color-accent: var(--ui-accent);
+  --color-on-accent: var(--ui-on-accent);
+  --color-focus: var(--ui-focus);
+  --color-paper: var(--ui-paper);
+  --color-rec: var(--ui-rec);
+  --color-logo-ticket: var(--ui-logo-ticket);
+  --color-logo-glyph: var(--ui-logo-glyph);
+  --color-prep-fg: var(--ui-prep-fg);
+  --color-prep-bg: var(--ui-prep-bg);
+  --color-turn-fg: var(--ui-turn-fg);
+  --color-turn-bg: var(--ui-turn-bg);
+  --color-sent-fg: var(--ui-sent-fg);
+  --color-sent-bg: var(--ui-sent-bg);
+  --color-done-fg: var(--ui-done-fg);
+  --color-done-bg: var(--ui-done-bg);
+  --color-error-fg: var(--ui-error-fg);
+  --color-error-bg: var(--ui-error-bg);
+
+  /* Alias de los colores del MVP: las pantallas que aún no se rehacen toman la marca
+     y el modo oscuro sin tocar sus clases (docs/spec/v2/03-marca-en-app.md §2). */
+  --color-fondo: var(--ui-bg);
+  --color-papel: var(--ui-surface);
+  --color-tinta: var(--ui-text);
+  --color-tinta-suave: var(--ui-muted);
+  --color-borde: var(--ui-line);
+  --color-acento: var(--ui-primary);
+  --color-acento-fuerte: var(--ui-primary);
+  --color-acento-suave: var(--ui-primary-soft);
+  --color-ambar: var(--ui-turn-fg);
+  --color-ambar-suave: var(--ui-turn-bg);
+  --color-ambar-borde: var(--ui-accent);
+  --color-rojo: var(--ui-error-fg);
+  --color-rojo-suave: var(--ui-error-bg);
+  --color-rojo-borde: color-mix(in srgb, var(--ui-error-fg) 45%, transparent);
+
+  /* Tipografías: font-display, font-sans, font-serif, font-mono */
+  --font-display: var(--ui-font-display);
+  --font-sans: var(--ui-font-body);
+  --font-serif: var(--ui-font-serif);
+  --font-mono: var(--ui-font-mono);
+  --font-carta: var(--ui-font-serif);
+
+  /* Escala: text-base, text-3xl… (16 px es el mínimo en la app) */
+  --text-xs: var(--ui-text-xs);
+  --text-xs--line-height: var(--ui-leading-xs);
+  --text-sm: var(--ui-text-sm);
+  --text-sm--line-height: var(--ui-leading-sm);
+  --text-base: var(--ui-text-base);
+  --text-base--line-height: var(--ui-leading-base);
+  --text-lg: var(--ui-text-lg);
+  --text-lg--line-height: var(--ui-leading-lg);
+  --text-xl: var(--ui-text-xl);
+  --text-xl--line-height: var(--ui-leading-xl);
+  --text-2xl: var(--ui-text-2xl);
+  --text-2xl--line-height: var(--ui-leading-2xl);
+  --text-3xl: var(--ui-text-3xl);
+  --text-3xl--line-height: var(--ui-leading-3xl);
+  --text-4xl: var(--ui-text-4xl);
+  --text-4xl--line-height: var(--ui-leading-4xl);
+  --text-5xl: var(--ui-text-5xl);
+  --text-5xl--line-height: var(--ui-leading-5xl);
+
+  /* Radios: rounded-sm (campos), rounded-md (botones), rounded-lg (tarjetas) */
+  --radius-xs: var(--ui-radius-xs);
+  --radius-sm: var(--ui-radius-sm);
+  --radius-md: var(--ui-radius-md);
+  --radius-lg: var(--ui-radius-lg);
+  --radius-xl: var(--ui-radius-xl);
+
+  /* Sombras: shadow-sm, shadow-paper… */
+  --shadow-sm: var(--ui-shadow-sm);
+  --shadow-md: var(--ui-shadow-md);
+  --shadow-lg: var(--ui-shadow-lg);
+  --shadow-paper: var(--ui-shadow-paper);
+
+  /* Movimiento */
+  --ease-out: var(--ui-ease-out);
+  --ease-in-out: var(--ui-ease-in-out);
+  --animate-spin-ring: rl-spin 1.1s linear infinite;
+  --animate-pulse-ring: rl-pulse var(--ui-dur-pulse) var(--ui-ease-out) infinite;
+  --animate-rise: rl-rise var(--ui-dur-slow) var(--ui-ease-out) both;
+  --animate-aparecer: aparecer var(--ui-dur-slow) var(--ui-ease-out) both;
+  --animate-latir: latir var(--ui-dur-pulse) ease-in-out infinite;
 }
 
-body {
-  background: var(--color-fondo);
-  color: var(--color-tinta);
-  font-size: 16px;
-  line-height: 1.5;
+@keyframes rl-spin { to { transform: rotate(360deg); } }
+@keyframes rl-pulse { 0% { transform: scale(.92); opacity: .6; } 100% { transform: scale(1.25); opacity: 0; } }
+@keyframes rl-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes aparecer {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes latir {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ui-primary) 28%, transparent); }
+  50% { box-shadow: 0 0 0 6px transparent; }
 }
 
-:focus-visible {
-  outline: 3px solid var(--color-acento);
-  outline-offset: 2px;
-  border-radius: 6px;
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    background: var(--ui-bg);
+    color: var(--ui-text);
+    font-family: var(--ui-font-body);
+  }
+  body {
+    background: var(--ui-bg);
+    color: var(--ui-text);
+    font-size: 16px;
+    line-height: 1.5;
+  }
+  h1, h2, h3 {
+    font-family: var(--ui-font-display);
+    letter-spacing: -0.015em;
+  }
+  a {
+    color: inherit;
+  }
+  /* Un contenedor forzado a claro vuelve a pintar su texto con sus propios tokens. */
+  [data-theme="light"] {
+    color: var(--ui-text);
+  }
+  :focus-visible {
+    outline: 3px solid var(--ui-focus);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
 }
 
+/* =========================================================
+   Componentes de marca (.rl-*): copia del boceto aprobado (docs/boceto/boceto.html)
+   ========================================================= */
 @layer components {
+  .rl-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 52px;
+    padding: 0 22px;
+    border-radius: var(--ui-radius-md);
+    font: 700 17px/1.1 var(--ui-font-body);
+    border: 2px solid transparent;
+    cursor: pointer;
+    text-decoration: none;
+    text-align: center;
+    transition: background var(--ui-dur-fast) var(--ui-ease-out), transform var(--ui-dur-fast) var(--ui-ease-out);
+  }
+  .rl-btn svg { width: 20px; height: 20px; flex: none; }
+  .rl-btn:active:not(:disabled) { transform: scale(.98); }
+  .rl-btn:disabled { cursor: not-allowed; background: var(--ui-surface-2); color: var(--ui-muted); border-color: var(--ui-line); box-shadow: none; }
+  .rl-btn--primary { background: var(--ui-primary); color: var(--ui-on-primary); box-shadow: var(--ui-shadow-sm); }
+  .rl-btn--primary:hover:not(:disabled) { background: var(--ui-primary-hover); }
+  .rl-btn--secondary { background: var(--ui-surface); color: var(--ui-text); border-color: var(--ui-control); }
+  .rl-btn--secondary:hover:not(:disabled) { background: var(--ui-surface-2); }
+  .rl-btn--ghost { background: transparent; color: var(--ui-primary); padding: 0 12px; min-height: 44px; font-size: 16px; }
+  .rl-btn--ghost:hover:not(:disabled) { background: var(--ui-primary-soft); }
+  .rl-btn--danger { background: var(--ui-error-fg); color: var(--ui-surface); }
+  .rl-btn--danger:hover:not(:disabled) { background: color-mix(in srgb, var(--ui-error-fg) 85%, var(--ui-text)); }
+  .rl-btn--block { width: 100%; }
+  .rl-btn--sm { min-height: 44px; font-size: 16px; padding: 0 16px; }
+
+  .rl-field { display: grid; gap: 6px; }
+  .rl-label { font-weight: 700; font-size: 16px; }
+  .rl-help { font-size: 15px; color: var(--ui-muted); }
+  .rl-input,
+  .rl-textarea {
+    font: 16px/1.5 var(--ui-font-body);
+    color: var(--ui-text);
+    background: var(--ui-surface);
+    border: 1.5px solid var(--ui-control);
+    border-radius: var(--ui-radius-sm);
+    padding: 12px 14px;
+    min-height: 52px;
+    width: 100%;
+  }
+  .rl-textarea { min-height: 104px; resize: vertical; }
+  .rl-input::placeholder,
+  .rl-textarea::placeholder { color: var(--ui-muted); }
+  .rl-input:focus,
+  .rl-textarea:focus { outline: 3px solid var(--ui-focus); outline-offset: 1px; border-color: var(--ui-primary); }
+  .rl-input[aria-invalid="true"],
+  .rl-textarea[aria-invalid="true"] { border-color: var(--ui-error-fg); }
+
+  .rl-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 12px 0 9px;
+    border-radius: 999px;
+    font: 700 14px/1 var(--ui-font-body);
+    white-space: nowrap;
+  }
+  .rl-chip svg { width: 16px; height: 16px; flex: none; }
+  .rl-chip--prep { background: var(--ui-prep-bg); color: var(--ui-prep-fg); }
+  .rl-chip--turn { background: var(--ui-turn-bg); color: var(--ui-turn-fg); }
+  .rl-chip--sent { background: var(--ui-sent-bg); color: var(--ui-sent-fg); }
+  .rl-chip--done { background: var(--ui-done-bg); color: var(--ui-done-fg); }
+  .rl-chip--error { background: var(--ui-error-bg); color: var(--ui-error-fg); }
+  .rl-chip--idle { background: var(--ui-surface-2); color: var(--ui-muted); }
+
+  .rl-card { background: var(--ui-surface); border: 1px solid var(--ui-line); border-radius: var(--ui-radius-lg); box-shadow: var(--ui-shadow-sm); }
+  /* Te toca a ti: borde maíz. */
+  .rl-card--turn { border-left: 5px solid var(--ui-accent); }
+
+  .rl-agent { padding: 14px 16px; display: grid; gap: 10px; align-content: start; }
+  .rl-agent-h { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+  .rl-av { position: relative; width: 44px; height: 44px; border-radius: 50%; background: var(--ui-surface-2); color: var(--ui-primary); display: grid; place-items: center; }
+  .rl-av svg { width: 22px; height: 22px; }
+  .rl-av::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2.5px solid transparent; }
+  .is-working .rl-av::after { border-color: var(--ui-prep-fg); border-right-color: transparent; animation: rl-spin 1.1s linear infinite; }
+  .is-done .rl-av { background: var(--ui-done-bg); color: var(--ui-done-fg); }
+  .rl-agent-n { font: 700 17px/1.2 var(--ui-font-display); }
+  .rl-agent-o { font-size: 14px; color: var(--ui-muted); }
+  .rl-steps { display: grid; gap: 6px; font-size: 15px; padding-left: 56px; }
+  .rl-steps li { display: flex; gap: 8px; align-items: flex-start; }
+  .rl-steps svg { width: 16px; height: 16px; margin-top: 3px; flex: none; color: var(--ui-muted); }
+
+  .rl-mic { position: relative; width: 72px; height: 72px; border-radius: 50%; border: 0; display: grid; place-items: center; background: var(--ui-primary); color: var(--ui-on-primary); cursor: pointer; box-shadow: var(--ui-shadow-md); flex: none; }
+  .rl-mic svg { width: 30px; height: 30px; }
+  .rl-mic.is-ready { background: var(--ui-done-bg); color: var(--ui-done-fg); box-shadow: none; border: 2px solid var(--ui-done-fg); }
+
+  /* La hoja de la carta: siempre blanca. Su componente la marca con data-theme="light". */
+  .rl-paper { background: var(--ui-paper); color: var(--ui-text); border-radius: 6px; box-shadow: var(--ui-shadow-paper); }
+
+  /* =========================================================
+     Clases del MVP, ya con la marca. Las pantallas las cambian por .rl-* al rehacer su layout.
+     ========================================================= */
   .boton {
-    @apply inline-flex min-h-13 w-full items-center justify-center gap-2 rounded-xl bg-acento px-5 py-3 text-center text-lg font-semibold text-white transition-colors;
+    @apply inline-flex min-h-13 w-full items-center justify-center gap-2 rounded-md bg-primary px-5 py-3 text-center text-lg font-bold text-on-primary shadow-sm transition-colors;
   }
   .boton:hover:not(:disabled) {
-    @apply bg-acento-fuerte;
+    @apply bg-primary-hover;
   }
   .boton:disabled {
-    @apply cursor-not-allowed bg-borde text-tinta-suave;
+    @apply cursor-not-allowed bg-surface-2 text-muted shadow-none;
   }
   .boton-secundario {
-    @apply inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border-2 border-acento bg-papel px-5 py-2.5 text-center text-base font-semibold text-acento-fuerte transition-colors;
+    @apply inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-md border-2 border-control bg-surface px-5 py-2.5 text-center text-base font-bold text-text transition-colors;
   }
   .boton-secundario:hover:not(:disabled) {
-    @apply bg-acento-suave;
+    @apply bg-surface-2;
   }
   .boton-secundario:disabled {
-    @apply cursor-not-allowed border-borde text-tinta-suave;
+    @apply cursor-not-allowed border-line text-muted;
   }
   /* Botón redondo de solo ícono: lleva aria-label y title, y mide más de 44 px. */
   .boton-icono {
-    @apply inline-flex size-13 shrink-0 items-center justify-center rounded-full border-2 border-acento bg-papel text-acento-fuerte transition-colors;
+    @apply inline-flex size-13 shrink-0 items-center justify-center rounded-full border-2 border-primary bg-surface text-primary transition-colors;
   }
   .boton-icono:hover:not(:disabled) {
-    @apply bg-acento-suave;
+    @apply bg-primary-soft;
   }
   .boton-icono:disabled {
-    @apply cursor-not-allowed border-borde text-tinta-suave;
+    @apply cursor-not-allowed border-line text-muted;
   }
   .enlace {
-    @apply inline-flex min-h-11 items-center font-semibold text-acento-fuerte underline underline-offset-4;
+    @apply inline-flex min-h-11 items-center font-bold text-primary underline underline-offset-4;
   }
   .bloque {
-    @apply rounded-2xl border border-borde bg-papel p-4;
+    @apply rounded-lg border border-line bg-surface p-4;
   }
   .bloque-titulo {
-    @apply text-sm font-semibold uppercase tracking-wide text-tinta-suave;
+    @apply text-sm font-bold uppercase tracking-wide text-muted;
   }
   .aviso-ambar {
-    @apply rounded-xl border border-ambar-borde bg-ambar-suave p-3 text-ambar;
+    @apply rounded-md border border-ambar-borde bg-turn-bg p-3 text-turn-fg;
   }
   .aviso-rojo {
-    @apply rounded-xl border border-rojo-borde bg-rojo-suave p-3 text-rojo;
+    @apply rounded-md border border-rojo-borde bg-error-bg p-3 text-error-fg;
   }
 }
 
@@ -98,4 +305,5 @@ body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+  .is-working .rl-av::after { animation: none; border-style: dashed; }
 }
