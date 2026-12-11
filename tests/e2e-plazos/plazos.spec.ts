@@ -132,6 +132,41 @@ test('retracto → aprobar → enviado, con la carta estándar del artículo 56 
   expect(caso.carta?.bloqueLey).toContain('artículo 56 de la Ley Federal de Protección al Consumidor');
   expect(caso.carta?.bloqueLey).toMatch(/Fuente: https:\/\//);
 
+  // La aprobación con PLAZOS encendida muestra «Tus plazos» compacto en la ranura del tipo, a 375 y 1280 px, en claro
+  // y oscuro: 44 px (EV-24) y «Aprobar y enviar» a la vista sin desplazarse (EV-21).
+  mkdirSync(CAPTURAS, { recursive: true });
+  for (const esquema of ['light', 'dark'] as const) {
+    for (const ancho of [375, 1280]) {
+      await page.setViewportSize({ width: ancho, height: ancho === 375 ? 812 : 900 });
+      await page.emulateMedia({ colorScheme: esquema });
+      await page.goto(`/caso/${casoId}`);
+      await expect(page.getByRole('heading', { name: 'Tu reclamo está listo. Revísalo.' })).toBeVisible();
+      const bloque = page.getByRole('region', { name: 'Tus plazos' });
+      await expect(bloque).toBeVisible();
+      await expect(bloque.locator('li:visible')).toHaveCount(1);
+      await sinInfraccionesSerias(page, `aprobación ${ancho} ${esquema}`);
+      expect(await controlesChicos(page), `44 px en la aprobación a ${ancho} ${esquema}`).toEqual([]);
+      const aprobar = page.getByRole('button', { name: 'Aprobar y enviar' }).last();
+      await expect(aprobar).toBeInViewport({ ratio: 1 });
+      if (ancho === 1280) {
+        const caja = await aprobar.boundingBox();
+        expect(caja!.y + caja!.height, 'Aprobar y enviar dentro de 1280×900').toBeLessThanOrEqual(900);
+      }
+      const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth,
+      }));
+      expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+      await page.screenshot({ path: `${CAPTURAS}/aprobacion-plazos-${ancho}-${esquema === 'light' ? 'claro' : 'oscuro'}.png`, fullPage: true });
+      // «Ver todos tus plazos» se abre con el teclado y sus enlaces de ley también miden 44 px.
+      const ver = bloque.getByText('Ver todos tus plazos');
+      await ver.focus();
+      await page.keyboard.press('Enter');
+      await expect(bloque.locator('details')).toHaveAttribute('open', '');
+      await expect(bloque.getByRole('link', { name: /artículo 56/ })).toBeVisible();
+      expect(await controlesChicos(page), `44 px con el desplegable abierto a ${ancho} ${esquema}`).toEqual([]);
+    }
+  }
+
   // Aprobación normal de la persona.
   const r = await request.post(`/api/casos/${casoId}/aprobar`, { data: { cartaVersion: caso.carta?.version, persona: PERSONA } });
   expect(r.status(), await r.text()).toBe(200);
