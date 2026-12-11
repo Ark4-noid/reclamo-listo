@@ -6,7 +6,7 @@ import { generateObject, generateText, stepCountIs, tool, type LanguageModel, ty
 import { z } from 'zod';
 import { CanalReclamoBase, type CanalReclamo, type Detective } from '@/contracts';
 import { buscarTienda } from '@/legal';
-import { canalDeRespaldo, depurarDescartados } from '@/orchestrator/respaldos';
+import { canalDeRespaldo, depurarDescartados, paginaDe, type LecturaFuente } from '@/orchestrator/respaldos';
 import { ENCABEZADO, NOMBRE_PAIS, comoDato, deCorrida } from './comun';
 import { leerPaginaSegura, urlPermitida, type OpcionesLeerPagina, type PaginaLeida } from './leerPagina';
 
@@ -90,13 +90,30 @@ export function paginaQuePublica(valor: string, tipo: 'correo' | 'enlace', pagin
 }
 
 /**
+ * Qué pasó en esta corrida con la página fuente del directorio, según lo que `leerPagina` hizo de verdad:
+ * falló al abrirla, la abrió sin que su texto traiga el correo, o (null) no la intentó o sí trae el correo.
+ */
+export function lecturaDeFuente(
+  tienda: string, pais: 'MX' | 'CL', paginas: readonly PaginaLeida[], fallidas: readonly string[],
+): LecturaFuente | null {
+  const respaldo = buscarTienda(tienda, pais)?.respaldo ?? null;
+  const fuente = paginaDe(respaldo?.fuenteUrl ?? null);
+  if (!respaldo || fuente === null) return null;
+  const abiertas = paginas.filter(p => paginaDe(p.url) === fuente);
+  if (abiertas.length > 0) return paginaQuePublica(respaldo.correo, 'correo', abiertas) ? null : 'sin_dato';
+  return fallidas.some(u => paginaDe(u) === fuente) ? 'no_abrio' : null;
+}
+
+/**
  * Fija `verificado` y `origen`. Un canal «por búsqueda» solo vale si el correo o la dirección del
  * formulario está publicado, completo, en una página leída de un dominio oficial; su fuente pasa a ser
  * esa página. Haber abierto la dirección no basta: una página cualquiera no es un formulario.
- * Si no, se usa el respaldo del directorio y el candidato queda en `descartados`.
+ * Si no, se usa el respaldo del directorio y el candidato queda en `descartados`. `fallidas` son las
+ * direcciones que `leerPagina` intentó y no pudo abrir: de ahí sale el motivo de la fuente del directorio.
  */
 export function verificarCanal(
   propuesto: z.infer<typeof CanalDelModelo>, paginas: readonly PaginaLeida[], tienda: string, pais: 'MX' | 'CL', dominios: readonly string[],
+  fallidas: readonly string[] = [],
 ): CanalReclamo {
   const descartados: Descartado[] = propuesto.descartados.slice(0, 3);
   const descartar = (valor: string, motivo: string) => {
@@ -128,7 +145,7 @@ export function verificarCanal(
     }
     descartar(propuesto.urlFormulario, oficial ? 'Ninguna página oficial que hayamos abierto enlaza ese formulario.' : 'No está en un sitio oficial de la tienda.');
   }
-  return canalDeRespaldo(tienda, pais, descartados);
+  return canalDeRespaldo(tienda, pais, descartados, lecturaDeFuente(tienda, pais, paginas, fallidas));
 }
 
 export function crearDetective(modelo: LanguageModel, opciones: OpcionesDetective = {}): Detective {
@@ -138,6 +155,7 @@ export function crearDetective(modelo: LanguageModel, opciones: OpcionesDetectiv
     if (!conocida) return canalDeRespaldo(tienda, pais);
 
     const paginas: PaginaLeida[] = [];
+    const fallidas: string[] = [];
     const bitacora: string[] = [];
     let intentos = 0;
 
@@ -160,6 +178,7 @@ export function crearDetective(modelo: LanguageModel, opciones: OpcionesDetectiv
             return pagina;
           } catch (e) {
             const motivo = e instanceof Error ? e.message : 'No se pudo abrir la página.';
+            fallidas.push(url);
             bitacora.push(`leerPagina(${url}) → no se pudo abrir: ${motivo}`);
             return { error: motivo };
           }
@@ -216,6 +235,6 @@ export function crearDetective(modelo: LanguageModel, opciones: OpcionesDetectiv
       ...deCorrida(c.signal),
     });
 
-    return verificarCanal(object, paginas, tienda, pais, conocida.dominios);
+    return verificarCanal(object, paginas, tienda, pais, conocida.dominios, fallidas);
   };
 }

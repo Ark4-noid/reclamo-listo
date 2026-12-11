@@ -2,10 +2,12 @@
 import { describe, expect, it } from 'vitest';
 import { CanalReclamo } from '@/contracts';
 import { buscarTienda } from '@/legal';
-import { canalDeRespaldo, comprobarCanal, depurarDescartados, fuenteDelDirectorioSinLeer } from '@/orchestrator/respaldos';
+import { lecturaDeFuente, verificarCanal } from '@/agents/detective';
+import { canalDeRespaldo, comprobarCanal, depurarDescartados, lecturaDeLaFuente } from '@/orchestrator/respaldos';
 
 const DIRECTORIO_COPPEL = buscarTienda('Coppel', 'MX')!.respaldo!;
 const FUENTE_SIN_LEER = { valor: 'https://centrodeayuda.coppel.com/s/', motivo: 'Hoy no pudimos leerla de forma automática. El dato viene de nuestra revisión del 10 de diciembre de 2026.' };
+const FUENTE_SIN_DATO = { valor: 'https://centrodeayuda.coppel.com/s/', motivo: 'La abrimos, pero el correo no aparece en el texto que entrega la página. El dato viene de nuestra revisión del 10 de diciembre de 2026.' };
 const NO_ESCRITO = 'No aparece escrito en ninguna página oficial que hayamos abierto.';
 
 describe('canal de respaldo del directorio', () => {
@@ -19,19 +21,60 @@ describe('canal de respaldo del directorio', () => {
     expect(canal.descartados).toEqual([{ valor: 'quejas@coppel.com', motivo: NO_ESCRITO }]);
   });
 
-  it('R-2: la fuente es la del directorio; si esta corrida no la pudo leer, el motivo dice de dónde viene el dato', () => {
-    const canal = canalDeRespaldo('Coppel', 'MX', [
-      { valor: 'https://www.coppel.com/contacto', motivo: 'No trae ningún correo.' },
-      { valor: 'https://centrodeayuda.coppel.com/s/?language=es_MX', motivo: 'No cargó y solo mostró un error.' },
-      { valor: 'https://centrodeayuda.coppel.com/s#contacto', motivo: 'No cargó.' },
-    ]);
+  // Lo que el modelo escribe sobre la página fuente no cuenta: manda el resultado real de leerPagina.
+  const DEL_MODELO = [
+    { valor: 'https://www.coppel.com/contacto', motivo: 'No trae ningún correo.' },
+    { valor: 'https://centrodeayuda.coppel.com/s/?language=es_MX', motivo: 'No cargó y solo mostró un error.' },
+    { valor: 'https://centrodeayuda.coppel.com/s#contacto', motivo: 'No cargó.' },
+  ];
+  const CONTACTO = { valor: 'https://www.coppel.com/contacto', motivo: 'No trae ningún correo.' };
+
+  it('R-2 (a): la fuente del directorio falló al abrirse: queda primera, con «hoy no pudimos leerla»', () => {
+    const canal = canalDeRespaldo('Coppel', 'MX', DEL_MODELO, 'no_abrio');
     expect(DIRECTORIO_COPPEL.verificadoEl).toBe('2026-12-10');
     expect(canal.fuenteUrl).toBe(DIRECTORIO_COPPEL.fuenteUrl);
-    expect(canal.descartados).toEqual([FUENTE_SIN_LEER, { valor: 'https://www.coppel.com/contacto', motivo: 'No trae ningún correo.' }]);
-    expect(fuenteDelDirectorioSinLeer(canal)).toBe(true);
+    expect(canal.descartados).toEqual([FUENTE_SIN_LEER, CONTACTO]);
+    expect(lecturaDeLaFuente(canal, 'Coppel', 'MX')).toBe('no_abrio');
     // Pasar otra vez por el validador no cambia nada.
     expect(comprobarCanal(canal, 'Coppel', 'MX')).toEqual(canal);
-    expect(fuenteDelDirectorioSinLeer(canalDeRespaldo('Coppel', 'MX'))).toBe(false);
+    // Se anota aunque el modelo no la haya puesto entre sus descartados.
+    expect(canalDeRespaldo('Coppel', 'MX', [], 'no_abrio').descartados).toEqual([FUENTE_SIN_LEER]);
+  });
+
+  it('R-2 (b): la fuente se abrió y su texto no trae el correo: lo dice, sin afirmar que no se pudo leer', () => {
+    const canal = canalDeRespaldo('Coppel', 'MX', DEL_MODELO, 'sin_dato');
+    expect(canal.descartados).toEqual([FUENTE_SIN_DATO, CONTACTO]);
+    expect(lecturaDeLaFuente(canal, 'Coppel', 'MX')).toBe('sin_dato');
+    expect(comprobarCanal(canal, 'Coppel', 'MX')).toEqual(canal);
+  });
+
+  it('R-2 (c): esta corrida no intentó abrir la fuente: no figura entre los descartados, diga lo que diga el modelo', () => {
+    const canal = canalDeRespaldo('Coppel', 'MX', DEL_MODELO);
+    expect(canal.fuenteUrl).toBe(DIRECTORIO_COPPEL.fuenteUrl);
+    expect(canal.descartados).toEqual([CONTACTO]);
+    expect(lecturaDeLaFuente(canal, 'Coppel', 'MX')).toBeNull();
+    expect(lecturaDeLaFuente(canalDeRespaldo('Coppel', 'MX'), 'Coppel', 'MX')).toBeNull();
+  });
+
+  it('el Detective saca el caso del resultado real de leerPagina', () => {
+    const fuente = DIRECTORIO_COPPEL.fuenteUrl;
+    const pagina = (url: string, texto: string) => ({ url, titulo: 'Centro de Ayuda', texto });
+    const propuesto = { tipo: 'correo' as const, correo: 'atencion@coppel.com', urlFormulario: null, nombreCanal: null, fuenteUrl: fuente, fuenteTitulo: null, descartados: [], notas: null };
+
+    expect(lecturaDeFuente('Coppel', 'MX', [], [`${fuente}?language=es_MX`])).toBe('no_abrio');
+    expect(lecturaDeFuente('Coppel', 'MX', [pagina(`${fuente}?language=es_MX`, 'Chatea con nosotros.')], [])).toBe('sin_dato');
+    expect(lecturaDeFuente('Coppel', 'MX', [pagina(fuente, 'Escribe a otraatencion@coppel.com')], [fuente])).toBe('sin_dato');
+    expect(lecturaDeFuente('Coppel', 'MX', [pagina('https://www.coppel.com/contacto', 'Nada.')], ['https://www.coppel.com/ayuda'])).toBeNull();
+    expect(lecturaDeFuente('Coppel', 'MX', [pagina(fuente, 'Correo: atencion@coppel.com')], [])).toBeNull();
+    expect(lecturaDeFuente('Walmart', 'MX', [], ['https://www.walmart.com.mx/ayuda'])).toBeNull();
+
+    // (b) reproducido: la fuente se abrió bien, su texto no trae el correo y el modelo propone otro.
+    const abierta = verificarCanal({ ...propuesto, correo: 'quejas@coppel.com' }, [pagina(fuente, 'Chatea con nosotros.')], 'Coppel', 'MX', ['coppel.com']);
+    expect(abierta).toMatchObject({ origen: 'directorio', correo: 'atencion@coppel.com' });
+    expect(abierta.descartados).toEqual([FUENTE_SIN_DATO, { valor: 'quejas@coppel.com', motivo: NO_ESCRITO }]);
+    // (a) falló al abrirse; (c) ni se intentó.
+    expect(verificarCanal(propuesto, [], 'Coppel', 'MX', ['coppel.com'], [fuente]).descartados).toEqual([FUENTE_SIN_LEER]);
+    expect(verificarCanal(propuesto, [], 'Coppel', 'MX', ['coppel.com']).descartados).toEqual([]);
   });
 
   it('lo quitado no ocupa cupo: quedan hasta tres descartados reales', () => {
@@ -101,7 +144,7 @@ describe('comprobarCanal: ningún descartado es el canal final', () => {
         { valor: 'https://centrodeayuda.coppel.com/s/?language=es_MX', motivo: 'No cargó y solo mostró un error.' },
       ],
     }, 'Coppel', 'MX');
-    expect(canal).toMatchObject({ origen: 'directorio', correo: DIRECTORIO_COPPEL.correo, fuenteUrl: DIRECTORIO_COPPEL.fuenteUrl, descartados: [FUENTE_SIN_LEER] });
+    expect(canal).toMatchObject({ origen: 'directorio', correo: DIRECTORIO_COPPEL.correo, fuenteUrl: DIRECTORIO_COPPEL.fuenteUrl, descartados: [] });
   });
 
   it('candidato no confirmado igual al correo del directorio: no se anota como descartado', () => {

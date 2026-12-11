@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Agentes } from '@/agents/tipos';
 import {
   CorridaObsoleta, ErrorAgente, textoCarta,
-  type Boleta, type Caso, type Contexto, type EventoCaso, type RevisionCarta, type Servicios,
+  type Boleta, type CanalReclamo, type Caso, type Contexto, type EventoCaso, type RevisionCarta, type Servicios,
 } from '@/contracts';
 import { BOLETA, CANAL, HECHOS, HOY_DEMO, PERSONA_EJEMPLO, RELATO, RELATO_EJEMPLO, derechoEjemplo } from '@/fakes/casoEjemplo';
 import { crearRepositorioMemoria } from '@/fakes/repositorioMemoria';
@@ -10,6 +10,7 @@ import { crearCorreoConsola, crearLimitesAbiertos, crearPdfSimple, crearTranscri
 import { armarCarta } from '@/orchestrator/bloques';
 import { crearOrquestador } from '@/orchestrator/orquestador';
 import { conSenal, crearPresupuesto } from '@/orchestrator/presupuesto';
+import { canalDeRespaldo } from '@/orchestrator/respaldos';
 import { validarCartaDeCaso } from '@/orchestrator/validadores';
 
 const AHORA = new Date(`${HOY_DEMO}T18:00:00.000Z`); // mediodía en Ciudad de México
@@ -372,14 +373,19 @@ describe('orquestador con agentes simulados', () => {
     });
 
     // El resultado cuenta la decisión completa cuando el sitio oficial no sirvió.
-    const textoCon = async (descartados: { valor: string; motivo: string }[]) => {
-      const { eventos } = await correr(simulados({}, { detective: async () => ({ ...CANAL, verificado: false, descartados }) }).agentes);
+    const textoCon = async (canal: CanalReclamo) => {
+      const { eventos } = await correr(simulados({}, { detective: async () => canal }).agentes);
       return eventos.find(e => e.tipo === 'agente.resultado' && e.agente === 'detective');
     };
-    expect(await textoCon([{ valor: 'https://centrodeayuda.coppel.com/s/?language=es_MX', motivo: 'Respondió 403.' }]))
+    expect(await textoCon(canalDeRespaldo('Coppel', 'MX', [], 'no_abrio')))
       .toMatchObject({ texto: 'La página oficial no se dejó leer; usé el canal que verificamos el 10 de diciembre' });
-    expect(await textoCon([{ valor: 'quejas@coppel.com', motivo: 'No está escrito en el sitio.' }]))
+    expect(await textoCon(canalDeRespaldo('Coppel', 'MX', [], 'sin_dato')))
+      .toMatchObject({ texto: 'La página oficial no muestra el correo en su texto; usé el canal que verificamos el 10 de diciembre' });
+    expect(await textoCon(canalDeRespaldo('Coppel', 'MX', [{ valor: 'quejas@coppel.com', motivo: 'No está escrito en el sitio.' }])))
       .toMatchObject({ texto: 'No pude confirmar el canal en el sitio oficial; usé el que verificamos el 10 de diciembre' });
+    // Lo que el modelo diga de la página fuente no basta para afirmar que no se dejó leer.
+    expect(await textoCon({ ...CANAL, verificado: false, correo: 'atencion@coppel.com', descartados: [{ valor: 'https://centrodeayuda.coppel.com/s/', motivo: 'No cargó.' }] }))
+      .toMatchObject({ texto: 'Usé el canal de nuestro directorio' });
 
     // Un correo «encontrado» fuera del dominio oficial, o sin verificar, se descarta.
     for (const canal of [{ ...CANAL, correo: 'quejas@otro-sitio.com', fuenteUrl: 'https://otro-sitio.com/coppel' }, { ...CANAL, correo: 'ventas@coppel.com', verificado: false }]) {

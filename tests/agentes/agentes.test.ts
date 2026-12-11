@@ -297,10 +297,13 @@ describe('Detective', () => {
     ];
     for (const turnos of variantes) {
       const encontrado = await crearDetective(modeloEnOrden(...turnos), { fetch: pedir, busquedaWeb: false, resolver: PUBLICO })(entrada, contexto().c);
-      expect(CanalReclamo.parse(encontrado)).toMatchObject({
-        correo: 'atencion@coppel.com', origen: 'directorio', verificado: true, fuenteUrl: FUENTE,
-        descartados: [{ valor: 'quejas@coppel.com', motivo: 'No aparece escrito en ninguna página oficial que hayamos abierto.' }],
-      });
+      expect(CanalReclamo.parse(encontrado)).toMatchObject({ correo: 'atencion@coppel.com', origen: 'directorio', verificado: true, fuenteUrl: FUENTE });
+      // Si abrió la fuente del directorio y el correo no está en su texto, eso también se dice; si no la abrió, no.
+      const abrio = turnos.includes(abrir);
+      expect(encontrado.descartados).toEqual([
+        ...(abrio ? [{ valor: FUENTE, motivo: 'La abrimos, pero el correo no aparece en el texto que entrega la página. El dato viene de nuestra revisión del 10 de diciembre de 2026.' }] : []),
+        { valor: 'quejas@coppel.com', motivo: 'No aparece escrito en ninguna página oficial que hayamos abierto.' },
+      ]);
     }
   });
 

@@ -82,7 +82,7 @@ const SIN_CANAL: CanalReclamo = {
 type Descartado = CanalReclamo['descartados'][number];
 
 /** Una dirección web reducida a sitio y ruta, sin consulta, fragmento ni barra final. null si no es una dirección. */
-function paginaDe(valor: string | null): string | null {
+export function paginaDe(valor: string | null): string | null {
   if (!valor) return null;
   try {
     const u = new URL(valor.trim());
@@ -111,53 +111,77 @@ function valorLlano(valor: string): string {
   return u.href;
 }
 
-/** Motivo de la página fuente del directorio cuando esta corrida no la pudo leer: no contradice al canal. */
-export function motivoFuenteSinLeer(revisadaEl: Fecha): string {
-  return `Hoy no pudimos leerla de forma automática. El dato viene de nuestra revisión del ${fechaLarga(revisadaEl)}.`;
+/**
+ * Qué pasó en esta corrida con la página fuente del directorio, según el resultado real de `leerPagina`:
+ * `no_abrio` (se intentó y falló) o `sin_dato` (se abrió y el correo no está en su texto).
+ */
+export type LecturaFuente = 'no_abrio' | 'sin_dato';
+
+/** Motivo de la página fuente del directorio entre los descartados: dice qué pasó hoy y de dónde viene el dato. */
+export function motivoFuente(lectura: LecturaFuente, revisadaEl: Fecha): string {
+  const hoy = lectura === 'no_abrio'
+    ? 'Hoy no pudimos leerla de forma automática.'
+    : 'La abrimos, pero el correo no aparece en el texto que entrega la página.';
+  return `${hoy} El dato viene de nuestra revisión del ${fechaLarga(revisadaEl)}.`;
 }
+
+const LECTURAS: readonly LecturaFuente[] = ['no_abrio', 'sin_dato'];
 
 /**
  * Regla del canal: un descartado nunca es el canal final. Quita de `descartados` el correo y el
  * formulario elegidos y la página que el canal da como fuente (mismo sitio y ruta), junta los
  * repetidos y deja los motivos en lenguaje llano. Se aplica a todo canal que sale de este módulo.
  *
- * Con el respaldo del directorio (`fuenteRevisadaEl`), la página fuente que el Detective intentó
- * abrir se conserva, primera, con un motivo que dice de dónde viene el dato.
+ * Con el respaldo del directorio (`fuente`), la página fuente solo figura si esta corrida la intentó
+ * abrir (`fuente.lectura`), primera y con el motivo de `motivoFuente`. Lo que el modelo haya escrito
+ * sobre esa página no cuenta: sin lectura conocida solo se conserva una nota ya fijada por este código.
  */
-export function depurarDescartados(canal: CanalReclamo, fuenteRevisadaEl: Fecha | null = null): CanalReclamo {
+export function depurarDescartados(
+  canal: CanalReclamo, fuente: { revisadaEl: Fecha; lectura: LecturaFuente | null } | null = null,
+): CanalReclamo {
   const correo = canal.correo?.trim().toLowerCase() ?? null;
   const formulario = paginaDe(canal.urlFormulario);
-  const fuente = paginaDe(canal.fuenteUrl);
+  const paginaFuente = paginaDe(canal.fuenteUrl);
   const vistos = new Set<string>();
   const descartados: Descartado[] = [];
-  let fuenteSinLeer: Descartado | null = null;
+  let lectura = fuente?.lectura ?? null;
   for (const d of canal.descartados) {
     const pagina = paginaDe(d.valor);
     const clave = pagina ?? d.valor.trim().toLowerCase();
     if (clave === '' || clave === correo || (pagina !== null && pagina === formulario) || vistos.has(clave)) continue;
     vistos.add(clave);
-    if (pagina !== null && pagina === fuente) {
-      if (fuenteRevisadaEl) fuenteSinLeer = { valor: valorLlano(d.valor).slice(0, 200), motivo: motivoFuenteSinLeer(fuenteRevisadaEl) };
+    if (pagina !== null && pagina === paginaFuente) {
+      if (fuente) lectura ??= LECTURAS.find(l => d.motivo === motivoFuente(l, fuente.revisadaEl)) ?? null;
       continue;
     }
     descartados.push({ valor: valorLlano(d.valor).slice(0, 200), motivo: motivoLlano(d) });
   }
-  return { ...canal, descartados: [...(fuenteSinLeer ? [fuenteSinLeer] : []), ...descartados].slice(0, 3) };
+  const nota: Descartado[] = fuente && lectura && canal.fuenteUrl
+    ? [{ valor: canal.fuenteUrl.slice(0, 200), motivo: motivoFuente(lectura, fuente.revisadaEl) }]
+    : [];
+  return { ...canal, descartados: [...nota, ...descartados].slice(0, 3) };
 }
 
-/** true si el canal viene del directorio y su página fuente no se pudo leer en esta corrida. */
-export function fuenteDelDirectorioSinLeer(canal: CanalReclamo): boolean {
-  const fuente = paginaDe(canal.fuenteUrl);
-  return canal.origen === 'directorio' && fuente !== null && canal.descartados.some(d => paginaDe(d.valor) === fuente);
+/** Con un canal del directorio: qué pasó con su página fuente en esta corrida. null si no se intentó abrir. */
+export function lecturaDeLaFuente(canal: CanalReclamo, tienda: string, pais: Pais): LecturaFuente | null {
+  const respaldo = buscarTienda(tienda, pais)?.respaldo ?? null;
+  const paginaFuente = paginaDe(canal.fuenteUrl);
+  if (canal.origen !== 'directorio' || !respaldo || paginaFuente === null) return null;
+  const nota = canal.descartados.find(d => paginaDe(d.valor) === paginaFuente);
+  return nota ? LECTURAS.find(l => nota.motivo === motivoFuente(l, respaldo.verificadoEl)) ?? null : null;
 }
 
 /**
  * Canal de respaldo: el del directorio, si la tienda lo tiene; si no, `no_encontrado`
  * (la carta se entrega para llevarla). Nunca falla. La fuente es la que registra el directorio,
- * nunca una página de esta corrida, y los descartados pasan por `depurarDescartados`. Es idempotente:
- * volver a pasar por aquí un canal del directorio conserva la nota de su página fuente.
+ * nunca una página de esta corrida, y los descartados pasan por `depurarDescartados`.
+ * `lecturaFuente` es el resultado real de `leerPagina` sobre la página fuente; sin él (null) la fuente
+ * no se agrega a los descartados. Es idempotente: volver a pasar por aquí un canal del directorio
+ * conserva la nota de su página fuente.
  */
-export function canalDeRespaldo(tienda: string, pais: Pais, descartados: readonly Descartado[] = []): CanalReclamo {
+export function canalDeRespaldo(
+  tienda: string, pais: Pais, descartados: readonly Descartado[] = [], lecturaFuente: LecturaFuente | null = null,
+): CanalReclamo {
   const respaldo = buscarTienda(tienda, pais)?.respaldo ?? null;
   if (!respaldo) return depurarDescartados({ ...SIN_CANAL, descartados: [...descartados] });
   return depurarDescartados({
@@ -171,7 +195,7 @@ export function canalDeRespaldo(tienda: string, pais: Pais, descartados: readonl
     origen: 'directorio',
     descartados: [...descartados],
     notas: null,
-  }, respaldo.verificadoEl);
+  }, { revisadaEl: respaldo.verificadoEl, lectura: lecturaFuente });
 }
 
 function dominioDe(url: string | null): string | null {

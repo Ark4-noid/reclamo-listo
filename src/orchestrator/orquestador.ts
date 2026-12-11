@@ -21,7 +21,7 @@ import { cruce as cruceEnCodigo } from './cruce';
 import { armarEscalamiento } from './escalamiento';
 import { cartaDePlantilla } from './plantillas';
 import { TOTAL_MS, conSenal, crearPresupuesto } from './presupuesto';
-import { canalDeRespaldo, comprobarAnalisis, comprobarCanal, dominioDe, fuenteDelDirectorioSinLeer, relatoMinimo } from './respaldos';
+import { canalDeRespaldo, comprobarAnalisis, comprobarCanal, dominioDe, lecturaDeLaFuente, relatoMinimo } from './respaldos';
 import { validarCarta } from './validadores';
 
 /** Topes y reservas de cada etapa, en ms (03-agentes.md §5). */
@@ -332,11 +332,13 @@ export function crearOrquestador(agentes: Agentes, opciones: OpcionesOrquestador
         } else {
           const verificadoEl = buscarTienda(hechos.tienda, hechos.pais)?.respaldo?.verificadoEl;
           // El resultado cuenta la decisión completa: qué pasó con el sitio oficial y qué canal se usa.
-          const verificamos = verificadoEl ? `el que verificamos el ${fechaSinAnio(verificadoEl)}` : 'el de nuestro directorio';
+          const verificamos = verificadoEl ? `que verificamos el ${fechaSinAnio(verificadoEl)}` : 'de nuestro directorio';
+          const lectura = lecturaDeLaFuente(canal, hechos.tienda, hechos.pais);
           const decision = canal.origen !== 'directorio' ? 'Encontré el canal oficial'
-            : fuenteDelDirectorioSinLeer(canal) ? `La página oficial no se dejó leer; usé el canal ${verificamos.replace(/^el /, '')}`
-              : canal.descartados.length > 0 ? `No pude confirmar el canal en el sitio oficial; usé ${verificamos}`
-                : 'Usé el canal de nuestro directorio';
+            : lectura === 'no_abrio' ? `La página oficial no se dejó leer; usé el canal ${verificamos}`
+              : lectura === 'sin_dato' ? `La página oficial no muestra el correo en su texto; usé el canal ${verificamos}`
+                : canal.descartados.length > 0 ? `No pude confirmar el canal en el sitio oficial; usé el ${verificamos}`
+                  : 'Usé el canal de nuestro directorio';
           await resultado('detective', decision, [
             canal.tipo === 'correo' ? dato('Correo', canal.correo ?? '') : dato('Formulario', dominioDe(canal.urlFormulario) ?? ''),
             canal.origen === 'directorio'
