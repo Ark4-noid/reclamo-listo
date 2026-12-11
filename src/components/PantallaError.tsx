@@ -1,8 +1,12 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import Link from 'next/link';
 import type { CodigoError } from '@/contracts';
+import { Boton } from '@/components/ui/Boton';
+import { ChipEstado } from '@/components/ui/ChipEstado';
+import { EnlaceBoton } from '@/components/ui/EnlaceBoton';
+import { Tarjeta } from '@/components/ui/Tarjeta';
+import { TituloPantalla } from './caso/TituloPantalla';
 import type { ErrorVisible } from './useCaso';
 
 type Props = {
@@ -20,6 +24,7 @@ const VOLVER_AL_INICIO: Partial<Record<CodigoError, string>> = {
   SIN_REINTENTOS: 'Empezar de nuevo',
 };
 
+/** Error (boceto, pantalla 20): tarjeta centrada de 560 px con el motivo, un botón con la salida y lo alcanzado. */
 export function PantallaError({ error, onReintentar, children }: Props) {
   const [reintentando, setReintentando] = useState(false);
   const volver = VOLVER_AL_INICIO[error.codigo];
@@ -34,17 +39,18 @@ export function PantallaError({ error, onReintentar, children }: Props) {
   };
 
   return (
-    <div className="flex animate-aparecer flex-col gap-4">
-      <h1 className="text-2xl font-bold leading-tight">No pudimos terminar tu reclamo</h1>
-      <p role="alert" className="aviso-rojo text-lg">{error.mensaje}</p>
+    <Tarjeta className="mx-auto flex w-full max-w-[560px] animate-aparecer flex-col gap-4">
+      <ChipEstado estado="problema" className="self-start" />
+      <TituloPantalla>No pudimos terminar tu reclamo</TituloPantalla>
+      <p role="alert" className="text-lg text-pretty">{error.mensaje}</p>
       {volver
-        ? <Link href="/" className="boton">{volver}</Link>
+        ? <EnlaceBoton href="/" bloque>{volver}</EnlaceBoton>
         : (
-          <button type="button" className="boton" onClick={() => void reintentar()} disabled={reintentando}>
+          <Boton bloque onClick={() => void reintentar()} disabled={reintentando}>
             {reintentando ? 'Intentando…' : 'Intentar de nuevo'}
-          </button>
+          </Boton>
         )}
       {children}
-    </div>
+    </Tarjeta>
   );
 }

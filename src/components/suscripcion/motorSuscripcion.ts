@@ -3,8 +3,9 @@
 // - `recibido`: llama una vez a `procesar` y sondea.
 // - `recibido` y `procesando`: lee cada 1 s con `desde=<último seq>`.
 // - `vigilando`: siempre hay un despertar armado (despertarAviso.ts) y además lee al recuperar el foco.
+// - `preparada` (R7): sin aviso ni sondeo; lee al recuperar el foco, por si se dio el contacto en otra pestaña.
 // - Otros estados: sin sondeo.
-import { mensajeError, type CodigoError, type EventoCaso, type Suscripcion, type SuscripcionConEventos } from '@/contracts';
+import { mensajeError, type CodigoError, type EventoCaso, type SuscripcionConEventos, type Suscripcion } from '@/contracts';
 import { ErrorApi, ErrorRed } from '../clienteApi';
 import { ENTRE_EVENTOS_MS, esperaTras, instanteBase, type EventoEnCola } from '../ritmoEventos';
 import { crearDespertarAviso } from './despertarAviso';
@@ -73,6 +74,7 @@ export function crearMotorSuscripcion(id: string, api: ApiSuscripcion, alCambiar
   // Sube cada vez que el registro llega por otra ruta (decidir): una lectura pedida antes ya no vale.
   let generacion = 0;
   let enVuelo: Promise<void> | null = null;
+  let generacionEnVuelo = 0;
   let tSondeo: Temporizador | undefined;
   let tVence: Temporizador | undefined;
 
@@ -177,7 +179,7 @@ export function crearMotorSuscripcion(id: string, api: ApiSuscripcion, alCambiar
         if (pendiente !== final) return;
         pendiente = null;
         mostrar(final, null);
-      }, final.estado === 'vigilando' ? PAUSA_FINAL_SUSCRIPCION_MS : ENTRE_EVENTOS_MS);
+      }, final.estado === 'vigilando' || final.estado === 'preparada' ? PAUSA_FINAL_SUSCRIPCION_MS : ENTRE_EVENTOS_MS);
     };
     paso();
   }
@@ -239,10 +241,16 @@ export function crearMotorSuscripcion(id: string, api: ApiSuscripcion, alCambiar
     drenar();
   }
 
-  /** Lee el registro. Si ya hay una lectura en curso, devuelve esa misma: quien espera sabe cuándo terminó. */
+  /**
+   * Lee el registro. Si ya hay una lectura en curso de esta misma generación, devuelve esa: quien espera
+   * sabe cuándo terminó. Si la en curso es anterior a un `aplicar` (quedó abortada y su respuesta se
+   * descarta), se espera a que termine y se hace una lectura nueva: así el registro aplicado siempre
+   * recibe la hora del servidor y el despertar se arma.
+   */
   function leer(): Promise<void> {
     if (!vivo) return Promise.resolve();
-    if (enVuelo) return enVuelo;
+    if (enVuelo) return generacionEnVuelo === generacion ? enVuelo : enVuelo.then(() => leer());
+    generacionEnVuelo = generacion;
     const lectura: Promise<void> = leerUnaVez().finally(() => {
       if (enVuelo === lectura) enVuelo = null;
     });
@@ -328,7 +336,8 @@ export function crearMotorSuscripcion(id: string, api: ApiSuscripcion, alCambiar
       publicar({ conexion: 'no_existe' });
     },
     alVolver() {
-      if (estado.suscripcion?.estado === 'vigilando') void leer();
+      const actual = estado.suscripcion?.estado;
+      if (actual === 'vigilando' || actual === 'preparada') void leer();
     },
   };
 }
