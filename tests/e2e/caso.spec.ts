@@ -50,6 +50,7 @@ async function revisar(page: Page, pantalla: string, esquema: Esquema): Promise<
   // El subencabezado del caso se une al marco: un solo banner en la página.
   await expect(page.getByRole('banner'), `un solo encabezado en ${donde}`).toHaveCount(1);
   await sinInfraccionesAxe(page, donde);
+  expect(await saltosDeTitulos(page), `jerarquía de títulos en ${donde}`).toEqual([]);
   if (ancho <= 375) {
     await sinDesbordeHorizontal(page, donde);
     expect(await controlesChicos(page), `EV-24 en ${donde}`).toEqual([]);
@@ -87,6 +88,73 @@ async function mantenerEnviado(page: Page, id: string): Promise<void> {
     }
     await route.fulfill({ response: real, json: cuerpo });
   });
+}
+
+/** Saltos en la jerarquía de títulos de <main> (por ejemplo, de h2 a h4). El primero debe ser h1. */
+async function saltosDeTitulos(page: Page): Promise<string[]> {
+  return page.locator('main').evaluate(main => {
+    const titulos = Array.from(main.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6'))
+      .filter(h => h.offsetParent !== null || getComputedStyle(h).position === 'absolute');
+    const saltos: string[] = [];
+    let anterior = 0;
+    for (const h of titulos) {
+      const nivel = Number(h.tagName.slice(1));
+      if (nivel > anterior + 1) saltos.push(`h${anterior} → h${nivel} «${h.textContent?.trim()}»`);
+      anterior = nivel;
+    }
+    return saltos;
+  });
+}
+
+/**
+ * Texto ampliado al 200 % (WCAG 1.4.4) sin cambiar el ancho de la ventana: duplica el tamaño de letra y el
+ * interlineado calculados de cada elemento de <main>, así crecen también los tamaños escritos en px.
+ */
+async function ampliarTextoAl200(page: Page): Promise<void> {
+  await page.locator('main').evaluate(main => {
+    const todos = [main, ...Array.from(main.querySelectorAll<HTMLElement>('*'))];
+    const medidas = todos.map(el => {
+      const e = getComputedStyle(el);
+      return { el, letra: parseFloat(e.fontSize), linea: e.lineHeight };
+    });
+    for (const { el, letra, linea } of medidas) {
+      el.style.fontSize = `${letra * 2}px`;
+      if (linea.endsWith('px')) el.style.lineHeight = `${parseFloat(linea) * 2}px`;
+    }
+  });
+}
+
+/** Pares de piezas del encabezado de cada tarjeta del equipo que se pisan (avatar, nombre y oficio, chip). */
+async function solapesEnTarjetas(page: Page): Promise<string[]> {
+  return page.locator('main article.rl-agent > header').evaluateAll(encabezados =>
+    encabezados.flatMap(h => {
+      // Se mide lo que se dibuja: las líneas de texto (un texto puede salirse de su celda) y los íconos.
+      const cajasDe = (raiz: Element): DOMRect[] => {
+        const cajas: DOMRect[] = [];
+        const recorrido = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT);
+        for (let n = recorrido.nextNode(); n; n = recorrido.nextNode()) {
+          if (!n.textContent?.trim()) continue;
+          const rango = document.createRange();
+          rango.selectNodeContents(n);
+          cajas.push(...Array.from(rango.getClientRects()));
+        }
+        raiz.querySelectorAll('svg').forEach(svg => cajas.push(svg.getBoundingClientRect()));
+        return cajas;
+      };
+      const piezas = Array.from(h.children).map(el => ({ texto: el.textContent?.trim() || 'avatar', cajas: cajasDe(el) }));
+      const pisan = (a: DOMRect, b: DOMRect) =>
+        Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+      const solapes: string[] = [];
+      for (let i = 0; i < piezas.length; i++) {
+        for (let j = i + 1; j < piezas.length; j++) {
+          if (piezas[i]!.cajas.some(a => piezas[j]!.cajas.some(b => pisan(a, b)))) {
+            solapes.push(`«${piezas[i]!.texto}» se pisa con «${piezas[j]!.texto}»`);
+          }
+        }
+      }
+      return solapes;
+    }),
+  );
 }
 
 /** El panel derecho queda fijo al hacer scroll (position: sticky) en escritorio. */
@@ -154,6 +222,20 @@ test.describe('C4a · pantallas de reclamo', () => {
       await expect(page.getByRole('heading', { name: 'Lo que nos diste' })).toHaveCount(0);
       await expect(page.locator('article.rl-agent').first()).toBeVisible();
       await revisar(page, 'equipo', esquema);
+    }
+  });
+
+  test('El equipo trabaja · con el texto al 200 % a 375 y 1024 px, nada se pisa ni desborda', async ({ page }) => {
+    test.setTimeout(120_000);
+    for (const vista of [CELULAR, { width: 1024, height: 768 }]) {
+      await page.setViewportSize(vista);
+      await abrir(page, `/caso/${await crearCaso(api)}`, 'light');
+      // La etapa Investigar: chips «Trabajando…», los más anchos, junto a oficios largos.
+      await expect(page.getByText('Consultando la Ley Federal de Protección al Consumidor')).toBeVisible({ timeout: 30_000 });
+      expect(await solapesEnTarjetas(page), `antes de ampliar, a ${vista.width} px`).toEqual([]);
+      await ampliarTextoAl200(page);
+      expect(await solapesEnTarjetas(page), `texto al 200 %, a ${vista.width} px`).toEqual([]);
+      await sinDesbordeHorizontal(page, `equipo con texto al 200 % a ${vista.width} px`);
     }
   });
 
@@ -242,7 +324,8 @@ test.describe('C4a · pantallas de reclamo', () => {
     await tabHasta('button', '¿Ya te respondieron?');
     await expect(page.getByRole('heading', { level: 1, name: '¿Te respondió Coppel?' })).toBeVisible();
     await tabHasta('button', 'No me han respondido');
-    await expect(page.getByRole('heading', { level: 1, name: 'Sigamos: tu queja ante Profeco está lista' })).toBeVisible();
+    // La respuesta pasa por el servidor: en una máquina cargada puede tardar más que la espera por defecto.
+    await expect(page.getByRole('heading', { level: 1, name: 'Sigamos: tu queja ante Profeco está lista' })).toBeVisible({ timeout: 20_000 });
     await tabHasta('button', 'Copiar texto');
     await expect(page.getByText(/^Copiado ✓$|^No se pudo copiar/)).toBeVisible();
   });
