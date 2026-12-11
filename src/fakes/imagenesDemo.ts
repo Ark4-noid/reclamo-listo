@@ -22,24 +22,34 @@ export function medidasImagen(bytes: Uint8Array): { ancho: number; alto: number 
   return null;
 }
 
-const DEMOS: { ancho: number; alto: number; tipo: TipoDocumento }[] = [
+const DEMOS: { ancho: number; alto: number; tipo: TipoDocumento; sinFecha?: true }[] = [
   { ancho: 764, alto: 314, tipo: 'pase_abordar' }, // demo/vuelo/pase-abordar-aero-demo.png
+  { ancho: 764, alto: 316, tipo: 'pase_abordar', sinFecha: true }, // demo/vuelo/pase-abordar-aero-demo-sin-fecha.png
   { ancho: 780, alto: 1120, tipo: 'suscripcion' }, // demo/suscripcion/bienvenida-cine-demo.png
   { ancho: 900, alto: 640, tipo: 'boleta' }, // demo/mx/ticket-*.png
   { ancho: 560, alto: 420, tipo: 'estado_cuenta' }, // demo/mx/estado-cuenta-banco-demo.png
 ];
 
-export function documentoDemo(bytes: Uint8Array): TipoDocumento | null {
+function demoDe(bytes: Uint8Array) {
   const m = medidasImagen(bytes);
-  return m ? DEMOS.find(d => d.ancho === m.ancho && d.alto === m.alto)?.tipo ?? null : null;
+  return m ? DEMOS.find(d => d.ancho === m.ancho && d.alto === m.alto) ?? null : null;
+}
+
+export function documentoDemo(bytes: Uint8Array): TipoDocumento | null {
+  return demoDe(bytes)?.tipo ?? null;
+}
+
+/** El pase de demo sin fecha impresa: el módulo de vuelo tiene que preguntarla, nunca inventarla. */
+export function paseDemoSinFecha(bytes: Uint8Array): boolean {
+  return demoDe(bytes)?.sinFecha === true;
 }
 
 /** Lo que muestra el pase de demo (sin pasajero ni reservación: la imagen los trae como [OCULTO]). */
-export function paseDemo(hoy: Fecha): Boleta {
+export function paseDemo(hoy: Fecha, sinFecha = false): Boleta {
   const base = resultadoEjemplo(undefined, hoy).boleta;
   return Boleta.parse({
     ...base, legible: true, tienda: 'Aero Demo', razonSocial: null, folio: null, observaciones: null,
-    fechaCompra: '2026-12-05' <= hoy ? '2026-12-05' : null, total: null, moneda: 'MXN', paisDetectado: 'MX',
+    fechaCompra: !sinFecha && '2026-12-05' <= hoy ? '2026-12-05' : null, total: null, moneda: 'MXN', paisDetectado: 'MX',
     items: [{ ...base.items[0], descripcion: 'Vuelo AD 214 · MEX → GDL · Ciudad de México a Guadalajara · salida 07:40' }],
   });
 }

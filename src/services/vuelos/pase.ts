@@ -157,6 +157,18 @@ export function paseLeido(boleta: Boleta | null): { aerolinea: AerolineaConocida
 }
 
 /**
+ * Un pase bien leído de una aerolínea que no está en la lista de canales: el lector dice que es un pase
+ * (`legible`, que con la lectura propia es `esPase`), trae la aerolínea escrita, un número de vuelo y origen y
+ * destino reconocidos, pero la aerolínea no es conocida. No es una foto ilegible. Como en `paseLeido`, todo sale
+ * de la lectura del pase: nunca del resumen del clasificador ni del relato (revisión del PR #92).
+ */
+export function paseDeOtraAerolinea(boleta: Boleta | null): boolean {
+  if (!boleta?.legible || !boleta.tienda?.trim() || aerolineaConocida(boleta.tienda) || aerolineaConocida(boleta.razonSocial)) return false;
+  const texto = [...boleta.items.map(i => i.descripcion), boleta.observaciones ?? ''].join(' · ');
+  return numerosDeVuelo(texto).length > 0 && rutaCompleta(texto) !== null;
+}
+
+/**
  * La lectura del Lector de pase en la forma que evalúa `paseLeido`: la misma regla de evidencia para los dos
  * lectores. Si el modelo dice que no es un pase, no aporta aerolínea ni vuelo.
  */
