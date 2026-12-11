@@ -35,7 +35,7 @@ export function PasosEnvio({ resultado }: Props) {
         const enCurso = !hecho && i === marcados;
         return (
           <li key={paso} className={`flex items-center gap-3 ${hecho || enCurso ? '' : 'text-tinta-suave'}`}>
-            <span className={`grid size-7 shrink-0 place-items-center rounded-full ${fallo ? 'bg-ambar-suave text-ambar' : hecho ? 'bg-acento text-white' : 'bg-fondo text-acento'}`}>
+            <span className={`grid size-7 shrink-0 place-items-center rounded-full ${fallo ? 'bg-ambar-suave text-ambar' : hecho ? 'bg-acento text-on-primary' : 'bg-fondo text-acento'}`}>
               {fallo && <TriangleAlert aria-hidden className="size-4" />}
               {hecho && !fallo && <Check aria-hidden className="size-4" strokeWidth={3} />}
               {enCurso && <LoaderCircle aria-hidden className="size-4 animate-spin" />}
