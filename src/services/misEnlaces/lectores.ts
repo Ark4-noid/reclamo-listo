@@ -46,3 +46,26 @@ export function lectorSuscripciones(suscripciones: Pick<RepositorioSuscripciones
     return s ? registroDeSuscripcion(s, urlBase) : null;
   };
 }
+
+/** Lo que el correo usa del agregado de plazos (R8). Forma estructural de `AgregadoPlazos` de C0b. */
+export type PlazosParaEnlace = { id: string; tienda: string | null; correo: string | null; actualizadoEn: string };
+
+/**
+ * Lector del agregado `plazos:{id}`. Su enlace es la vista de plazos `/plazos/{id}` (la construye C7), no
+ * `/caso/{id}`. El agregado no guarda su fecha de creación: para elegir los más recientes se usa `actualizadoEn`.
+ * Se conecta en `dependenciasMisEnlaces()` cuando `RepositorioCasos.leerPlazos` esté en main.
+ */
+export function lectorPlazos(leerPlazos: (id: string) => Promise<PlazosParaEnlace | null>, urlBase: string): LectorRegistro {
+  return async (id) => {
+    const a = await leerPlazos(id);
+    if (!a) return null;
+    return {
+      correo: a.correo,
+      titulo: a.tienda ?? 'Tus plazos',
+      tipoTexto: 'Plazos',
+      estadoTexto: 'Plazos guardados',
+      url: `${sinBarra(urlBase)}/plazos/${a.id}`,
+      creadoEn: a.actualizadoEn,
+    };
+  };
+}

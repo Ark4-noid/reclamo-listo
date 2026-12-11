@@ -1,8 +1,9 @@
 // Arma las dependencias de «Envíame mis enlaces» según el entorno.
 //   sin CORREO_PEPPER   → null: la ruta responde 404 y la pantalla no muestra la sección (10 R9).
-//   USE_FAKES=1         → almacén en memoria propio del proceso. El alta falsa del integrador escribe en otro
-//                         almacén interno del contenedor falso: hasta que lo exponga, aquí solo se ve lo que
-//                         se registra con `indiceCorreoMemoria()`.
+//   USE_FAKES=1         → almacén en memoria propio del proceso (DOBLE TEMPORAL). El alta falsa del integrador
+//                         (`crearContenedorFalso`) escribe en otro almacén interno que todavía no expone; hasta
+//                         su tercera entrega, aquí solo se ve lo que se registra con `indiceCorreoMemoria()`.
+//                         Al llegar, `piezas()` debe usar ese mismo almacén para alta y lectura.
 //   real                → el mismo Upstash Redis de los repositorios.
 // El correo sale por el servicio del contenedor (única salida de correo); no se crea otro.
 import { obtenerContenedor } from '@/lib/container';
@@ -65,7 +66,8 @@ export function dependenciasMisEnlaces(): DepsMisEnlaces | null {
     lectores: {
       caso: lectorCasos(contenedor.servicios.casos, urlBase),
       ...(suscripciones ? { suscripcion: lectorSuscripciones(suscripciones, urlBase) } : {}),
-      // `plazos`: se conecta cuando exista la lectura del agregado `plazos:{id}` (R8). Hasta entonces se omite.
+      // `plazos`: `lectorPlazos(contenedor.servicios.casos.leerPlazos, urlBase)` cuando `leerPlazos` (C0b, rama
+      // v2-c0b-modulos) esté en main. Hasta entonces los miembros `plazos:` se omiten.
     },
     correo: contenedor.servicios.correo,
     permitido: destinosPermitidos(env.DEMO_INBOX, env.ALLOWED_RECIPIENTS),
