@@ -4,12 +4,23 @@
 
 :root {
   color-scheme: dark light;
-  --mr-marca: light-dark(#0E6B63, #4FC7B8);
-  --mr-marca-hover: light-dark(#0A5550, #7ED8CC);
-  --mr-sobre-marca: light-dark(#FFFFFF, #04201D);
+  /* Respaldo para motores sin light-dark() (Chromium < 123): la paleta de Deska según su tema,
+     con colores fijos de la marca si Deska no la trae. Un light-dark() sin soporte invalidaría
+     el color al sustituir la variable, así que la versión moderna va dentro de @supports. */
+  --mr-marca: var(--deska-accent, #0e6b63);
+  --mr-marca-hover: var(--deska-accent, #0a5550);
+  --mr-sobre-marca: var(--deska-on-accent, #ffffff);
   /* Maíz: solo en el punto de estado. En claro lleva un borde oscuro para verse sobre blanco. */
-  --mr-aviso: #F4C04E;
-  --mr-aviso-borde: light-dark(#8A5300, #F4C04E);
+  --mr-aviso: #f4c04e;
+  --mr-aviso-borde: var(--deska-text, #8a5300);
+}
+@supports (color: light-dark(white, black)) {
+  :root {
+    --mr-marca: light-dark(#0e6b63, #4fc7b8);
+    --mr-marca-hover: light-dark(#0a5550, #7ed8cc);
+    --mr-sobre-marca: light-dark(#ffffff, #04201d);
+    --mr-aviso-borde: light-dark(#8a5300, #f4c04e);
+  }
 }
 
 * { box-sizing: border-box; }
@@ -163,7 +174,7 @@ button:disabled { cursor: default; opacity: 0.6; }
   border: 1px solid var(--deska-border);
   background: var(--deska-surface);
 }
-.campo input::placeholder { color: var(--deska-text-tertiary); }
+.campo input::placeholder { color: var(--deska-text-secondary); opacity: 1; }
 
 .campo button {
   height: 32px;

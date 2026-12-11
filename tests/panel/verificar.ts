@@ -43,7 +43,7 @@ const TIPOS: Record<string, string> = {
   html: 'text/html; charset=utf-8', css: 'text/css', js: 'text/javascript', svg: 'image/svg+xml', json: 'application/json',
 };
 
-type Opciones = { guardado?: string[]; modo?: 'dark' | 'light'; api: Record<string, Respuesta>; fallaAlGuardar?: boolean };
+type Opciones = { guardado?: string[]; modo?: 'dark' | 'light'; api: Record<string, Respuesta>; fallaAlGuardar?: boolean; sinLightDark?: boolean };
 
 async function abrir(pagina: Page, opciones: Opciones): Promise<{ pedidos: string[]; api: Record<string, Respuesta> }> {
   const pedidos: string[] = [];
@@ -56,7 +56,10 @@ async function abrir(pagina: Page, opciones: Opciones): Promise<{ pedidos: strin
     }
     if (url.startsWith(`${ORIGEN}/`)) {
       const nombre = url.slice(ORIGEN.length + 1) || 'index.html';
-      return ruta.fulfill({ contentType: TIPOS[nombre.split('.').pop() ?? ''] ?? 'text/plain', body: readFileSync(join(CARPETA_PANEL, nombre)) });
+      let cuerpo: string | Buffer = readFileSync(join(CARPETA_PANEL, nombre));
+      // Motor sin light-dark() (Chromium < 123): la función pasa a ser desconocida, como allí.
+      if (opciones.sinLightDark && nombre.endsWith('.css')) cuerpo = cuerpo.toString('utf8').replaceAll('light-dark(', 'sin-soporte(');
+      return ruta.fulfill({ contentType: TIPOS[nombre.split('.').pop() ?? ''] ?? 'text/plain', body: cuerpo });
     }
     if (url.startsWith(API)) {
       const id = url.slice(API.length);
@@ -136,6 +139,20 @@ async function main(): Promise<void> {
   comprobar((await pagina.locator('.fila').count()) === 3, 'cargando: una fila por caso guardado, en espera');
   await captura(pagina, '2-cargando');
 
+  // 3b. Motor sin light-dark(): el botón y el punto en curso no pueden quedar sin color, y el
+  // placeholder del campo tiene que leerse (AA, 4,5:1), en los dos temas.
+  for (const modo of ['dark', 'light'] as const) {
+    await abrir(pagina, { guardado: tres, api: conCasos, modo, sinLightDark: true });
+    await pagina.getByText('Pantalla 55" — Coppel').waitFor();
+    const boton = await pagina.locator('#boton').evaluate((b) => ({ fondo: getComputedStyle(b).backgroundColor, texto: getComputedStyle(b).color }));
+    const punto = await pagina.locator('.punto.curso').first().evaluate((p) => getComputedStyle(p).backgroundColor);
+    const borde = await pagina.locator('.punto.accion').first().evaluate((p) => getComputedStyle(p).boxShadow);
+    const transparente = (c: string) => c === 'rgba(0, 0, 0, 0)' || c === 'transparent' || c === '';
+    comprobar(!transparente(boton.fondo) && !transparente(punto), `sin light-dark() (${modo}): botón y punto en curso conservan color (${boton.fondo}, ${punto})`);
+    comprobar(contraste(boton.fondo, boton.texto) >= 4.5, `sin light-dark() (${modo}): texto del botón legible (${contraste(boton.fondo, boton.texto).toFixed(2)}:1)`);
+    comprobar(borde !== 'none' && borde !== '', `sin light-dark() (${modo}): el punto de acción conserva su borde`);
+  }
+
   // 3. Con casos, en los dos temas
   for (const modo of ['dark', 'light'] as const) {
     const { pedidos } = await abrir(pagina, { guardado: tres, api: conCasos, modo });
@@ -148,6 +165,8 @@ async function main(): Promise<void> {
     const boton = await pagina.locator('#boton').evaluate((b) => ({ fondo: getComputedStyle(b).backgroundColor, texto: getComputedStyle(b).color }));
     const punto = await pagina.locator('.punto.curso').first().evaluate((p) => getComputedStyle(p).backgroundColor);
     const marca = { boton: boton.fondo, texto: boton.texto, punto };
+    const campo = await pagina.locator('#enlace').evaluate((i) => ({ fondo: getComputedStyle(i).backgroundColor, placeholder: getComputedStyle(i, '::placeholder').color }));
+    comprobar(contraste(campo.fondo, campo.placeholder) >= 4.5, `con casos (${modo}): placeholder legible (${contraste(campo.fondo, campo.placeholder).toFixed(2)}:1)`);
     const petroleo = modo === 'light' ? 'rgb(14, 107, 99)' : 'rgb(79, 199, 184)';
     comprobar(marca.boton === petroleo && marca.punto === petroleo, `con casos (${modo}): botón y punto en petróleo (${marca.boton}, ${marca.punto})`);
     comprobar(contraste(marca.boton, marca.texto) >= 4.5, `con casos (${modo}): texto del botón legible (${contraste(marca.boton, marca.texto).toFixed(2)}:1)`);
