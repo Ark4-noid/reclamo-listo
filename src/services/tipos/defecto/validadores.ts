@@ -181,7 +181,7 @@ function revisarFechas(texto: string, permitidas: ReadonlySet<Fecha>): ProblemaC
 // Texto libre
 // ---------------------------------------------------------------------------
 
-const SIGLAS_FIJAS = ['LFPC', 'PROFECO', 'SERNAC'];
+const SIGLAS_FIJAS = ['LFPC', 'PROFECO', 'SERNAC', 'CONDUSEF'];
 
 /** Palabras en mayúsculas que no son enojo: siglas de la base legal y las que trae el comprobante. */
 export function mayusculasExentas(hechos: Hechos, normas: readonly Norma[]): Set<string> {

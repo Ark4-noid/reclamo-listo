@@ -124,7 +124,10 @@ export type Movimiento = z.infer<typeof Movimiento>;
 /** Only transaction rows: never account, balance, credit limit or holder data. */
 export const LecturaMovimientos = z.object({
   legible: z.boolean(),
-  movimientos: z.array(Movimiento.strict()).max(40),
+  movimientos: z.array(Movimiento.extend({
+    n: z.number().int().min(1).max(40),
+    monto: z.number().min(-1e8).max(1e8),
+  }).strict()).max(40),
   fechaCorte: z.iso.date().nullable(),
 }).strict();
 export type LecturaMovimientos = z.infer<typeof LecturaMovimientos>;
