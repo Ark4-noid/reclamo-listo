@@ -26,6 +26,7 @@ import {
 } from '@/contracts';
 import { nuevoCasoId, nuevoRunId } from '@/lib/ids';
 import type { AlmacenRedis } from '../redis/almacen';
+import { huellaEntrada } from '../entradaIdempotente';
 
 export const VENCE_SUSCRIPCION_MS = DIAS_VIDA_SUSCRIPCION * 86_400_000;
 export const VENCE_INDICE_AVISOS_S = DIAS_VIDA_SUSCRIPCION * 86_400;
@@ -145,7 +146,7 @@ export function crearRepositorioSuscripciones(almacen: AlmacenRedis, opciones: O
     && Date.parse(s.aviso.instante) <= ahora().getTime();
 
   return {
-    async crear(datos) {
+    async crear(datos, opcionesCrear) {
       const d = NuevaSuscripcion.parse(datos);
       const creado = ahora();
       const suscripcion = Suscripcion.parse({
@@ -163,12 +164,22 @@ export function crearRepositorioSuscripciones(almacen: AlmacenRedis, opciones: O
       // Registro y captura nacen juntos, en un solo guion, con el vencimiento absoluto `venceEn`:
       // no puede existir uno sin la otra, ni vencer en instantes distintos por la latencia de la red.
       const captura: ArchivoGuardado = { mime: d.captura.mime, base64: Buffer.from(d.captura.bytes).toString('base64') };
+      if (opcionesCrear?.claveIdempotencia !== undefined) {
+        const vence = String(Date.parse(suscripcion.venceEn));
+        return decodificarSuscripcion(await almacen.ejecutar('crearIdempotente',
+          [`${raiz}entrada:${huellaEntrada(opcionesCrear.claveIdempotencia)}`, clave.registro(suscripcion.id), clave.captura(suscripcion.id)],
+          [clave.registro(suscripcion.id), vence, JSON.stringify(suscripcion), vence, JSON.stringify(captura), vence]));
+      }
       await almacen.ejecutar(
         'crearJuntas',
         [clave.registro(suscripcion.id), clave.captura(suscripcion.id)],
         [String(Date.parse(suscripcion.venceEn)), JSON.stringify(suscripcion), JSON.stringify(captura)],
       );
       return suscripcion;
+    },
+
+    async leerSinEfectos(id) {
+      return (await leerCrudo(id))?.suscripcion ?? null;
     },
 
     async leer(id) {

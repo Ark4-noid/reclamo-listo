@@ -8,6 +8,7 @@ import { crearServicioPdf } from './pdf';
 import { crearAlmacenUpstash } from './redis/almacen';
 import { crearRepositorioRedis } from './repositorioRedis';
 import { crearTranscripcionElevenLabs } from './transcripcion';
+import { crearRepositorioIndiceCorreo } from './indiceCorreo';
 
 export { crearCorreoResend, destinosPermitidos, ErrorResend, type ClienteResend } from './correo';
 export { LIMITE_LECTURA_POR_MINUTO, LIMITE_POR_HORA, crearLimiteLectura, crearLimitesRedis } from './limites';
@@ -17,6 +18,8 @@ export { aWinAnsi, cortarLineas, crearServicioPdf } from './pdf';
 export { crearAlmacenUpstash, type AlmacenRedis } from './redis/almacen';
 export { crearAlmacenMemoria } from './redis/almacenMemoria';
 export { crearRepositorioRedis } from './repositorioRedis';
+export { crearRepositorioIndiceCorreo, huellaCorreo, normalizarCorreo } from './indiceCorreo';
+export * from './tipos';
 export { responderSeguimiento } from './seguimiento';
 export { MODELO_TRANSCRIPCION, crearTranscripcionElevenLabs } from './transcripcion';
 
@@ -31,6 +34,7 @@ export function crearServicios(env: Env): Servicios {
   const almacen = crearAlmacenUpstash({ url: env.KV_REST_API_URL, token: env.KV_REST_API_TOKEN });
 
   return {
+    indiceCorreo: crearRepositorioIndiceCorreo(almacen, { pepper: env.CORREO_PEPPER, ahora }),
     casos: crearRepositorioRedis(almacen, { ahora }),
     transcripcion: crearTranscripcionElevenLabs({ apiKey: env.ELEVENLABS_API_KEY }),
     correo: crearCorreoResend({
