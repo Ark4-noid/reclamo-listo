@@ -59,6 +59,10 @@ export type PlanAvisosTipo = {
 export type EntradaPlantillaTipo = { hoy: Fecha; version: number; nombre: string };
 
 export interface ModuloTipo extends DatosTipo {
+  /** Defaults to true. False deletes the source image in the atomic run close, including errors. */
+  conservaImagen?: boolean;
+  /** Defaults to true. False prevents the messenger from reading or attaching the source image. */
+  adjuntaImagen?: boolean;
   procesar(caso: Caso, contexto: ContextoTipo): Promise<ResultadoTipo>;
   validarCarta(caso: Caso, hoy: Fecha): ProblemaCarta[];
   cartaDePlantilla(caso: Caso, entrada: EntradaPlantillaTipo): Carta;
