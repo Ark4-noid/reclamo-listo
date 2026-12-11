@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { Caso, textoCarta, type LecturaMovimientos } from '@/contracts';
 import { crearContenedorFalso } from '@/fakes';
+import { crearEscucha } from '@/agents/escucha';
 import { crearAgentesFalsos } from '@/fakes/agentesFalsos';
 import { casoEjemplo } from '@/fakes/casoEjemplo';
 import { crearOrquestador } from '@/orchestrator/orquestador';
@@ -11,6 +12,7 @@ import { moduloCobro } from '@/services/tipos/cobro';
 import { cifrasLargas, niegaReclamo, taparDatos } from '@/services/tipos/cobro/borde';
 import { estadoCuentaDemo } from '@/services/tipos/cobro/demo';
 import { FECHA_PRESENTACION } from '@/services/tipos/cobro/escalamiento';
+import { modeloQue, textoDe } from '../../agentes/simulados';
 
 const HOY = '2026-12-11';
 // Datos sintéticos de prueba: una tarjeta de prueba, un titular y un saldo inventados.
@@ -73,56 +75,62 @@ describe('revisión #80 · 1 (bloqueante): lo dicho en el audio no se guarda con
     expect(cifrasLargas(`Cuenta ${tarjeta}.`)).toHaveLength(1);
   });
 
-  it('el relato guardado, los eventos y la carta no llevan los datos; el audio resuelve la vía en la misma corrida (10)', async () => {
+  it('el audio no se transcribe en el cobro: se descarta sin que ningún agente lo lea y la vía se pregunta', async () => {
     const r = await correr(base({ relatoEscrito: null, tieneAudio: true, respuestas: { senalados: [5] } }), estadoCuentaDemo(HOY), true);
-    expect(r.error).toBeNull();
-    expect(r.resultado?.estado).toBe('listo_para_aprobar');
-    expect(r.resultado?.cambios.cobro).toMatchObject({ via: 'banco', viaOrigen: 'relato', senalados: [5] });
-    const todo = JSON.stringify({ parcial: r.parcial, eventos: r.eventos, cambios: r.resultado?.cambios });
+    expect(r.error?.codigo).toBe('FALTA_RECONOCE_COMERCIO');
+    expect(r.eventos.some(e => (e as { agente?: string }).agente === 'escucha')).toBe(false);
+    const todo = JSON.stringify({ parcial: r.parcial, eventos: r.eventos });
     for (const s of SENSIBLE) expect(todo).not.toContain(s);
-    expect(cifrasLargas(todo.replace(/"\d{4}-\d{2}-\d{2}"/g, ''))).toEqual([]);
   });
 
-  it('con orquestador y repositorio reales: el cierre en error, la marca manual, el envío y sus salidas quedan limpios', async () => {
+  it('proveedor falso que registra todo: tras la transcripción, ninguna llamada, registro ni salida lleva los datos', async () => {
     const c = crearContenedorFalso({ ahora: () => new Date('2026-12-11T17:00:00Z'), correoSilencioso: true, permitidos: ['mariana@example.com'] });
     const repo = c.servicios.casos;
+    const dicho = `Mi tarjeta 4111 / 1111 / 1111 / 1111, titular ${TITULAR}, saldo ${SALDO}; no hice esa compra de Cine Demo.`;
+    // Todo lo que reciben el transcriptor y el modelo del Escucha REAL, y todo lo que registra el orquestador.
+    const transcripciones: unknown[] = [];
+    c.servicios.transcripcion = { transcribir: async audio => { transcripciones.push(audio); return dicho; } };
+    const prompts: string[] = [];
+    const modelo = modeloQue(llamada => { prompts.push(textoDe(llamada)); return { objeto: { ...casoEjemplo().relato!, transcripcion: undefined } }; });
+    const registros: string[] = [];
     const creado = await repo.crear({
       tipo: 'cobro', pais: 'MX', persona: { nombre: 'Persona Demo', correo: 'mariana@example.com' }, relatoEscrito: null,
       boleta: { mime: 'image/png', bytes: new Uint8Array([1]) }, audio: { mime: 'audio/webm', bytes: new Uint8Array([1]) },
     });
+    const orquestar = crearOrquestador({ ...crearAgentesFalsos(creado), escucha: crearEscucha(modelo) }, { registrar: l => registros.push(l) });
     const inicio = await repo.iniciarCorrida(creado.id);
-    expect(inicio.resultado).toBe('iniciada');
-    if (inicio.resultado !== 'iniciada') return;
-    const falsos = crearAgentesFalsos(creado);
-    const dicho = `Mi tarjeta 4111 / 1111 / 1111 / 1111, titular ${TITULAR}, saldo ${SALDO}; no hice esa compra de Cine Demo.`;
-    const orquestar = crearOrquestador({ ...falsos, escucha: async () => ({ ...casoEjemplo().relato!, transcripcion: dicho }) }, { registrar: () => {} });
+    if (inicio.resultado !== 'iniciada') throw new Error(inicio.resultado);
     await orquestar(creado.id, inicio.runId, c.servicios);
-    // Primera corrida: el relato nunca selecciona, así que cierra en error pidiendo elegir y guarda lo parcial.
+    // Primera corrida: el relato nunca selecciona; cierra en error pidiendo elegir. Lo guardado queda limpio.
     const enError = (await repo.leer(creado.id))!;
-    expect(enError.estado).toBe('error');
     expect(enError.error?.codigo).toBe('COBRO_NO_ENCONTRADO');
     expect(enError.carta).toBeNull();
-    const parcial = JSON.stringify({ caso: enError, eventos: await repo.leerEventos(creado.id) });
-    for (const s of [...SENSIBLE, '1111 / 1111']) expect(parcial).not.toContain(s);
-    expect(enError.relato?.transcripcion).toContain('••••1111');
-    // La persona marca el cobro a mano; la segunda corrida usa el relato ya saneado para la vía.
-    await repo.guardarDatos(creado.id, { respuestas: { senalados: [5] }, versionEsperada: enError.versionDatos });
+    // La persona marca el cobro y dice la vía en pantalla.
+    await repo.guardarDatos(creado.id, { respuestas: { senalados: [5], reconoceComercio: 'no' }, versionEsperada: enError.versionDatos });
     const segunda = await repo.iniciarCorrida(creado.id);
-    expect(segunda.resultado).toBe('iniciada');
-    if (segunda.resultado !== 'iniciada') return;
+    if (segunda.resultado !== 'iniciada') throw new Error(segunda.resultado);
     await orquestar(creado.id, segunda.runId, c.servicios);
     const listo = (await repo.leer(creado.id))!;
     expect(listo.estado).toBe('listo_para_aprobar');
-    expect(listo.cobro).toMatchObject({ via: 'banco', viaOrigen: 'relato', senalados: [5] });
+    expect(listo.cobro).toMatchObject({ via: 'banco', viaOrigen: 'persona', senalados: [5] });
     const documento = moduloCobro.documento(listo, listo.carta!);
     await c.aprobarYEnviar(creado.id, listo.carta!.version, c.servicios);
     const enviado = (await repo.leer(creado.id))!;
+    // El cobro no transcribe: el audio no llega ni al transcriptor ni a ningún prompt.
+    expect(transcripciones).toHaveLength(0);
+    expect(prompts).toHaveLength(0);
     const salidas = JSON.stringify({
-      caso: enviado, eventos: await repo.leerEventos(creado.id), documento, carta: textoCarta(enviado.carta!),
+      prompts, registros, enError, caso: enviado, eventos: await repo.leerEventos(creado.id), documento, carta: textoCarta(enviado.carta!),
       correos: c.correo.enviados.map(e => ({ asunto: e.asunto, texto: e.texto, html: e.html })),
       publico: resumenDeCaso(enviado, 'https://example.test'),
     });
-    for (const s of SENSIBLE) expect(salidas).not.toContain(s);
+    for (const s of [...SENSIBLE, '1111 / 1111']) expect(salidas).not.toContain(s);
+  });
+
+  it('el gancho sanearTextoPersona queda conectado a taparDatos para el código común (PR #86)', () => {
+    const sanear = (moduloCobro as { sanearTextoPersona?: (t: string) => string }).sanearTextoPersona;
+    expect(sanear?.(TRANSCRIPCION)).toBe(taparDatos(TRANSCRIPCION));
+    for (const s of SENSIBLE) expect(sanear!(TRANSCRIPCION)).not.toContain(s);
   });
 });
 

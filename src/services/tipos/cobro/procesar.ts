@@ -1,7 +1,7 @@
 // Corrida del cobro (§6): Lector de filas → detección por código → vía → plazo → carta de plantilla.
 // Preferimos no detectar a reclamar un cobro legítimo: sin una selección inequívoca, se pregunta.
 import {
-  ErrorReclamo, Relato, type AgenteId, type AnalisisDerecho, type CanalReclamo, type Caso, type Cobro,
+  ErrorReclamo, type AgenteId, type AnalisisDerecho, type CanalReclamo, type Caso, type Cobro,
   type Fecha, type Hechos,
 } from '@/contracts';
 import { diasEntre, fechaSinAnio, montoConMoneda, sumarDias } from '@/lib/fechas';
@@ -10,7 +10,7 @@ import type { CambiosCorrida, ContextoTipo, ResultadoTipo } from '../contrato';
 import { canalDeRespaldo } from '../defecto/respaldos';
 import { TIEMPOS } from '../defecto/tiempos';
 import {
-  aMovimiento, aPesos, deMovimiento, filasSaneadas, normalizarComercio, reconoceDelRelato, recortarAnomalias, relatoSaneado,
+  aMovimiento, aPesos, deMovimiento, filasSaneadas, normalizarComercio, reconoceDelRelato, recortarAnomalias,
   senalDelRelato, taparDatos, textoRelato, type Reconoce,
 } from './borde';
 import { esDuplicado } from './carta';
@@ -70,22 +70,15 @@ export async function procesarCobro(caso: Caso, contexto: ContextoTipo): Promise
   const paso = (agente: AgenteId, texto: string, herramienta: 'detectar_anomalias' | 'calcular_plazo' | 'escribir' | 'ver_imagen') =>
     emitir({ tipo: 'agente.paso', agente, texto: corto(texto, 160), herramienta, enlace: null });
 
-  // 1. Relato: escrito, respondido o transcrito. Solo sirve para señales por código; no se copia a la carta.
-  // Antes de guardarlo o usarlo se tapan números largos, titular y saldo (§5, EV-90).
+  // 1. Relato: escrito o respondido. Solo ordena sugerencias y puede decir la vía; no se copia a la carta.
+  // Se sanea antes de cualquier uso (§5, EV-90).
+  // Audio (revisión #80, recotejo 3): el Escucha común transcribe y, en la misma llamada, manda el texto crudo al
+  // prompt que lo estructura, antes de que el módulo pueda sanearlo. Hasta que exista una transcripción saneada en
+  // el borde, el cobro NO transcribe: descarta el audio sin que ningún modelo lo lea y la vía se pregunta en pantalla.
+  // El relato nunca selecciona cobros, así que el recorrido solo suma la pregunta «¿Le compraste algo a …?».
   const escrito = textoRelato(caso);
-  let relato = escrito ? taparDatos(escrito) : null;
-  if (!relato && caso.tieneAudio && insumos.audio) {
-    await inicio('escucha', 'Entendiendo lo que contaste');
-    try {
-      const r = relatoSaneado(Relato.parse(await llamar('escucha', TIEMPOS.escucha, a => a.escucha({ audio: insumos.audio, relatoEscrito: null, pais: 'MX' }))));
-      guardarParcial({ relato: r });
-      relato = r.transcripcion;
-    } catch {
-      const recuperada = insumos.transcripcionRecuperada();
-      relato = recuperada ? taparDatos(recuperada) : null;
-    }
-    await contexto.descartarAudio();
-  }
+  const relato = escrito ? taparDatos(escrito) : null;
+  if (caso.tieneAudio && insumos.audio) await contexto.descartarAudio();
   seguir();
 
   // 2. Filas: las ya leídas (la imagen se borra al terminar la primera corrida) o el Lector.

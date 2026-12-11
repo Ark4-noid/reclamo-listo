@@ -4,7 +4,7 @@ import { fechaLarga, montoConMoneda } from '@/lib/fechas';
 import type { DatoFaltante, ModuloTipo } from '../contrato';
 import { resumenDefecto } from '../defecto/resumen';
 import { avisosCobro } from './avisos';
-import { comercioPrincipal, pendienteDeSeleccion, reconoceDe } from './borde';
+import { comercioPrincipal, pendienteDeSeleccion, reconoceDe, taparDatos } from './borde';
 import { cartaCobro, filasDeContexto, validarCartaCobro } from './carta';
 import { escalamientoCobro } from './escalamiento';
 import { procesarCobro } from './procesar';
@@ -18,7 +18,7 @@ export function datosFaltantesCobro(caso: Caso): DatoFaltante[] {
   return faltan;
 }
 
-export const moduloCobro: ModuloTipo = {
+const base: ModuloTipo = {
   tipo: 'cobro',
   // §5: la captura se borra al cerrar la corrida, también si falla (EV-91), y nunca se adjunta al correo (EV-92).
   conservaImagen: false,
@@ -50,3 +50,10 @@ export const moduloCobro: ModuloTipo = {
   },
   escalamiento: escalamientoCobro,
 };
+
+/**
+ * Gancho común `sanearTextoPersona` (PR #86): el código común sanea con `taparDatos` el relato escrito y las
+ * respuestas antes de guardarlos. Se añade fuera del literal para compilar con el contrato actual; en cuanto el
+ * contrato declare el miembro, el registro lo lee sin más cambios.
+ */
+export const moduloCobro: ModuloTipo = Object.assign(base, { sanearTextoPersona: taparDatos });
