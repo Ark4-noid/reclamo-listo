@@ -28,6 +28,11 @@ export const CodigoError = z.enum([
   'COBRO_MUY_LEJOS',
   'SOLICITUD_NO_VALIDA',
   'DECISION_YA_TOMADA',
+  'ENTRADA_VENCIDA', 'TOKEN_INVALIDO', 'TOKEN_VENCIDO', 'EN_CURSO', 'YA_DECIDIDO',
+  'FALTA_PERSONA', 'CAMINO_NO_DISPONIBLE',
+  'FALTA_CANAL_COMPRA',
+  'FALTA_PRECIO_BOLETO', 'FALTA_DURACION_RETRASO', 'FALTA_CAUSA', 'FALTA_ELECCION', 'VUELO_FUERA_DE_ALCANCE',
+  'FALTA_RECONOCE_COMERCIO', 'COBRO_NO_ENCONTRADO', 'CAPTURA_SIN_MOVIMIENTOS',
 ]);
 export type CodigoError = z.infer<typeof CodigoError>;
 
@@ -63,10 +68,26 @@ export const ERRORES: Record<CodigoError, DefinicionError> = {
   COBRO_MUY_LEJOS: { http: null, texto: 'Por ahora solo avisamos cobros de los próximos 30 días.' },
   SOLICITUD_NO_VALIDA: { http: 422, texto: 'No pudimos dejar la solicitud en condiciones de enviarse. Inténtalo de nuevo.' },
   DECISION_YA_TOMADA: { http: 409, texto: 'Ya registramos tu decisión.' },
+  ENTRADA_VENCIDA: { http: 410, texto: 'Tu foto ya no está. Súbela otra vez.' },
+  TOKEN_INVALIDO: { http: 400, texto: 'Este enlace no es válido.' },
+  TOKEN_VENCIDO: { http: 410, texto: 'Este enlace venció.' },
+  EN_CURSO: { http: 202, texto: 'Estamos terminando este paso. Espera un momento.' },
+  YA_DECIDIDO: { http: 409, texto: 'Ya registramos una decisión para este caso.' },
+  FALTA_PERSONA: { http: 422, texto: 'Falta tu nombre y correo para enviar el reclamo.' },
+  CAMINO_NO_DISPONIBLE: { http: 409, texto: 'Este camino no está disponible para tu documento y país.' },
+  FALTA_CANAL_COMPRA: { http: null, texto: '¿Lo compraste por internet o por teléfono?' },
+  FALTA_PRECIO_BOLETO: { http: null, texto: '¿Cuánto pagaste por el boleto?' },
+  FALTA_DURACION_RETRASO: { http: null, texto: '¿Cuánto se retrasó tu vuelo?' },
+  FALTA_CAUSA: { http: null, texto: '¿Qué causa te dio la aerolínea?' },
+  FALTA_ELECCION: { http: null, texto: '¿Qué prefieres?' },
+  VUELO_FUERA_DE_ALCANCE: { http: null, texto: 'Por ahora solo vemos vuelos nacionales en México. Te dejamos una carta simple.' },
+  FALTA_RECONOCE_COMERCIO: { http: null, texto: '¿Le compraste algo a este comercio?' },
+  COBRO_NO_ENCONTRADO: { http: null, texto: '¿Cuál de estos cobros es?' },
+  CAPTURA_SIN_MOVIMIENTOS: { http: null, texto: 'No encontramos cobros en tu captura. Sube una donde se vean la fecha, el comercio y el monto.' },
 };
 
 /** Texto para la persona. En Chile, «ticket» se reemplaza por «boleta». */
-export function mensajeError(codigo: CodigoError, pais: Pais = 'MX'): string {
+export function mensajeError(codigo: CodigoError, pais: Pais | null = 'MX'): string {
   const texto = ERRORES[codigo].texto;
   if (pais !== 'CL') return texto;
   return texto.replace(/\bal ticket\b/g, 'a la boleta').replace(/\bel ticket\b/g, 'la boleta').replace(/\bticket\b/g, 'boleta');

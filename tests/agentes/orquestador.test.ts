@@ -116,6 +116,8 @@ function resumen(e: EventoCaso): string {
     case 'caso.estado': return `caso.estado ${e.estado}`;
     case 'agente.mensaje': return `agente.mensaje ${e.de}>${e.para}`;
     case 'caso.listo': return 'caso.listo';
+    case 'caso.plazos_guardados': return 'caso.plazos_guardados';
+    case 'entrada.clasificada': return 'entrada.clasificada';
     case 'caso.error': return `caso.error ${e.codigo}`;
     default: return `${e.tipo} ${e.agente}`;
   }

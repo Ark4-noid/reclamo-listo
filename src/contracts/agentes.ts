@@ -3,12 +3,10 @@
 import { z } from 'zod';
 import type { EventoNuevo } from './eventos';
 import type { Servicios } from './servicios';
+import { Moneda, NormaId, Pais } from './comunes';
+import { Plazo } from './documentos';
 
-export const Pais = z.enum(['MX', 'CL']);
-export type Pais = z.infer<typeof Pais>;
-
-export const Moneda = z.enum(['MXN', 'CLP']);
-export type Moneda = z.infer<typeof Moneda>;
+export { Moneda, NormaId, Pais } from './comunes';
 
 /** 'AAAA-MM-DD' */
 export const Fecha = z.iso.date();
@@ -23,18 +21,12 @@ export const Problema = z.enum([
 ]);
 export type Problema = z.infer<typeof Problema>;
 
-export const NormaId = z.enum([
-  'mx-art82', 'mx-art92', 'mx-art93', 'mx-art92ter', 'mx-art79', 'mx-art77', 'mx-art7',
-  'cl-art20', 'cl-art21', 'cl-art12', 'cl-art3e',
-]);
-export type NormaId = z.infer<typeof NormaId>;
-
 export const AgenteId = z.enum([
   'coordinador', 'escucha', 'lector', 'derechos', 'detective', 'redactor', 'revisor',
 ]);
 export type AgenteId = z.infer<typeof AgenteId>;
 
-export const Escenario = z.enum(['dentro_de_plazo', 'revisar_garantia', 'fuera_de_alcance']);
+export const Escenario = z.enum(['dentro_de_plazo', 'revisar_garantia', 'fuera_de_alcance', 'retracto']);
 export type Escenario = z.infer<typeof Escenario>;
 
 /** País al que pertenece una norma, según el prefijo de su id. */
@@ -54,6 +46,7 @@ export const Relato = z.object({
   peticion: Peticion.nullable(),                         // null = no lo dijo
   gestionesPrevias: z.string().max(300).nullable(),
   ofrecidoConGarantia: z.boolean().nullable(),           // menciona póliza o garantía de la tienda o del fabricante
+  intencion: z.enum(['reclamar_falla', 'arrepentirse', 'sin_relato']).optional(),
 });
 export type Relato = z.infer<typeof Relato>;
 
@@ -74,6 +67,9 @@ export const Boleta = z.object({
   paisDetectado: Pais.nullable(),
   confianza: z.enum(['alta', 'media', 'baja']),
   observaciones: z.string().max(300).nullable(),
+  canalCompra: z.enum(['a_distancia', 'tienda', 'desconocido']).optional(),
+  ofrecidoConGarantia: z.boolean().nullable().optional(),
+  sinConfirmacionEscrita: z.boolean().optional(),
 });
 export type Boleta = z.infer<typeof Boleta>;
 
@@ -110,10 +106,11 @@ export const AnalisisDerechoBase = z.object({
   explicacionSimple: z.string().max(400),
   advertencias: z.array(z.string().max(200)).max(3),
   origen: z.enum(['agente', 'reglas']),                  // 'reglas' = análisis determinista de respaldo
+  plazos: z.array(Plazo).max(4).optional(),
 });
 
 export const AnalisisDerecho = AnalisisDerechoBase.superRefine((d, ctx) => {
-  if (d.escenario === 'dentro_de_plazo') {
+  if (d.escenario === 'dentro_de_plazo' || d.escenario === 'retracto') {
     if (d.normaPrincipal === null) {
       ctx.addIssue({ code: 'custom', path: ['normaPrincipal'], message: 'dentro_de_plazo exige normaPrincipal' });
     }
@@ -179,6 +176,7 @@ export const Carta = z.object({
   version: z.number().int().min(1),
   fecha: Fecha,                                          // fecha de la carta: la fija el código al generar esta versión y no cambia
   origen: z.enum(['redactor', 'plantilla']),
+  editadaPorLaPersona: z.boolean().optional(),
 });
 export type Carta = z.infer<typeof Carta>;
 
@@ -222,7 +220,7 @@ export type Norma = {
   articulo: string;            // 'artículo 92 TER'
   cita: string;                // 'artículo 92 TER de la Ley Federal de Protección al Consumidor'
   resumen: string;             // la paráfrasis de las tablas
-  escenarios: ('dentro_de_plazo' | 'revisar_garantia')[];   // dónde se puede citar
+  escenarios: Exclude<Escenario, 'fuera_de_alcance'>[];   // dónde se puede citar
   cuandoUsar: string;          // condición en una frase
   requiere: 'garantia_ofrecida' | null;                     // mx-art77
   fuenteUrl: string;

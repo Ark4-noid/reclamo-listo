@@ -64,7 +64,7 @@ describe('cada esquema acepta el caso de ejemplo', () => {
   it('el caso de demo da el resultado del guion', () => {
     const d = derechoEjemplo('2026-12-12');
     expect(d).toMatchObject({ escenario: 'dentro_de_plazo', fechaLimite: '2027-01-23', diasRestantes: 42 });
-    expect(NormaId.options).toHaveLength(11);
+    expect(NormaId.options).toHaveLength(23);
   });
 });
 
@@ -128,6 +128,7 @@ describe('tabla de transiciones', () => {
   const permitidas: [EstadoCaso, EstadoCaso][] = [
     ['recibido', 'procesando'], ['error', 'procesando'],
     ['procesando', 'listo_para_aprobar'], ['procesando', 'error'],
+    ['procesando', 'plazos_guardados'], ['plazos_guardados', 'procesando'],
     ['listo_para_aprobar', 'enviado'], ['enviado', 'toca_seguimiento'],
     ['enviado', 'resuelto'], ['enviado', 'escalado'],
     ['toca_seguimiento', 'resuelto'], ['toca_seguimiento', 'escalado'],

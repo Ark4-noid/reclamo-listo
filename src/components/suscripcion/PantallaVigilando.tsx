@@ -21,7 +21,7 @@ export function PantallaVigilando({ suscripcion, onDecidirAhora }: Props) {
   useEffect(() => setUrl(window.location.href), []);
 
   const { datos, canal, solicitud, aviso } = suscripcion;
-  if (!datos || !canal || !solicitud || !aviso) return null;
+  if (!datos || !canal || !solicitud || !aviso || !suscripcion.persona) return null;
 
   return (
     <div className="flex animate-aparecer flex-col gap-4">

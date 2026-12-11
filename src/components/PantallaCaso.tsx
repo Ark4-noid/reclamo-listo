@@ -68,7 +68,7 @@ export function PantallaCaso({ id }: Props) {
         {eventos.length > 0 && (
           <section className="flex flex-col gap-3 border-t border-borde pt-4" aria-labelledby="titulo-alcanzado">
             <h2 id="titulo-alcanzado" className="bloque-titulo px-1">Lo que alcanzamos a hacer</h2>
-            <TableroEquipo eventos={eventos} runId={caso.runId} pais={caso.pais} />
+            <TableroEquipo eventos={eventos} runId={caso.runId} pais={(caso.pais ?? 'MX')} />
           </section>
         )}
       </PantallaError>
@@ -85,7 +85,7 @@ export function PantallaCaso({ id }: Props) {
     contenido = <PantallaAprobacion caso={caso} seguimientoPrevisto={seguimientoPrevisto} envio={envio} onAprobar={() => void aprobar()} />;
   } else {
     contenido = (
-      <PantallaEquipo eventos={eventos} runId={caso.runId} pais={caso.pais} reconectando={estadoConexion === 'reconectando'} />
+      <PantallaEquipo eventos={eventos} runId={caso.runId} pais={(caso.pais ?? 'MX')} reconectando={estadoConexion === 'reconectando'} />
     );
   }
 

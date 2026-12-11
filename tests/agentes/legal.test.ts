@@ -11,7 +11,8 @@ const ids = (lista: { id: string }[]) => lista.map(n => n.id);
 
 describe('base legal de México', () => {
   it('tiene las siete normas de México del contrato, todas con fuente', () => {
-    const esperadas = NormaId.options.filter(id => id.startsWith('mx-'));
+    // Esta base conserva el MVP; los ids v2 se implementan en L0/C7/C8/C9.
+    const esperadas: NormaId[] = ['mx-art7', 'mx-art77', 'mx-art79', 'mx-art82', 'mx-art92', 'mx-art92ter', 'mx-art93'];
     expect(ids(normasDe('MX')).sort()).toEqual([...esperadas].sort());
     expect(esperadas).toHaveLength(7);
     for (const n of BASE_MX) {

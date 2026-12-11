@@ -13,8 +13,8 @@ export function POST(peticion: Request, { params }: Parametros): Promise<Respons
     const { id } = await params;
     const { servicios, aprobarYEnviar } = obtenerContenedor();
     if (!(await servicios.limites.permitir(ipDe(peticion), 'aprobar'))) throw new ErrorReclamo('LIMITE_ALCANZADO');
-    const { cartaVersion } = AprobarPeticion.parse(await peticion.json());
-    const respuesta: AprobarRespuesta = await aprobarYEnviar(id, cartaVersion, servicios);
+    const { cartaVersion, persona } = AprobarPeticion.parse(await peticion.json());
+    const respuesta: AprobarRespuesta = await aprobarYEnviar(id, cartaVersion, servicios, persona);
     return json(respuesta);
   });
 }
