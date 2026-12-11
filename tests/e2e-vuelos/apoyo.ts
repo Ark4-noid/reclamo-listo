@@ -6,8 +6,23 @@ export const RUTA_PASE = 'demo/vuelo/pase-abordar-aero-demo.png';
 export const RELATO_VUELO = 'Mi vuelo AD 214 de Ciudad de México a Guadalajara del 5 de diciembre se retrasó muchísimo y nadie nos explicó nada.';
 export const PERSONA = { nombre: 'Persona Demo', correo: 'persona.demo@example.com' };
 
+/**
+ * El cliente comprime toda foto y la sube como «ticket.jpg». El clasificador de prueba (USE_FAKES) no hace OCR:
+ * reconoce el documento por el nombre del archivo. Aquí se restituye el nombre del pase en la subida, para que
+ * la clasificación de prueba haga lo que hace la real al leer la imagen. Solo afecta al nombre del archivo.
+ */
+async function conNombreDelPase(page: Page): Promise<void> {
+  await page.route('**/api/entradas', async route => {
+    const cuerpo = route.request().postDataBuffer();
+    if (!cuerpo) return route.continue();
+    const nuevo = Buffer.from(cuerpo.toString('latin1').replace('filename="ticket.jpg"', 'filename="pase-abordar-aero-demo.jpg"'), 'latin1');
+    await route.continue({ postData: nuevo });
+  });
+}
+
 /** Foto del pase y relato escrito en la entrada única; termina en /caso/:id. */
 export async function iniciarVuelo(page: Page): Promise<string> {
+  await conNombreDelPase(page);
   await page.goto('/');
   await page.getByRole('textbox', { name: 'Cuéntanos qué pasó' }).fill(RELATO_VUELO);
   const selector = page.waitForEvent('filechooser');
