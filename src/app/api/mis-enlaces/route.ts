@@ -2,6 +2,7 @@ import { after } from 'next/server';
 import { MisEnlacesPeticion, type MisEnlacesRespuesta } from '@/contracts';
 import { enMantenimiento } from '@/lib/env';
 import { json } from '@/lib/http';
+import { leerCuerpoAcotado } from '@/services/misEnlaces/cuerpo';
 import { ipDePlataforma } from '@/services/misEnlaces/ip';
 import { dependenciasMisEnlaces } from '@/services/misEnlaces/servicio';
 import { procesarSolicitudEnlaces } from '@/services/misEnlaces/solicitar';
@@ -16,11 +17,9 @@ const RESPUESTA = { ok: true } as const satisfies MisEnlacesRespuesta;
 
 /** El correo del cuerpo, o null si el cuerpo es grande, no es JSON o no tiene la forma. Nunca lanza. */
 async function correoDelCuerpo(peticion: Request): Promise<string | null> {
+  const texto = await leerCuerpoAcotado(peticion, CUERPO_MAXIMO_BYTES);
+  if (texto === null) return null;
   try {
-    const declarado = Number(peticion.headers.get('content-length') ?? '0');
-    if (declarado > CUERPO_MAXIMO_BYTES) return null;
-    const texto = await peticion.text();
-    if (new TextEncoder().encode(texto).byteLength > CUERPO_MAXIMO_BYTES) return null;
     const leido = MisEnlacesPeticion.safeParse(JSON.parse(texto));
     return leido.success ? leido.data.correo : null;
   } catch {
