@@ -163,9 +163,10 @@ export function crearOrquestador(agentes: Agentes, opciones: OpcionesOrquestador
       const caso = await deps.casos.leer(casoId);
       seguir();
       if (!caso || caso.runId !== runId || caso.estado !== 'procesando') throw new CorridaObsoleta(casoId, runId);
-      pais = caso.pais;
-      const hoy: Fecha = hoyEn(caso.pais, deps.ahora());
-      const comprobante = PAISES[caso.pais].comprobante;
+      const paisInicial = caso.pais ?? caso.boleta?.paisDetectado ?? 'MX';
+      pais = paisInicial;
+      const hoy: Fecha = hoyEn(paisInicial, deps.ahora());
+      const comprobante = PAISES[paisInicial].comprobante;
       await emitir({ tipo: 'caso.estado', estado: 'procesando' });
 
       /** Llama a un agente con su tope. Si la señal vence, sigue sin esperarlo y descarta sus eventos tardíos. */
@@ -202,13 +203,13 @@ export function crearOrquestador(agentes: Agentes, opciones: OpcionesOrquestador
       await inicio('lector', comprobante === 'boleta' ? 'Leyendo tu boleta' : 'Leyendo tu ticket');
       await inicio('escucha', 'Entendiendo lo que contaste');
 
-      const leyendo = llamar('lector', TIEMPOS.lector, c => agentes.lector({ imagen, pais: caso.pais }, c)).then(async (salida) => {
+      const leyendo = llamar('lector', TIEMPOS.lector, c => agentes.lector({ imagen, pais: paisInicial }, c)).then(async (salida) => {
         const b = Boleta.parse(salida);
         if (!b.legible || !b.tienda?.trim()) throw fatal('BOLETA_ILEGIBLE', 'lector');
         await resultado('lector', comprobante === 'boleta' ? 'Boleta leída' : 'Ticket leído', [
           dato('Tienda', b.tienda),
           ...(b.fechaCompra ? [dato('Fecha', fechaCorta(b.fechaCompra))] : []),
-          ...(b.total !== null ? [dato('Total', montoConMoneda(b.total, b.moneda ?? monedaDe(caso.pais)))] : []),
+          ...(b.total !== null ? [dato('Total', montoConMoneda(b.total, b.moneda ?? monedaDe(paisInicial)))] : []),
         ]);
         return b;
       });
@@ -228,7 +229,7 @@ export function crearOrquestador(agentes: Agentes, opciones: OpcionesOrquestador
           },
         },
       });
-      const escuchando = llamar('escucha', TIEMPOS.escucha, c => agentes.escucha({ audio, relatoEscrito, pais: caso.pais }, conTranscripcion(c))).then(async (salida) => {
+      const escuchando = llamar('escucha', TIEMPOS.escucha, c => agentes.escucha({ audio, relatoEscrito, pais: paisInicial }, conTranscripcion(c))).then(async (salida) => {
         const r = Relato.parse(salida);
         await resultado('escucha', 'Entendí tu problema', [
           dato('Problema', PROBLEMA_TEXTO[r.problema]),
@@ -250,7 +251,7 @@ export function crearOrquestador(agentes: Agentes, opciones: OpcionesOrquestador
 
       if (rLector.status === 'rejected') {
         const error = esFatal(rLector.reason) ? rLector.reason : fatal('BOLETA_ILEGIBLE', 'lector', rLector.reason);
-        await aviso('lector', mensajeError(error.codigo, caso.pais), false);
+        await aviso('lector', mensajeError(error.codigo, paisInicial), false);
         throw error;
       }
       const boleta = rLector.value;
@@ -260,7 +261,7 @@ export function crearOrquestador(agentes: Agentes, opciones: OpcionesOrquestador
       if (rEscucha.status === 'fulfilled') {
         relato = rEscucha.value;
       } else if (esFatal(rEscucha.reason)) {
-        await aviso('escucha', mensajeError(rEscucha.reason.codigo, caso.pais), false);
+        await aviso('escucha', mensajeError(rEscucha.reason.codigo, paisInicial), false);
         throw rEscucha.reason;
       } else {
         relato = relatoMinimo(relatoEscrito ?? transcrito);
@@ -271,10 +272,10 @@ export function crearOrquestador(agentes: Agentes, opciones: OpcionesOrquestador
       // --- 2. Cruce → Hechos ---------------------------------------------------------------
       let hechos: Hechos;
       try {
-        hechos = Hechos.parse(await llamar('cruce', TIEMPOS.cruce, c => (agentes.cruce ?? cruceEnCodigo)({ relato, boleta, pais: caso.pais }, c)));
+        hechos = Hechos.parse(await llamar('cruce', TIEMPOS.cruce, c => (agentes.cruce ?? cruceEnCodigo)({ relato, boleta, pais: paisInicial }, c)));
       } catch (e) {
         const error = esFatal(e) ? e : fatal('ERROR_INTERNO', 'coordinador', e);
-        await aviso(error.agente ?? 'coordinador', mensajeError(error.codigo, caso.pais), false);
+        await aviso(error.agente ?? 'coordinador', mensajeError(error.codigo, paisInicial), false);
         throw error;
       }
       parcial.hechos = hechos;
@@ -363,7 +364,7 @@ export function crearOrquestador(agentes: Agentes, opciones: OpcionesOrquestador
             : `Pide una solución. ${cita}`);
 
       // --- 4. Redactor y Revisor -----------------------------------------------------------
-      const nombre = caso.persona.nombre;
+      const nombre = (caso.persona?.nombre ?? '[Tu nombre]');
       const destinatario = canal.nombreCanal;
       let revisoElModelo = false;
 

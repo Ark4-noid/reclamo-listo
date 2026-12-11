@@ -21,7 +21,7 @@ export function PantallaEnviado({ caso, onYaRespondieron }: Props) {
   useEffect(() => setUrl(window.location.href), []);
 
   const { envio, seguimiento, escalamiento, hechos } = caso;
-  if (!envio || !seguimiento || !escalamiento || !hechos) return null;
+  if (!envio || !seguimiento || !escalamiento || !hechos || !caso.persona || !caso.pais) return null;
 
   const organismo = ORGANISMO[escalamiento.organismo];
   const fechaRecordatorio = fechaSinAnio(hoyEn(caso.pais, new Date(seguimiento.programadoPara)));

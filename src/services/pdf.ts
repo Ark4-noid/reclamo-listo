@@ -75,6 +75,7 @@ type Estilo = { fuente: PDFFont; tamano: number; color?: ReturnType<typeof rgb> 
 export function crearServicioPdf(): ServicioPdf {
   return {
     async generar(caso: Caso) {
+      if (caso.envio?.pdfBase64) return new Uint8Array(Buffer.from(caso.envio.pdfBase64, 'base64'));
       const carta = caso.carta;
       if (!carta) throw new ErrorReclamo('ESTADO_INVALIDO');
 
@@ -82,7 +83,7 @@ export function crearServicioPdf(): ServicioPdf {
       const doc = await PDFDocument.create({ updateMetadata: false });
       const fija = new Date(caso.creadoEn);
       doc.setTitle('Reclamo de consumo');
-      doc.setAuthor(aWinAnsi(caso.persona.nombre));
+      doc.setAuthor(aWinAnsi((caso.persona?.nombre ?? '[Tu nombre]')));
       doc.setSubject(aWinAnsi(carta.asunto));
       doc.setProducer('Reclamo Listo');
       doc.setCreator('Reclamo Listo');
@@ -143,7 +144,7 @@ export function crearServicioPdf(): ServicioPdf {
       // Encabezado, lugar y fecha.
       bloque('Reclamo de consumo', { fuente: negrita, tamano: 18 });
       regla(6);
-      const lugarFecha = aWinAnsi(`${PAISES[caso.pais].nombre}, ${fechaLarga(carta.fecha)}`);
+      const lugarFecha = aWinAnsi(`${PAISES[caso.pais ?? caso.hechos?.pais ?? 'MX'].nombre}, ${fechaLarga(carta.fecha)}`);
       y -= altoLinea(cuerpo.tamano);
       dibujar(lugarFecha, PAGINA.ancho - PAGINA.margen - normal.widthOfTextAtSize(lugarFecha, cuerpo.tamano), cuerpo);
       y -= 14;
@@ -163,7 +164,7 @@ export function crearServicioPdf(): ServicioPdf {
           ['Fecha de compra', fechaLarga(h.fechaCompra)],
           ['Fecha de recepción', fechaLarga(h.fechaRecepcion)],
           ...(h.precio !== null ? [['Monto pagado', montoConMoneda(h.precio, h.moneda)] as [string, string]] : []),
-          ...(h.folio ? [[`Folio del ${PAISES[caso.pais].comprobante}`, h.folio] as [string, string]] : []),
+          ...(h.folio ? [[`Folio del ${PAISES[caso.pais ?? caso.hechos?.pais ?? 'MX'].comprobante}`, h.folio] as [string, string]] : []),
         ];
         const valor: Estilo = { fuente: normal, tamano: 10 };
         const xValor = PAGINA.margen + ANCHO_ETIQUETA;
@@ -195,8 +196,8 @@ export function crearServicioPdf(): ServicioPdf {
       asegurar(altoLinea(11) * 3 + 10);
       y -= 8;
       bloque('Atentamente,', cuerpo, { despues: 4 });
-      bloque(caso.persona.nombre, fuerte);
-      bloque(caso.persona.correo, { fuente: normal, tamano: 10, color: GRIS });
+      bloque((caso.persona?.nombre ?? '[Tu nombre]'), fuerte);
+      bloque((caso.persona?.correo ?? ''), { fuente: normal, tamano: 10, color: GRIS });
 
       // Pie con el aviso legal y el número de página, en todas las páginas.
       const paginas = doc.getPages();

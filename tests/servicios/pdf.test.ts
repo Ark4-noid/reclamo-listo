@@ -99,7 +99,7 @@ describe('PDF de la carta', () => {
 
   it('conserva tildes, ñ, ¿ y ¡ en el texto extraído', async () => {
     const caso = casoEjemplo();
-    caso.persona = { ...caso.persona, nombre: 'Íñigo Peña Güemes' };
+    caso.persona = { ...caso.persona!, nombre: 'Íñigo Peña Güemes' };
     caso.carta = { ...caso.carta!, parrafoFalla: '¿Cómo es posible? ¡La pantalla dejó de encender! Año, niño, pingüino, MAÑANA, ÁÉÍÓÚ áéíóú Ü.' };
     const texto = todo(extraer(await pdf.generar(caso)));
     expect(texto).toContain('¿Cómo es posible? ¡La pantalla dejó de encender! Año, niño, pingüino, MAÑANA, ÁÉÍÓÚ áéíóú Ü.');
@@ -114,7 +114,7 @@ describe('PDF de la carta', () => {
     expect(aWinAnsi('uno\r\ndos')).toBe('uno\ndos');
 
     const caso = casoEjemplo();
-    caso.persona = { ...caso.persona, nombre: 'Mariana “Mari” Torres 🙂' };
+    caso.persona = { ...caso.persona!, nombre: 'Mariana “Mari” Torres 🙂' };
     caso.carta = {
       ...caso.carta!,
       asunto: 'Reclamo — pantalla de 55″ 📺',
@@ -164,7 +164,7 @@ describe('PDF de la carta', () => {
     // Sin el pie: un párrafo puede seguir en la página siguiente.
     const texto = sinEspacios(todo(paginas.map(p => p.filter(t => t.tamano !== 8))));
     for (const parrafo of parrafosCarta(caso.carta!)) expect(texto).toContain(sinEspacios(parrafo));
-    for (const dato of [caso.carta!.asunto, caso.carta!.destinatario, caso.hechos!.tienda, caso.hechos!.producto, caso.hechos!.folio!, caso.persona.nombre, caso.persona.correo]) {
+    for (const dato of [caso.carta!.asunto, caso.carta!.destinatario, caso.hechos!.tienda, caso.hechos!.producto, caso.hechos!.folio!, caso.persona!.nombre, caso.persona!.correo]) {
       expect(texto).toContain(sinEspacios(dato));
     }
   });

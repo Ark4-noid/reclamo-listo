@@ -17,7 +17,7 @@ type Props = { suscripcion: SuscripcionVista };
  */
 export function PantallaSolicitudEnviada({ suscripcion }: Props) {
   const { datos, canal, solicitud, decision, persona, aviso } = suscripcion;
-  if (!datos || !canal || !solicitud) return null;
+  if (!datos || !canal || !solicitud || !persona) return null;
   const hayPagina = canal.tipo === 'pagina' && canal.urlCancelacion !== null;
   const sinCancelar = notaAvisoSinCancelar(aviso);
 

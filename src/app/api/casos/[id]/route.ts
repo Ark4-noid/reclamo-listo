@@ -25,7 +25,7 @@ export function GET(peticion: Request, { params }: Parametros): Promise<Response
     const ahora = servicios.ahora();
     // Lo que anuncia la pantalla de aprobación: la misma regla con la que aprobarYEnviar programa el aviso.
     const seguimientoPrevisto = caso.estado === 'listo_para_aprobar'
-      ? instanteSeguimiento(ahora, caso.pais, obtenerEnv().FOLLOWUP_SECONDS).toISOString()
+      ? instanteSeguimiento(ahora, (caso.pais ?? 'MX'), obtenerEnv().FOLLOWUP_SECONDS).toISOString()
       : null;
     return json({ caso, eventos, ahora: ahora.toISOString(), seguimientoPrevisto } satisfies CasoConEventos);
   });

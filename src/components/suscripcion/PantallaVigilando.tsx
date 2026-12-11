@@ -27,7 +27,7 @@ export function PantallaVigilando({ suscripcion, onDecidirAhora }: Props) {
   useEffect(() => setUrl(window.location.href), []);
 
   const { datos, canal, solicitud, aviso } = suscripcion;
-  if (!datos || !canal || !solicitud || !aviso) return null;
+  if (!datos || !canal || !solicitud || !aviso || !suscripcion.persona) return null;
 
   return (
     <div className="grid animate-aparecer items-start gap-5 lg:grid-cols-[7fr_5fr] lg:gap-8">

@@ -244,8 +244,8 @@ export function crearOrquestadorSuscripcion(agentes: () => AgentesSuscripcion, o
 
       // --- 4. «Redactor»: plantilla ----------------------------------------------------------
       seguir();
-      const previsto = calcularAviso({ id, datos, persona: registro.persona, cierre: deps.ahora(), segundosAviso, correoPermitido: true });
-      await mensaje('coordinador', 'redactor', mensajeAlRedactor(datos, canal, previsto, hoy));
+      const previsto = registro.persona ? calcularAviso({ id, datos, persona: registro.persona, cierre: deps.ahora(), segundosAviso, correoPermitido: true }) : null;
+      await mensaje('coordinador', 'redactor', previsto ? mensajeAlRedactor(datos, canal, previsto, hoy) : 'Prepara la solicitud. Falta que la persona indique su contacto.');
       await inicio('redactor', 'Armando tu solicitud');
       await paso('redactor', 'Usando la solicitud estándar con tus datos', 'escribir');
       const solicitud = solicitudDePlantilla(datos, registro.persona, hoy);
@@ -265,10 +265,10 @@ export function crearOrquestadorSuscripcion(agentes: () => AgentesSuscripcion, o
       seguir();
 
       // --- 6. El aviso, con el instante del cierre -------------------------------------------
-      const aviso = calcularAviso({
+      const aviso = registro.persona ? calcularAviso({
         id, datos, persona: registro.persona, cierre: deps.ahora(), segundosAviso,
         correoPermitido: opciones.puedeRecibirAviso(registro.persona.correo),
-      });
+      }) : null;
       return { lectura, datos, canal, solicitud, aviso, error: null };
     }
 
@@ -278,7 +278,8 @@ export function crearOrquestadorSuscripcion(agentes: () => AgentesSuscripcion, o
     let cierre: CierreCorridaSuscripcion;
     let obsoleta = false;
     try {
-      cierre = { estado: 'vigilando', cambios: await Promise.race([corriendo, presupuesto.agotado]) };
+      const cambios = await Promise.race([corriendo, presupuesto.agotado]);
+      cierre = { estado: cambios.aviso ? 'vigilando' : 'preparada', cambios };
     } catch (e) {
       obsoleta = e instanceof CorridaObsoleta;
       if (!obsoleta && !(e instanceof ErrorAgente)) registrar(`[suscripción ${runId}] error: ${e instanceof Error ? e.stack ?? e.message : String(e)}`);

@@ -30,7 +30,7 @@ type Props = {
  */
 export function PantallaDecision({ suscripcion, hoy, decision, onDecidir }: Props) {
   const { datos, canal, solicitud, aviso } = suscripcion;
-  if (!datos || !canal || !solicitud) return null;
+  if (!datos || !canal || !solicitud || !suscripcion.persona) return null;
 
   const enviando = decision.fase === 'enviando' ? decision.opcion : null;
   const enCurso = decision.fase === 'fallo' && decision.codigo === 'ENVIO_EN_CURSO';
