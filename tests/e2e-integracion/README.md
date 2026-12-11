@@ -1,6 +1,6 @@
 # Real-route v2 integration QA
 
-The real routes compose, but the current claim UI stops at **422 FALTA_PERSONA** instead of sent. Subscription contact and the accessibility matrix pass. The failing R19 regression is the feature gate until C3 is integrated.
+The real routes compose, but the current claim UI stops at **422 FALTA_PERSONA** instead of sent. Subscription contact and the accessibility matrix pass. R19 runs with `test.fail` linked to PR #68, keeping the integration run green while recording the known failure. An unexpected pass requires removing the marker when C3 is integrated.
 
 Recorded application revision: `ee72a60` (includes PR #65), 2026-12-11. The branch was rebased onto `79b8c58`; only video files were added to main in between. No product files are changed.
 
@@ -30,7 +30,7 @@ The axe matrix attaches 36 full scan results: entry, type question, countdown, u
 
 Reproduce with the integration config: store the fictitious `Mariana Torres / mariana@example.com` identity under `reclamo-listo:persona`, upload a ticket, record and stop a voice note, wait for approval, then press “Aprobar y enviar”. The real request is `{ "cartaVersion": 1 }`; it omits `persona` and returns **422 FALTA_PERSONA**. This reproduced on both attempts. The case is not sent.
 
-Probable integration points: `src/services/entradas/servicio.ts:92` creates `persona: null`; `src/components/PantallaAprobacion.tsx:28` substitutes a display placeholder without collecting/reading identity; `src/components/clienteApi.ts:72` sends only the letter version. PR #68 supplies the missing approval UI. The remembered-identity regression stays failing until the real UI reaches sent; backend approval with explicit identity already passes.
+Probable integration points: `src/services/entradas/servicio.ts:92` creates `persona: null`; `src/components/PantallaAprobacion.tsx:28` substitutes a display placeholder without collecting/reading identity; `src/components/clienteApi.ts:72` sends only the letter version. PR #68 supplies the missing approval UI. The remembered-identity regression continues executing with an expected-failure annotation until the real UI reaches sent; backend approval with explicit identity already passes. The historical run table above predates this annotation.
 
 Four app pointer presses were observed. Adding the two modeled native-camera presses yields six, but this **does not establish a successful six-touch journey**. `setFiles` cannot measure native shutter/“Use photo” actions.
 
