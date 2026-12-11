@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>E · Una puerta, cinco caminos</title>
+<link rel="stylesheet" href="comun.css">
+<style>
+  #titulo { left: 135px; top: 104px; font-size: 48px; line-height: 1; }
+  #foto { left: 215px; top: 395px; width: 170px; height: 210px; background: var(--paper); border: 3px solid var(--line);
+          border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+          font-size: 30px; font-weight: 700; color: var(--text); }
+  #foto .icono { color: var(--primary); }
+  #puerta { left: 405px; top: 485px; width: 30px; height: 30px; border-radius: 50%; background: var(--primary); }
+  #fan { left: 0; top: 0; width: 1920px; height: 1080px; overflow: visible; }
+  .camino { left: 700px; width: 600px; height: 96px; border-radius: 20px; border: 3px solid var(--line); background: var(--surface);
+            display: flex; align-items: center; gap: 18px; padding: 0 24px; font-size: 34px; font-weight: 700; line-height: 1; white-space: nowrap; }
+  .camino .icono { color: var(--primary); }
+  .camino.activo { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+  .camino.activo .icono { color: var(--on-primary); }
+  .camino.visto { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
+  #hueco { left: 1440px; top: 120px; width: 320px; height: 680px; border-radius: 28px; border: 3px solid var(--line);
+           background: var(--surface-2); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; }
+  #hueco .icono { color: var(--control); }
+  #hueco-t { font-size: 28px; color: var(--muted); text-align: center; line-height: 1.2; }
+  #enlace { left: 1300px; width: 140px; height: 4px; background: var(--primary); }
+</style>
+</head>
+<body>
+<div id="escena">
+  <div id="titulo" class="abs display" data-qa="titulo">Una puerta, cinco caminos</div>
+  <svg id="fan" class="abs" viewBox="0 0 1920 1080"></svg>
+  <div id="caminos"></div>
+  <div id="enlace" class="abs"></div>
+  <div id="hueco" class="abs" data-qa="hueco" data-qa-forma>
+    <span id="hueco-icono"></span>
+    <div id="hueco-t" data-qa="hueco-t" data-qa-grupo="hueco">Pantalla real<br>de la app</div>
+  </div>
+  <div id="puerta" class="abs"></div>
+  <div id="foto" class="abs" data-qa="foto" data-qa-forma><span id="foto-icono"></span><span data-qa="foto-t" data-qa-grupo="foto">Tu foto</span></div>
+</div>
+<script src="iconos.js"></script>
+<script src="comun.js"></script>
+<script>
+  // E · Una puerta, cinco caminos (14 s). Voz: «Y es una sola puerta para cinco problemas: una falla, un plazo para
+  // arrepentirte, un vuelo retrasado, un cobro duplicado o una suscripción que quieres cancelar a tiempo. La foto decide
+  // el camino.» Cada camino se ilumina cuando la voz lo nombra; mientras está activo, su hueco (a la derecha) recibe
+  // en el montaje la toma real de esa pantalla. render.py exporta cada hueco con su rectángulo y su ventana.
+  const T = RL.tiempos({
+    foto: 0.2, abanico: 1.4, falla: 3.4, retracto: 5.0, vuelo: 6.9, cobro: 8.5, suscripcion: 10.1, decide: 12.3,
+    minimo: 1.8, fin: 13.7,
+  });
+  const { prog, E, icono } = RL;
+  const $ = (id) => document.getElementById(id);
+
+  const CAMINOS = [
+    { id: 'falla', icono: 'wrench', texto: 'Un producto con falla' },
+    { id: 'retracto', icono: 'undo-2', texto: 'Un plazo para arrepentirte' },
+    { id: 'vuelo', icono: 'plane', texto: 'Un vuelo retrasado' },
+    { id: 'cobro', icono: 'credit-card', texto: 'Un cobro duplicado' },
+    { id: 'suscripcion', icono: 'bell-ring', texto: 'Una suscripción por cancelar' },
+  ];
+  const Y = [235, 365, 495, 625, 755];   // centro vertical de cada camino
+  const ORIGEN = { x: 420, y: 500 };
+  const HUECO = { x: 1440, y: 120, w: 320, h: 680 };
+
+  $('caminos').innerHTML = CAMINOS.map((c, i) =>
+    '<div class="camino abs" id="c-' + c.id + '" style="top:' + (Y[i] - 48) + 'px" data-qa="c-' + c.id + '">' +
+    icono(c.icono, 40) + '<span>' + c.texto + '</span></div>').join('');
+  $('fan').innerHTML = CAMINOS.map((c, i) =>
+    '<path id="p-' + c.id + '" fill="none" stroke-linecap="round" d="M' + ORIGEN.x + ' ' + ORIGEN.y + ' C 560 ' + ORIGEN.y +
+    ', 560 ' + Y[i] + ', 700 ' + Y[i] + '"/>').join('');
+  $('foto-icono').innerHTML = icono('camera', 56);
+
+  /** Ventana de cada camino: empieza cuando la voz lo nombra, pero dura al menos T.minimo para que se alcance a ver
+   *  su toma real (la voz enumera más rápido); el último llega hasta T.fin. */
+  function ventanas() {
+    const ini = [];
+    CAMINOS.forEach((c, i) => ini.push(i === 0 ? T[c.id] : Math.max(T[c.id], ini[i - 1] + T.minimo)));
+    return CAMINOS.map((c, i) => ({ id: c.id, desde: ini[i], hasta: i < 4 ? ini[i + 1] : T.fin }));
+  }
+
+  function render(t) {
+    const pt = prog(t, 0, 0.4, E.lineal);
+    $('titulo').style.opacity = pt;
+
+    // la foto cae y entra por la puerta
+    const pf = prog(t, T.foto, 0.9, E.outBack);
+    const foto = $('foto');
+    foto.style.transform = 'translateY(' + (1 - pf) * -180 + 'px) rotate(' + (1 - pf) * -8 + 'deg)';
+    foto.style.opacity = prog(t, T.foto, 0.35, E.lineal);
+    $('puerta').style.opacity = prog(t, T.abanico - 0.3, 0.3, E.lineal);
+    // al final la foto se destaca: decide el camino
+    const pd = prog(t, T.decide, 0.4);
+    foto.style.borderColor = pd > 0.5 ? '#f4c04e' : '#dad5c9';
+    foto.style.borderWidth = (3 + 3 * pd) + 'px';
+
+    const vs = ventanas();
+    CAMINOS.forEach((c, i) => {
+      const el = $('c-' + c.id);
+      const pa = prog(t, T.abanico + i * 0.12, 0.6);
+      el.style.opacity = prog(t, T.abanico + i * 0.12, 0.3, E.lineal);
+      el.style.transform = 'translateX(' + (1 - pa) * -40 + 'px)';
+      const v = vs[i];
+      const activo = t >= v.desde && t < v.hasta;
+      el.classList.toggle('activo', activo);
+      el.classList.toggle('visto', !activo && t >= v.hasta);
+      const p = $('p-' + c.id);
+      const largo = p.getTotalLength();
+      p.style.strokeDasharray = largo;
+      p.style.strokeDashoffset = largo * (1 - prog(t, T.abanico + i * 0.12, 0.7, E.inOut));
+      p.setAttribute('stroke', activo || t >= v.hasta ? '#0e6b63' : '#dad5c9');
+      p.setAttribute('stroke-width', activo ? 8 : 5);
+    });
+
+    // hueco y enlace con el camino activo
+    const activo = vs.find((v) => t >= v.desde && t < v.hasta);
+    const ph = prog(t, T.falla - 0.4, 0.4, E.lineal) * (1 - prog(t, vs[4].hasta, 0.4, E.lineal));
+    $('hueco').style.opacity = ph;
+    const enlace = $('enlace');
+    if (activo) {
+      const i = CAMINOS.findIndex((c) => c.id === activo.id);
+      enlace.style.top = (Y[i] - 2) + 'px';
+      enlace.style.opacity = 1;
+      $('hueco-icono').innerHTML = icono(CAMINOS[i].icono, 64, '#7c8a87');
+    } else {
+      enlace.style.opacity = 0;
+      $('hueco-icono').innerHTML = '';
+    }
+  }
+
+  function huecos(t) {
+    return ventanas().map((v) => Object.assign({ activo: t >= v.desde && t < v.hasta }, HUECO, { id: v.id }));
+  }
+
+  RL.registrar({ id: 'E', dur: 14, render, huecos });
+</script>
+</body>
+</html>
