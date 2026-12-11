@@ -72,7 +72,7 @@ describe.each(['memoria', 'redis'])('R17 atómico (%s)', tipo => {
     await expect(repo.guardarDatos(c.id, { versionEsperada: 0, respuestas: { pais: 'CL' } })).rejects.toMatchObject({ codigo: 'ENVIO_EN_CURSO' });
     await repo.soltarCandadoEnvio(c.id, token!);
     await repo.iniciarCorrida(c.id);
-    await expect(repo.guardarDatos(c.id, { versionEsperada: 0, respuestas: { pais: 'CL' } })).rejects.toMatchObject({ codigo: 'EN_CURSO' });
+    await expect(repo.guardarDatos(c.id, { versionEsperada: 0, respuestas: { pais: 'CL' } })).rejects.toMatchObject({ codigo: 'CORRIDA_EN_CURSO' });
     expect((await repo.leer(c.id))!.versionDatos).toBe(0);
   });
 });

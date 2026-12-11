@@ -25,19 +25,44 @@ export function crearRepositorioPlazos(almacen: AlmacenRedis, o: {
   const leerPlazos = async (id: string): Promise<AgregadoPlazos | null> => {
     const crudo = await almacen.get(idValido(id));
     if (!crudo) return null;
-    const registro = AgregadoPlazos.parse(JSON.parse(crudo));
-    return Date.parse(registro.venceEn) > ahora().getTime() ? registro : null;
+    try {
+      const resultado = AgregadoPlazos.safeParse(JSON.parse(crudo));
+      if (resultado.success) return Date.parse(resultado.data.venceEn) > ahora().getTime() ? resultado.data : null;
+    } catch { /* Un registro anterior o corrupto no derriba la lectura pública. */ }
+    console.error('[plazos] no se pudo leer el agregado');
+    return null;
   };
   return {
     leerPlazos,
     async guardarPlazos(entrada, proximoAviso) {
-      const agregado = AgregadoPlazos.parse({ ...entrada, venceEn: venceAgregadoPlazos(entrada.plazos), actualizadoEn: ahora().toISOString() });
-      const vence = Date.parse(agregado.venceEn);
-      if (vence <= ahora().getTime() || (proximoAviso && (!Number.isFinite(proximoAviso.getTime()) || proximoAviso.getTime() >= vence))) throw new ErrorReclamo('DATOS_INVALIDOS');
-      await almacen.ejecutar('plazos', [idValido(agregado.id), agenda], ['guardar', JSON.stringify(agregado), String(vence), agregado.id, proximoAviso ? String(proximoAviso.getTime()) : '']);
-      if (agregado.correo) await o.indiceCorreo?.registrar({ tipo: 'plazos', id: agregado.id, correo: agregado.correo, venceEn: agregado.venceEn })
-        .catch(() => console.error('[plazos] no se pudo actualizar el índice de correo'));
-      return agregado;
+      const propuesta = AgregadoPlazos.parse({ ...entrada, venceEn: venceAgregadoPlazos(entrada.plazos) });
+      const principal = idValido(propuesta.id);
+      for (let intento = 0; intento < 12; intento++) {
+        const crudo = await almacen.get(principal);
+        let anterior: ReturnType<typeof AgregadoPlazos.safeParse> | null = null;
+        try { anterior = crudo ? AgregadoPlazos.safeParse(JSON.parse(crudo)) : null; } catch { /* Permite reparar un agregado corrupto mediante CAS. */ }
+        const previo = anterior?.success ? anterior.data : null;
+        const avisos = { ...previo?.avisos, ...propuesta.avisos };
+        for (const [clave, efecto] of Object.entries(previo?.avisos ?? {})) {
+          if (efecto.estado === 'cancelado' || (efecto.estado === 'hecho' && avisos[clave]?.estado !== 'cancelado')) avisos[clave] = efecto;
+        }
+        let correo = propuesta.correo;
+        let cambiosCorreo = previo?.cambiosCorreo ?? propuesta.cambiosCorreo;
+        if (previo && propuesta.cambiosCorreo < previo.cambiosCorreo) correo = previo.correo;
+        else if (previo && correo !== previo.correo && previo.correo !== null) {
+          if (previo.cambiosCorreo >= 3) throw new ErrorReclamo('LIMITE_CAMBIOS_CORREO');
+          cambiosCorreo = previo.cambiosCorreo + 1;
+        }
+        const agregado = AgregadoPlazos.parse({ ...propuesta, correo, cambiosCorreo, avisos, actualizadoEn: ahora().toISOString() });
+        const vence = Date.parse(agregado.venceEn);
+        if (vence <= ahora().getTime() || (proximoAviso && (!Number.isFinite(proximoAviso.getTime()) || proximoAviso.getTime() >= vence))) throw new ErrorReclamo('DATOS_INVALIDOS');
+        const resultado = await almacen.ejecutar('plazos', [principal, agenda], ['guardar', JSON.stringify(agregado), String(vence), agregado.id, proximoAviso ? String(proximoAviso.getTime()) : '', crudo ?? '']);
+        if (resultado === 'conflicto') continue;
+        if (agregado.correo) await o.indiceCorreo?.registrar({ tipo: 'plazos', id: agregado.id, correo: agregado.correo, venceEn: agregado.venceEn })
+          .catch(() => console.error('[plazos] no se pudo actualizar el índice de correo'));
+        return agregado;
+      }
+      throw new ErrorReclamo('VERSION_DESACTUALIZADA');
     },
     async plazosConAvisoHasta(hasta, limite) {
       if (!Number.isFinite(hasta.getTime()) || !Number.isInteger(limite) || limite < 1 || limite > 100) throw new ErrorReclamo('DATOS_INVALIDOS');

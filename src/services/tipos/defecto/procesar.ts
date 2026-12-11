@@ -1,8 +1,8 @@
 import { z } from 'zod';
 import {
-  Boleta, Carta, CorridaObsoleta, ErrorAgente, Hechos, Relato, RevisionCarta, mensajeError,
+  Boleta, Carta, ErrorAgente, Hechos, Relato, RevisionCarta, mensajeError,
   type AgenteId, type AnalisisDerecho, type CanalReclamo, type Caso, type CodigoError,
-  type Contexto, type Norma, type NormaVista, type Pais,
+  type Norma, type NormaVista, type Pais,
   type Peticion, type Problema, type ProblemaCarta,
 } from '@/contracts';
 import { analisisPorReglas, buscarTienda, normasPorId } from '@/legal';
@@ -10,7 +10,7 @@ import { fechaCorta, fechaLarga, fechaSinAnio, monto, montoConMoneda } from '@/l
 import { PAISES, monedaDe } from '@/lib/paises';
 import { armarCarta } from './bloques';
 import { cruce as cruceEnCodigo } from './cruce';
-import { TIEMPOS } from '@/orchestrator/tiempos';
+import { TIEMPOS } from './tiempos';
 import type { ContextoTipo, ResultadoTipo } from '../contrato';
 import { NOTA_CITA_BUSQUEDA, canalDeRespaldo, comprobarAnalisis, comprobarCanal, dominioDe, lecturaDeLaFuente, relatoMinimo } from './respaldos';
 
@@ -68,9 +68,7 @@ const esFatal = (e: unknown): e is ErrorAgente => e instanceof ErrorAgente && !e
 
 
 export async function procesarDefecto(caso: Caso, contexto: ContextoTipo): Promise<ResultadoTipo> {
-  const { deps, hoy, seguir, restante, guardarParcial, llamar, emitir, agentes } = contexto;
-  const casoId = caso.id;
-  const runId = caso.runId ?? '';
+  const { hoy, seguir, restante, guardarParcial, llamar, emitir, insumos } = contexto;
   const paisInicial = caso.pais ?? caso.boleta?.paisDetectado ?? 'MX';
   let pais = paisInicial;
   const comprobante = PAISES[paisInicial].comprobante;
@@ -85,10 +83,10 @@ export async function procesarDefecto(caso: Caso, contexto: ContextoTipo): Promi
       emitir({ tipo: 'agente.error', agente, texto: corto(texto, 200), seRecupera });
 
       // --- 1. Escucha ∥ Lector -------------------------------------------------------------
-      const imagen = await deps.casos.leerBoleta(casoId);
+      const imagen = insumos.imagen;
       seguir();
       if (!imagen) throw fatal('BOLETA_ILEGIBLE', 'lector');
-      const audio = caso.tieneAudio ? await deps.casos.leerAudio(casoId) : null;
+      const audio = insumos.audio;
       seguir();
       const relatoEscrito = caso.relatoEscrito?.trim() || null;
       if (!audio && (relatoEscrito === null || relatoEscrito.length < 15)) throw fatal('RELATO_VACIO', 'escucha');
@@ -96,7 +94,7 @@ export async function procesarDefecto(caso: Caso, contexto: ContextoTipo): Promi
       await inicio('lector', comprobante === 'boleta' ? 'Leyendo tu boleta' : 'Leyendo tu ticket');
       await inicio('escucha', 'Entendiendo lo que contaste');
 
-      const leyendo = llamar('lector', TIEMPOS.lector, c => agentes.lector({ imagen, pais: paisInicial }, c)).then(async (salida) => {
+      const leyendo = llamar('lector', TIEMPOS.lector, a => a.lector({ imagen, pais: paisInicial })).then(async (salida) => {
         const b = Boleta.parse(salida);
         if (!b.legible || !b.tienda?.trim()) throw fatal('BOLETA_ILEGIBLE', 'lector');
         await resultado('lector', comprobante === 'boleta' ? 'Boleta leída' : 'Ticket leído', [
@@ -108,21 +106,7 @@ export async function procesarDefecto(caso: Caso, contexto: ContextoTipo): Promi
       });
       // Lo que devuelve la transcripción se guarda aquí en cuanto llega: si después el modelo falla o
       // vence el tope, el relato mínimo conserva lo que la persona dijo (el audio ya no estará).
-      let transcrito: string | null = null;
-      const conTranscripcion = (c: Contexto): Contexto => ({
-        ...c,
-        deps: {
-          ...c.deps,
-          transcripcion: {
-            transcribir: async (archivo, signal) => {
-              const texto = await c.deps.transcripcion.transcribir(archivo, signal);
-              if (!c.signal.aborted) transcrito = texto;
-              return texto;
-            },
-          },
-        },
-      });
-      const escuchando = llamar('escucha', TIEMPOS.escucha, c => agentes.escucha({ audio, relatoEscrito, pais: paisInicial }, conTranscripcion(c))).then(async (salida) => {
+      const escuchando = llamar('escucha', TIEMPOS.escucha, a => a.escucha({ audio, relatoEscrito, pais: paisInicial })).then(async (salida) => {
         const r = Relato.parse(salida);
         await resultado('escucha', 'Entendí tu problema', [
           dato('Problema', PROBLEMA_TEXTO[r.problema]),
@@ -134,13 +118,7 @@ export async function procesarDefecto(caso: Caso, contexto: ContextoTipo): Promi
       seguir();
       // El audio se transcribe y se descarta, haya salido bien o mal. `borrarAudio` no lleva runId:
       // justo antes se comprueba que esta corrida siga siendo la vigente, para no borrar el audio de otra.
-      if (caso.tieneAudio) {
-        const actual = await deps.casos.leer(casoId);
-        seguir();
-        if (!actual || actual.runId !== runId || actual.estado !== 'procesando') throw new CorridaObsoleta(casoId, runId);
-        await deps.casos.borrarAudio(casoId).catch(() => {});
-        seguir();
-      }
+      if (caso.tieneAudio) await contexto.descartarAudio();
 
       if (rLector.status === 'rejected') {
         const error = esFatal(rLector.reason) ? rLector.reason : fatal('BOLETA_ILEGIBLE', 'lector', rLector.reason);
@@ -157,7 +135,7 @@ export async function procesarDefecto(caso: Caso, contexto: ContextoTipo): Promi
         await aviso('escucha', mensajeError(rEscucha.reason.codigo, paisInicial), false);
         throw rEscucha.reason;
       } else {
-        relato = relatoMinimo(relatoEscrito ?? transcrito);
+        relato = relatoMinimo(relatoEscrito ?? insumos.transcripcionRecuperada());
         await aviso('escucha', `No pude ordenar tu relato. Sigo con los datos de tu ${comprobante}.`, true);
       }
       guardarParcial({ relato: relato });
@@ -165,7 +143,7 @@ export async function procesarDefecto(caso: Caso, contexto: ContextoTipo): Promi
       // --- 2. Cruce → Hechos ---------------------------------------------------------------
       let hechos: Hechos;
       try {
-        hechos = Hechos.parse(await llamar('cruce', TIEMPOS.cruce, c => (agentes.cruce ?? cruceEnCodigo)({ relato, boleta, pais: paisInicial }, c)));
+        hechos = Hechos.parse(await llamar('cruce', TIEMPOS.cruce, a => a.cruce ? a.cruce({ relato, boleta, pais: paisInicial }) : cruceEnCodigo({ relato, boleta, pais: paisInicial }, { hoy })));
       } catch (e) {
         const error = esFatal(e) ? e : fatal('ERROR_INTERNO', 'coordinador', e);
         await aviso(error.agente ?? 'coordinador', mensajeError(error.codigo, paisInicial), false);
@@ -190,7 +168,7 @@ export async function procesarDefecto(caso: Caso, contexto: ContextoTipo): Promi
       const analizando = (async (): Promise<AnalisisDerecho> => {
         let derecho: AnalisisDerecho;
         try {
-          const propuesto = await llamar('derechos', TIEMPOS.derechos, c => agentes.derechos({ hechos }, c));
+          const propuesto = await llamar('derechos', TIEMPOS.derechos, a => a.derechos({ hechos }));
           const comprobado = comprobarAnalisis(propuesto, hechos, hoy);
           if (!comprobado) throw new Error('El análisis no pasó las comprobaciones de código');
           derecho = comprobado;
@@ -216,7 +194,7 @@ export async function procesarDefecto(caso: Caso, contexto: ContextoTipo): Promi
       const buscando = (async (): Promise<CanalReclamo> => {
         let canal: CanalReclamo;
         try {
-          canal = comprobarCanal(await llamar('detective', TIEMPOS.detective, c => agentes.detective({ tienda: hechos.tienda, razonSocial: boleta.razonSocial, pais: hechos.pais }, c)), hechos.tienda, hechos.pais);
+          canal = comprobarCanal(await llamar('detective', TIEMPOS.detective, a => a.detective({ tienda: hechos.tienda, razonSocial: boleta.razonSocial, pais: hechos.pais })), hechos.tienda, hechos.pais);
         } catch {
           canal = canalDeRespaldo(hechos.tienda, hechos.pais);
           await aviso('detective', canal.origen === 'directorio' ? 'La búsqueda no terminó. Uso nuestro directorio.' : 'La búsqueda no terminó.', true);
@@ -263,7 +241,7 @@ export async function procesarDefecto(caso: Caso, contexto: ContextoTipo): Promi
 
       async function redactar(version: number, correccion: RevisionCarta | null, tiempos: { tope: number; reserva: number }): Promise<Carta | null> {
         try {
-          const salida = await llamar(`redactor v${version}`, tiempos, c => agentes.redactor({ hechos, derecho, normas, nombre, version, correccion }, c));
+          const salida = await llamar(`redactor v${version}`, tiempos, a => a.redactor({ hechos, derecho, normas, nombre, version, correccion }));
           const libre = ParrafosRedactor.parse(salida);
           // Los datos de la compra y lo que dispone la ley los arma el código, no el agente.
           return Carta.parse(armarCarta({ hechos, normas, ...libre, version, fecha: hoy, origen: 'redactor', destinatario }));
@@ -280,7 +258,7 @@ export async function procesarDefecto(caso: Caso, contexto: ContextoTipo): Promi
         revisoElModelo = false;
         if (problemas.length === 0 && conModelo) {
           try {
-            const r = RevisionCarta.parse(await llamar('revisor', TIEMPOS.revisor, c => agentes.revisor({ carta, hechos, normas }, c)));
+            const r = RevisionCarta.parse(await llamar('revisor', TIEMPOS.revisor, a => a.revisor({ carta, hechos, normas })));
             revisoElModelo = true;
             problemas.push(...r.problemas.map(p => ({ ...p, origen: 'revisor' as const })));
             indicaciones = r.indicaciones;
