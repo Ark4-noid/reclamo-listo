@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { Boton } from '../ui/Boton';
 import { Campo } from '../ui/Campo';
+import { FECHA_VUELO_MINIMA } from '@/services/vuelos/datos';
 
 type Props = {
   inicial: string | null;
@@ -12,10 +13,9 @@ type Props = {
   onResponder: (fecha: string) => void;
 };
 
-/** Hoy en la zona de la persona, como AAAA-MM-DD. */
+/** Hoy en México (la zona con la que valida el servidor), no en la del navegador. */
 function hoyLocal(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 }
 
 /** «¿Qué día era tu vuelo?»: solo cuando el pase no la trae. La persona la elige; nunca se inventa. */
@@ -34,6 +34,10 @@ export function CampoFechaVuelo({ inicial, errorExterno, onResponder }: Props) {
       setError('La fecha no puede ser posterior a hoy.');
       return;
     }
+    if (fecha < FECHA_VUELO_MINIMA) {
+      setError('Elige una fecha desde el año 2000.');
+      return;
+    }
     onResponder(fecha);
   }
 
@@ -45,7 +49,7 @@ export function CampoFechaVuelo({ inicial, errorExterno, onResponder }: Props) {
         ayuda="No la encontramos en tu pase de abordar. Elige el día en que debías volar; está en el correo de tu reserva."
         type="date"
         max={hoy}
-        min="2000-01-01"
+        min={FECHA_VUELO_MINIMA}
         value={fecha}
         error={error ?? errorExterno}
         onChange={e => { setFecha(e.target.value); setError(undefined); }}

@@ -67,6 +67,11 @@ export async function paseSinFecha(page: Page, revisar: (nombre: string) => Prom
   expect(alto).toBeGreaterThanOrEqual(44);
   await revisar('fecha');
 
+  // Una fecha anterior al año 2000 no se envía: el campo lo dice y deja corregir.
+  await campo.fill('1999-12-31');
+  await page.getByRole('button', { name: 'Seguir' }).click();
+  await expect(page.getByText('Elige una fecha desde el año 2000.')).toBeVisible();
+
   // Primer envío: el servidor rechaza la fecha (simulado) y el campo queda marcado y con el foco.
   let simulado = false;
   await page.route('**/api/casos/*/datos', async route => {
@@ -81,7 +86,7 @@ export async function paseSinFecha(page: Page, revisar: (nombre: string) => Prom
   await expect(campo).toBeFocused();
   await expect(campo).toHaveValue('2026-12-05');
   await expect(page.getByText('Pregunta 1 de 1')).toBeVisible();
-  await expect(page.getByText('Revisa la fecha: tiene que ser un día que ya pasó.')).toBeVisible();
+  await expect(page.getByText('Revisa la fecha: tiene que ser un día que ya pasó, desde el año 2000.')).toBeVisible();
   await revisar('fecha-error');
 
   // Segundo envío: llega a la API real con respuestas.fechaVuelo.

@@ -41,7 +41,7 @@ function campoDeError(campo: string | undefined): CampoVuelo | null {
 }
 
 const MENSAJE_CAMPO: Record<CampoVuelo, string> = {
-  fechaVuelo: 'Revisa la fecha: tiene que ser un día que ya pasó.',
+  fechaVuelo: 'Revisa la fecha: tiene que ser un día que ya pasó, desde el año 2000.',
   precioBoleto: 'Revisa el precio: escribe un monto en pesos entre $1 y $1,000,000.',
   minutosRetraso: 'Vuelve a elegir cuánto se retrasó tu vuelo.',
   causa: 'Vuelve a elegir la causa que te dio la aerolínea.',

@@ -547,7 +547,11 @@ describe('fecha del vuelo cuando el pase no la trae', () => {
     expect(caso.error!.codigo).toBe('FALTA_FECHA');
     expect(preguntasVuelo(caso).map(p => p.campo)).toEqual(['fechaVuelo']);
     expect(datosFaltantes(caso, obtenerModuloTipo('vuelo')).map(d => d.campo)).toEqual(['fechaVuelo']);
-    expect(preguntasVuelo({ ...caso, respuestas: { ...caso.respuestas, fechaVuelo: '2026-12-05' } })).toEqual([]);
+    // Si la corrida terminó en FALTA_FECHA aunque ya hubiera una respuesta (la descartó), se vuelve a preguntar.
+    expect(preguntasVuelo({ ...caso, respuestas: { ...caso.respuestas, fechaVuelo: '2026-12-05' } }).map(p => p.campo)).toEqual(['fechaVuelo']);
+    expect(preguntasVuelo({ ...caso, estado: 'recibido', error: null, respuestas: { ...caso.respuestas, fechaVuelo: '2026-12-05' } })).toEqual([]);
+    // La respuesta dada en pantalla sí la cierra: se envía.
+    expect(preguntasPendientes({ ...caso, respuestas: { ...caso.respuestas, fechaVuelo: '2026-12-05' } }, { fechaVuelo: '2026-12-04' })).toEqual([]);
     // Antes de la corrida, o con otro error, la fecha no se pregunta: el pase puede traerla.
     expect(preguntasVuelo({ ...caso, estado: 'recibido', error: null }).map(p => p.campo)).not.toContain('fechaVuelo');
   });

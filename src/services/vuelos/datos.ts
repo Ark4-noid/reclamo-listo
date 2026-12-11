@@ -96,9 +96,20 @@ export function minutosDelRelato(texto: string | null | undefined): number | nul
 
 type CasoVuelo = Pick<Caso, 'respuestas' | 'vuelo' | 'relatoEscrito'> & { relato?: Caso['relato']; estado?: Caso['estado']; error?: Caso['error'] };
 
-/** El pase leído no traía fecha y la corrida terminó en FALTA_FECHA: se pregunta, nunca se inventa. */
+/** El día más antiguo que se acepta como fecha de un vuelo reclamado. */
+export const FECHA_VUELO_MINIMA = '2000-01-01';
+
+/** Una fecha de vuelo válida: desde FECHA_VUELO_MINIMA hasta hoy en la zona del país del caso (nunca la del navegador). */
+export function fechaVueloValida(fecha: string, hoy: string): boolean {
+  return fecha >= FECHA_VUELO_MINIMA && fecha <= hoy;
+}
+
+/**
+ * La corrida terminó en FALTA_FECHA: se pregunta la fecha, nunca se inventa. También si ya había una respuesta
+ * (la corrida la descartó), para que el caso siempre se pueda corregir.
+ */
 export function pideFechaVuelo(caso: CasoVuelo): boolean {
-  return caso.estado === 'error' && caso.error?.codigo === 'FALTA_FECHA' && !caso.respuestas?.fechaVuelo;
+  return caso.estado === 'error' && caso.error?.codigo === 'FALTA_FECHA';
 }
 
 export function situacionParcial(caso: CasoVuelo): SituacionParcial {
@@ -148,7 +159,9 @@ export function preguntasVuelo(caso: CasoVuelo): PreguntaVuelo[] {
 export function preguntasPendientes(caso: CasoVuelo, locales: RespuestasDatos): PreguntaVuelo[] {
   const respuestas = { ...caso.respuestas, ...locales };
   const s = situacionParcial({ ...caso, respuestas });
-  return preguntasVuelo({ ...caso, respuestas }).filter(p => p.campo !== 'eleccion' || pideEleccion(s)
+  // La fecha que la persona acaba de responder en pantalla cierra la pregunta (la guardada antes no: la corrida la descartó).
+  return preguntasVuelo({ ...caso, respuestas }).filter(p => p.campo !== 'fechaVuelo' || !locales.fechaVuelo)
+    .filter(p => p.campo !== 'eleccion' || pideEleccion(s)
     || s.tipo === null || (s.tipo === 'retraso' && s.minutosRetraso === null) || s.causa === null);
 }
 
