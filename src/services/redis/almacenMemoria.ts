@@ -98,6 +98,15 @@ export function crearAlmacenMemoria(ahora: () => Date = () => new Date()): Almac
       else reescribir(clave, String(n));
       return String(n);
     },
+    crearJuntas(claves, args) {
+      const vence = Number(arg(args, 0));
+      // Como SET … PXAT: un instante ya pasado deja la clave sin existir.
+      claves.forEach((clave, i) => {
+        if (vence <= reloj()) datos.delete(clave);
+        else datos.set(clave, { valor: arg(args, i + 1), vence });
+      });
+      return 'ok';
+    },
   };
 
   return {
