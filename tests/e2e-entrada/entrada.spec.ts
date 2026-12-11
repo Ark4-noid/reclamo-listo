@@ -71,9 +71,6 @@ test.describe('Entrada única · celular', () => {
     expect((await toques()) + sistema, 'R19: reclamo con voz y datos recordados').toBe(6);
   });
 
-  // Full first-visit R19 regression now lives in tests/e2e-integracion/flujo-real.spec.ts.
-  // It uses the real C2a routes and remains fixme only until the C3 approval UI (PR #68) lands.
-
   test('R19 · primera visita, tramo de la entrada: 5 toques y no pide datos', async ({ page }) => {
     const toques = await contarToques(page);
     const sim = await simularEntrada(page);
