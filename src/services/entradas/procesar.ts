@@ -13,6 +13,19 @@ const NOMBRE_RAPIDO: Readonly<Record<Exclude<TipoDocumento, 'otro'>, string>> = 
 
 const coma = (n: number) => n.toFixed(2).replace('.', ',');
 
+/** Espera máxima por la escritura del rastro: el caso nunca queda detenido por el tablero. */
+export const TOPE_RASTRO_MS = 500;
+
+/** Espera a `trabajo` como mucho `topeMs`; un rechazo o una escritura que no termina se ignoran. */
+async function esperarConTope(trabajo: Promise<unknown>, topeMs: number): Promise<void> {
+  let reloj: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([trabajo.catch(() => undefined), new Promise<void>(listo => { reloj = setTimeout(listo, topeMs); })]);
+  } finally {
+    clearTimeout(reloj);
+  }
+}
+
 /** Frase del tablero para el rastro del clasificador rápido. Se arma aquí, con datos estructurados: nada externo la escribe. */
 export function textoRastroRapido(rastro: RastroRapido): string {
   return rastro.decision === 'usado' && rastro.tipo && rastro.tipo !== 'otro' && rastro.confianza !== undefined
@@ -53,11 +66,12 @@ export async function prepararProcesamiento(contenedor: Contenedor, destino: Ini
   if (corrida.resultado !== 'iniciada') return null;
   const rapido = caso.clasificacion?.rapido;
   return async () => {
-    // Primer paso de la corrida: el rastro del clasificador rápido. Si no se puede escribir, el caso sigue igual.
+    // Primer paso de la corrida: el rastro del clasificador rápido. Se espera como mucho TOPE_RASTRO_MS para que
+    // quede antes que los pasos del equipo; si falla o no termina, el caso sigue igual.
     if (rapido) {
-      await servicios.casos.agregarEvento(destino.id, corrida.runId, {
+      await esperarConTope(Promise.resolve().then(() => servicios.casos.agregarEvento(destino.id, corrida.runId, {
         tipo: 'agente.paso', agente: 'lector', texto: textoRastroRapido(rapido), herramienta: 'ver_imagen', enlace: null,
-      }).catch(() => undefined);
+      })), TOPE_RASTRO_MS);
     }
     try {
       await procesarCaso(destino.id, corrida.runId, servicios);

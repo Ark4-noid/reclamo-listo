@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   Caso, Clasificacion, CrearEntradaRespuesta, EventoCaso, ResumenCaso, ResumenSuscripcion,
@@ -5,7 +6,7 @@ import {
 } from '@/contracts';
 import { casoV2Ejemplo } from '@/fakes';
 import { reiniciarEnv } from '@/lib/env';
-import { prepararProcesamiento } from '@/services/entradas/procesar';
+import { prepararProcesamiento, TOPE_RASTRO_MS } from '@/services/entradas/procesar';
 import { resumenDeCaso } from '@/services/resumen';
 
 const ANTES: Clasificacion = {
@@ -41,6 +42,11 @@ describe('contrato: rastro del clasificador rápido', () => {
     expect(Clasificacion.parse({ ...ANTES, rapido: { decision: 'error', ms: 5, estado: 401 } }).rapido).toEqual({ decision: 'error', ms: 5 });
   });
 
+  it('/privacidad informa el segundo servicio de clasificación (revisión #94, punto 1)', () => {
+    const pagina = readFileSync('src/app/(sitio)/privacidad/page.tsx', 'utf8').replace(/\s+/g, ' ');
+    expect(pagina).toContain('un segundo servicio de clasificación, TypeSafe, ve la foto solo para decir qué tipo de documento es');
+  });
+
   it('los resúmenes públicos no exponen la clasificación ni el rastro', () => {
     for (const forma of [ResumenCaso.shape, ResumenSuscripcion.shape]) {
       expect(Object.keys(forma)).not.toContain('clasificacion');
@@ -58,10 +64,11 @@ describe('contrato: rastro del clasificador rápido', () => {
 });
 
 describe('procesar: el rastro es el primer paso de la corrida', () => {
-  function contenedorCon(clasificacion: Clasificacion | null, agregarEvento = vi.fn(async () => undefined)) {
+  function contenedorCon(clasificacion: Clasificacion | null, escribir: () => Promise<void> = async () => undefined) {
     const caso = casoV2Ejemplo('defecto', { estado: 'recibido', pais: 'MX', clasificacion });
     const orden: string[] = [];
-    agregarEvento.mockImplementation(async () => { orden.push('evento'); });
+    // Registra el orden y conserva el comportamiento inyectado (rechazo o escritura pendiente).
+    const agregarEvento = vi.fn(async () => { orden.push('evento'); await escribir(); });
     const procesarCaso = vi.fn(async () => { orden.push('procesar'); });
     const contenedor = {
       servicios: {
@@ -103,9 +110,27 @@ describe('procesar: el rastro es el primer paso de la corrida', () => {
   });
 
   it('si el evento no se puede escribir, el caso se procesa igual', async () => {
-    const falla = vi.fn(async () => { throw new Error('Redis caído'); });
-    const { contenedor, procesarCaso } = contenedorCon({ ...ANTES, rapido: RAPIDO }, falla);
+    const { contenedor, procesarCaso, agregarEvento } = contenedorCon({ ...ANTES, rapido: RAPIDO }, async () => {
+      throw new Error('Redis caído');
+    });
     await (await prepararProcesamiento(contenedor, { tipo: 'reclamo', id: 'caso-1', url: '/caso/caso-1' }))!();
+    await expect(agregarEvento.mock.results[0]!.value).rejects.toThrow('Redis caído');
     expect(procesarCaso).toHaveBeenCalledOnce();
+  });
+
+  it('una escritura del rastro que no termina no detiene el caso más de TOPE_RASTRO_MS (revisión #94, punto 4)', async () => {
+    vi.useFakeTimers();
+    try {
+      const { contenedor, procesarCaso } = contenedorCon({ ...ANTES, rapido: RAPIDO }, () => new Promise<void>(() => {}));
+      const trabajo = (await prepararProcesamiento(contenedor, { tipo: 'reclamo', id: 'caso-1', url: '/caso/caso-1' }))!();
+      await vi.advanceTimersByTimeAsync(TOPE_RASTRO_MS - 1);
+      expect(procesarCaso).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      await trabajo;
+      expect(procesarCaso).toHaveBeenCalledOnce();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

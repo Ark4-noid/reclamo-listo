@@ -70,6 +70,30 @@ describe('clasificador rápido (Jev) antes de Claude', () => {
     expect(r.decision).toMatchObject({ decision: 'dudar', motivo });
   });
 
+  it.each(['constructor', '__proto__', 'toString', 'hasOwnProperty'])(
+    'una opción heredada del prototipo (%s) es inválida y clasifica Claude (revisión #94, punto 2)', async opcion => {
+      const r = await clasificar({ opcion, confianza: 0.99 });
+      expect(r.claude).toHaveBeenCalledOnce();
+      expect(r.decision).toMatchObject({ decision: 'dudar', motivo: 'respuesta_invalida' });
+      expect(Clasificacion.safeParse(r.clasificacion).success).toBe(true);
+      expect(r.clasificacion).toMatchObject({ ...CLAUDE, rapido: { decision: 'invalida' } });
+    },
+  );
+
+  it('el modelo que informa el proveedor solo llega al registro si es un identificador válido (revisión #94, punto 3)', async () => {
+    const intruso = 'MARIANA TORRES / RESERVACION XK7Q2P\n[otra linea]';
+    const cuerpo = { ...respuestaJevFalsa('pase_de_abordar', 0.95), model: intruso };
+    const r = await clasificar({ tipo: 'invalida', cuerpo });
+    const linea = String(r.registrar.mock.calls[0]![0]);
+    expect(r.decision).toMatchObject({ decision: 'usar', modelo: 'no_reconocido' });
+    expect(linea).toMatch(/modelo=no_reconocido$/);
+    expect(linea).not.toMatch(/MARIANA|XK7Q2P|\n/);
+    const largo = await clasificar({ tipo: 'invalida', cuerpo: { ...cuerpo, model: `jev-${'1'.repeat(40)}` } });
+    expect(largo.decision).toMatchObject({ modelo: 'no_reconocido' });
+    const valido = await clasificar({ tipo: 'invalida', cuerpo: { ...cuerpo, model: 'jev-1.14.0' } });
+    expect(valido.decision).toMatchObject({ modelo: 'jev-1.14.0' });
+  });
+
   it('el rastro nunca viene de Claude: solo lo fija este código', async () => {
     const inventado = { ...CLAUDE, rapido: { decision: 'usado' as const, tipo: 'boleta' as const, confianza: 1, ms: 1 } };
     const sinJev = await clasificarConRapido({ imagen }, { jev: null, claude: async () => inventado, registrar: () => {} });

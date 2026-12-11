@@ -45,7 +45,11 @@ export default function Privacidad() {
               </div>
             ))}
           </dl>
-          <p className="rl-help">Pasado ese tiempo se borra sin que tengas que pedirlo.</p>
+          <p className="rl-help">
+            Pasado ese tiempo se borra sin que tengas que pedirlo. Cuando está activo el clasificador rápido, un segundo
+            servicio de clasificación, TypeSafe, ve la foto solo para decir qué tipo de documento es y no la usa para entrenar
+            sus modelos.
+          </p>
         </Tarjeta>
 
         <Tarjeta como="section" aria-labelledby="no-pedimos" className="grid content-start gap-3">
