@@ -99,7 +99,7 @@ test.describe('Mis casos', () => {
 
   test('Envíame mis enlaces · siempre el mismo mensaje y el mismo 202', async ({ page, request }) => {
     await page.goto('/mis-casos');
-    await expect(page.getByText('Encuentra los casos que hiciste desde el 12 de diciembre', { exact: false })).toBeVisible();
+    await expect(page.getByText('Encuentra los casos que hiciste desde el 11 de diciembre', { exact: false })).toBeVisible();
     await page.getByLabel('Tu correo').fill('nadie@example.com');
     const respuesta = page.waitForResponse('**/api/mis-enlaces');
     await page.getByRole('button', { name: 'Envíame mis enlaces' }).click();

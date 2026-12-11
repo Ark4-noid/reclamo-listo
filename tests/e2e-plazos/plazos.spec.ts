@@ -123,6 +123,11 @@ test('retracto → aprobar → enviado, con la carta estándar del artículo 56 
   const retracto = page.locator('article[data-plazo="retracto"]');
   await expect(retracto).toContainText('Según nuestra estimación, este plazo pudo terminar el 30 de noviembre de 2026.');
   await expect(retracto.getByRole('link', { name: /Arrepentirme/ })).toBeVisible();
+  // En /caso, el segundo paso tiene otro rótulo: no se toca dos veces un botón con el mismo nombre.
+  await retracto.getByRole('link', { name: /Arrepentirme/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/caso/${casoId}$`));
+  await expect(page.getByRole('button', { name: 'Preparar mi carta de revocación' })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('button', { name: 'Arrepentirme' })).toHaveCount(0);
 
   // «Arrepentirme»: la misma corrida arma la carta estándar.
   await completar(request, casoId, { intencion: 'arrepentirse' });
