@@ -1,17 +1,17 @@
 // R7 · El paso de contacto de una suscripción `preparada` (docs/spec/v2/10-cambios-de-revision.md).
 // Sin React: valida, llama a `POST /api/suscripciones/:id/contacto` y deja el registro en el motor.
+import type { ContactoSuscripcionPeticion, ContactoSuscripcionRespuesta } from '@/contracts';
 import { ErrorApi } from '../clienteApi';
 import { SIN_CONEXION } from '../textos';
 import { correoValido } from '../validarInicio';
 import type { MotorSuscripcion } from './motorSuscripcion';
-import type { ContactoPeticion, ContactoRespuesta } from './vistaSuscripcion';
 
 export type ErroresContacto = { nombre?: string; correo?: string };
 
 export const TEXTO_CONTACTO_DISTINTO = 'Esta suscripción ya avisa a otra persona. Volvimos a leerla.';
 
 /** Errores de cada campo, con el texto que se muestra bajo él. Vacío: se puede enviar. */
-export function validarContacto({ nombre, correo }: ContactoPeticion): ErroresContacto {
+export function validarContacto({ nombre, correo }: ContactoSuscripcionPeticion): ErroresContacto {
   const errores: ErroresContacto = {};
   const n = nombre.trim();
   if (n.length < 2) errores.nombre = 'Escribe tu nombre.';
@@ -32,9 +32,9 @@ export type ResultadoContacto = { ok: true } | { ok: false; mensaje: string };
  */
 export async function enviarContactoSuscripcion(
   id: string,
-  contacto: ContactoPeticion,
+  contacto: ContactoSuscripcionPeticion,
   motor: Pick<MotorSuscripcion, 'aplicar' | 'leer'>,
-  enviar: (id: string, contacto: ContactoPeticion) => Promise<ContactoRespuesta>,
+  enviar: (id: string, contacto: ContactoSuscripcionPeticion) => Promise<ContactoSuscripcionRespuesta>,
 ): Promise<ResultadoContacto> {
   const limpio = { nombre: contacto.nombre.trim(), correo: contacto.correo.trim() };
   try {

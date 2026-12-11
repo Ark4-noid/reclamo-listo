@@ -1,5 +1,7 @@
 'use client';
 
+import type { ContactoSuscripcionPeticion, Suscripcion } from '@/contracts';
+
 import { useEffect, useState, type FormEvent } from 'react';
 import { BellRing, Hand, Zap } from 'lucide-react';
 import { guardarPersona, leerPersona } from '../borrador';
@@ -15,11 +17,10 @@ import { Plegable } from './Plegable';
 import { ResumenSuscripcion } from './ResumenSuscripcion';
 import { sinErrores, validarContacto, type ErroresContacto, type ResultadoContacto } from './contactoSuscripcion';
 import { diaDelAvisoPrevisto, lineaDeTiempo } from './textosSuscripcion';
-import type { ContactoPeticion, SuscripcionVista } from './vistaSuscripcion';
 
 type Props = {
-  suscripcion: SuscripcionVista;
-  onContacto: (contacto: ContactoPeticion) => Promise<ResultadoContacto>;
+  suscripcion: Suscripcion;
+  onContacto: (contacto: ContactoSuscripcionPeticion) => Promise<ResultadoContacto>;
 };
 
 const AYUDA_SIN_AVISO = 'Hasta que toques el botón, no hay aviso programado.';

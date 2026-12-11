@@ -5,19 +5,18 @@ import {
   ESPERA_ENVIO_EN_CURSO_MS, crearAccionesSuscripcion, type ApiAcciones, type EstadoDecision,
 } from '@/components/suscripcion/accionesSuscripcion';
 import type { MotorSuscripcion } from '@/components/suscripcion/motorSuscripcion';
-import type { SuscripcionVista } from '@/components/suscripcion/vistaSuscripcion';
 import { suscripcionEjemploEnviada, suscripcionEjemploTocaDecidir } from '@/fakes';
 
-function motorFalso(inicial: SuscripcionVista = suscripcionEjemploTocaDecidir()) {
+function motorFalso(inicial: Suscripcion = suscripcionEjemploTocaDecidir()) {
   let suscripcion = inicial;
   const m = {
     leer: vi.fn(() => Promise.resolve()),
-    aplicar: vi.fn((s: SuscripcionVista) => { suscripcion = s; }),
+    aplicar: vi.fn((s: Suscripcion) => { suscripcion = s; }),
     reanudar: vi.fn(),
     marcarNoExiste: vi.fn(),
     estado: () => ({ suscripcion, eventos: [], conexion: 'conectado' as const, ahora: null, error: null }),
     iniciar: vi.fn(), detener: vi.fn(), ponerError: vi.fn(), alVolver: vi.fn(),
-    poner(s: SuscripcionVista) { suscripcion = s; },
+    poner(s: Suscripcion) { suscripcion = s; },
   };
   return m satisfies MotorSuscripcion;
 }

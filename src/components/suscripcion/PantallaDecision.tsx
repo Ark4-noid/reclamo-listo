@@ -1,7 +1,7 @@
 'use client';
 
 import { Check, Hand, LoaderCircle, RotateCw, X } from 'lucide-react';
-import type { Fecha, OpcionDecision } from '@/contracts';
+import type { Fecha, OpcionDecision, Suscripcion } from '@/contracts';
 import { dominioDe } from '../textos';
 import { fechaLarga, montoConMoneda } from '@/lib/fechas';
 import { Boton } from '../ui/Boton';
@@ -14,10 +14,9 @@ import { Plegable } from './Plegable';
 import { RotuloAdelanto } from './RotuloAdelanto';
 import { bajadaDecision, tituloDecision } from './textosSuscripcion';
 import type { EstadoDecision } from './useSuscripcion';
-import type { SuscripcionVista } from './vistaSuscripcion';
 
 type Props = {
-  suscripcion: SuscripcionVista;
+  suscripcion: Suscripcion;
   /** Hoy en México, según la hora del servidor. */
   hoy: Fecha;
   decision: EstadoDecision;

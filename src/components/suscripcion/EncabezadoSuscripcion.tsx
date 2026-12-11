@@ -1,7 +1,7 @@
+import type { EstadoSuscripcion } from '@/contracts';
 import { Clock } from 'lucide-react';
 import { ChipEstado, type EstadoChip } from '../ui/ChipEstado';
 import { PASOS_BARRA_SUSCRIPCION } from './textosSuscripcion';
-import type { EstadoVista } from './vistaSuscripcion';
 
 type Props = {
   servicio: string | null;
@@ -9,7 +9,7 @@ type Props = {
   actual: number;
   completo?: boolean;
   /** Estado de la pantalla, para el chip. `null` mientras se abre el registro. */
-  estado: EstadoVista | null;
+  estado: EstadoSuscripcion | null;
   /** Hay un error visible (de la corrida o de esta página). */
   conError?: boolean;
   /** «Decidir ahora» desde `vigilando`. */
@@ -19,7 +19,7 @@ type Props = {
 type Chip = { estado: EstadoChip; texto?: string; icono?: typeof Clock };
 
 /** El chip dice en qué está el trámite: siempre ícono y palabra. */
-export function chipDeSuscripcion(estado: EstadoVista | null, conError: boolean, decidiendo: boolean): Chip | null {
+export function chipDeSuscripcion(estado: EstadoSuscripcion | null, conError: boolean, decidiendo: boolean): Chip | null {
   if (conError) return { estado: 'problema' };
   switch (estado) {
     case null:

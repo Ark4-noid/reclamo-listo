@@ -1,5 +1,7 @@
 'use client';
 
+import type { Suscripcion } from '@/contracts';
+
 import { useEffect, useState } from 'react';
 import { Zap } from 'lucide-react';
 import { BotonCopiar } from '../BotonCopiar';
@@ -13,10 +15,9 @@ import { Plegable } from './Plegable';
 import { ResumenSuscripcion } from './ResumenSuscripcion';
 import { RotuloAdelanto } from './RotuloAdelanto';
 import { diaDelAviso, lineaDeTiempo, notaDelAviso } from './textosSuscripcion';
-import type { SuscripcionVista } from './vistaSuscripcion';
 
 type Props = {
-  suscripcion: SuscripcionVista;
+  suscripcion: Suscripcion;
   /** Lleva a «Tú decides» sin esperar el aviso. */
   onDecidirAhora: () => void;
 };

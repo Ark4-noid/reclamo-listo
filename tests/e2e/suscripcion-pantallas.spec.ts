@@ -3,16 +3,15 @@
 // interfaz de EV-115 y EV-116 (R7, docs/spec/v2/10-cambios-de-revision.md).
 //
 // Cada estado se sirve con un doble de la API (`page.route`): así se ven todas las pantallas sin esperar
-// corridas ni relojes, y el estado `preparada` y `POST /contacto` (cortes C0 y C2a) se prueban antes de
-// que existan en el servidor. Se corre con: USE_FAKES=1 SUSCRIPCIONES=1 npm run e2e -- suscripcion-pantallas
+// corridas ni relojes, y el estado `preparada` y `POST /contacto` (ruta del corte C2a) se prueban antes de
+// que la ruta exista en el servidor. Se corre con: USE_FAKES=1 SUSCRIPCIONES=1 npm run e2e -- suscripcion-pantallas
 // Con CAPTURAS=1 guarda las capturas en docs/capturas/v2-c4b/.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page, type Route } from '@playwright/test';
-import type { EventoCaso } from '@/contracts';
-import type { SuscripcionVista } from '@/components/suscripcion/vistaSuscripcion';
+import type { EventoCaso, Suscripcion } from '@/contracts';
 import {
   eventosSuscripcionEjemplo, suscripcionEjemplo, suscripcionEjemploEnviada, suscripcionEjemploError,
-  suscripcionEjemploMantenida, suscripcionEjemploTocaDecidir,
+  suscripcionEjemploMantenida, suscripcionEjemploPreparada, suscripcionEjemploTocaDecidir,
 } from '@/fakes';
 
 const BANDERA = process.env.SUSCRIPCIONES === '1' || process.env.SUSCRIPCIONES === 'true';
@@ -32,12 +31,12 @@ const AHORA_REGISTRO = '2026-12-12T16:00:00.000Z';
 const AHORA_AVISO = '2026-12-18T15:10:00.000Z';
 
 /** Lo que deja la entrada única (R7): equipo terminado, sin persona y sin aviso. */
-const preparada = (): SuscripcionVista => ({ ...suscripcionEjemplo({ id: ID }), estado: 'preparada', persona: null, aviso: null });
+const preparada = (): Suscripcion => suscripcionEjemploPreparada({ id: ID });
 
 const eventos = (): EventoCaso[] =>
   eventosSuscripcionEjemplo().slice(0, 9).map((e, i) => ({ ...e, seq: i + 1, ts: AHORA_REGISTRO, runId: 'run_ejemplo' }) as EventoCaso);
 
-type Pantalla = { nombre: string; registro: () => SuscripcionVista; ahora: string; eventos?: () => EventoCaso[]; titulo: RegExp };
+type Pantalla = { nombre: string; registro: () => Suscripcion; ahora: string; eventos?: () => EventoCaso[]; titulo: RegExp };
 
 const PANTALLAS: readonly Pantalla[] = [
   {
@@ -55,7 +54,7 @@ const PANTALLAS: readonly Pantalla[] = [
 ];
 
 /** Doble de la API del registro. Devuelve los cuerpos de `POST /contacto` que recibió. */
-async function servir(page: Page, inicial: SuscripcionVista, ahora: string, lista: EventoCaso[] = []): Promise<{ contactos: unknown[] }> {
+async function servir(page: Page, inicial: Suscripcion, ahora: string, lista: EventoCaso[] = []): Promise<{ contactos: unknown[] }> {
   let registro = inicial;
   const contactos: unknown[] = [];
   await page.route(`**/api/suscripciones/${ID}**`, async (route: Route) => {

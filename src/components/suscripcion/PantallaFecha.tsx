@@ -3,15 +3,14 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { CalendarCheck, ImageUp, ReceiptText } from 'lucide-react';
-import type { Fecha } from '@/contracts';
+import type { Fecha, Suscripcion } from '@/contracts';
 import { Boton } from '../ui/Boton';
 import { Campo } from '../ui/Campo';
 import { Tarjeta } from '../ui/Tarjeta';
-import type { SuscripcionVista } from './vistaSuscripcion';
 import { TITULO_FECHA, bajadaFecha, fechaEnRango, fechaLeida, limitesDeFecha, type CodigoFecha } from './textosSuscripcion';
 
 type Props = {
-  suscripcion: SuscripcionVista;
+  suscripcion: Suscripcion;
   codigo: CodigoFecha;
   /** Hora del servidor: los límites del campo no usan el reloj del teléfono. */
   ahora: string;

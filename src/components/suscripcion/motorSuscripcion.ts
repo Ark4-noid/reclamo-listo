@@ -5,11 +5,10 @@
 // - `vigilando`: siempre hay un despertar armado (despertarAviso.ts) y además lee al recuperar el foco.
 // - `preparada` (R7): sin aviso ni sondeo; lee al recuperar el foco, por si se dio el contacto en otra pestaña.
 // - Otros estados: sin sondeo.
-import { mensajeError, type CodigoError, type EventoCaso } from '@/contracts';
+import { mensajeError, type CodigoError, type EventoCaso, type SuscripcionConEventos, type Suscripcion } from '@/contracts';
 import { ErrorApi, ErrorRed } from '../clienteApi';
 import { ENTRE_EVENTOS_MS, esperaTras, instanteBase, type EventoEnCola } from '../ritmoEventos';
 import { crearDespertarAviso } from './despertarAviso';
-import type { SuscripcionConEventosVista as SuscripcionConEventos, SuscripcionVista as Suscripcion } from './vistaSuscripcion';
 
 export type ConexionSuscripcion = 'cargando' | 'conectado' | 'reconectando' | 'no_existe';
 export type ErrorVisibleSuscripcion = { codigo: CodigoError; mensaje: string };

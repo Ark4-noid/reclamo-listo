@@ -1,6 +1,7 @@
 // R7 · suscripción `preparada` y el paso de contacto, del lado de la interfaz
 // (docs/spec/v2/10-cambios-de-revision.md, EV-115 y EV-116). La ruta `POST /contacto` es del
-// corte C2a y el contrato del C0: aquí se prueba contra un doble local con la forma acordada.
+// corte C2a: aquí se prueba contra un doble local con el contrato de C0.
+import type { ContactoSuscripcionPeticion, ContactoSuscripcionRespuesta, Suscripcion } from '@/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ErrorApi, ErrorRed } from '@/components/clienteApi';
 import {
@@ -8,8 +9,7 @@ import {
 } from '@/components/suscripcion/contactoSuscripcion';
 import { crearMotorSuscripcion, type ApiSuscripcion, type EstadoMotorSuscripcion } from '@/components/suscripcion/motorSuscripcion';
 import { diaDelAvisoPrevisto, lineaDeTiempo, pasoDeLaBarra } from '@/components/suscripcion/textosSuscripcion';
-import type { ContactoPeticion, ContactoRespuesta, SuscripcionVista } from '@/components/suscripcion/vistaSuscripcion';
-import { suscripcionEjemplo } from '@/fakes';
+import { suscripcionEjemplo, suscripcionEjemploPreparada } from '@/fakes';
 
 const INICIO = new Date('2026-12-12T15:00:00.000Z');
 const DESFASE = 3 * 3_600_000;
@@ -18,15 +18,13 @@ const avanzar = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 const CONTACTO = { nombre: 'Mariana Torres', correo: 'mariana@example.com' };
 
 /** Lo que deja la entrada única: equipo terminado, sin persona y sin aviso. */
-function preparada(): SuscripcionVista {
-  return { ...suscripcionEjemplo({ runId: 'run_s' }), estado: 'preparada', persona: null, aviso: null };
-}
+const preparada = (): Suscripcion => suscripcionEjemploPreparada({ runId: 'run_s' });
 
 /**
  * Doble local del servidor: lectura y `POST /contacto` con las reglas de R7
  * (idempotente con los mismos datos, 409 con datos distintos tras el primer éxito).
  */
-function servidor(inicial: SuscripcionVista, avisoEnSegundos = 30) {
+function servidor(inicial: Suscripcion, avisoEnSegundos = 30) {
   const s = { registro: inicial, lecturas: 0, procesar: 0, contactos: 0 };
   const api: ApiSuscripcion = {
     leer() {
@@ -42,7 +40,7 @@ function servidor(inicial: SuscripcionVista, avisoEnSegundos = 30) {
       return Promise.resolve({});
     },
   };
-  const contacto = vi.fn((_id: string, c: ContactoPeticion): Promise<ContactoRespuesta> => {
+  const contacto = vi.fn((_id: string, c: ContactoSuscripcionPeticion): Promise<ContactoSuscripcionRespuesta> => {
     s.contactos += 1;
     const r = s.registro;
     if (r.persona) {
@@ -59,7 +57,7 @@ function servidor(inicial: SuscripcionVista, avisoEnSegundos = 30) {
   return { s, api, contacto };
 }
 
-function arrancar(inicial: SuscripcionVista, avisoEnSegundos?: number) {
+function arrancar(inicial: Suscripcion, avisoEnSegundos?: number) {
   const { s, api, contacto } = servidor(inicial, avisoEnSegundos);
   const cambios: EstadoMotorSuscripcion[] = [];
   const motor = crearMotorSuscripcion('sus_1', api, e => cambios.push(e));

@@ -1,12 +1,12 @@
+import type { Suscripcion } from '@/contracts';
 import Link from 'next/link';
 import { BellRing, CircleCheck, ReceiptText } from 'lucide-react';
 import { fechaSinAnio, monto } from '@/lib/fechas';
 import { EnlaceBoton } from '../ui/EnlaceBoton';
 import { Tarjeta } from '../ui/Tarjeta';
 import { notaAvisoSinCancelar } from './textosSuscripcion';
-import type { SuscripcionVista } from './vistaSuscripcion';
 
-type Props = { suscripcion: SuscripcionVista };
+type Props = { suscripcion: Suscripcion };
 
 /** «Se mantiene»: tarjeta centrada de 560 px en escritorio. */
 export function PantallaMantenida({ suscripcion }: Props) {

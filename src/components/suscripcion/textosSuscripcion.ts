@@ -6,12 +6,11 @@ import {
 } from '@/contracts';
 import { diasEntre, fechaSinAnio, hoyEn, monto, sumarDias } from '@/lib/fechas';
 import { correoValido } from '../validarInicio';
-import type { EstadoVista, SuscripcionVista } from './vistaSuscripcion';
 
 export const PASOS_BARRA_SUSCRIPCION = ['Registrar', 'El equipo trabaja', 'Te avisamos', 'Tú decides'] as const;
 
 /** Paso de la barra (0 a 3) y si ya está completo. */
-export function pasoDeLaBarra(estado: EstadoSuscripcion | EstadoVista, decidiendo: boolean): { actual: number; completo: boolean } {
+export function pasoDeLaBarra(estado: EstadoSuscripcion, decidiendo: boolean): { actual: number; completo: boolean } {
   if (estado === 'solicitud_enviada' || estado === 'mantenida') return { actual: 3, completo: true };
   if (estado === 'toca_decidir' || (estado === 'vigilando' && decidiendo)) return { actual: 3, completo: false };
   // `preparada`: el equipo terminó; falta que la persona diga a quién avisar.
@@ -104,7 +103,7 @@ export function diaDelAvisoPrevisto(datos: Pick<DatosSuscripcion, 'fechaCobro'>)
   return fechaSinAnio(sumarDias(datos.fechaCobro, -1));
 }
 
-export function lineaDeTiempo(s: Pick<SuscripcionVista, 'datos' | 'aviso' | 'estado'>): HitoSuscripcion[] {
+export function lineaDeTiempo(s: Pick<Suscripcion, 'datos' | 'aviso' | 'estado'>): HitoSuscripcion[] {
   if (!s.datos) return [];
   const cobro: HitoSuscripcion = { estado: 'eventual', cuando: fechaSinAnio(s.datos.fechaCobro), texto: `${s.datos.servicio} cobra${importe(s.datos)}` };
   if (s.estado === 'preparada') {

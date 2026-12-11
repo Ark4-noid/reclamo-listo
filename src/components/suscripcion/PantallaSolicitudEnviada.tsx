@@ -1,15 +1,14 @@
 import Link from 'next/link';
 import { ExternalLink, ReceiptText, Send } from 'lucide-react';
-import { textoSolicitud } from '@/contracts';
+import { textoSolicitud, type Suscripcion } from '@/contracts';
 import { BotonCopiar } from '../BotonCopiar';
 import { Tarjeta } from '../ui/Tarjeta';
 import { clasesBoton } from '../ui/clasesBoton';
 import { DondeSeCancela } from './DondeSeCancela';
 import { HojaSolicitud } from './HojaSolicitud';
 import { notaAvisoSinCancelar } from './textosSuscripcion';
-import type { SuscripcionVista } from './vistaSuscripcion';
 
-type Props = { suscripcion: SuscripcionVista };
+type Props = { suscripcion: Suscripcion };
 
 /**
  * La solicitud salió. La cancelación la termina la persona en su cuenta, y la pantalla lo dice.

@@ -3,7 +3,7 @@
 // Une el motor de lecturas (motorSuscripcion.ts) y las acciones (accionesSuscripcion.ts) con React.
 // Toda la lógica vive en esos dos módulos; al desmontar o cambiar de id, ambos se detienen.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { EventoCaso, Fecha, OpcionDecision } from '@/contracts';
+import type { EventoCaso, Fecha, OpcionDecision, ContactoSuscripcionPeticion, Suscripcion } from '@/contracts';
 import { crearAccionesSuscripcion, type AccionesSuscripcion, type EstadoDecision } from './accionesSuscripcion';
 import { decidirSuscripcion, enviarContacto, leerSuscripcion, procesarSuscripcion } from './clienteSuscripcion';
 import { enviarContactoSuscripcion, type ResultadoContacto } from './contactoSuscripcion';
@@ -11,12 +11,11 @@ import {
   ESTADO_INICIAL_SUSCRIPCION, crearMotorSuscripcion,
   type ConexionSuscripcion, type ErrorVisibleSuscripcion, type EstadoMotorSuscripcion, type MotorSuscripcion,
 } from './motorSuscripcion';
-import type { ContactoPeticion, SuscripcionVista } from './vistaSuscripcion';
 
 export type { EstadoDecision } from './accionesSuscripcion';
 
 export type UseSuscripcion = {
-  suscripcion: SuscripcionVista | null;
+  suscripcion: Suscripcion | null;
   eventos: EventoCaso[];
   conexion: ConexionSuscripcion;
   /** Hora del servidor de la última lectura. */
@@ -27,7 +26,7 @@ export type UseSuscripcion = {
   /** Repite la corrida; con `fecha`, usando la que escribió la persona. Devuelve el texto del error o null. */
   procesar: (fecha?: Fecha) => Promise<string | null>;
   /** R7: a quién avisar. Pasa `preparada` a `vigilando`. */
-  darContacto: (contacto: ContactoPeticion) => Promise<ResultadoContacto>;
+  darContacto: (contacto: ContactoSuscripcionPeticion) => Promise<ResultadoContacto>;
 };
 
 const SIN_DECISION: EstadoDecision = { fase: 'inactivo' };
@@ -64,7 +63,7 @@ export function useSuscripcion(id: string): UseSuscripcion {
 
   const decidir = useCallback((opcion: OpcionDecision) => acciones.current?.decidir(opcion) ?? Promise.resolve(), []);
   const procesar = useCallback((fecha?: Fecha) => acciones.current?.procesar(fecha) ?? Promise.resolve(null), []);
-  const darContacto = useCallback((contacto: ContactoPeticion): Promise<ResultadoContacto> => {
+  const darContacto = useCallback((contacto: ContactoSuscripcionPeticion): Promise<ResultadoContacto> => {
     const motor = motorActual.current;
     if (!motor) return Promise.resolve({ ok: false, mensaje: '' });
     return enviarContactoSuscripcion(id, contacto, motor, enviarContacto);
