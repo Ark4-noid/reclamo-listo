@@ -4,6 +4,9 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { CalendarCheck, ImageUp, ReceiptText } from 'lucide-react';
 import type { Fecha, Suscripcion } from '@/contracts';
+import { Boton } from '../ui/Boton';
+import { Campo } from '../ui/Campo';
+import { Tarjeta } from '../ui/Tarjeta';
 import { TITULO_FECHA, bajadaFecha, fechaEnRango, fechaLeida, limitesDeFecha, type CodigoFecha } from './textosSuscripcion';
 
 type Props = {
@@ -15,6 +18,7 @@ type Props = {
   onContinuar: (fecha: Fecha) => Promise<string | null>;
 };
 
+/** Pide o corrige el día del cobro. Tarjeta centrada de 560 px en escritorio. */
 export function PantallaFecha({ suscripcion, codigo, ahora, onContinuar }: Props) {
   const [fecha, setFecha] = useState('');
   const [enviando, setEnviando] = useState(false);
@@ -35,37 +39,36 @@ export function PantallaFecha({ suscripcion, codigo, ahora, onContinuar }: Props
   };
 
   return (
-    <div className="flex animate-aparecer flex-col gap-4">
-      <div className="flex flex-col gap-1.5">
-        <h1 className="text-2xl font-bold leading-tight">{TITULO_FECHA[codigo]}</h1>
-        <p className="text-lg text-tinta-suave">{bajadaFecha(codigo, fechaLeida(suscripcion))}</p>
+    <Tarjeta como="section" className="mx-auto grid w-full max-w-[560px] animate-aparecer gap-4" aria-labelledby="titulo-fecha">
+      <div className="grid gap-2">
+        <h1 id="titulo-fecha" className="text-[28px] leading-[1.2] font-bold tracking-[-0.02em] text-balance lg:text-[34px] lg:leading-[1.15]">
+          {TITULO_FECHA[codigo]}
+        </h1>
+        <p className="text-lg text-muted">{bajadaFecha(codigo, fechaLeida(suscripcion))}</p>
       </div>
 
-      <label className="flex flex-col gap-1">
-        <span className="font-semibold">Día del cobro</span>
-        <input
-          type="date"
-          value={fecha}
-          min={limites.minimo}
-          max={limites.maximo}
-          onChange={e => setFecha(e.target.value)}
-          disabled={enviando}
-          className="min-h-12 w-full rounded-xl border border-borde bg-papel px-3 py-2.5"
-        />
-      </label>
+      <Campo
+        etiqueta="Día del cobro"
+        type="date"
+        value={fecha}
+        min={limites.minimo}
+        max={limites.maximo}
+        onChange={e => setFecha(e.target.value)}
+        disabled={enviando}
+      />
       {fecha !== '' && !valida && <p role="alert" className="aviso-ambar">Elige un día entre hoy y los próximos 30 días.</p>}
       {error && <p role="alert" className="aviso-rojo">{error}</p>}
 
-      <button type="button" className="boton" disabled={!valida || enviando} onClick={() => void continuar()}>
-        <CalendarCheck aria-hidden className="size-5" /> {enviando ? 'Enviando…' : 'Continuar'}
-      </button>
+      <Boton bloque disabled={!valida || enviando} onClick={() => void continuar()}>
+        <CalendarCheck aria-hidden /> {enviando ? 'Enviando…' : 'Continuar'}
+      </Boton>
 
-      <div className="flex flex-col">
-        <Link href="/suscripcion" className="enlace self-start gap-2"><ImageUp aria-hidden className="size-5 shrink-0" /> Subir otra captura</Link>
+      <div className="grid justify-items-start">
+        <Link href="/suscripcion" className="enlace gap-2"><ImageUp aria-hidden className="size-5 shrink-0" /> Subir otra captura</Link>
         {codigo === 'COBRO_YA_PASO' && (
-          <Link href="/" className="enlace self-start gap-2"><ReceiptText aria-hidden className="size-5 shrink-0" /> Hacer un reclamo</Link>
+          <Link href="/" className="enlace gap-2"><ReceiptText aria-hidden className="size-5 shrink-0" /> Hacer un reclamo</Link>
         )}
       </div>
-    </div>
+    </Tarjeta>
   );
 }
