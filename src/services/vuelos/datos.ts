@@ -3,7 +3,7 @@
 import { PRECIO_BOLETO_MAXIMO, PRECIO_BOLETO_MINIMO, type CausaVuelo, type Caso, type DuracionRetraso, type EleccionVuelo, type RespuestasDatos, type SituacionVuelo } from '@/contracts';
 
 export type TipoVuelo = SituacionVuelo['tipo'];
-export type CampoVuelo = 'precioBoleto' | 'minutosRetraso' | 'causa' | 'eleccion';
+export type CampoVuelo = 'fechaVuelo' | 'precioBoleto' | 'minutosRetraso' | 'causa' | 'eleccion';
 export type PreguntaVuelo = { campo: CampoVuelo; pregunta: string };
 
 /** Lo que se sabe de la situación, juntando respuestas, lo ya guardado y el relato escrito. */
@@ -18,6 +18,7 @@ export type SituacionParcial = {
 };
 
 export const PREGUNTAS_VUELO: Readonly<Record<CampoVuelo, string>> = {
+  fechaVuelo: '¿Qué día era tu vuelo?',
   precioBoleto: '¿Cuánto pagaste por el boleto?',
   minutosRetraso: '¿Cuánto se retrasó tu vuelo?',
   causa: '¿Qué causa te dio la aerolínea?',
@@ -188,7 +189,23 @@ export function tramoDeMinutos(minutos: number, duracion: DuracionRetraso | null
   return tramoExacto({ n: BigInt(minutos), d: 1n });
 }
 
-type CasoVuelo = Pick<Caso, 'respuestas' | 'vuelo' | 'relatoEscrito'> & { relato?: Caso['relato'] };
+type CasoVuelo = Pick<Caso, 'respuestas' | 'vuelo' | 'relatoEscrito'> & { relato?: Caso['relato']; estado?: Caso['estado']; error?: Caso['error'] };
+
+/** El día más antiguo que se acepta como fecha de un vuelo reclamado. */
+export const FECHA_VUELO_MINIMA = '2000-01-01';
+
+/** Una fecha de vuelo válida: desde FECHA_VUELO_MINIMA hasta hoy en la zona del país del caso (nunca la del navegador). */
+export function fechaVueloValida(fecha: string, hoy: string): boolean {
+  return fecha >= FECHA_VUELO_MINIMA && fecha <= hoy;
+}
+
+/**
+ * La corrida terminó en FALTA_FECHA: se pregunta la fecha, nunca se inventa. También si ya había una respuesta
+ * (la corrida la descartó), para que el caso siempre se pueda corregir.
+ */
+export function pideFechaVuelo(caso: CasoVuelo): boolean {
+  return caso.estado === 'error' && caso.error?.codigo === 'FALTA_FECHA';
+}
 
 export function situacionParcial(caso: CasoVuelo): SituacionParcial {
   const r: RespuestasDatos = caso.respuestas ?? {};
@@ -246,6 +263,7 @@ export function preguntasVuelo(caso: CasoVuelo): PreguntaVuelo[] {
   if (eleccionPendiente && (pideEleccion(s) || (aunNoSeSabe && s.causa !== 'clima' && s.causa !== 'autoridad'))) {
     faltan.push('eleccion');
   }
+  if (pideFechaVuelo(caso)) faltan.unshift('fechaVuelo');
   return faltan.map(campo => ({ campo, pregunta: PREGUNTAS_VUELO[campo] }));
 }
 
@@ -253,7 +271,9 @@ export function preguntasVuelo(caso: CasoVuelo): PreguntaVuelo[] {
 export function preguntasPendientes(caso: CasoVuelo, locales: RespuestasDatos): PreguntaVuelo[] {
   const respuestas = { ...caso.respuestas, ...locales };
   const s = situacionParcial({ ...caso, respuestas });
-  return preguntasVuelo({ ...caso, respuestas }).filter(p => p.campo !== 'eleccion' || pideEleccion(s)
+  // La fecha que la persona acaba de responder en pantalla cierra la pregunta (la guardada antes no: la corrida la descartó).
+  return preguntasVuelo({ ...caso, respuestas }).filter(p => p.campo !== 'fechaVuelo' || !locales.fechaVuelo)
+    .filter(p => p.campo !== 'eleccion' || pideEleccion(s)
     || s.tipo === null || (s.tipo === 'retraso' && s.minutosRetraso === null) || s.causa === null);
 }
 

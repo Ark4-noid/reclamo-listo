@@ -10,12 +10,15 @@ import {
 export class ErrorApi extends Error {
   readonly codigo: CodigoError;
   readonly http: number;
+  /** Nombre del dato que falló, si la API lo indica (400 DATOS_INVALIDOS de /datos). Nunca su valor. */
+  readonly campo?: string;
 
-  constructor(codigo: CodigoError, mensaje: string, http: number) {
+  constructor(codigo: CodigoError, mensaje: string, http: number, campo?: string) {
     super(mensaje);
     this.name = 'ErrorApi';
     this.codigo = codigo;
     this.http = http;
+    if (campo !== undefined) this.campo = campo;
   }
 }
 
@@ -45,11 +48,12 @@ export async function pedir<T>(ruta: string, opciones: RequestInit = {}): Promis
 
   if (respuesta.ok && cuerpo !== null) return cuerpo as T;
 
-  const error = (cuerpo as { error?: { codigo?: unknown; mensaje?: unknown } } | null)?.error;
+  const error = (cuerpo as { error?: { codigo?: unknown; mensaje?: unknown; campo?: unknown } } | null)?.error;
   const codigo = CodigoError.safeParse(error?.codigo);
   if (codigo.success) {
     const mensaje = typeof error?.mensaje === 'string' && error.mensaje !== '' ? error.mensaje : mensajeError(codigo.data);
-    throw new ErrorApi(codigo.data, mensaje, respuesta.status);
+    const campo = typeof error?.campo === 'string' && /^[A-Za-z]{1,40}$/.test(error.campo) ? error.campo : undefined;
+    throw new ErrorApi(codigo.data, mensaje, respuesta.status, campo);
   }
   // Una respuesta que no entendemos nunca muestra texto técnico.
   if (respuesta.status >= 500 || respuesta.ok) throw new ErrorRed();

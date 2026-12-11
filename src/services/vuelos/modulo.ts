@@ -18,7 +18,7 @@ import { aerolineaConocida } from './aerolineas';
 import { cartaVuelo, conCifra, hechosDePlantilla, validarCartaVuelo } from './carta';
 import { TEXTO_CAUSA, TEXTO_ELECCION, pideEleccion, preguntasVuelo, situacionParcial } from './datos';
 import { escalamientoVuelo } from './escalamiento';
-import { alcanceRuta, boletaDeLecturaPase, boletaSinDatosPersonales, clasificacionSinDatosPersonales, datosDelPase, rutaNacional, type DatosPase } from './pase';
+import { alcanceRuta, boletaDeLecturaPase, boletaSinDatosPersonales, clasificacionSinDatosPersonales, datosDelPase, paseDeOtraAerolinea, rutaNacional, type DatosPase } from './pase';
 import { aCentavos, pesos, vistaCompensacion } from './vista';
 
 const MS_DIA = 86_400_000;
@@ -166,14 +166,20 @@ export async function procesarVuelo(caso: Caso, contexto: ContextoTipo): Promise
   // (p. ej., la foto es un ticket de tienda o el lector dice que no es un pase) no hay carta ni cifra, diga lo que
   // diga la clasificación: se pide la foto del pase. Cinturón: la aerolínea tiene que estar en la lista de canales.
   const leido = datosDelPase({ boleta, relato, hoy, fechaRespondida: caso.respuestas.fechaVuelo ?? null });
-  if (!leido || !aerolineaConocida(leido.aerolinea)) throw new ErrorReclamo('BOLETA_ILEGIBLE');
+  if (!leido || !aerolineaConocida(leido.aerolinea)) {
+    // Un pase bien leído de otra aerolínea (lo dice la lectura del pase, no el clasificador) no es una foto
+    // ilegible: ese camino aún no está disponible.
+    throw new ErrorReclamo(paseDeOtraAerolinea(boleta) ? 'CAMINO_NO_DISPONIBLE' : 'BOLETA_ILEGIBLE');
+  }
+  // EV-80: la clasificación limpia lleva la aerolínea y el número de la lectura del pase (nunca del resumen del
+  // clasificador); se guarda antes de FALTA_FECHA para que la pregunta de la fecha muestre de qué vuelo se trata.
+  const clasificacion = caso.clasificacion ? clasificacionSinDatosPersonales(caso.clasificacion, leido) : null;
+  if (clasificacion) guardarParcial({ clasificacion });
   // Sin la fecha del vuelo en el pase, el relato ni la respuesta de la persona no se inventa una (ni se usa la de hoy).
   if (leido.fecha === null) throw new ErrorReclamo('FALTA_FECHA');
   const pase: PaseConFecha = { ...leido, fecha: leido.fecha };
   // EV-80: solo se guarda una boleta sin clave de reservación, observaciones ni nombres.
   if (boleta) guardarParcial({ boleta: boletaSinDatosPersonales(boleta, pase) });
-  const clasificacion = caso.clasificacion ? clasificacionSinDatosPersonales(caso.clasificacion, pase) : null;
-  if (clasificacion) guardarParcial({ clasificacion });
   await resultado('lector', 'Pase de abordar leído', [
     dato('Aerolínea', pase.aerolinea), dato('Vuelo', pase.numero), dato('Fecha', fechaCorta(pase.fecha)),
     dato('Ruta', `${pase.origen} → ${pase.destino}`),

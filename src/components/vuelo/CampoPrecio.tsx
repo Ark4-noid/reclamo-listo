@@ -6,10 +6,15 @@ import { Boton } from '../ui/Boton';
 import { Campo } from '../ui/Campo';
 import { leerMonto } from '@/services/vuelos/datos';
 
-type Props = { inicial: number | null; onResponder: (precio: number) => void };
+type Props = {
+  inicial: number | null;
+  /** Error que devolvió el servidor para este campo (DATOS_INVALIDOS con campo precioBoleto). */
+  errorExterno?: string;
+  onResponder: (precio: number) => void;
+};
 
 /** «¿Cuánto pagaste por el boleto?»: un monto en pesos, con la ayuda de dónde encontrarlo. */
-export function CampoPrecio({ inicial, onResponder }: Props) {
+export function CampoPrecio({ inicial, errorExterno, onResponder }: Props) {
   const [texto, setTexto] = useState(inicial ? String(inicial) : '');
   const [error, setError] = useState<string | undefined>();
 
@@ -32,7 +37,8 @@ export function CampoPrecio({ inicial, onResponder }: Props) {
         autoComplete="off"
         placeholder="1,749.00"
         value={texto}
-        error={error}
+        id="campo-precioBoleto"
+        error={error ?? errorExterno}
         onChange={e => { setTexto(e.target.value); setError(undefined); }}
         name="precioBoleto"
       />
