@@ -23,11 +23,11 @@ export function Encabezado({ casos }: Props) {
 
   return (
     <header className="border-b border-line bg-bg">
-      <div className="mx-auto flex w-full max-w-[1120px] items-center gap-3 px-4 py-2.5 md:px-6 lg:px-8 lg:py-3">
+      <div className="mx-auto flex w-full max-w-[1120px] flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 md:px-6 lg:px-8 lg:py-3">
         <Link href="/" aria-label="Reclamo Listo, inicio" className="inline-flex min-h-11 items-center no-underline">
           <Logo glifo={glifo} />
         </Link>
-        <nav aria-label="Principal" className="ml-auto flex items-center gap-1.5">
+        <nav aria-label="Principal" className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
           <Link href="/" aria-current={actual('/')} className={`${ENLACE} max-lg:hidden`}>
             <Plus aria-hidden className="size-[18px]" />
             Nuevo

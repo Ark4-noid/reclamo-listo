@@ -5,11 +5,12 @@ import { Tarjeta } from '@/components/ui/Tarjeta';
 export const metadata: Metadata = { title: 'Privacidad · Reclamo Listo' };
 
 const GUARDAMOS: readonly { que: string; cuanto: string }[] = [
-  { que: 'La foto de tu ticket y lo que nos contaste', cuanto: '14 días' },
+  { que: 'Tu caso: la foto de tu ticket, lo que nos contaste y la carta', cuanto: '14 días' },
+  { que: 'Una foto que subiste y no llegó a ser un caso', cuanto: '1 hora' },
   { que: 'La captura de una suscripción («Cancela a tiempo»)', cuanto: '45 días' },
   {
-    que: 'Tus plazos de garantía: tienda, producto, fechas y el correo para avisarte',
-    cuanto: 'Hasta 30 días después de que vence el último plazo',
+    que: 'Tus plazos de garantía: tienda, producto, fechas y el correo para avisarte. Sin foto, relato ni carta',
+    cuanto: 'Hasta 7 días después de que vence el último plazo',
   },
 ];
 
