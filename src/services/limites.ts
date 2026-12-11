@@ -5,7 +5,7 @@
 import type { AccionLimitada, ServicioLimites } from '@/contracts';
 import type { AlmacenRedis } from './redis/almacen';
 
-export const LIMITE_POR_HORA: Readonly<Record<AccionLimitada, number>> = { crear: 5, procesar: 10, aprobar: 10 };
+export const LIMITE_POR_HORA: Readonly<Record<AccionLimitada, number>> = { crear: 20, procesar: 40, aprobar: 40 };
 
 const HORA_S = 3600;
 const DIA_S = 86_400;

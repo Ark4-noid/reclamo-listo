@@ -16,7 +16,7 @@ function Fuente({ canal }: { canal: CanalReclamo }) {
     return <p><span className="font-semibold">Lo encontramos en:</span> {enlace}</p>;
   }
   if (canal.origen === 'directorio') {
-    return <p><span className="font-semibold">De nuestro directorio, verificado en:</span> {enlace}</p>;
+    return <p><span className="font-semibold">De nuestro directorio, revisado por nosotros en:</span> {enlace}</p>;
   }
   return null;
 }
