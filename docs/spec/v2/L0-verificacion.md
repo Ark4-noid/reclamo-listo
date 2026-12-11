@@ -27,15 +27,18 @@ Corte L0, 11-12-2026. Cada norma marcada ◐ en `06`, `07` y `08` se leyó en un
 | LTOSF art. 23, fr. I | `mx-ltosf23-plazo` | https://www.condusef.gob.mx/documentos/marco_legal/LTOSF.pdf | 11-12-2026 | **Corregido** (el derecho a no pagar está condicionado) |
 | LTOSF art. 23, fr. II | `mx-ltosf23-dictamen` | ídem | 11-12-2026 | **Igual** |
 | LTOSF art. 23, fr. V | `mx-ltosf23-buro` | ídem | 11-12-2026 | **Igual** |
-| Ley 19.496 art. 3.º bis | `cl-art3bis` | https://www.bcn.cl/leychile/navegar?idNorma=1160403&idParte=10239814 | 11-12-2026 | **Corregido** (exclusiones completas y devolución en 45 días) |
+| Ley 19.496 art. 3.º bis | `cl-art3bis` | https://www.bcn.cl/leychile/navegar?idNorma=1160403&idParte=10239814 | 11-12-2026 | **Corregido** (exclusiones completas, servicios antes de la prestación, deterioro imputable y devolución en 45 días) |
 | Ley 19.496 art. 20 | `cl-art20` | https://www.bcn.cl/leychile/navegar?idNorma=1160403&idParte=10239857 | 11-12-2026 | **Igual** |
-| Ley 19.496 art. 21 | `cl-art21` | https://www.bcn.cl/leychile/navegar?idNorma=1160403&idParte=10239858 | 11-12-2026 | **Igual** (seis meses) |
+| Ley 19.496 art. 21 | `cl-art21` | https://www.bcn.cl/leychile/navegar?idNorma=1160403&idParte=10239858 | 11-12-2026 | **Igual** en los seis meses; **corregido** el dato: bases por remedio, perecibles y suspensión |
 | Ley 20.009 art. 4 (aviso y reclamo) | `cl-ley20009-aviso` | https://www.bcn.cl/leychile/navegar?idNorma=236736&idParte=10124283 | 11-12-2026 | **Corregido** (faltaban los 30 días hábiles para reclamar) |
-| Ley 20.009 art. 4 (respaldo) | `cl-ley20009-respaldo` | ídem | 11-12-2026 | **Corregido** (30 días corridos desde el reclamo, no hábiles desde el aviso) |
-| Ley 20.009 art. 5 | `cl-ley20009-restitucion` | https://www.bcn.cl/leychile/navegar?idNorma=236736&idParte=10124285 | 11-12-2026 | **Corregido** (umbral por reglamento, no 35 UF en la ley) |
+| Ley 20.009 art. 4 (respaldo) | `cl-ley20009-respaldo` | ídem | 11-12-2026 | **Corregido** (30 días corridos desde el reclamo; respaldo tardío: retención y 24 horas) |
+| Ley 20.009 arts. 5 y 5 bis | `cl-ley20009-restitucion` | https://www.bcn.cl/leychile/navegar?idNorma=236736&idParte=10124285 | 11-12-2026 | **Corregido** (umbral por reglamento; base también desde el daño patrimonial; suspensión del 5 bis para cualquier monto) |
 | Decreto 435 exento de 2024 (umbral) | — (no se cita en código) | https://www.bcn.cl/leychile/navegar?idNorma=1209403 | 11-12-2026 | Leído: 35 UF, vigente desde 17-12-2024 |
+| Decreto 473 exento de 2025 (umbral, revisión anual) | — (no se cita en código) | https://www.diariooficial.interior.gob.cl/publicaciones/2026/01/30/44363/01/2757834.pdf | 11-12-2026 | Leído: 35 UF, publicado y vigente desde 30-01-2026. Es el último hallado |
 
 Ninguna norma quedó **no verificable**.
+
+Las condiciones que limitan un resumen viven en el campo `salvedades` del dato (no solo en este informe), para que el producto las modele o las muestre antes de presentar un plazo como cierto.
 
 ## Versiones leídas
 
@@ -57,6 +60,14 @@ Riesgo residual: la copia de OJN de la LFPC y de la LAC no se pudo contrastar co
 4. **`cl-ley20009-aviso`.** Falta un plazo: el reclamo se hace «en el plazo de treinta días hábiles siguientes al aviso».
 5. **`cl-ley20009-respaldo`.** La spec decía 30 días hábiles desde el aviso. El texto: «Si transcurridos treinta días corridos desde el reclamo del usuario este no hubiere presentado respaldo…».
 6. **`cl-ley20009-restitucion`.** La ley no fija 35 UF. Dice que el umbral lo define un reglamento y que «no podrán ser inferiores a 15 unidades de fomento, ni superiores a 35». El reglamento vigente (Decreto 435 exento de 2024) lo fija en 35 UF.
+7. **Revisión cruzada del PR #53 (los seis hallazgos se recotejaron y son correctos):**
+   - `cl-ley20009-restitucion` (art. 5 bis): «el emisor podrá suspender la cancelación de cargos y/o la restitución de los fondos, cualquiera sea el monto reclamado». Va en el resumen y en `salvedades`.
+   - Excedente sobre el umbral (art. 5): «siete días adicionales para cancelarlos, restituirlos al usuario o ejercer las acciones del inciso siguiente». No hay devolución prometida en plazo fijo.
+   - Base del plazo (art. 5): «dentro de diez días hábiles contados desde la fecha del reclamo o desde que se hubiere producido el daño patrimonial».
+   - Respaldo tardío (art. 4): «el emisor retendrá los fondos hasta la presentación del referido respaldo… y dispondrá de veinticuatro horas desde su presentación».
+   - `cl-art3bis`: servicios «antes de la prestación del mismo»; la devolución «sólo comprenderá aquellas sumas abonadas que no correspondan a servicios ya prestados»; «No podrá ejercerse el derecho de retracto cuando el bien… se haya deteriorado por un hecho imputable al consumidor».
+   - `cl-art21`: perecibles, «el término máximo de siete días»; suspensión mientras «esté siendo ejercida cualquiera de las garantías»; la devolución del dinero «no se suspenderá en caso alguno».
+   - Umbral: falta la revisión anual del Decreto 473 exento (abajo).
 
 ## Respuesta a los puntos de la revisión (R10 a R14)
 
@@ -96,18 +107,18 @@ Riesgo residual: la copia de OJN de la LFPC y de la LAC no se pudo contrastar co
 |---|---|---|
 | **Aviso** | Art. 4, inciso final: «Tan pronto el usuario tome conocimiento de la existencia de operaciones no autorizadas, deberá dar aviso». Sin número de días. El emisor bloquea «de inmediato» y entrega un código de recepción (art. 2) | Conocimiento del hecho |
 | **Reclamo** | Art. 4: «en el plazo de treinta días hábiles siguientes al aviso»; puede incluir operaciones de los «sesenta días corridos anteriores a la fecha del aviso». Días hábiles bancarios (art. 1) | Aviso |
-| **Respaldo de la denuncia** | Art. 4: «Si transcurridos treinta días corridos desde el reclamo del usuario este no hubiere presentado respaldo…, se entenderá que se retracta del reclamo» | Reclamo |
-| **Restitución** | Art. 5: hasta el umbral, «dentro de diez días hábiles contados desde la fecha del reclamo» (quince en avances o giros en cajeros). Sobre el umbral, «siete días adicionales para cancelarlos, restituirlos al usuario o ejercer las acciones del inciso siguiente» | Reclamo |
+| **Respaldo de la denuncia** | Art. 4. A tiempo: antes del vencimiento del plazo de restitución. Tardío: «el emisor retendrá los fondos hasta la presentación del referido respaldo… y dispondrá de veinticuatro horas desde su presentación». Sin respaldo: «Si transcurridos treinta días corridos desde el reclamo del usuario este no hubiere presentado respaldo…, se entenderá que se retracta del reclamo» | Plazo de restitución; presentación del respaldo; reclamo |
+| **Restitución** | Art. 5: hasta el umbral, «dentro de diez días hábiles contados desde la fecha del reclamo o desde que se hubiere producido el daño patrimonial» (quince en avances o giros en cajeros). Siempre sujeta a la suspensión del art. 5 bis. Sobre el umbral, «siete días adicionales para cancelarlos, restituirlos al usuario o ejercer las acciones del inciso siguiente» | Reclamo o daño patrimonial |
 
 - **Sobre el umbral (precisión a R13):** no es que el emisor pueda ir a tribunales sin más. En esos siete días adicionales puede restituir o, si «recopilare antecedentes que acrediten la existencia de dolo o culpa grave por parte del usuario», demandar ante el juez de policía local (art. 5). El art. 5 bis le permite **suspender** la restitución de cualquier monto con esos antecedentes, pero debe pedir autorización al juez dentro de los tres días hábiles siguientes. R13 acierta en no prometer devolución en un plazo fijo sobre el umbral.
-- **Umbral vigente:** Decreto 435 exento, Ministerio de Hacienda, 29-11-2024, publicado y vigente desde el **17-12-2024**: «en un monto equivalente a treinta y cinco unidades de fomento (35 UF)». La ley obliga a revisarlo «al menos anualmente». No se escribe en código; se cita «el monto que fija el reglamento vigente».
+- **Umbral vigente:** Decreto 473 exento, Ministerio de Hacienda, 31-12-2025, publicado en el Diario Oficial y vigente desde el **30-01-2026** (https://www.diariooficial.interior.gob.cl/publicaciones/2026/01/30/44363/01/2757834.pdf): «en un monto equivalente a treinta y cinco unidades de fomento (35 UF)». Es la revisión anual del Decreto 435 exento de 2024 (35 UF; según el Decreto 473, publicado el 16-12-2024; LeyChile registra vigencia desde el 17-12-2024). La ley obliga a revisarlo «al menos anualmente»: puede haber una revisión posterior que L0 no encontró. No se escribe en código; se cita «el monto que fija el reglamento vigente».
 
 ## Lo que R10 a R14 decían y el texto oficial confirma o corrige
 
 | Regla | Resultado |
 |---|---|
 | R10 (fecha base del art. 56, mínimo del art. 77) | Confirmado |
-| R11 (elegibilidad, exclusiones, plazos por remedio, suspensión) | Confirmado. Precisión: la devolución del dinero corre desde la boleta y **no** se suspende |
+| R11 (elegibilidad, exclusiones, plazos por remedio, suspensión) | Confirmado. Precisión: la devolución del dinero corre desde la boleta y **no** se suspende. Las condiciones ya están en `salvedades` de `cl-art3bis` y `cl-art21` |
 | R12 (bordes, base, causa) | Confirmado. El vacío en 240 min es real |
-| R13 (cuatro plazos, umbral por reglamento) | Confirmado, con la precisión sobre el umbral de arriba |
+| R13 (cuatro plazos, umbral por reglamento) | Confirmado, con la precisión sobre el umbral, la suspensión del art. 5 bis y los tres casos del respaldo. Reglamento vigente: Decreto 473 exento (30-01-2026) |
 | R14 (fecha de corte, suspensión condicionada) | Confirmado |

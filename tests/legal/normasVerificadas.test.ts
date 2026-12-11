@@ -58,4 +58,43 @@ describe('normas verificadas de la v2 (L0)', () => {
     expect(restitucion?.resumen).toContain('entre 15 y 35 UF');
     expect(restitucion?.resumen).not.toMatch(/hasta 35 UF/i);
   });
+  // Revisión cruzada del PR #53: condiciones del texto oficial que el dato debe llevar.
+  const norma = (id: string): NormaVerificada => {
+    const n = TODAS.find((x) => x.id === id);
+    if (!n) throw new Error(`falta ${id}`);
+    return n;
+  };
+  const texto = (n: NormaVerificada): string => [n.resumen, n.cuandoUsar, ...(n.salvedades ?? [])].join(' ');
+
+  it('la restitución de la Ley 20.009 lleva la suspensión del art. 5 bis y no promete el excedente', () => {
+    const n = norma('cl-ley20009-restitucion');
+    expect(n.articulo).toContain('5 bis');
+    expect(texto(n)).toMatch(/suspender la restitución de cualquier monto/);
+    expect(texto(n)).toMatch(/juez de policía local/);
+    expect(texto(n)).toMatch(/daño patrimonial/);
+    expect(n.salvedades?.some((s) => s.startsWith('Sobre el umbral no hay devolución prometida'))).toBe(true);
+  });
+
+  it('el respaldo de la denuncia distingue entrega a tiempo, tardía y falta de respaldo', () => {
+    const s = norma('cl-ley20009-respaldo').salvedades ?? [];
+    expect(s).toHaveLength(3);
+    expect(s.join(' ')).toMatch(/veinticuatro horas/);
+    expect(s.join(' ')).toMatch(/treinta días corridos/);
+  });
+
+  it('el retracto chileno recoge servicios, deterioro imputable y exclusiones', () => {
+    const t = texto(norma('cl-art3bis'));
+    expect(t).toMatch(/antes de que se presten|antes de la prestación/);
+    expect(t).toMatch(/servicios ya prestados|excluye lo ya prestado/);
+    expect(t).toMatch(/deterioró por hecho imputable/);
+    expect(t).toMatch(/uso personal/);
+  });
+
+  it('la garantía legal chilena separa bases por remedio, perecibles y suspensión', () => {
+    const t = texto(norma('cl-art21'));
+    expect(t).toMatch(/siete días/);
+    expect(t).toMatch(/no se suspende/);
+    expect(t).toMatch(/se suspenden mientras se ejerce/);
+    expect(t).toMatch(/fecha de la boleta/);
+  });
 });

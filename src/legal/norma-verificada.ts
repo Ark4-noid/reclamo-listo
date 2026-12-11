@@ -15,6 +15,11 @@ export type NormaVerificada = Omit<Norma, 'id' | 'escenarios' | 'requiere'> & {
   fuenteUrl: string;
   /** Fecha ISO en que se cotejó con el texto oficial. */
   verificadoEl: Fecha;
+  /**
+   * Condiciones del texto oficial que limitan el resumen y que el producto debe modelar o mostrar
+   * antes de presentar el plazo como cierto (R11, R13). Ausente si no hay.
+   */
+  salvedades?: readonly string[];
 };
 
 /** Día en que el corte L0 cotejó estas normas con el texto oficial. */
