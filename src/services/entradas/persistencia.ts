@@ -51,11 +51,17 @@ export function crearRepositorioEntradas(almacen: AlmacenRedis, ahora: () => Dat
       const recibo = claveInicio(id);
       await almacen.set(recibo, JSON.stringify(PlanInicio.parse(propuesto)), { nx: true, px: VIDA_ENTRADA_MS });
       const crudo = await almacen.get(recibo);
+      // A previous request may have completed and removed its plan while this one was reading.
+      const anterior = await almacen.get(claveResultado(id));
+      if (anterior) {
+        await almacen.del(clave(id), recibo);
+        return { resultado: IniciarEntradaRespuesta.parse(JSON.parse(anterior)), creado: false };
+      }
       if (!crudo) throw new ErrorReclamo('ENTRADA_VENCIDA');
       const resultado = await crear(PlanInicio.parse(JSON.parse(crudo)));
       const creado = await almacen.set(claveResultado(id), JSON.stringify(resultado), { nx: true, ex: VIDA_RESULTADO_S });
-      // Keep the immutable plan until its original expiry so concurrent selections share one destination.
-      await almacen.del(clave(id));
+      // The receipt now protects late requests; keep no extra photo, story or audio copy here.
+      await almacen.del(clave(id), recibo);
       return { resultado, creado };
     },
   };

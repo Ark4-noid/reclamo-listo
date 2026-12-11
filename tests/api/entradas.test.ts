@@ -261,6 +261,9 @@ describe('iniciar: certeza, relato, país e idempotencia', () => {
     expect(r.status).toBe(201);
     const destino = IniciarEntradaRespuesta.parse(await r.json());
     expect(await contenedor.servicios.casos.leerAudio(destino.id)).toEqual({ mime: 'audio/webm', bytes: new TextEncoder().encode('voz') });
+    expect(await obtenerEntradas().almacen.get(`entrada-inicio:${id}`)).toBeNull();
+    await asentar();
+    expect(await contenedor.servicios.casos.leerAudio(destino.id)).toBeNull();
   });
 
   it('guardar plazos no exige relato cuando el camino está habilitado', async () => {
