@@ -1,12 +1,13 @@
 // «Cancela a tiempo», paso 3 de N1: el Lector con un modelo simulado del AI SDK.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { crearAgentesSuscripcion, crearLectorSuscripcion, promptLectorSuscripcion } from '@/agents/suscripcion';
-import type { ContextoSuscripcion } from '@/agents/suscripcion/tipos';
+import { crearLectorSuscripcion, promptLectorSuscripcion } from '@/agents/suscripcion';
+import type { ContextoSuscripcion, DetectiveSuscripcion } from '@/agents/suscripcion/tipos';
 import { Suscripcion, type EventoNuevo, type ServiciosSuscripcion } from '@/contracts';
 import { crearCorreoConsola, crearRepositorioSuscripcionesMemoria } from '@/fakes';
 import { URL_CANCELAR_CINE_DEMO, lecturaEjemplo } from '@/fakes/suscripcionEjemplo';
 import { crearProcesarSuscripcion } from '@/orchestrator/suscripcion';
+import { canalDeRespaldo } from '@/orchestrator/suscripcion/respaldo';
 import { modeloQue, textoDe } from '../simulados';
 
 const HOY = '2026-12-12';
@@ -66,7 +67,11 @@ describe('Lector de suscripciones', () => {
   });
 });
 
-describe('corrida con el Lector real (modelo simulado) y el Detective provisional', () => {
+describe('corrida con el Lector real (modelo simulado) y un Detective que no confirma nada', () => {
+  const detective: DetectiveSuscripcion = async ({ servicio }, c) => {
+    await c.emitir({ tipo: 'agente.paso', agente: 'detective', texto: 'Revisando nuestro directorio de servicios', herramienta: 'directorio', enlace: null });
+    return canalDeRespaldo(servicio);
+  };
   async function correr(objeto: unknown) {
     const ahora = () => new Date('2026-12-12T15:00:00.000Z');
     const suscripciones = crearRepositorioSuscripcionesMemoria({ ahora });
@@ -76,7 +81,7 @@ describe('corrida con el Lector real (modelo simulado) y el Detective provisiona
     const inicio = await suscripciones.iniciarCorrida(id);
     if (inicio.resultado !== 'iniciada') throw new Error('la corrida no inició');
     const modelo = modeloQue(() => ({ objeto }));
-    await crearProcesarSuscripcion({ puedeRecibirAviso: () => true, registrar: () => {}, agentes: () => crearAgentesSuscripcion({ main: modelo }) })(id, inicio.runId, deps, {});
+    await crearProcesarSuscripcion({ puedeRecibirAviso: () => true, registrar: () => {}, agentes: () => ({ lector: crearLectorSuscripcion(modelo), detective }) })(id, inicio.runId, deps, {});
     return { registro: (await suscripciones.leer(id))!, eventos: await suscripciones.leerEventos(id), modelo };
   }
 
@@ -86,7 +91,7 @@ describe('corrida con el Lector real (modelo simulado) y el Detective provisiona
       estado: 'vigilando',
       datos: { servicio: 'Cine Demo', plan: 'Estándar', monto: 149, fechaCobro: '2026-12-19', fechaCobroOrigen: 'captura' },
       aviso: { instanteReal: '2026-12-18T15:00:00.000Z', correo: { estado: 'pendiente' } },
-      // Mientras el Detective no lea la página (paso 4), el canal sale del directorio, sin verificar.
+      // Sin confirmación del Detective, el canal sale del directorio, sin verificar.
       canal: { tipo: 'pagina', origen: 'directorio', verificado: false, pasosVerificados: false, urlCancelacion: URL_CANCELAR_CINE_DEMO, demostracion: true },
     });
     expect(modelo.doGenerateCalls).toHaveLength(1);
