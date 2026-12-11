@@ -1,3 +1,5 @@
+import { crearRepositorioPlazos } from '@/services/plazos/repositorio';
+import type { RepositorioIndiceCorreo } from '@/contracts';
 // Repositorio de casos en Redis (docs/spec/02-arquitectura.md, secciones 4 y 6).
 //
 // Claves:
@@ -34,6 +36,7 @@ export const VENCE_CANDADO_ENVIO_MS = 60_000;
 const MAX_INTENTOS = 12;
 
 export type OpcionesRepositorioRedis = {
+  indiceCorreo?: RepositorioIndiceCorreo;
   ahora?: () => Date;
   nuevoId?: () => string;
   nuevoRunId?: () => string;
@@ -130,6 +133,7 @@ export function crearRepositorioRedis(almacen: AlmacenRedis, opciones: OpcionesR
   }
 
   return {
+    ...crearRepositorioPlazos(almacen, { ahora, prefijo, indiceCorreo: opciones.indiceCorreo }),
     async crear(datos, opcionesCrear) {
       const d = NuevoCaso.parse(datos);
       const marca = iso();

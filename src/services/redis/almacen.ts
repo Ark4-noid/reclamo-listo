@@ -3,7 +3,7 @@
 // Los valores viajan como texto: el repositorio serializa y compara el JSON exacto.
 import { Redis, type SetCommandOptions } from '@upstash/redis';
 
-export type NombreGuion = 'iniciar' | 'confirmar' | 'evento' | 'soltar' | 'contar' | 'crearJuntas' | 'datos' | 'indexarCorreo' | 'crearIdempotente';
+export type NombreGuion = 'iniciar' | 'confirmar' | 'evento' | 'soltar' | 'contar' | 'crearJuntas' | 'datos' | 'indexarCorreo' | 'crearIdempotente' | 'plazos';
 
 export interface AlmacenRedis {
   get(clave: string): Promise<string | null>;
@@ -20,7 +20,29 @@ export interface AlmacenRedis {
  * pruebas: si se cambia uno, se cambia el otro.
  */
 export const GUIONES: Record<NombreGuion, string> = {
+  // R8: agregado + agenda atómicos; reservas NX nunca sobreviven al agregado.
+  plazos: `
+if ARGV[1] == 'guardar' then
+  redis.call('SET', KEYS[1], ARGV[2], 'PXAT', ARGV[3])
+  if ARGV[5] == '' then redis.call('ZREM', KEYS[2], ARGV[4])
+  else redis.call('ZADD', KEYS[2], ARGV[5], ARGV[4]) end
+  return 'ok'
+elseif ARGV[1] == 'hasta' then
+  return cjson.encode(redis.call('ZRANGEBYSCORE', KEYS[1], '-inf', ARGV[2], 'LIMIT', 0, ARGV[3]))
+elseif ARGV[1] == 'limpiar' then
+  if redis.call('EXISTS', KEYS[1]) == 0 then redis.call('ZREM', KEYS[2], ARGV[2]) end
+  return 'ok'
+elseif ARGV[1] == 'reservar' then
+  local ttl = redis.call('PTTL', KEYS[1])
+  if ttl <= 0 then return 'vencido' end
+  if redis.call('SET', KEYS[2], '1', 'NX', 'PX', ttl) then return 'ok' end
+  return 'ocupado'
+end
+return 'invalido'`,
+
   // Recibo y destino/archivos nacen juntos. KEYS[1] apunta a KEYS[2]; ARGV: valor/venceMs por clave.
+  // Desviación aceptada para Upstash de un nodo: la referencia leída puede ser una clave fuera
+  // de KEYS. No es portable a Redis Cluster; allí debe resolverse el recibo antes del guion.
   crearIdempotente: `
 local referencia = redis.call('GET', KEYS[1])
 if referencia then
