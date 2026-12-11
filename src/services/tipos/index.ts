@@ -1,5 +1,6 @@
 import { ErrorReclamo, type Caso, type TipoCaso } from '@/contracts';
 import type { DatosTipo, DatoFaltante, ModuloTipo } from './contrato';
+import { moduloPlazos } from './plazos';
 export type { DatosTipo, DatoFaltante, ModuloTipo, ContextoTipo, ResultadoTipo, DocumentoTipo,
   EntradaPlantillaTipo, EntradaAvisosTipo, PlanAvisosTipo, ContenidoAvisoTipo, TiemposEtapa } from './contrato';
 
@@ -66,3 +67,5 @@ export function obtenerModuloTipo(tipo: TipoCaso): ModuloTipo {
 export function registrarModuloTipo(modulo: ModuloTipo): void {
   REGISTRO.set(modulo.tipo, modulo);
 }
+
+registrarModuloTipo(moduloPlazos);
