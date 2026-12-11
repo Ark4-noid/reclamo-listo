@@ -40,6 +40,18 @@ describe('R16: extensión con un archivo y una línea de registro', () => {
     expect((await c.servicios.casos.leer(caso.id))!.corridas).toBe(0);
   });
 
+  it('un módulo pendiente responde 409 antes de adquirir corrida aunque sus datos estén completos', async () => {
+    vi.stubEnv('MAINTENANCE', '0'); vi.stubEnv('ENTRADA_UNICA', '1');
+    const c = crearContenedorFalso({ ahora: () => new Date(T0), correoSilencioso: true });
+    (globalThis as { __reclamoListo?: unknown }).__reclamoListo = c;
+    const caso = await c.servicios.casos.crear({ ...nuevo, tipo: 'plazos' });
+    const iniciar = vi.spyOn(c.servicios.casos, 'iniciarCorrida');
+    const respuesta = await POST(new Request('https://ejemplo.test/api/casos/id/procesar', { method: 'POST' }), { params: Promise.resolve({ id: caso.id }) });
+    expect(respuesta.status).toBe(409);
+    expect(await respuesta.json()).toMatchObject({ error: { codigo: 'CAMINO_NO_DISPONIBLE' } });
+    expect(iniciar).not.toHaveBeenCalled(); expect(despues).not.toHaveBeenCalled();
+  });
+
   it.each(['real', 'falso'])('el módulo mínimo controla todo el recorrido con orquestador %s', async variante => {
     const ganchos: string[] = [];
     registrarModuloTipo(moduloMinimo('retracto', g => ganchos.push(g)));

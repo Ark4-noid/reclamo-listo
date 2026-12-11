@@ -3,7 +3,7 @@ import { Boleta, type Caso } from '@/contracts';
 import { analisisPorReglas } from '@/legal';
 import { monedaDe } from '@/lib/paises';
 import { obtenerModuloTipo } from '@/services/tipos';
-import { canalDeRespaldo } from '@/orchestrator/respaldos';
+import { canalDeRespaldo } from '@/services/tipos/defecto/respaldos';
 import { resultadoEjemplo } from './casoEjemplo';
 
 /** Solo sustituye las E/S del equipo: las reglas y ganchos del módulo siguen siendo reales. */

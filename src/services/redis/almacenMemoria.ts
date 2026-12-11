@@ -86,6 +86,7 @@ export function crearAlmacenMemoria(ahora: () => Date = () => new Date()): Almac
       const operacion = arg(args, 0);
       const principal = arg(claves, 0);
       if (operacion === 'guardar') {
+        if ((leer(principal) ?? '') !== arg(args, 5)) return 'conflicto';
         datos.set(principal, { valor: arg(args, 1), vence: Number(arg(args, 2)) });
         const agenda = arg(claves, 1);
         const previo = entrada(agenda)?.valor;

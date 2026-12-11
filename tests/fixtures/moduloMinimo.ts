@@ -9,18 +9,18 @@ export function moduloMinimo(tipo: 'retracto' | 'plazos', llamado: (gancho: stri
     datosFaltantes: c => c.respuestas.fechaEntrega ? [] : [{ campo: 'fechaEntrega', pregunta: '¿Cuándo lo recibiste?' }],
     async procesar(caso, c) {
       llamado('procesar');
-      const imagen = await c.deps.casos.leerBoleta(caso.id);
+      const imagen = c.insumos.imagen;
       c.seguir();
       if (!imagen) throw new Error('Falta imagen');
-      const boleta = await c.llamar('lector', { tope: 1000, reserva: 0 }, ctx => c.agentes.lector({ imagen, pais: 'MX' }, ctx));
+      const boleta = await c.llamar('lector', { tope: 1000, reserva: 0 }, a => a.lector({ imagen, pais: 'MX' }));
       c.guardarParcial({ boleta });
       if (tipo === 'plazos' && caso.respuestas.intencion !== 'arrepentirse') {
         return { estado: 'plazos_guardados', cambios: { boleta } };
       }
-      const datos = { ...caso, ...resultadoEjemplo(caso.persona?.nombre, c.hoy), boleta };
-      const carta = c.modulo.cartaDePlantilla(datos, { hoy: c.hoy, version: 1, nombre: caso.persona?.nombre ?? '[Tu nombre]' });
-      return { estado: 'listo_para_aprobar', cambios: { ...datos, tipo: 'retracto', carta,
-        escalamiento: c.modulo.escalamiento(datos, c.hoy) } };
+      const datos = { ...resultadoEjemplo(caso.persona?.nombre, c.hoy), boleta };
+      const carta = c.modulo.cartaDePlantilla({ ...caso, ...datos }, { hoy: c.hoy, version: 1, nombre: caso.persona?.nombre ?? '[Tu nombre]' });
+      return { estado: 'listo_para_aprobar', cambios: { ...datos, ...(tipo === 'plazos' ? { tipo: 'retracto' as const } : {}), carta,
+        escalamiento: c.modulo.escalamiento({ ...caso, ...datos }, c.hoy) } };
     },
     validarCarta(caso, hoy) { llamado('validarCarta'); return moduloDefecto.validarCarta(caso, hoy); },
     cartaDePlantilla(caso, entrada) { llamado('cartaDePlantilla'); return moduloDefecto.cartaDePlantilla(caso, entrada); },
