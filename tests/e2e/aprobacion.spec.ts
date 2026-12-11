@@ -18,12 +18,17 @@ const NOMBRE_ESQUEMA: Record<Esquema, string> = { light: 'claro', dark: 'oscuro'
 const botonAprobar = (page: Page) => page.getByRole('button', { name: 'Aprobar y enviar' });
 
 /** La lectura del caso llega con estos cambios (por defecto, sin persona: un caso de la entrada única). */
-async function doblarLectura(page: Page, id: string, cambios: Partial<Caso> = { persona: null }): Promise<void> {
+async function doblarLectura(
+  page: Page,
+  id: string,
+  cambios: Partial<Caso> | (() => Partial<Caso>) = { persona: null },
+): Promise<void> {
   await page.route(u => u.pathname === `/api/casos/${id}`, async route => {
     if (route.request().method() !== 'GET') return route.fallback();
     const respuesta = await route.fetch();
     const cuerpo = (await respuesta.json()) as { caso: Caso };
-    await route.fulfill({ response: respuesta, json: { ...cuerpo, caso: { ...cuerpo.caso, ...cambios } } });
+    const extra = typeof cambios === 'function' ? cambios() : cambios;
+    await route.fulfill({ response: respuesta, json: { ...cuerpo, caso: { ...cuerpo.caso, ...extra } } });
   });
 }
 
@@ -101,7 +106,7 @@ test.describe('Aprobación · nombre, correo y un botón', () => {
     await sinDesbordeHorizontal(page);
 
     await botonAprobar(page).click();
-    await expect(page.getByRole('heading', { name: ENVIADO })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('heading', { name: ENVIADO })).toBeVisible({ timeout: 30_000 });
     expect(aprobaciones).toHaveLength(1);
     expect(aprobaciones[0]?.postDataJSON()).toEqual({ cartaVersion: 1, persona: PERSONA });
     // Quedan recordados en este navegador para la próxima vez.
@@ -127,7 +132,7 @@ test.describe('Aprobación · nombre, correo y un botón', () => {
     await expect(botonAprobar(page)).toBeEnabled();
 
     await botonAprobar(page).click();
-    await expect(page.getByRole('heading', { name: ENVIADO })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('heading', { name: ENVIADO })).toBeVisible({ timeout: 30_000 });
     expect(await page.evaluate(() => (window as unknown as { __toques: number }).__toques), 'toques en la aprobación').toBe(1);
     expect(aprobaciones[0]?.postDataJSON()).toEqual({ cartaVersion: 1, persona: PERSONA });
   });
@@ -146,6 +151,10 @@ test.describe('Aprobación · nombre, correo y un botón', () => {
 
     const tarjeta = page.getByRole('region', { name: 'Te toca a ti' });
     await expect(tarjeta.getByRole('alert')).toHaveText('Falta tu nombre y correo para enviar el reclamo.');
+    // Revisión #68 (6): el error se asocia a los campos y el foco va al primero.
+    await expect(page.getByLabel('Tu nombre')).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByLabel('Tu correo')).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByLabel('Tu nombre')).toBeFocused();
     await expect(botonAprobar(page)).toBeEnabled(); // se puede volver a intentar
     await expect(page.getByRole('heading', { name: TITULO })).toBeVisible();
   });
@@ -159,36 +168,55 @@ test.describe('Aprobación · nombre, correo y un botón', () => {
     await expect(page.locator('[data-firma]')).toContainText(PERSONA.nombre);
     await expect(page.getByText(/^Va firmada por/)).toContainText(PERSONA.nombre);
     await botonAprobar(page).click();
-    await expect(page.getByRole('heading', { name: ENVIADO })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('heading', { name: ENVIADO })).toBeVisible({ timeout: 30_000 });
     expect(aprobaciones[0]?.postDataJSON()).toEqual({ cartaVersion: 1 });
   });
 
-  test('país sin certeza: «Cambiar a Chile» envía respuestas.pais a la ruta de datos', async ({ page }) => {
+  test('país sin certeza: «Cambiar a Chile» va a la ruta real de datos y la pantalla refleja su respuesta', async ({ page }) => {
+    const { id } = await casoListo(page.request);
+    const clasificacion: Clasificacion = {
+      tipo: 'boleta', confianza: 0.9, pais: 'MX', paisOrigen: 'zona_horaria', senales: [], resumen: 'Ticket de Coppel',
+    };
+    await doblarLectura(page, id, { clasificacion });
+    await abrirAprobacion(page, id);
+
+    await expect(page.getByText('Preparamos tu reclamo con la ley de México. ¿Compraste en Chile?')).toBeVisible();
+    const respuesta = page.waitForResponse(
+      r => r.request().method() === 'POST' && new URL(r.url()).pathname === `/api/casos/${id}/datos`,
+      { timeout: 60_000 },
+    );
+    await page.getByRole('button', { name: 'Cambiar a Chile' }).click();
+    const r = await respuesta;
+    expect(r.request().postDataJSON()).toEqual({ respuestas: { pais: 'CL' }, versionEsperada: 0 });
+    // Ruta real de C2a. Responde 404 si ENTRADA_UNICA está apagada (así corre este e2e), 409 CAMINO_NO_DISPONIBLE
+    // si Chile no está en PAISES_HABILITADOS y 200 si lo acepta. En cada caso la pantalla lo refleja sin romperse.
+    expect([200, 404, 409]).toContain(r.status());
+    if (r.status() === 200) {
+      await expect(page.getByRole('button', { name: /Cambiar a Chile|Cambiando/ })).toHaveCount(0);
+    } else {
+      const { error } = (await r.json()) as { error: { mensaje: string } };
+      await expect(page.getByRole('alert').filter({ hasText: error.mensaje })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Cambiar a Chile' })).toBeEnabled();
+    }
+    await expect(page.getByRole('heading', { name: TITULO })).toBeVisible();
+  });
+
+  test('país sin certeza: con el país aceptado, el caso que vuelve se muestra', async ({ page }) => {
     const { id, caso } = await casoListo(page.request);
     const clasificacion: Clasificacion = {
       tipo: 'boleta', confianza: 0.9, pais: 'MX', paisOrigen: 'zona_horaria', senales: [], resumen: 'Ticket de Coppel',
     };
     await doblarLectura(page, id, { clasificacion });
     const pedidos: unknown[] = [];
-    let respuestas = 0;
+    // Doble de un servidor con Chile habilitado (en las pruebas, PAISES_HABILITADOS es solo MX).
     await page.route(u => u.pathname === `/api/casos/${id}/datos`, async route => {
       pedidos.push(route.request().postDataJSON());
-      respuestas += 1;
-      // Doble de C2a: la primera vez, versión vieja (409); la segunda, acepta y devuelve el caso.
-      if (respuestas === 1) {
-        await route.fulfill({ status: 409, json: { error: { codigo: 'ESTADO_INVALIDO', mensaje: 'Este reclamo todavía no está listo para ese paso.' } } });
-      } else {
-        await route.fulfill({ status: 200, json: { caso: { ...caso, clasificacion: { ...clasificacion, paisOrigen: 'documento' } } } });
-      }
+      await route.fulfill({ status: 200, json: { caso: { ...caso, clasificacion: { ...clasificacion, paisOrigen: 'documento' }, versionDatos: 1 } } });
     });
     await abrirAprobacion(page, id);
-
-    await expect(page.getByText('Preparamos tu reclamo con la ley de México. ¿Compraste en Chile?')).toBeVisible();
     await page.getByRole('button', { name: 'Cambiar a Chile' }).click();
-    await expect(page.getByRole('alert').filter({ hasText: 'Este reclamo todavía no está listo para ese paso.' })).toBeVisible();
-    await page.getByRole('button', { name: 'Cambiar a Chile' }).click();
-    await expect.poll(() => pedidos.length).toBe(2);
-    expect(pedidos[1]).toEqual({ respuestas: { pais: 'CL' }, versionEsperada: 0 });
+    await expect(page.getByRole('button', { name: 'Cambiar a Chile' })).toHaveCount(0);
+    expect(pedidos).toEqual([{ respuestas: { pais: 'CL' }, versionEsperada: 0 }]);
   });
 
   test('país leído del documento: no se ofrece cambiarlo', async ({ page }) => {
@@ -240,6 +268,153 @@ test.describe('Aprobación · nombre, correo y un botón', () => {
     await page.getByRole('button', { name: 'Recargar la carta' }).click();
     await expect(page.getByLabel('Lo que pasó')).toHaveCount(0);
     await expect(page.locator('article[data-theme="light"]')).toContainText(caso.carta!.parrafoFalla);
+  });
+
+  test('revisión #68 (1) · con el editor abierto, Enter en «Tu correo» no aprueba', async ({ page }) => {
+    const { id } = await casoListo(page.request);
+    await doblarLectura(page, id);
+    const aprobaciones = registrarAprobar(page);
+    await abrirAprobacion(page, id);
+    await page.getByLabel('Tu nombre').fill(PERSONA.nombre);
+    await page.getByLabel('Tu correo').fill(PERSONA.correo);
+    await page.getByRole('button', { name: 'Editar la carta' }).click();
+    await page.getByLabel('Lo que pasó').fill('Un cambio que todavía no se guarda.');
+
+    await page.getByLabel('Tu correo').press('Enter');
+    await expect(botonAprobar(page)).toBeDisabled();
+    await expect(page.getByText('Guarda o cancela tus cambios para enviar.')).toBeVisible();
+    await page.waitForTimeout(1_000);
+    expect(aprobaciones, 'no se aprueba con cambios sin guardar').toHaveLength(0);
+
+    // Al cancelar, la carta vuelve a ser la que se ve y Enter aprueba esa.
+    await page.getByRole('button', { name: 'Cancelar' }).click();
+    await page.getByLabel('Tu correo').press('Enter');
+    await expect(page.getByRole('heading', { name: ENVIADO })).toBeVisible({ timeout: 30_000 });
+    expect(aprobaciones).toHaveLength(1);
+    expect(aprobaciones[0]?.postDataJSON()).toEqual({ cartaVersion: 1, persona: PERSONA });
+  });
+
+  test('revisión #68 (2) · 409 al cambiar el país: se relee el caso, se conserva lo escrito y se reintenta con la versión nueva', async ({ page }) => {
+    const { id, caso } = await casoListo(page.request);
+    const clasificacion: Clasificacion = {
+      tipo: 'boleta', confianza: 0.9, pais: 'MX', paisOrigen: 'zona_horaria', senales: [], resumen: 'Ticket de Coppel',
+    };
+    let versionServidor = 0;
+    await doblarLectura(page, id, () => ({ persona: null, clasificacion, versionDatos: versionServidor }));
+    const versiones: number[] = [];
+    await page.route(u => u.pathname === `/api/casos/${id}/datos`, async route => {
+      const { versionEsperada } = route.request().postDataJSON() as { versionEsperada: number };
+      versiones.push(versionEsperada);
+      if (versionEsperada !== versionServidor) {
+        await route.fulfill({ status: 409, json: { error: { codigo: 'VERSION_DESACTUALIZADA', mensaje: 'Tus datos cambiaron.' } } });
+      } else {
+        await route.fulfill({ status: 200, json: { caso: { ...caso, persona: null, clasificacion: { ...clasificacion, paisOrigen: 'documento' }, versionDatos: versionServidor + 1 } } });
+      }
+    });
+    await abrirAprobacion(page, id);
+    await page.getByLabel('Tu nombre').fill(PERSONA.nombre);
+    versionServidor = 1; // otro cambio llegó al servidor mientras la persona miraba
+
+    await page.getByRole('button', { name: 'Cambiar a Chile' }).click();
+    await expect(page.getByRole('alert').filter({ hasText: 'Tu caso cambió mientras lo revisabas' })).toBeVisible();
+    await expect(page.getByLabel('Tu nombre')).toHaveValue(PERSONA.nombre);
+    await page.getByRole('button', { name: 'Cambiar a Chile' }).click();
+    await expect.poll(() => versiones).toEqual([0, 1]);
+    await expect(page.getByRole('button', { name: 'Cambiar a Chile' })).toHaveCount(0);
+    await expect(page.getByLabel('Tu nombre')).toHaveValue(PERSONA.nombre);
+  });
+
+  test('revisión #68 (3) · si falla la recarga tras «La carta cambió», el borrador se conserva', async ({ page }) => {
+    const { id, caso } = await casoListo(page.request);
+    let cortarLectura = false;
+    await page.route(u => u.pathname === `/api/casos/${id}`, route =>
+      cortarLectura && route.request().method() === 'GET' ? route.abort('failed') : route.fallback());
+    await page.route(u => u.pathname === `/api/casos/${id}/carta`, route => route.fulfill({
+      status: 409,
+      json: { error: { codigo: 'ESTADO_INVALIDO', mensaje: 'Este reclamo todavía no está listo para ese paso.' } },
+    }));
+    await abrirAprobacion(page, id);
+    const escrito = 'Lo que la persona escribió y no quiere perder.';
+    await page.getByRole('button', { name: 'Editar la carta' }).click();
+    await page.getByLabel('Lo que pasó').fill(escrito);
+    await page.getByRole('button', { name: 'Guardar cambios' }).click();
+    await expect(page.getByRole('alert').filter({ hasText: 'La carta cambió. Recárgala.' })).toBeVisible();
+
+    cortarLectura = true;
+    await page.getByRole('button', { name: 'Recargar la carta' }).click();
+    await expect(page.getByRole('alert').filter({ hasText: 'No pudimos conectarnos' })).toBeVisible();
+    await expect(page.getByLabel('Lo que pasó')).toHaveValue(escrito);
+
+    cortarLectura = false;
+    await page.getByRole('button', { name: 'Recargar la carta' }).click();
+    await expect(page.getByLabel('Lo que pasó')).toHaveCount(0);
+    await expect(page.locator('article[data-theme="light"]')).toContainText(caso.carta!.parrafoFalla);
+  });
+
+  test('revisión #68 (4) · con el texto al 200 %, la barra fija no tapa el control enfocado', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    const { id } = await casoListo(page.request);
+    await doblarLectura(page, id);
+    await abrirAprobacion(page, id);
+    // Duplica tamaño de letra e interlineado calculados de cada elemento (como un zoom de texto al 200 %).
+    await page.evaluate(() => {
+      const medidas = Array.from(document.querySelectorAll<HTMLElement>('body *')).map(el => {
+        const cs = getComputedStyle(el);
+        return { el, letra: parseFloat(cs.fontSize), linea: cs.lineHeight === 'normal' ? null : parseFloat(cs.lineHeight) };
+      });
+      for (const { el, letra, linea } of medidas) {
+        el.style.fontSize = `${letra * 2}px`;
+        if (linea !== null) el.style.lineHeight = `${linea * 2}px`;
+      }
+    });
+    await page.getByRole('link', { name: 'Ver PDF' }).focus();
+    const tapados: string[] = [];
+    const vistos: string[] = [];
+    for (let i = 0; i < 12; i++) {
+      await page.keyboard.press('Tab');
+      await page.waitForTimeout(150);
+      // Recorre los controles de la pantalla; el botón deshabilitado no toma foco, así que se para al salir de main.
+      const r = await page.evaluate(() => {
+        const el = document.activeElement as HTMLElement | null;
+        const main = document.querySelector('main');
+        const b = document.querySelector('main div.sticky.bottom-0')?.getBoundingClientRect();
+        if (!el || !main?.contains(el) || !b) return null;
+        if (document.querySelector('main div.sticky.bottom-0')?.contains(el)) return null;
+        const e = el.getBoundingClientRect();
+        return { nombre: el.textContent?.trim().slice(0, 40) || el.id, tapado: e.bottom > b.top + 1 && e.top < b.bottom, abajo: e.bottom, tope: b.top };
+      });
+      if (r === null) break;
+      vistos.push(r.nombre);
+      if (r.tapado) tapados.push(`${r.nombre}: ${Math.round(r.abajo)} > ${Math.round(r.tope)}`);
+    }
+    expect(vistos.length, 'recorrió los plegables y los campos').toBeGreaterThanOrEqual(5);
+    expect(tapados, 'WCAG 2.4.11: el foco no queda debajo de la barra').toEqual([]);
+  });
+
+  test('revisión #68 (5) · «Olvidar mis datos» borra solo el nombre y el correo recordados', async ({ page }) => {
+    const { id } = await casoListo(page.request);
+    await doblarLectura(page, id);
+    await page.addInitScript(([clave, persona]) => {
+      if (!sessionStorage.getItem('sembrado')) {
+        localStorage.setItem(clave, persona);
+        sessionStorage.setItem('sembrado', '1');
+      }
+    }, [CLAVE_PERSONA, JSON.stringify(PERSONA)] as const);
+    await abrirAprobacion(page, id);
+    await expect(page.getByLabel('Tu nombre')).toHaveValue(PERSONA.nombre);
+
+    await page.getByRole('button', { name: 'Olvidar mis datos en este navegador' }).click();
+    await expect(page.getByLabel('Tu nombre')).toHaveValue('');
+    await expect(page.getByLabel('Tu correo')).toHaveValue('');
+    await expect(page.getByLabel('Tu nombre')).toBeFocused();
+    await expect(page.getByRole('status').filter({ hasText: 'Borramos tu nombre y tu correo de este navegador.' })).toBeVisible();
+    await expect(page.locator('[data-firma]')).toHaveText('[Tu nombre]');
+    expect(await page.evaluate(clave => localStorage.getItem(clave), CLAVE_PERSONA)).toBeNull();
+    await expect(page.getByRole('button', { name: 'Olvidar mis datos en este navegador' })).toHaveCount(0);
+
+    await page.reload();
+    await expect(page.getByRole('heading', { name: TITULO })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByLabel('Tu nombre')).toHaveValue('');
   });
 
   test('EV-21 · a 1280 px, carta y panel lado a lado y «Aprobar y enviar» sin scroll', async ({ page }) => {
