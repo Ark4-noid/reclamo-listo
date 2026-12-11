@@ -1,6 +1,7 @@
 // Borde del módulo de cobros: convierte entre el contrato (unidades mayores) y el núcleo (centavos),
 // sanea textos y saca del relato, por código, las señales que el núcleo sabe usar.
 import type { Anomalia, Caso, Cobro, Fecha, LecturaMovimientos, Movimiento, Relato, RespuestasDatos } from '@/contracts';
+import { normalizarDigitos } from '@/agents/lectorMovimientos';
 import type { MovimientoCentavos, SenalCobro } from '@/services/cobros';
 
 export type Reconoce = NonNullable<RespuestasDatos['reconoceComercio']>;
@@ -95,27 +96,18 @@ function plano(texto: string): string {
 }
 
 // --- Datos sensibles en texto libre (§5, EV-90) ------------------------------------------------
-// Mismo criterio que el lector de movimientos: se normalizan los dígitos de cualquier sistema y se miden las cifras
+// Mismo criterio que el lector de movimientos (usa su `normalizarDigitos`): se normalizan los dígitos de cualquier sistema y se miden las cifras
 // sin separadores. Una tarjeta o cuenta puede venir junta, en grupos con separadores de cualquier largo
 // («4111 / 1111 / …», «4111 - 1111») o, en una transcripción, con palabras de relleno («4111 guion 1111»).
 // Las corridas de 8 dígitos o más se enmascaran dejando los últimos cuatro. Fechas numéricas y montos se respetan.
-
-/** Dígitos de cualquier sistema Unicode → 0-9, tras NFKC (como `normalizarDigitos` del lector). */
-export function normalizarDigitos(texto: string): string {
-  return texto.normalize('NFKC').replace(/\p{Nd}/gu, digito => {
-    const punto = digito.codePointAt(0)!;
-    let cero = punto;
-    while (/\p{Nd}/u.test(String.fromCodePoint(cero - 1))) cero--;
-    return String((punto - cero) % 10);
-  });
-}
 
 const SEPARADOR = String.raw`(?:[\s\-‐-―−/\\._·,|:;]+|\s*\b(?:gui[oó]n|espacio|diagonal|barra|raya|punto)\b\s*)+`;
 const CORRIDA = new RegExp(String.raw`\d+(?:${SEPARADOR}\d+)*`, 'giu');
 const FECHA_NUMERICA = /^(?:\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}|\d{4}[/.-]\d{1,2}[/.-]\d{1,2})$/;
 const MONTO = /^(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?$/;
 const TITULAR = /\b(titular(?: de la (?:tarjeta|cuenta))?|a nombre de|mi nombre es|me llamo)\b[\s:]*(?:[\p{L}'’-]+\s*){1,4}/giu;
-const SALDO = /\b(saldo|disponible|l[ií]mite de cr[eé]dito)\b[^.;\n]{0,40}/giu;
+// Solo la etiqueta y su monto: así una segunda pasada no come texto nuevo (el gancho común exige idempotencia).
+const SALDO = /\b(saldo|disponible|l[ií]mite de cr[eé]dito)\b(?:\s+(?:de|es|actual|disponible|por|era|tengo))*[\s:]*\$?\s?\d[\d.,\s]*(?:\s?(?:pesos|mxn))?/giu;
 export const OMITIDO = '[dato omitido]';
 
 /** Una corrida es sensible si suma 8 dígitos o más y no es una fecha ni un monto de una sola cifra. */

@@ -1,5 +1,6 @@
 // Sondas de la revisión cruzada del PR #80, convertidas en pruebas. Cada bloque nombra su hallazgo.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { GET } from '@/app/api/casos/[id]/route';
 import { Caso, textoCarta, type LecturaMovimientos } from '@/contracts';
 import { crearContenedorFalso } from '@/fakes';
 import { crearEscucha } from '@/agents/escucha';
@@ -75,16 +76,18 @@ describe('revisión #80 · 1 (bloqueante): lo dicho en el audio no se guarda con
     expect(cifrasLargas(`Cuenta ${tarjeta}.`)).toHaveLength(1);
   });
 
-  it('el audio no se transcribe en el cobro: se descarta sin que ningún agente lo lea y la vía se pregunta', async () => {
+  it('el audio resuelve la vía en la misma corrida (10) y lo estructurado se guarda saneado', async () => {
     const r = await correr(base({ relatoEscrito: null, tieneAudio: true, respuestas: { senalados: [5] } }), estadoCuentaDemo(HOY), true);
-    expect(r.error?.codigo).toBe('FALTA_RECONOCE_COMERCIO');
-    expect(r.eventos.some(e => (e as { agente?: string }).agente === 'escucha')).toBe(false);
-    const todo = JSON.stringify({ parcial: r.parcial, eventos: r.eventos });
+    expect(r.error).toBeNull();
+    expect(r.resultado?.cambios.cobro).toMatchObject({ via: 'banco', viaOrigen: 'relato', senalados: [5] });
+    const todo = JSON.stringify({ parcial: r.parcial, eventos: r.eventos, cambios: r.resultado?.cambios });
     for (const s of SENSIBLE) expect(todo).not.toContain(s);
   });
 
-  it('proveedor falso que registra todo: tras la transcripción, ninguna llamada, registro ni salida lleva los datos', async () => {
+  it.each(['escrito', 'audio'] as const)('de punta a punta (%s): proveedor que registra todo; caso, eventos, carta, PDF, correo, resumen y HTTP limpios', async via => {
+    vi.stubEnv('MAINTENANCE', '0');
     const c = crearContenedorFalso({ ahora: () => new Date('2026-12-11T17:00:00Z'), correoSilencioso: true, permitidos: ['mariana@example.com'] });
+    (globalThis as { __reclamoListo?: unknown }).__reclamoListo = c;
     const repo = c.servicios.casos;
     const dicho = `Mi tarjeta 4111 / 1111 / 1111 / 1111, titular ${TITULAR}, saldo ${SALDO}; no hice esa compra de Cine Demo.`;
     // Todo lo que reciben el transcriptor y el modelo del Escucha REAL, y todo lo que registra el orquestador.
@@ -93,44 +96,57 @@ describe('revisión #80 · 1 (bloqueante): lo dicho en el audio no se guarda con
     const prompts: string[] = [];
     const modelo = modeloQue(llamada => { prompts.push(textoDe(llamada)); return { objeto: { ...casoEjemplo().relato!, transcripcion: undefined } }; });
     const registros: string[] = [];
+    const http: unknown[] = [];
+    const leerHttp = async (id: string) => {
+      const r = await GET(new Request(`https://ejemplo.test/api/casos/${id}`), { params: Promise.resolve({ id }) });
+      http.push(await r.json());
+    };
     const creado = await repo.crear({
-      tipo: 'cobro', pais: 'MX', persona: { nombre: 'Persona Demo', correo: 'mariana@example.com' }, relatoEscrito: null,
-      boleta: { mime: 'image/png', bytes: new Uint8Array([1]) }, audio: { mime: 'audio/webm', bytes: new Uint8Array([1]) },
+      tipo: 'cobro', pais: 'MX', persona: { nombre: 'Persona Demo', correo: 'mariana@example.com' },
+      relatoEscrito: via === 'escrito' ? dicho : null,
+      boleta: { mime: 'image/png', bytes: new Uint8Array([1]) },
+      audio: via === 'audio' ? { mime: 'audio/webm', bytes: new Uint8Array([1]) } : null,
     });
     const orquestar = crearOrquestador({ ...crearAgentesFalsos(creado), escucha: crearEscucha(modelo) }, { registrar: l => registros.push(l) });
     const inicio = await repo.iniciarCorrida(creado.id);
     if (inicio.resultado !== 'iniciada') throw new Error(inicio.resultado);
     await orquestar(creado.id, inicio.runId, c.servicios);
-    // Primera corrida: el relato nunca selecciona; cierra en error pidiendo elegir. Lo guardado queda limpio.
+    // Primera corrida: el relato nunca selecciona; cierra en error pidiendo elegir, con lo parcial guardado.
     const enError = (await repo.leer(creado.id))!;
     expect(enError.error?.codigo).toBe('COBRO_NO_ENCONTRADO');
     expect(enError.carta).toBeNull();
-    // La persona marca el cobro y dice la vía en pantalla.
-    await repo.guardarDatos(creado.id, { respuestas: { senalados: [5], reconoceComercio: 'no' }, versionEsperada: enError.versionDatos });
+    await leerHttp(creado.id);
+    // La persona marca el cobro; la vía sale de lo que contó (ya saneado).
+    await repo.guardarDatos(creado.id, { respuestas: { senalados: [5] }, versionEsperada: enError.versionDatos });
     const segunda = await repo.iniciarCorrida(creado.id);
     if (segunda.resultado !== 'iniciada') throw new Error(segunda.resultado);
     await orquestar(creado.id, segunda.runId, c.servicios);
     const listo = (await repo.leer(creado.id))!;
     expect(listo.estado).toBe('listo_para_aprobar');
-    expect(listo.cobro).toMatchObject({ via: 'banco', viaOrigen: 'persona', senalados: [5] });
+    expect(listo.cobro).toMatchObject({ via: 'banco', viaOrigen: 'relato', senalados: [5] });
+    await leerHttp(creado.id);
     const documento = moduloCobro.documento(listo, listo.carta!);
     await c.aprobarYEnviar(creado.id, listo.carta!.version, c.servicios);
     const enviado = (await repo.leer(creado.id))!;
-    // El cobro no transcribe: el audio no llega ni al transcriptor ni a ningún prompt.
-    expect(transcripciones).toHaveLength(0);
-    expect(prompts).toHaveLength(0);
+    await leerHttp(creado.id);
+    // La transcripción recibe el audio (inherente); después, ningún prompt lleva el texto crudo.
+    expect(transcripciones).toHaveLength(via === 'audio' ? 1 : 0);
+    if (via === 'audio') expect(prompts.length).toBeGreaterThan(0);
     const salidas = JSON.stringify({
-      prompts, registros, enError, caso: enviado, eventos: await repo.leerEventos(creado.id), documento, carta: textoCarta(enviado.carta!),
-      correos: c.correo.enviados.map(e => ({ asunto: e.asunto, texto: e.texto, html: e.html })),
+      prompts, registros, http, enError, caso: enviado, eventos: await repo.leerEventos(creado.id), documento,
+      carta: textoCarta(enviado.carta!), correos: c.correo.enviados.map(e => ({ asunto: e.asunto, texto: e.texto, html: e.html })),
       publico: resumenDeCaso(enviado, 'https://example.test'),
     });
     for (const s of [...SENSIBLE, '1111 / 1111']) expect(salidas).not.toContain(s);
+    expect(salidas).toContain('••••1111');
+    vi.unstubAllEnvs();
   });
 
-  it('el gancho sanearTextoPersona queda conectado a taparDatos para el código común (PR #86)', () => {
-    const sanear = (moduloCobro as { sanearTextoPersona?: (t: string) => string }).sanearTextoPersona;
-    expect(sanear?.(TRANSCRIPCION)).toBe(taparDatos(TRANSCRIPCION));
-    for (const s of SENSIBLE) expect(sanear!(TRANSCRIPCION)).not.toContain(s);
+  it('el gancho sanearTextoPersona está conectado a taparDatos y es idempotente (PR #86)', () => {
+    const sanear = moduloCobro.sanearTextoPersona!;
+    expect(sanear(TRANSCRIPCION)).toBe(taparDatos(TRANSCRIPCION));
+    expect(sanear(sanear(TRANSCRIPCION))).toBe(sanear(TRANSCRIPCION));
+    for (const s of SENSIBLE) expect(sanear(TRANSCRIPCION)).not.toContain(s);
   });
 });
 
