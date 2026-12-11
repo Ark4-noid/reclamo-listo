@@ -11,7 +11,12 @@ import { documentoDemo, paseDemo } from './imagenesDemo';
 /** Solo sustituye las E/S del equipo: las reglas y ganchos del módulo siguen siendo reales. */
 export function crearAgentesFalsos(caso: Caso): Agentes {
   return {
-    ...(caso.tipo === 'cobro' ? { lectorMovimientos: async (_e: unknown, c: Contexto) => estadoCuentaDemo(c.hoy) } : {}),
+    // El estado de cuenta de demo también se reconoce por su contenido: otra imagen de demo (ticket, pase,
+    // suscripción) no trae movimientos, como no los traería al leerla el lector real.
+    ...(caso.tipo === 'cobro' ? { lectorMovimientos: async ({ imagen }: { imagen: { bytes: Uint8Array } }, c: Contexto) => {
+      const demo = documentoDemo(imagen.bytes);
+      return demo && demo !== 'estado_cuenta' ? { legible: false, movimientos: [], fechaCorte: null } : estadoCuentaDemo(c.hoy);
+    } } : {}),
     // El pase de demo se reconoce por su contenido (medidas), igual que lo leería el Lector real.
     lector: async ({ imagen, pais }, c) => (!caso.boleta && documentoDemo(imagen.bytes) === 'pase_abordar' ? paseDemo(c.hoy)
       : Boleta.parse({ ...(caso.boleta ?? resultadoEjemplo(undefined, c.hoy).boleta), paisDetectado: pais, moneda: monedaDe(pais) })),
