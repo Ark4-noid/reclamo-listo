@@ -44,7 +44,7 @@ async function main(): Promise<void> {
     const nombre = ruta.request().url().slice(ORIGEN.length + 1);
     if (nombre === '__deska/sdk.js') return ruta.fulfill({ contentType: TIPOS.js, body: readFileSync(join(AQUI, 'apoyo', 'sdk-simulado.js')) });
     // `sandbox` sin allow-same-origin deja el origen opaco, igual que el marco de Deska.
-    const cabeceras = nombre === 'index.html' ? { 'content-security-policy': 'sandbox allow-scripts allow-forms' } : { 'access-control-allow-origin': '*' };
+    const cabeceras: Record<string, string> = nombre === 'index.html' ? { 'content-security-policy': 'sandbox allow-scripts allow-forms' } : { 'access-control-allow-origin': '*' };
     return ruta.fulfill({ contentType: TIPOS[nombre.split('.').pop() ?? ''] ?? 'text/plain', headers: cabeceras, body: readFileSync(join(CARPETA_PANEL, nombre)) });
   });
   await pagina.goto(`${ORIGEN}/index.html`);
