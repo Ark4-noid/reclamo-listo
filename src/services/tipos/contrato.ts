@@ -1,7 +1,7 @@
 // R16: contrato del integrador. Un módulo no cierra corridas ni envía correo por su cuenta.
 import type { Agentes } from '@/agents/tipos';
 import type {
-  Carta, Caso, CierreCorrida, Contexto, Escalamiento, Fecha, ProblemaCarta,
+  AgregadoPlazos, Audio, Carta, Caso, Contexto, Escalamiento, EventoNuevo, Fecha, Imagen, ProblemaCarta,
   RespuestasDatos, ResumenCaso, TipoCaso,
 } from '@/contracts';
 
@@ -11,17 +11,31 @@ export interface DatosTipo {
   datosFaltantes(caso: Caso): DatoFaltante[];
 }
 
-export type ResultadoTipo = Exclude<CierreCorrida, { estado: 'error' }>;
+export type CambiosCorrida = Partial<Pick<Caso, 'pais' | 'relato' | 'boleta' | 'hechos' | 'derecho' | 'normas'
+  | 'canal' | 'carta' | 'revision' | 'escalamiento' | 'plazos' | 'clasificacion' | 'vuelo' | 'cobro'>> & { tipo?: 'retracto' };
+export type ResultadoTipo = {
+  estado: 'listo_para_aprobar' | 'plazos_guardados'; cambios: CambiosCorrida;
+  plazos?: { agregado: AgregadoPlazos; proximoAviso: Date | null };
+};
 export type TiemposEtapa = { tope: number; reserva: number };
+type Ligado<F> = F extends (entrada: infer E, contexto: Contexto) => Promise<infer R> ? (entrada: E) => Promise<R> : never;
+export type AgentesModulo = { [K in keyof Agentes]: Ligado<NonNullable<Agentes[K]>> };
+export type EventoProgreso = Extract<EventoNuevo, { tipo: `agente.${string}` }>;
 
 /** Presupuesto y persistencia terminal siguen bajo control del orquestador común. */
-export interface ContextoTipo extends Contexto {
-  agentes: Agentes;
-  modulo: ModuloTipo;
+export interface ContextoTipo {
+  hoy: Fecha;
+  signal: AbortSignal;
+  emitir(evento: EventoProgreso): Promise<void>;
+  agentes: AgentesModulo;
+  modulo: Readonly<ModuloTipo>;
+  insumos: { imagen: Imagen | null; audio: Audio | null; plazosGuardados: AgregadoPlazos | null; transcripcionRecuperada(): string | null };
+  /** Solo el audio del caso/runId vigente, con la comprobación dentro del integrador. */
+  descartarAudio(): Promise<void>;
   seguir(): void;
   restante(): number;
-  guardarParcial(cambios: Partial<Caso>): void;
-  llamar<T>(etapa: string, tiempos: TiemposEtapa, agente: (c: Contexto) => Promise<T>): Promise<T>;
+  guardarParcial(cambios: CambiosCorrida): void;
+  llamar<T>(etapa: string, tiempos: TiemposEtapa, agente: (equipo: AgentesModulo) => Promise<T>): Promise<T>;
 }
 
 export type DocumentoTipo = {

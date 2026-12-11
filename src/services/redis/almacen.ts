@@ -23,6 +23,7 @@ export const GUIONES: Record<NombreGuion, string> = {
   // R8: agregado + agenda atómicos; reservas NX nunca sobreviven al agregado.
   plazos: `
 if ARGV[1] == 'guardar' then
+  if (redis.call('GET', KEYS[1]) or '') ~= ARGV[6] then return 'conflicto' end
   redis.call('SET', KEYS[1], ARGV[2], 'PXAT', ARGV[3])
   if ARGV[5] == '' then redis.call('ZREM', KEYS[2], ARGV[4])
   else redis.call('ZADD', KEYS[2], ARGV[5], ARGV[4]) end

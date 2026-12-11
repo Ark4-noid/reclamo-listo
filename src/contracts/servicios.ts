@@ -6,9 +6,8 @@ import type { Fecha, ProblemaCarta } from './agentes';
 import type { Imagen } from './agentes';
 import type { Clasificacion } from './documentos';
 import type { CompletarDatosPeticion } from './datos';
-import type { RepositorioIndiceCorreo } from './indiceCorreo';
+import type { AlmacenIndiceCorreo, RepositorioIndiceCorreo } from './indiceCorreo';
 import type { AgregadoPlazos } from './plazosGuardados';
-import type { AlmacenMemoria } from '@/services/redis/almacenMemoria';
 
 export type ClasificarDocumento = (entrada: {
   imagen: Imagen;
@@ -153,7 +152,7 @@ export type ResponderSeguimiento = (
 // Lo que devuelve lib/container.ts (dueño: el integrador)
 export interface Contenedor {
   /** USE_FAKES: misma instancia usada por el alta y la lectura C5 del índice. */
-  almacenIndiceCorreo?: AlmacenMemoria;
+  almacenIndiceCorreo?: AlmacenIndiceCorreo;
   /** Clasificador de entrada única. C2a conecta la implementación real. */
   clasificarDocumento?: ClasificarDocumento;
   servicios: Servicios;

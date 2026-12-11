@@ -2,7 +2,7 @@
 // para aprobar; no cierra la corrida ni envía correos: eso es del orquestador común y del Mensajero.
 import {
   AnalisisDerecho, Boleta, ErrorReclamo, Hechos, parrafosCarta,
-  type AgenteId, type CanalReclamo, type Carta, type Caso, type Contexto, type Fecha,
+  type AgenteId, type CanalReclamo, type Carta, type Caso, type Fecha,
   type NormaVista, type RevisionCarta, type SituacionVuelo, type Vuelo,
 } from '@/contracts';
 import { NORMAS_VUELOS_MX } from '@/legal/vuelos.mx';
@@ -117,7 +117,7 @@ function cartaRevisada(vuelo: Vuelo, hechos: Hechos, hoy: Fecha, parrafo: string
 }
 
 export async function procesarVuelo(caso: Caso, contexto: ContextoTipo): Promise<ResultadoTipo> {
-  const { deps, hoy, seguir, llamar, emitir, agentes, guardarParcial } = contexto;
+  const { hoy, seguir, llamar, emitir, guardarParcial, insumos } = contexto;
   if (!vuelosActivos() || (caso.pais ?? 'MX') !== 'MX') throw new ErrorReclamo('CAMINO_NO_DISPONIBLE');
   const inicio = (agente: AgenteId, texto: string) => emitir({ tipo: 'agente.inicio', agente, texto: corto(texto, 120) });
   const paso = (agente: AgenteId, texto: string, herramienta: 'ver_imagen' | 'calcular_compensacion' | 'consultar_ley' | 'directorio' | 'escribir' | 'validar' | 'transcribir', enlace: string | null = null) =>
@@ -128,24 +128,22 @@ export async function procesarVuelo(caso: Caso, contexto: ContextoTipo): Promise
   const aviso = (agente: AgenteId, texto: string) => emitir({ tipo: 'agente.error', agente, texto: corto(texto, 200), seRecupera: true });
 
   // --- 1. Lector ∥ Escucha ----------------------------------------------------------------------
-  const imagen = await deps.casos.leerBoleta(caso.id);
-  seguir();
-  const audio = caso.tieneAudio ? await deps.casos.leerAudio(caso.id) : null;
-  seguir();
+  const imagen = insumos.imagen;
+  const audio = caso.tieneAudio ? insumos.audio : null;
   await inicio('lector', 'Leyendo tu pase de abordar');
   await inicio('escucha', 'Entendiendo lo que contaste');
   const leyendo = imagen
-    ? llamar('lector', TIEMPOS.lector, c => agentes.lector({ imagen, pais: 'MX' }, c)).then(b => Boleta.parse(b))
+    ? llamar('lector', TIEMPOS.lector, a => a.lector({ imagen, pais: 'MX' })).then(b => Boleta.parse(b))
     : Promise.reject(new Error('Sin imagen'));
   const escuchando = audio
-    ? llamar('escucha', TIEMPOS.escucha, c => agentes.escucha({ audio, relatoEscrito: caso.relatoEscrito, pais: 'MX' }, c))
+    ? llamar('escucha', TIEMPOS.escucha, a => a.escucha({ audio, relatoEscrito: caso.relatoEscrito, pais: 'MX' }))
     : Promise.resolve(null);
   const [rLector, rEscucha] = await Promise.allSettled([leyendo, escuchando]);
   seguir();
-  if (caso.tieneAudio) await deps.casos.borrarAudio(caso.id).catch(() => {});
+  if (caso.tieneAudio) await contexto.descartarAudio().catch(() => {});
   const boleta = rLector.status === 'fulfilled' ? rLector.value : null;
   const transcripcion = rEscucha.status === 'fulfilled' ? rEscucha.value?.transcripcion ?? null : null;
-  const relato = caso.relatoEscrito ?? transcripcion;
+  const relato = caso.relatoEscrito ?? transcripcion ?? insumos.transcripcionRecuperada();
   const pase = datosDelPase({ boleta, clasificacion: caso.clasificacion, relato, hoy });
   if (!boleta?.legible) await aviso('lector', 'No pude leer todo el pase. Sigo con lo que contaste.');
   // EV-80: solo se guarda una boleta sin clave de reservación, observaciones ni nombres.
@@ -191,7 +189,7 @@ export async function procesarVuelo(caso: Caso, contexto: ContextoTipo): Promise
     canal = canalAeroDemo();
   } else {
     try {
-      canal = await llamar('detective', TIEMPOS.detective, cx => agentes.detective({ tienda: vuelo.aerolinea, razonSocial: null, pais: 'MX' }, cx));
+      canal = await llamar('detective', TIEMPOS.detective, a => a.detective({ tienda: vuelo.aerolinea, razonSocial: null, pais: 'MX' }));
     } catch {
       await aviso('detective', 'No encontré el canal a tiempo. Te dejamos la carta lista para descargar.');
       canal = canalDeRespaldo(vuelo.aerolinea, 'MX');
@@ -206,9 +204,9 @@ export async function procesarVuelo(caso: Caso, contexto: ContextoTipo): Promise
   await inicio('redactor', 'Escribiendo tu carta');
   let parrafo: string | null = null;
   try {
-    const propuesta = await llamar('redactor', TIEMPOS.redactor, cx => agentes.redactor({
+    const propuesta = await llamar('redactor', TIEMPOS.redactor, a => a.redactor({
       hechos, derecho, normas: [], nombre: caso.persona?.nombre ?? '[Tu nombre]', version: 1, correccion: null,
-    }, cx));
+    }));
     parrafo = propuesta.origen === 'redactor' ? parrafoRedactorSeguro(propuesta.parrafoFalla, hechos) : null;
   } catch {
     await aviso('redactor', 'Uso la carta estándar.');
@@ -219,7 +217,7 @@ export async function procesarVuelo(caso: Caso, contexto: ContextoTipo): Promise
   if (parrafo) {
     try {
       const borrador = cartaVuelo({ vuelo, hoy, version: 1, parrafoFalla: parrafo });
-      const revision: RevisionCarta = await llamar('revisor', TIEMPOS.revisor, (cx: Contexto) => agentes.revisor({ carta: borrador, hechos, normas: [] }, cx));
+      const revision: RevisionCarta = await llamar('revisor', TIEMPOS.revisor, a => a.revisor({ carta: borrador, hechos, normas: [] }));
       aprobada = revision.aprobada;
     } catch {
       aprobada = false;

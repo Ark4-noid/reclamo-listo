@@ -26,7 +26,8 @@ export async function iniciarVuelo(page: Page): Promise<string> {
   await page.goto('/');
   await page.getByRole('textbox', { name: 'Cuéntanos qué pasó' }).fill(RELATO_VUELO);
   const selector = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Tomar foto' }).click();
+  // En celular la puerta es «Tomar foto»; en escritorio, «Elegir archivo».
+  await page.getByRole('button', { name: /^(Tomar foto|Elegir archivo)$/ }).first().click();
   await (await selector).setFiles(RUTA_PASE);
   await expect(page.getByText('Pase de abordar de Aero Demo, vuelo AD 214').first()).toBeVisible({ timeout: 30_000 });
   await page.getByRole('button', { name: /Hacer mi reclamo|Seguir/ }).first().click();

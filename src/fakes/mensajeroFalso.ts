@@ -1,6 +1,6 @@
 import { registrarCorreoCaso } from '@/services/registrarCorreo';
 // Mensajero y seguimiento falsos. Siguen los pasos de docs/spec/02-arquitectura.md, sección 7,
-// sobre los servicios que reciben. No validan la carta (validarCarta es del paquete 1).
+// sobre los servicios que reciben. Validan la carta con el módulo del tipo antes del envío.
 import { createHash } from 'node:crypto';
 import {
   ESTADOS_ENVIADOS, ErrorReclamo,
