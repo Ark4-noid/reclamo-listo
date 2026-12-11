@@ -24,11 +24,13 @@ export function PantallaAprobacion({ caso, seguimientoPrevisto, envio, onAprobar
   const { hechos, derecho, canal, carta } = caso;
   if (!hechos || !derecho || !canal || !carta) return null;
 
+  const pais = caso.pais ?? hechos.pais;
+  const persona = caso.persona ?? { nombre: '[Tu nombre]', correo: '' };
   const porCorreo = canal.tipo === 'correo';
   const enviando = envio.fase === 'enviando' || envio.fase === 'hecho';
   const enCurso = envio.fase === 'fallo' && envio.codigo === 'ENVIO_EN_CURSO';
   const fallo = envio.fase === 'fallo' && !enCurso ? envio : null;
-  const fechaRecordatorio = fechaSinAnio(diaRecordatorio(caso.pais, seguimientoPrevisto, new Date()));
+  const fechaRecordatorio = fechaSinAnio(diaRecordatorio(pais, seguimientoPrevisto, new Date()));
 
   const textoBoton = fallo
     ? 'Intentar de nuevo'
@@ -39,9 +41,9 @@ export function PantallaAprobacion({ caso, seguimientoPrevisto, envio, onAprobar
       <h1 className="text-2xl font-bold leading-tight">Tu reclamo está listo. Revísalo.</h1>
 
       <ResumenHechos hechos={hechos} />
-      <BloqueLey derecho={derecho} normas={caso.normas} pais={caso.pais} />
+      <BloqueLey derecho={derecho} normas={caso.normas} pais={pais} />
       <BloqueCanal canal={canal} tienda={hechos.tienda} />
-      <HojaCarta carta={carta} persona={caso.persona} pais={caso.pais} />
+      <HojaCarta carta={carta} persona={persona} pais={pais} />
 
       <a href={urlPdf(caso.id)} target="_blank" rel="noopener noreferrer" className="enlace self-start">Ver PDF</a>
 
@@ -59,7 +61,7 @@ export function PantallaAprobacion({ caso, seguimientoPrevisto, envio, onAprobar
           {textoBoton}
         </button>
         <p className="text-center text-tinta-suave">
-          Enviaremos la carta con {tuComprobante(caso.pais)} adjunto. El {fechaRecordatorio} te recordamos revisar si te respondieron.
+          Enviaremos la carta con {tuComprobante(pais)} adjunto. El {fechaRecordatorio} te recordamos revisar si te respondieron.
         </p>
       </div>
 

@@ -21,7 +21,7 @@
 // (y, en la corrida, si el candado sigue siendo de ese runId). Si otro escribió en medio, se relee y se repite.
 import {
   CorridaObsoleta, DIAS_VIDA_SUSCRIPCION, ESTADOS_SUSCRIPCION_LISTA, ErrorReclamo, EventoCaso, MAX_CORRIDAS_SUSCRIPCION,
-  NuevaSuscripcion, Suscripcion, TransicionInvalida, puedeTransicionarSuscripcion,
+  NuevaSuscripcion, Suscripcion, decodificarSuscripcion, preparadaVencida, TransicionInvalida, puedeTransicionarSuscripcion,
   type Archivo, type CierreCorridaSuscripcion, type EventoNuevo, type RepositorioSuscripciones, type ResultadoIniciarCorrida,
 } from '@/contracts';
 import { nuevoCasoId, nuevoRunId } from '@/lib/ids';
@@ -31,6 +31,7 @@ export const VENCE_SUSCRIPCION_MS = DIAS_VIDA_SUSCRIPCION * 86_400_000;
 export const VENCE_INDICE_AVISOS_S = DIAS_VIDA_SUSCRIPCION * 86_400;
 export const VENCE_CANDADO_CORRIDA_MS = 150_000;
 export const VENCE_CANDADO_ENVIO_MS = 60_000;
+const ESTADOS_CON_RESULTADO = new Set(['preparada', ...ESTADOS_SUSCRIPCION_LISTA]);
 
 /** Reintentos de una escritura cuando otro cambió el registro en medio. */
 const MAX_INTENTOS = 12;
@@ -79,7 +80,9 @@ export function crearRepositorioSuscripciones(almacen: AlmacenRedis, opciones: O
 
   async function leerCrudo(id: string): Promise<Leido | null> {
     const crudo = await almacen.get(clave.registro(id));
-    return crudo === null ? null : { crudo, suscripcion: JSON.parse(crudo) as Suscripcion };
+    if (crudo === null) return null;
+    const suscripcion = decodificarSuscripcion(crudo);
+    return preparadaVencida(suscripcion, ahora()) ? null : { crudo, suscripcion };
   }
 
   async function exigirCrudo(id: string): Promise<Leido> {
@@ -180,7 +183,7 @@ export function crearRepositorioSuscripciones(almacen: AlmacenRedis, opciones: O
     async iniciarCorrida(id, cambios): Promise<ResultadoIniciarCorrida> {
       for (let intento = 0; intento < MAX_INTENTOS; intento += 1) {
         const { crudo, suscripcion } = await exigirCrudo(id);
-        if (ESTADOS_SUSCRIPCION_LISTA.includes(suscripcion.estado)) return { resultado: 'ya_lista' };
+        if (ESTADOS_CON_RESULTADO.has(suscripcion.estado)) return { resultado: 'ya_lista' };
         const viva = await almacen.get(clave.corrida(id));
         if (viva !== null) return { resultado: 'en_curso', runId: viva };
         if (suscripcion.corridas >= MAX_CORRIDAS_SUSCRIPCION) return { resultado: 'sin_reintentos' };
@@ -218,7 +221,7 @@ export function crearRepositorioSuscripciones(almacen: AlmacenRedis, opciones: O
       // Registro nuevo (estado y aviso juntos), evento terminal y liberación del candado: un solo guion.
       return actualizar(id, s => {
         exigirCorridaVigente(s, runId);
-        const terminal: EventoNuevo = cierre.estado === 'vigilando'
+        const terminal: EventoNuevo = cierre.estado !== 'error'
           ? { tipo: 'caso.listo' }
           : { tipo: 'caso.error', codigo: cierre.error.codigo, texto: cierre.error.mensaje };
         const nuevo = fusionar(s, cierre.cambios ?? {}, {
@@ -295,6 +298,7 @@ export function crearRepositorioSuscripciones(almacen: AlmacenRedis, opciones: O
     },
 
     async leerCaptura(id): Promise<Archivo | null> {
+      if (!await leerCrudo(id)) return null;
       const crudo = await almacen.get(clave.captura(id));
       if (crudo === null) return null;
       const { mime, base64 } = JSON.parse(crudo) as ArchivoGuardado;

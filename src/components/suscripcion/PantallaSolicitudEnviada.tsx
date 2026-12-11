@@ -11,7 +11,7 @@ type Props = { suscripcion: Suscripcion };
 /** La solicitud salió. La cancelación la termina la persona en su cuenta, y la pantalla lo dice. */
 export function PantallaSolicitudEnviada({ suscripcion }: Props) {
   const { datos, canal, solicitud, decision, persona, aviso } = suscripcion;
-  if (!datos || !canal || !solicitud) return null;
+  if (!datos || !canal || !solicitud || !persona) return null;
   const hayPagina = canal.tipo === 'pagina' && canal.urlCancelacion !== null;
   const sinCancelar = notaAvisoSinCancelar(aviso);
 

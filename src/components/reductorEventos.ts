@@ -87,6 +87,7 @@ export function aplicarEvento(tablero: Tablero, evento: EventoCaso): Tablero {
 
   switch (evento.tipo) {
     case 'caso.estado':
+    case 'entrada.clasificada':
       return t;
 
     case 'agente.inicio':
@@ -125,6 +126,7 @@ export function aplicarEvento(tablero: Tablero, evento: EventoCaso): Tablero {
       }));
 
     case 'caso.listo':
+    case 'caso.plazos_guardados':
       // Todo en verde: quien seguía trabajando terminó.
       return cambiarTodas({ ...t, terminado: true }, c => (c.estado === 'trabajando' ? { ...c, estado: 'listo' } : c));
 

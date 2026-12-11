@@ -44,9 +44,11 @@ describe('vista, chip y paso del subencabezado', () => {
 });
 
 describe('«Tus plazos»: lectura tolerante', () => {
-  it('un caso de hoy (sin el campo plazos) no muestra el bloque', () => {
-    expect('plazos' in casoEjemplo).toBe(false);
-    expect(plazosVisibles(casoEjemplo)).toEqual([]);
+  it('un caso sin plazos (lista vacía, o guardado antes de la v2 sin el campo) no muestra el bloque', () => {
+    expect(plazosVisibles({ ...casoEjemplo, plazos: [] })).toEqual([]);
+    const anterior: Record<string, unknown> = { ...casoEjemplo };
+    delete anterior.plazos;
+    expect(plazosVisibles(anterior)).toEqual([]);
   });
 
   it('un campo con otra forma, nulo o vacío no rompe nada', () => {

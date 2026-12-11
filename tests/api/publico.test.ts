@@ -39,7 +39,7 @@ async function sembrar(cambios: Partial<Caso>): Promise<string> {
 /** Todo lo personal o privado que tiene un caso enviado: nada de esto puede aparecer en la respuesta. */
 function privados(caso: Caso): string[] {
   return [
-    caso.persona.nombre, caso.persona.correo, 'Mariana', 'Torres', 'example.com',
+    caso.persona!.nombre, caso.persona!.correo, 'Mariana', 'Torres', 'example.com',
     caso.relatoEscrito ?? '', caso.carta?.asunto ?? '', caso.carta?.bloqueCompra ?? '', caso.carta?.parrafoFalla ?? '', caso.carta?.parrafoPeticion ?? '',
     caso.envio?.para ?? '', caso.envio?.pdfSha256 ?? '', caso.envio?.correo.clave ?? '',
     caso.hechos?.folio ?? '', caso.hechos?.problemaDetalle ?? '', caso.canal?.correo ?? '',

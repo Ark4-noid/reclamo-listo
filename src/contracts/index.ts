@@ -6,3 +6,5 @@ export * from './api';
 export * from './suscripcion';
 export * from './servicios';
 export * from './textos';
+export * from './documentos';
+export * from './acciones';

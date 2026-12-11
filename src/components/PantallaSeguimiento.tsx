@@ -24,7 +24,7 @@ export function PantallaSeguimiento({ caso, onResponder }: Props) {
 
   const tienda = caso.hechos?.tienda ?? 'la tienda';
   const enviadoEn = caso.envio?.enviadoEn ?? caso.actualizadoEn;
-  const fechaEnvio = fechaSinAnio(hoyEn(caso.pais, new Date(enviadoEn)));
+  const fechaEnvio = fechaSinAnio(hoyEn((caso.pais ?? 'MX'), new Date(enviadoEn)));
 
   const responder = async (respuesta: Respuesta) => {
     if (enviando) return;

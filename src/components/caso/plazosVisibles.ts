@@ -1,5 +1,5 @@
-// «Tus plazos» en la pantalla de enviado. `Caso.plazos` llega con la función de plazos (docs/spec/v2/06);
-// mientras el contrato no lo traiga, se lee de forma tolerante: un campo ausente o con otra forma no muestra nada.
+// «Tus plazos» en la pantalla de enviado. `Caso.plazos` llega con la función de plazos (docs/spec/v2/06).
+// Se lee de forma tolerante: un campo ausente (caso anterior a la v2) o con otra forma no muestra nada.
 import { z } from 'zod';
 
 const PlazoLeido = z.object({

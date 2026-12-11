@@ -25,7 +25,7 @@ function pasosDe(caso: Caso): PasoEnvio[] {
     {
       paso: 'seguimiento',
       ok: seguimiento !== null,
-      texto: seguimiento ? `Recordatorio para el ${fechaLarga(hoyEn(caso.pais, new Date(seguimiento.programadoPara)))}` : 'Recordatorio sin programar',
+      texto: seguimiento ? `Recordatorio para el ${fechaLarga(hoyEn(caso.pais ?? 'MX', new Date(seguimiento.programadoPara)))}` : 'Recordatorio sin programar',
     },
   ];
 }
@@ -34,7 +34,7 @@ export function crearMensajeroFalso(o: OpcionesMensajeroFalso): { aprobarYEnviar
   const lista = new Set([o.buzonDemo, ...o.permitidos].map(c => c.trim().toLowerCase()));
   const permitido = (correo: string) => lista.has(correo.trim().toLowerCase());
 
-  const aprobarYEnviar: AprobarYEnviar = async (casoId, cartaVersion, deps) => {
+  const aprobarYEnviar: AprobarYEnviar = async (casoId, cartaVersion, deps, personaNueva) => {
     const comprobar = async (): Promise<{ caso: Caso; listo: boolean }> => {
       const caso = await deps.casos.leer(casoId);
       if (!caso) throw new ErrorReclamo('CASO_NO_EXISTE');
@@ -52,24 +52,32 @@ export function crearMensajeroFalso(o: OpcionesMensajeroFalso): { aprobarYEnviar
       const segunda = await comprobar();
       if (segunda.listo) return { caso: segunda.caso, pasos: pasosDe(segunda.caso) };
       let caso = segunda.caso;
+      const persona = caso.envio?.persona ?? caso.persona ?? personaNueva;
+      const pais = caso.envio?.pais ?? caso.pais;
+      if (!persona) throw new ErrorReclamo('FALTA_PERSONA');
+      if (!pais) throw new ErrorReclamo('DATOS_INVALIDOS');
+      caso = { ...caso, persona, pais, carta: caso.envio?.carta ?? caso.carta };
       const carta = caso.carta!;
+      if (caso.envio) caso = await deps.casos.guardar(casoId, { persona, pais, carta });
 
-      const pdf = await deps.pdf.generar(caso);
+      const pdf = caso.envio?.pdfBase64 ? new Uint8Array(Buffer.from(caso.envio.pdfBase64, 'base64')) : await deps.pdf.generar(caso);
       const pdfSha256 = createHash('sha256').update(pdf).digest('hex');
 
       // Registro durable ANTES del efecto. Si había uno pendiente, se reutiliza tal cual.
-      const envio: Envio = caso.envio ?? {
+      let envio: Envio = caso.envio ?? {
         modo: 'demo',
         cartaVersion,
         para: o.buzonDemo,
         asunto: carta.asunto,
         canalMostrado: caso.canal?.correo ?? caso.canal?.urlFormulario ?? null,
-        copiaALaPersona: permitido(caso.persona.correo),
+        copiaALaPersona: permitido(persona.correo),
         pdfSha256,
         correo: { estado: 'pendiente', clave: `correo:${casoId}:v${cartaVersion}`, idProveedor: null, en: null },
         enviadoEn: null,
+        persona, pais, carta, pdfBase64: Buffer.from(pdf).toString('base64'),
       };
-      if (!caso.envio) caso = await deps.casos.guardar(casoId, { envio });
+      envio = { ...envio, persona, pais, carta, pdfBase64: Buffer.from(pdf).toString('base64') };
+      if (!caso.envio || !caso.envio.pdfBase64) caso = await deps.casos.guardar(casoId, { envio, persona, pais, carta });
 
       let correo = envio.correo;
       if (correo.estado !== 'hecho') {
@@ -77,13 +85,13 @@ export function crearMensajeroFalso(o: OpcionesMensajeroFalso): { aprobarYEnviar
         try {
           const { id } = await deps.correo.enviar({
             para: envio.para,
-            cc: envio.copiaALaPersona ? caso.persona.correo : undefined,
-            responderA: caso.persona.correo,
+            cc: envio.copiaALaPersona ? persona.correo : undefined,
+            responderA: persona.correo,
             asunto: envio.asunto,
             texto:
               `[Demostración de Reclamo Listo. Canal real encontrado: ${envio.canalMostrado ?? 'ninguno'}. ` +
               `Este correo se envió a un buzón de prueba.]\n\n${carta.destinatario}\n\n${textoCarta(carta)}\n\n` +
-              `${caso.persona.nombre}\n${caso.persona.correo}`,
+              `${persona.nombre}\n${persona.correo}`,
             adjuntos: [
               { nombre: 'reclamo.pdf', mime: 'application/pdf', bytes: pdf },
               ...(boleta ? [{ nombre: 'ticket.jpg', mime: boleta.mime, bytes: boleta.bytes }] : []),
@@ -108,10 +116,10 @@ export function crearMensajeroFalso(o: OpcionesMensajeroFalso): { aprobarYEnviar
         seguimiento = caso.seguimiento;
       } else {
         const ahora = deps.ahora();
-        const programado = instanteSeguimiento(ahora, caso.pais, o.segundosSeguimiento);
+        const programado = instanteSeguimiento(ahora, pais, o.segundosSeguimiento);
         seguimiento = {
           programadoPara: programado.toISOString(),
-          aviso: permitido(caso.persona.correo)
+          aviso: permitido(persona.correo)
             ? { estado: 'pendiente', clave: `aviso:${casoId}`, idProveedor: null, en: null }
             : null,
           respuesta: 'pendiente',
@@ -127,10 +135,10 @@ export function crearMensajeroFalso(o: OpcionesMensajeroFalso): { aprobarYEnviar
         let aviso = seguimiento.aviso;
         try {
           const { id } = await deps.correo.enviar({
-            para: caso.persona.correo,
+            para: persona.correo,
             asunto: `Hoy toca revisar tu reclamo a ${tienda}`,
             texto:
-              `Hola, ${caso.persona.nombre}. El ${fechaLarga(hoyEn(caso.pais, new Date(enviadoEn)))} enviamos tu reclamo a ${tienda}. ` +
+              `Hola, ${persona.nombre}. El ${fechaLarga(hoyEn(pais, new Date(enviadoEn)))} enviamos tu reclamo a ${tienda}. ` +
               `Revisa tu correo: ¿te respondieron?\n\nAbrir mi reclamo: ${o.urlBase}/caso/${casoId}\n\n` +
               'Si no te respondieron, ya tenemos listo tu reclamo ante Profeco.',
             programarPara: new Date(seguimiento.programadoPara),

@@ -5,6 +5,12 @@ import { z } from 'zod';
 
 const opcional = z.preprocess(v => (typeof v === 'string' && v.trim() === '' ? undefined : v), z.string().trim().optional());
 const obligatoria = z.preprocess(v => (typeof v === 'string' ? v.trim() : v), z.string().min(1));
+const secretoOpcional = opcional.refine(v => v === undefined || v.length >= 32,
+  'El secreto debe tener al menos 32 caracteres');
+const paises = z.preprocess(
+  v => typeof v === 'string' && v.trim() ? v.split(',').map(p => p.trim()) : ['MX'],
+  z.array(z.enum(['MX', 'CL'])).min(1).transform(v => [...new Set(v)]),
+);
 const bandera = z.preprocess(v => v === '1' || v === 'true', z.boolean());
 const enteroOpcional = z.preprocess(
   v => (typeof v === 'string' && v.trim() !== '' ? Number(v) : undefined),
@@ -28,6 +34,18 @@ const Comunes = {
   // Módulo «Cancela a tiempo» (docs/spec/suscripciones/02-agentes-y-contratos.md, sección 8)
   SUSCRIPCIONES: bandera,
   SUBS_DAILY_LIMIT: enteroOpcional.transform(v => v ?? 30),
+  ENTRADA_UNICA: bandera,
+  PLAZOS: bandera,
+  VUELOS: bandera,
+  COBROS: bandera,
+  // v2/09 §3 manda: sin secretos, las funciones correspondientes se ocultan; el arranque sigue.
+  ACTION_TOKEN_SECRET: secretoOpcional,
+  CORREO_PEPPER: secretoOpcional,
+  CRON_SECRET: secretoOpcional,
+  PLAZOS_DEMO_SECONDS: enteroOpcional,
+  PLAZOS_PAISES: paises,
+  COBROS_PAISES: paises,
+  PAISES_HABILITADOS: paises,
 };
 
 const EnvReal = z.object({
@@ -100,6 +118,34 @@ export function enMantenimiento(fuente: Record<string, string | undefined> = pro
 /** Bandera del módulo «Cancela a tiempo». Apagada: el inicio no muestra el enlace y sus rutas responden 404. */
 export function suscripcionesActivas(fuente: Record<string, string | undefined> = process.env): boolean {
   return fuente.SUSCRIPCIONES === '1' || fuente.SUSCRIPCIONES === 'true';
+}
+
+export function entradaUnicaActiva(fuente: Record<string, string | undefined> = process.env): boolean {
+  return fuente.ENTRADA_UNICA === '1' || fuente.ENTRADA_UNICA === 'true';
+}
+
+export function plazosActivos(fuente: Record<string, string | undefined> = process.env): boolean {
+  return fuente.PLAZOS === '1' || fuente.PLAZOS === 'true';
+}
+
+export function vuelosActivos(fuente: Record<string, string | undefined> = process.env): boolean {
+  return fuente.VUELOS === '1' || fuente.VUELOS === 'true';
+}
+
+export function cobrosActivos(fuente: Record<string, string | undefined> = process.env): boolean {
+  return fuente.COBROS === '1' || fuente.COBROS === 'true';
+}
+
+export function accionesCorreoActivas(fuente: Record<string, string | undefined> = process.env): boolean {
+  return (fuente.ACTION_TOKEN_SECRET?.trim().length ?? 0) >= 32;
+}
+
+export function misEnlacesActivos(fuente: Record<string, string | undefined> = process.env): boolean {
+  return (fuente.CORREO_PEPPER?.trim().length ?? 0) >= 32;
+}
+
+export function avisosPlazosActivos(fuente: Record<string, string | undefined> = process.env): boolean {
+  return (fuente.CRON_SECRET?.trim().length ?? 0) >= 32;
 }
 
 /** Valida y devuelve el entorno. Lanza ErrorDeEntorno nombrando lo que falta (nunca imprime valores). */

@@ -3,12 +3,14 @@ import { z } from 'zod';
 import { AgenteId } from './agentes';
 import { EstadoCaso } from './caso';
 import { CodigoError } from './errores';
+import { Clasificacion, Plazo } from './documentos';
 
 export { AgenteId };
 
 export const Herramienta = z.enum([
   'transcribir', 'ver_imagen', 'consultar_ley', 'calcular_plazo',
   'buscar_web', 'leer_pagina', 'directorio', 'escribir', 'validar', 'revisar',
+  'calcular_compensacion', 'detectar_anomalias',
 ]);
 export type Herramienta = z.infer<typeof Herramienta>;
 
@@ -30,6 +32,8 @@ export const EventoCaso = z.discriminatedUnion('tipo', [
   z.object({ ...Base, tipo: z.literal('agente.mensaje'), de: AgenteId, para: AgenteId, texto: z.string().max(240) }),
   z.object({ ...Base, tipo: z.literal('agente.error'), agente: AgenteId, texto: z.string().max(200), seRecupera: z.boolean() }),
   z.object({ ...Base, tipo: z.literal('caso.listo') }),
+  z.object({ ...Base, tipo: z.literal('entrada.clasificada'), clasificacion: Clasificacion }),
+  z.object({ ...Base, tipo: z.literal('caso.plazos_guardados'), plazos: z.array(Plazo).max(4) }),
   z.object({ ...Base, tipo: z.literal('caso.error'), codigo: CodigoError, texto: z.string().max(300) }),
 ]);
 export type EventoCaso = z.infer<typeof EventoCaso>;

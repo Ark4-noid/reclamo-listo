@@ -116,6 +116,7 @@ function cortar(texto: string, fuente: PDFFont, tamano: number, ancho: number): 
 export function crearPdfSimple(): ServicioPdf {
   return {
     async generar(caso: Caso) {
+      if (caso.envio?.pdfBase64) return new Uint8Array(Buffer.from(caso.envio.pdfBase64, 'base64'));
       if (!caso.carta) throw new ErrorReclamo('ESTADO_INVALIDO');
       const doc = await PDFDocument.create({ updateMetadata: false });
       const fija = new Date(caso.creadoEn);
@@ -153,8 +154,8 @@ export function crearPdfSimple(): ServicioPdf {
       escribir(`Asunto: ${caso.carta.asunto}`, { espacio: 14 });
       for (const parrafo of parrafosCarta(caso.carta)) escribir(parrafo, { espacio: 10 });
       escribir('Atentamente,', { espacio: 2 });
-      escribir(caso.persona.nombre, { fuente: negrita, espacio: 0 });
-      escribir(caso.persona.correo, { espacio: 24 });
+      escribir((caso.persona?.nombre ?? '[Tu nombre]'), { fuente: negrita, espacio: 0 });
+      escribir((caso.persona?.correo ?? ''), { espacio: 24 });
       escribir(AVISO_LEGAL, { tamano: 8, espacio: 0 });
 
       return doc.save({ useObjectStreams: false });

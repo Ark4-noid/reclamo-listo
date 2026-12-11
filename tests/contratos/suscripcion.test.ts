@@ -162,6 +162,7 @@ describe('tabla de transiciones de suscripciones', () => {
   const permitidas: [EstadoSuscripcion, EstadoSuscripcion][] = [
     ['recibido', 'procesando'], ['error', 'procesando'],
     ['procesando', 'vigilando'], ['procesando', 'error'],
+    ['procesando', 'preparada'], ['preparada', 'vigilando'],
     ['vigilando', 'toca_decidir'],
     ['vigilando', 'solicitud_enviada'], ['vigilando', 'mantenida'],
     ['toca_decidir', 'solicitud_enviada'], ['toca_decidir', 'mantenida'],
@@ -214,7 +215,7 @@ describe('códigos de error nuevos', () => {
     }
     expect(ERRORES.SUSCRIPCION_NO_EXISTE.texto).toBe('No encontramos esta suscripción.');
     expect(httpDeError('DECISION_YA_TOMADA')).toBe(409);
-    expect(CodigoError.options).toHaveLength(24);
+    expect(CodigoError.options).toHaveLength(40);
   });
 });
 

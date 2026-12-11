@@ -2,7 +2,7 @@
 // y del marco común de docs/spec/v2/02-ui-responsiva.md (EV-20, EV-23, EV-24), en claro y en oscuro.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { aprobacion, aprobar, casoListo } from './apoyo/caso';
+import { aprobacion, aprobar, casoListo, crearCaso } from './apoyo/caso';
 
 type Esquema = 'light' | 'dark';
 const ESQUEMAS: readonly Esquema[] = ['light', 'dark'];
@@ -215,6 +215,10 @@ test.describe('Páginas de contenido', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Privacidad' })).toBeVisible();
     await expect(page.getByText('14 días', { exact: true })).toBeVisible();
     await expect(page.getByText('45 días', { exact: true })).toBeVisible();
+    // R8 de 10-cambios-de-revision.md: el registro de plazos vence 7 días después del último plazo.
+    await expect(page.getByText('Hasta 7 días después de que vence el último plazo', { exact: true })).toBeVisible();
+    await expect(page.getByText('1 hora', { exact: true })).toBeVisible();
+    await expect(page.getByText('30 días')).toHaveCount(0);
     for (const dato of ['CURP, RFC ni RUT', 'Tu domicilio', 'Claves ni contraseñas', 'Datos de tu banco o de tus tarjetas']) {
       await expect(page.getByText(dato, { exact: true })).toBeVisible();
     }
@@ -274,11 +278,45 @@ test.describe('Pantallas existentes con la marca nueva', () => {
     await aprobacion(await aprobar(api, id));
     for (const esquema of ESQUEMAS) {
       await abrir(page, `/caso/${id}`, esquema);
-      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: 'Listo. Tu reclamo fue enviado.' })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Aprobar y enviar' })).toHaveCount(0);
       await sinInfraccionesDeContraste(page, `enviado (${esquema})`);
       await expect(marco(page).getByRole('link', { name: /^Mis casos/ })).toBeVisible();
       await expect(page.getByRole('contentinfo').getByText(NOTA_DEMO)).toBeVisible();
     }
   });
+});
+
+test.describe('EV-33 · el equipo trabajando', () => {
+  for (const esquema of ESQUEMAS) {
+    test(`contraste de la pantalla del equipo en ${esquema}`, async ({ page, request }) => {
+      // Caso recién creado y la corrida retenida: la pantalla queda en «el equipo trabaja» sin carreras.
+      const id = await crearCaso(request);
+      await page.route('**/api/casos/*/procesar', () => {
+        /* sin respuesta: la corrida no avanza mientras se audita */
+      });
+      await abrir(page, `/caso/${id}`, esquema);
+      await expect(page.getByRole('heading', { level: 1, name: 'Tu equipo está trabajando' })).toBeVisible();
+      await sinInfraccionesDeContraste(page, `equipo (${esquema})`);
+    });
+  }
+});
+
+test.describe('Texto ampliado al 200 % a 375 px (03 §7)', () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  for (const esquema of ESQUEMAS) {
+    test(`sin scroll horizontal y con «Mis casos» a la vista (${esquema})`, async ({ page }) => {
+      for (const ruta of PAGINAS_CON_MARCO) {
+        await abrir(page, ruta, esquema);
+        await page.evaluate(() => {
+          document.documentElement.style.fontSize = '200%';
+        });
+        await sinDesbordeHorizontal(page);
+        const misCasos = marco(page).getByRole('link', { name: /^Mis casos/ });
+        await expect(misCasos, ruta).toBeInViewport({ ratio: 1 });
+        expect(await controlesChicos(page, 'header, footer'), ruta).toEqual([]);
+      }
+    });
+  }
 });
