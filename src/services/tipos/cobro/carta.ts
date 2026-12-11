@@ -4,7 +4,8 @@ import {
   ErrorReclamo, textoCarta, type Carta, type Caso, type Cobro, type Fecha, type Movimiento, type ProblemaCarta,
 } from '@/contracts';
 import { LFPC } from '@/legal';
-import { fechaLarga, monto, montoConMoneda } from '@/lib/fechas';
+import { fechaLarga, fechaSinAnio, monto, montoConMoneda } from '@/lib/fechas';
+import { textoPlazoSinAnio, venceAclaracion } from './plazos';
 import type { EntradaPlantillaTipo } from '../contrato';
 import {
   problema, revisarDatosPersonales, revisarEnlaces, revisarInstrucciones, revisarListaNegra,
@@ -35,8 +36,9 @@ const MAX_COMERCIO = 40;
 const nombreCorto = (c: string) => (c.length <= MAX_COMERCIO ? c : `${c.slice(0, MAX_COMERCIO - 1).trimEnd()}…`);
 
 /** Una carta va a un solo comercio (procesar lo garantiza): el nombre va una vez y cada fila lleva fecha y monto. */
-function listaFilas(filas: readonly Movimiento[]): string {
-  return filas.map(m => `${fechaLarga(m.fecha)}, ${montoConMoneda(m.monto, m.moneda)}`).join('; ');
+function listaFilas(filas: readonly Movimiento[], sinAnio: boolean): string {
+  // Without the year written in the statement, the letter states only day and month: it never asserts a guessed year.
+  return filas.map(m => `${sinAnio ? fechaSinAnio(m.fecha) : fechaLarga(m.fecha)}, ${montoConMoneda(m.monto, m.moneda)}`).join('; ');
 }
 
 /**
@@ -52,9 +54,9 @@ export function bloqueFilas(cobro: Cobro): string {
   const intro = cobro.via === 'banco'
     ? `En mi estado de cuenta ${uno ? 'aparece este cargo' : 'aparecen estos cargos'} de ${comercio} que no reconozco`
     : `En mi estado de cuenta aparecen estos cargos de ${comercio}`;
-  const conContexto = `${intro}: ${listaFilas(cobro.via === 'banco' ? reclamadas : filasDeContexto(cobro))}.${corte}`;
+  const conContexto = `${intro}: ${listaFilas(cobro.via === 'banco' ? reclamadas : filasDeContexto(cobro), cobro.anioSupuesto === true)}.${corte}`;
   if (conContexto.length <= 400) return conContexto;
-  const soloReclamadas = `${intro}: ${listaFilas(reclamadas)}.${corte}`;
+  const soloReclamadas = `${intro}: ${listaFilas(reclamadas, cobro.anioSupuesto === true)}.${corte}`;
   if (soloReclamadas.length <= 400) return soloReclamadas;
   throw new ErrorReclamo('ESTADO_INVALIDO');
 }
@@ -71,9 +73,16 @@ function parrafoHechos(cobro: Cobro, comercio: string): string {
   return `El cargo de ${comercio} no corresponde a lo que acordé pagar.`.slice(0, 500);
 }
 
-function bloqueLey(via: Cobro['via']): string {
+/** Without the year in the statement, `plazoSinAnio` (from `textoPlazoSinAnio`) replaces the claim of being on time. */
+function bloqueLey(via: Cobro['via'], plazoSinAnio: string | null): string {
   if (via === 'comercio') {
     return `Con base en el artículo 7 de la ${LFPC}, el proveedor debe respetar los precios y condiciones ofrecidos.`;
+  }
+  if (plazoSinAnio) {
+    return `Con base en el artículo 23, fracción I, de la ${LTOSF}, presento esta solicitud de aclaración. ` +
+      `Mi estado de cuenta no muestra el año de la operación. ${plazoSinAnio} ` +
+      'Solicito el dictamen por escrito dentro del plazo de su fracción II. ' +
+      'Conforme a su fracción V, mientras la aclaración no se resuelva, solicito que esta cantidad no se reporte como vencida.';
   }
   return `Con base en el artículo 23, fracción I, de la ${LTOSF}, presento esta solicitud de aclaración dentro de los ` +
     'noventa días naturales que prevé, y solicito el dictamen por escrito dentro del plazo de su fracción II. ' +
@@ -98,7 +107,7 @@ export function cartaCobro(caso: Caso, entrada: EntradaPlantillaTipo): Carta {
       : esDuplicado(cobro) ? 'Solicitud de devolución de un cobro duplicado' : 'Solicitud de devolución de un cobro indebido',
     destinatario: (cobro.via === 'banco' ? 'Área de aclaraciones del banco emisor de mi tarjeta' : `Atención a clientes de ${comercio}`).slice(0, 160),
     bloqueCompra: bloqueFilas(cobro),
-    bloqueLey: bloqueLey(cobro.via),
+    bloqueLey: bloqueLey(cobro.via, cobro.anioSupuesto ? textoPlazoSinAnio(venceAclaracion(cobro, entrada.hoy), entrada.hoy) : null),
     parrafoFalla: parrafoHechos(cobro, comercio),
     parrafoPeticion: peticion(cobro),
     plazoRespuestaDiasHabiles: 5,

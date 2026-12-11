@@ -13,7 +13,8 @@ export type Agentes = {
   revisor: Revisor;
   /** Por defecto, el cruce en código de `src/orchestrator/cruce.ts`. */
   cruce?: Cruce;
-  lectorMovimientos?: (e: { imagen: Imagen; pais: Pais }, c: Contexto) => Promise<LecturaMovimientos>;
+  /** `intento` 2 marks the single retry of a run, so the board does not show the same step twice. */
+  lectorMovimientos?: (e: { imagen: Imagen; pais: Pais; intento?: number }, c: Contexto) => Promise<LecturaMovimientos>;
   /** C8: lectura propia del pase de abordar. Sin él (dobles de prueba), el vuelo usa el Lector común. */
   lectorPase?: LectorPase;
 };
