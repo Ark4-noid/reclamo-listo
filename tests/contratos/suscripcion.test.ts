@@ -215,7 +215,7 @@ describe('códigos de error nuevos', () => {
     }
     expect(ERRORES.SUSCRIPCION_NO_EXISTE.texto).toBe('No encontramos esta suscripción.');
     expect(httpDeError('DECISION_YA_TOMADA')).toBe(409);
-    expect(CodigoError.options).toHaveLength(47);
+    expect(CodigoError.options).toHaveLength(49);
   });
 });
 

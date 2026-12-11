@@ -58,7 +58,24 @@ El viernes medimos el método y cambiamos cuatro cosas:
 - **Modo demostración.** Los correos solo llegan a buzones de prueba autorizados. Ninguna empresa real recibe nada.
 - **El modelo no hace las cuentas.** Plazos, montos y artículos se calculan con código y pruebas; el modelo solo redacta, y otro agente lo coteja.
 
-## 5. Qué falló (y qué hicimos)
+## 5. El video también lo hicieron agentes
+
+El video de la entrega se hizo con el mismo método que la app: un guion escrito como spec, workers en paralelo, PR con CI y una persona que aprueba. El guion está en [`video/guion.md`](video/guion.md) y el plan técnico en [`video/produccion.md`](video/produccion.md).
+
+| Pieza | Quién | Cómo |
+|---|---|---|
+| Guion | Orquestador; lo aprobó Daniel | Se escribió a partir de la rúbrica: cada bloque dice qué criterio prueba y tiene un plan B si una función no está lista el día de la grabación |
+| Animaciones | Worker Claude | Cada animación es una página HTML determinista (la imagen depende solo del tiempo) que se renderiza cuadro a cuadro a video. Es el mismo método que Daniel usa en sus videos de divulgación, con los tiempos anclados a las palabras de la voz y un control automático de solapes y zonas seguras |
+| Grabación de la app | Worker Codex | Un script de Playwright usa la app real en producción, en tamaño de teléfono, y la graba. No intercepta la red ni edita resultados: lo que se ve es lo que la app hizo. Además marca en qué segundo empieza cada bloque |
+| Montaje | Worker Claude | Un script de ffmpeg versionado en el repositorio, no un editor manual: si cambia el guion, el video se vuelve a armar en minutos. Mientras falte una toma, pone una tarjeta de «toma pendiente», así que siempre hay un corte completo de respaldo |
+| Cámara y voz | Daniel | Lo único que no se delega: la cara y la voz de quien presenta |
+| Control de calidad | Orquestador y una revisión independiente | Un cuadro por bloque, la duración, los subtítulos y que cada afirmación de la voz se vea en una grabación real |
+
+La regla de honestidad del video: **las animaciones explican, pero nunca reemplazan una pantalla de la app.** Todo lo que el video dice que Reclamo Listo hace aparece también en una grabación real.
+
+`⚠ actualizar el sábado`: herramienta de animación elegida y tiempo por cuadro, número de tomas grabadas y qué cambió entre el corte de respaldo y el final.
+
+## 6. Qué falló (y qué hicimos)
 
 | Problema | Qué hicimos |
 |---|---|

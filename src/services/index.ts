@@ -32,10 +32,10 @@ export function crearLimiteLecturaReal(env: Env): (ip: string) => Promise<boolea
 export function crearServicios(env: Env): Servicios {
   const ahora = () => new Date();
   const almacen = crearAlmacenUpstash({ url: env.KV_REST_API_URL, token: env.KV_REST_API_TOKEN });
-
+  const indiceCorreo = crearRepositorioIndiceCorreo(almacen, { pepper: env.CORREO_PEPPER, ahora });
   return {
-    indiceCorreo: crearRepositorioIndiceCorreo(almacen, { pepper: env.CORREO_PEPPER, ahora }),
-    casos: crearRepositorioRedis(almacen, { ahora }),
+    indiceCorreo,
+    casos: crearRepositorioRedis(almacen, { ahora, indiceCorreo }),
     transcripcion: crearTranscripcionElevenLabs({ apiKey: env.ELEVENLABS_API_KEY }),
     correo: crearCorreoResend({
       modo: env.EMAIL_MODE,

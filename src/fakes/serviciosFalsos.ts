@@ -1,9 +1,10 @@
 // Servicios falsos: correo en consola, transcripción fija, límites abiertos y un PDF simple pero real.
 import { PDFDocument, StandardFonts, type PDFFont } from 'pdf-lib';
 import {
-  AVISO_LEGAL, ErrorReclamo, parrafosCarta,
+  AVISO_LEGAL, ErrorReclamo,
   type Caso, type MensajeCorreo, type ServicioCorreo, type ServicioLimites, type ServicioPdf, type ServicioTranscripcion,
 } from '@/contracts';
+import { obtenerModuloTipo } from '@/services/tipos';
 import { fechaLarga } from '@/lib/fechas';
 import { RELATO_EJEMPLO } from './casoEjemplo';
 
@@ -119,9 +120,10 @@ export function crearPdfSimple(): ServicioPdf {
     async generar(caso: Caso) {
       if (caso.envio?.pdfBase64 && caso.envio.cartaVersion === caso.carta?.version) return new Uint8Array(Buffer.from(caso.envio.pdfBase64, 'base64'));
       if (!caso.carta) throw new ErrorReclamo('ESTADO_INVALIDO');
+      const contenido = obtenerModuloTipo(caso.tipo).documento(caso, caso.carta);
       const doc = await PDFDocument.create({ updateMetadata: false });
       const fija = new Date(caso.creadoEn);
-      doc.setTitle('Reclamo de consumo');
+      doc.setTitle(aWinAnsi(contenido.titulo));
       doc.setProducer('Reclamo Listo');
       doc.setCreator('Reclamo Listo');
       doc.setCreationDate(fija);
@@ -149,11 +151,11 @@ export function crearPdfSimple(): ServicioPdf {
         y -= o.espacio ?? 8;
       };
 
-      escribir('Reclamo de consumo', { fuente: negrita, tamano: 16, espacio: 4 });
+      escribir(contenido.titulo, { fuente: negrita, tamano: 16, espacio: 4 });
       escribir(`${caso.pais === 'MX' ? 'México' : 'Chile'}, ${fechaLarga(caso.carta.fecha)}`, { espacio: 14 });
       escribir(caso.carta.destinatario, { fuente: negrita });
       escribir(`Asunto: ${caso.carta.asunto}`, { espacio: 14 });
-      for (const parrafo of parrafosCarta(caso.carta)) escribir(parrafo, { espacio: 10 });
+      for (const parrafo of contenido.parrafos) escribir(parrafo, { espacio: 10 });
       escribir('Atentamente,', { espacio: 2 });
       escribir((caso.persona?.nombre ?? '[Tu nombre]'), { fuente: negrita, espacio: 0 });
       escribir((caso.persona?.correo ?? ''), { espacio: 24 });
