@@ -5,6 +5,8 @@ import type { EventoCaso, EventoNuevo } from './eventos';
 import type { Fecha, ProblemaCarta } from './agentes';
 import type { Imagen } from './agentes';
 import type { Clasificacion } from './documentos';
+import type { CompletarDatosPeticion } from './datos';
+import type { RepositorioIndiceCorreo } from './indiceCorreo';
 
 export type ClasificarDocumento = (entrada: {
   imagen: Imagen;
@@ -16,6 +18,7 @@ import type {
 } from './suscripcion';
 
 export type Archivo = { mime: string; bytes: Uint8Array };
+export type OpcionesCrear = { claveIdempotencia?: string };
 
 export type ResultadoIniciarCorrida =
   | { resultado: 'iniciada' | 'en_curso'; runId: string }
@@ -28,11 +31,16 @@ export type CierreCorrida =
   | { estado: 'error'; error: ErrorCaso; cambios?: Partial<Caso> };
 
 export interface RepositorioCasos {
-  crear(datos: NuevoCaso): Promise<Caso>;
+  crear(datos: NuevoCaso, opciones?: OpcionesCrear): Promise<Caso>;
 
   // Aplica la transición perezosa `enviado` → `toca_seguimiento` cuando ya pasó
   // `seguimiento.programadoPara` (una sola vez) y devuelve el caso ya actualizado.
   leer(id: string): Promise<Caso | null>;
+  /** Lectura pura para enlaces de correo: no ejecuta transiciones perezosas ni escribe. */
+  leerSinEfectos(id: string): Promise<Caso | null>;
+
+  /** R17: CAS de versión, tope 8 y acumulación; no toca corridas ni envíos ya iniciados. */
+  guardarDatos(id: string, peticion: CompletarDatosPeticion): Promise<Caso>;
 
   // Adquisición atómica de la corrida (SET NX con vencimiento de 150 s).
   // 'iniciada': generó runId, borró eventos previos, sumó 1 a corridas, estado → procesando.
@@ -114,6 +122,7 @@ export interface ServicioLimites {
 }
 
 export interface Servicios {
+  indiceCorreo?: RepositorioIndiceCorreo;
   casos: RepositorioCasos;
   transcripcion: ServicioTranscripcion;
   correo: ServicioCorreo;
@@ -158,11 +167,12 @@ export type CierreCorridaSuscripcion =
 
 export interface RepositorioSuscripciones {
   // Fija `venceEn` = creadoEn + 45 días. El vencimiento es absoluto: ninguna escritura lo cambia.
-  crear(datos: NuevaSuscripcion): Promise<Suscripcion>;
+  crear(datos: NuevaSuscripcion, opciones?: OpcionesCrear): Promise<Suscripcion>;
 
   // Aplica la transición perezosa `vigilando` → `toca_decidir` cuando ahora ≥ `aviso.instante`
   // (una sola vez; no depende del correo) y devuelve el registro ya actualizado.
   leer(id: string): Promise<Suscripcion | null>;
+  leerSinEfectos(id: string): Promise<Suscripcion | null>;
 
   // Adquisición atómica de la corrida (candado de 150 s). Mismos resultados que en reclamos:
   // 'iniciada': generó runId, borró eventos previos, sumó 1 a corridas, estado → procesando y,
@@ -217,6 +227,7 @@ export interface RepositorioSuscripciones {
 }
 
 export type ServiciosSuscripcion = {
+  indiceCorreo?: RepositorioIndiceCorreo;
   suscripciones: RepositorioSuscripciones;
   correo: ServicioCorreo;                                 // el mismo de reclamos: única salida de correo
   limites: ServicioLimites;                               // INSTANCIA PROPIA, con prefijo `sus:`

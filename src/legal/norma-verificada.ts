@@ -1,26 +1,7 @@
 // Forma común de las normas de la v2 (corte L0, docs/spec/v2/L0-verificacion.md).
-// Sigue la forma de `Norma` de src/contracts, pero el id es de texto: los ids nuevos
-// (mx-art56, cl-art3bis, mx-lac47bis-vi, …) todavía no están en el enum `NormaId`; los agrega C0.
+// El contrato y NormaId viven en src/contracts; esta reexportación conserva las importaciones de L0.
 // Cada norma se cotejó con el texto oficial: `citaTextual` es un fragmento corto de ese texto.
-import type { Fecha, Norma, Pais } from '@/contracts';
-
-export type NormaVerificada = Omit<Norma, 'id' | 'escenarios' | 'requiere'> & {
-  id: string;
-  pais: Pais;
-  /** Fragmento corto y literal del texto oficial que respalda el resumen. */
-  citaTextual: string;
-  /** Versión del texto leída (última reforma que consta en la fuente). */
-  version: string;
-  /** Enlace https al texto oficial que se leyó. */
-  fuenteUrl: string;
-  /** Fecha ISO en que se cotejó con el texto oficial. */
-  verificadoEl: Fecha;
-  /**
-   * Condiciones del texto oficial que limitan el resumen y que el producto debe modelar o mostrar
-   * antes de presentar el plazo como cierto (R11, R13). Ausente si no hay.
-   */
-  salvedades?: readonly string[];
-};
+export type { NormaVerificada } from '@/contracts';
 
 /** Día en que el corte L0 cotejó estas normas con el texto oficial. */
 export const VERIFICADO_L0 = '2026-12-11';
