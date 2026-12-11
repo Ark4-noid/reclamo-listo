@@ -75,6 +75,28 @@ describe('Entrada única · parte solo', () => {
     expect(reducirEntrada(e, leer(), CONFIG).disparo).toBe('cuenta');
   });
 
+  it('«Deshacer» mientras se lee la foto: una suscripción que llega después no inicia nada', () => {
+    const e = correr([elegir, detener, { tipo: 'deshacer' }, leer({ tipo: 'suscripcion', confianza: 0.98 })]);
+    expect(e.foto.fase).toBe('leida');
+    expect(e.disparo).toBe('ninguno');
+    expect(cuentaActiva(e, CONFIG)).toBe(false);
+    expect(reducirEntrada(e, { tipo: 'cuenta_terminada' }, CONFIG).iniciando).toBe(false);
+    // Sigue cuando la persona quiere: el botón inicia.
+    expect(reducirEntrada(e, { tipo: 'pedir_inicio' }, CONFIG).iniciando).toBe(true);
+  });
+
+  it('«Deshacer» mientras se lee la foto: un ticket tardío tampoco cuenta; grabar otra nota sí', () => {
+    const e = correr([elegir, detener, { tipo: 'deshacer' }, leer()]);
+    expect(e.disparo).toBe('ninguno');
+    const otraNota = correr([{ tipo: 'nota', lista: false }, detener], CONFIG, e);
+    expect(otraNota.disparo).toBe('cuenta');
+  });
+
+  it('una foto nueva después de «Deshacer» vuelve a partir sola', () => {
+    const e = correr([elegir, detener, { tipo: 'deshacer' }, { tipo: 'foto_elegida', turno: 2 }, leer({ tipo: 'suscripcion' }, 2)]);
+    expect(e.disparo).toBe('cuenta');
+  });
+
   it('EV-130 · clasificación tardía con confianza 0,5: no hay cuenta y aparece la pregunta', () => {
     const e = correr([elegir, detener, leer({ confianza: 0.5 })]);
     expect(e.disparo).toBe('ninguno');
