@@ -8,7 +8,7 @@
   "icon": "icon.svg",
   "category": "productivity",
   "permissions": ["agent"],
-  "sdk": 4,
+  "sdk": 8,
   "agent": {
     "summary": "Plazos legales de garantía y de arrepentimiento de una compra (México) y borradores de reclamo. No es asesoría legal.",
     "actions": [
@@ -46,7 +46,7 @@
                   "id": { "type": "string", "maxLength": 17, "enum": ["retracto", "reclamo_directo", "garantia_legal", "garantia_ofrecida"] },
                   "titulo": { "type": "string", "maxLength": 60 },
                   "vence": { "type": "string", "maxLength": 10 },
-                  "diasRestantes": { "type": "integer", "minimum": -100000, "maximum": 100000 },
+                  "diasRestantes": { "type": "integer" },
                   "certeza": { "type": "string", "maxLength": 12, "enum": ["confirmada", "estimada", "minimo_legal"] },
                   "base": { "type": "string", "maxLength": 7, "enum": ["entrega", "firma", "compra"] },
                   "estado": { "type": "string", "maxLength": 13, "enum": ["vigente", "por_vencer", "vencido", "pudo_terminar", "no_aplica", "falta_dato"] },

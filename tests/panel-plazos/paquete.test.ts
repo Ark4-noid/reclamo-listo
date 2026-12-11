@@ -57,7 +57,9 @@ describe('panel.json', () => {
     for (const campo of PROHIBIDOS_CON_AGENT) expect(manifiesto).not.toHaveProperty(campo);
     expect(manifiesto.permissions).not.toContain('open-url');
     expect(manifiesto.permissions).not.toContain('account');
+    // panel-mcp: las acciones piden sdk 4 o más; `agent.summary` pide sdk 8 o más (Deska rechaza el paquete si no).
     expect(Number(manifiesto.sdk)).toBeGreaterThanOrEqual(4);
+    if ('summary' in manifiesto.agent) expect(Number(manifiesto.sdk)).toBeGreaterThanOrEqual(8);
   });
 
   it('las acciones cumplen las reglas de Deska', () => {
@@ -165,6 +167,39 @@ describe('carpeta del panel', () => {
   it('textos: nunca «abogado IA» ni que presentamos la queja ante la autoridad', () => {
     for (const archivo of lista.filter((nombre) => !nombre.startsWith('screenshots/'))) {
       expect(leer(archivo), archivo).not.toMatch(/abogado IA|presentamos tu (queja|reclamo)/i);
+    }
+  });
+});
+
+describe('contraste AA en los temas claro y oscuro (revisión #66, hallazgo 3)', () => {
+  // Colores del Deska simulado que produce las capturas (tests/panel/apoyo/sdk-simulado.js).
+  const sdk = readFileSync(join(CARPETA_PLAZOS, '..', '..', 'tests', 'panel', 'apoyo', 'sdk-simulado.js'), 'utf8');
+  const tema = (nombre: 'dark' | 'light'): Record<string, string> => {
+    const bloque = new RegExp(`${nombre}: \\{([\\s\\S]*?)\\}`).exec(sdk)?.[1] ?? '';
+    return Object.fromEntries([...bloque.matchAll(/'(--deska-[a-z-]+)': '([^']+)'/g)].map(m => [m[1], m[2]]));
+  };
+  const luz = (rgb: string) => {
+    const [r = 0, g = 0, b = 0] = (rgb.match(/\d+/g) ?? []).map(Number).map(c => {
+      const s = c / 255;
+      return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contraste = (a: string, b: string) => {
+    const [x, y] = [luz(a), luz(b)].sort((p, q) => q - p) as [number, number];
+    return (x + 0.05) / (y + 0.05);
+  };
+
+  it('ningún texto usa el token terciario', () => {
+    expect(leer('app.css')).not.toMatch(/(^|[^-])color:\s*var\(--deska-text-tertiary\)/m);
+  });
+
+  it.each(['dark', 'light'] as const)('texto y texto secundario llegan a 4,5:1 sobre fondo y superficie (%s)', nombre => {
+    const t = tema(nombre);
+    for (const texto of ['--deska-text', '--deska-text-secondary']) {
+      for (const fondo of ['--deska-bg', '--deska-surface']) {
+        expect(contraste(t[texto] as string, t[fondo] as string), `${texto} sobre ${fondo}`).toBeGreaterThanOrEqual(4.5);
+      }
     }
   });
 });
