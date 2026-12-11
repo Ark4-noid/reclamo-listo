@@ -8,7 +8,8 @@ Uso:
 - Los tiempos internos se anclan a la voz: si en --palabras hay un voz_<bloque>.palabras.json (lo escribe
   voz.py), cada ancla de anclas.json toma el inicio de su palabra más su desfase. Sin alineación se usan
   los valores por defecto de cada HTML. Los tiempos usados quedan en animaciones/<bloque>.tiempos.json.
-- Las cifras de G salen de docs/metodologia.md (no se escriben a mano).
+- Las cifras de G se calculan al renderizar (cifras.py: git, gh y Vitest) y se guardan en docs/cifras-repositorio.json,
+  que también alimenta docs/metodologia.md. --cifras-guardadas usa el último cálculo sin recalcular.
 - N procesos de Chromium sin interfaz; el proceso k dibuja los cuadros n ≡ k (mód N). Cada cuadro deja su
   registro de cajas (QA de solapes, zona segura y tamaño de letra) en animaciones/<bloque>.registro.jsonl.
 - Salida: <salida>/animaciones/<bloque>-<nombre>.mp4. La carpeta de salida es --salida, o la variable
@@ -33,6 +34,8 @@ FPS = 30
 W, H = 1920, 1080
 ANIMACIONES = {
     "B": "b-promesa",
+    "C2": "c2-agentes",
+    "C3": "c3-ley",
     "D": "d-por-dentro",
     "E": "e-cinco-caminos",
     "G": "g-como-lo-hicimos",
@@ -49,22 +52,14 @@ def norm(s):
     return re.sub(r"[^a-z0-9]", "", s)
 
 
-def cifras_metodologia():
-    """Cifras del repositorio que cuenta G, tal como las escribe docs/metodologia.md."""
-    texto = (RAIZ / "docs" / "metodologia.md").read_text(encoding="utf-8")
-    m = re.search(r"Cifras al (.+?), para actualizar[^:]*:\s*(\d[\d.,]*) commits[^,]*, (\d[\d.,]*) pull requests"
-                  r"[^,]*? y unas (\d[\d.,]*) pruebas", texto)
-    if not m:
-        sys.exit("no encuentro la línea de cifras en docs/metodologia.md")
-    dias = re.search(r"del (\w+ \d+) al (\w+ \d+) de (\w+)", texto)
-    return {
-        "fecha": m.group(1).strip(),
-        "commits": int(m.group(2).replace(".", "").replace(",", "")),
-        "prs": int(m.group(3).replace(".", "").replace(",", "")),
-        "pruebas": int(m.group(4).replace(".", "").replace(",", "")),
-        "evento": f"{dias.group(1)} al {dias.group(2)} de {dias.group(3)}" if dias else None,
-    }
-
+def cifras_repositorio(guardadas=False):
+    """Cifras que cuenta G: se calculan en el momento (cifras.py) y quedan en docs/cifras-repositorio.json,
+    la misma fuente que reescribe la línea de cifras de docs/metodologia.md."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import cifras
+    c = cifras.leer() if guardadas else cifras.calcular()
+    print(f"cifras al {c['calculado']}: {c['commits_main']} commits, {c['prs_fusionados']} PR, {c['pruebas']['pasan']} pruebas")
+    return cifras.para_video(c)
 
 def tiempos_anclados(bloque, palabras_dir):
     """Tiempos de la animación anclados a las palabras de la voz del bloque (relativos al inicio del bloque)."""
@@ -154,6 +149,9 @@ def renderizar(bloque, a, cifras):
         dur = pg.evaluate("window.ANIM_DUR")
         b.close()
     n = round(dur * FPS)
+    # lo anterior se borra antes de empezar: si este render falla, montaje.py y qa.py no usan un video o un registro viejos
+    for viejo in [*base.glob(f"{bloque}-*.mp4"), base / f"{bloque}.registro.jsonl", base / f"{bloque}.tiempos.json"]:
+        viejo.unlink(missing_ok=True)
     cuadros = base / f"_cuadros_{bloque}"
     shutil.rmtree(cuadros, ignore_errors=True)
     cuadros.mkdir()
@@ -180,6 +178,8 @@ def renderizar(bloque, a, cifras):
     info = {"bloque": bloque, "html": html.name, "dur": dur, "cuadros": n, "tiempos": tiempos, "fuente_tiempos": fuente,
             "render_s": round(seg, 1), "workers": a.workers, "s_por_cuadro_por_worker": round(seg * a.workers / n, 3),
             "huecos": huecos_de(registros)}
+    if bloque == "G":   # con qué cifras se dibujó G: montaje.py y qa.py lo comparan con docs/cifras-repositorio.json
+        info["cifras"] = cifras
     (base / f"{bloque}.tiempos.json").write_text(json.dumps(info, ensure_ascii=False, indent=1), encoding="utf-8")
     # se conservan algunos cuadros para la hoja de QA; el resto se borra
     if not a.conservar_cuadros:
@@ -214,8 +214,9 @@ def main():
     ap.add_argument("--salida")
     ap.add_argument("--cuadros", help="instantes sueltos en segundos, separados por comas: solo PNG")
     ap.add_argument("--conservar-cuadros", action="store_true")
+    ap.add_argument("--cifras-guardadas", action="store_true", help="G con el último docs/cifras-repositorio.json")
     a = ap.parse_args()
-    cifras = cifras_metodologia()
+    cifras = cifras_repositorio(a.cifras_guardadas) if "G" in a.bloques else {}
     for bloque in a.bloques:
         renderizar(bloque, a, cifras)
 

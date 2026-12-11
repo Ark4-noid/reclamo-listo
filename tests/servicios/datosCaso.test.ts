@@ -18,6 +18,17 @@ async function fallar(repo: RepositorioCasos, id: string): Promise<void> {
 }
 
 describe.each(['memoria', 'redis'])('R17 atómico (%s)', tipo => {
+  it('fechaVuelo usa la acumulación y el recálculo no consume otro reintento', async () => {
+    const repo = crear(tipo);
+    const c = await repo.crear({ ...nuevo, tipo: 'vuelo' });
+    await fallar(repo, c.id);
+    await repo.guardarDatos(c.id, { versionEsperada: 0, respuestas: { fechaVuelo: '2026-12-10' } });
+    await fallar(repo, c.id);
+    expect(await repo.leer(c.id)).toMatchObject({ corridas: 1, versionDatos: 1, enviosDatos: 1,
+      respuestas: { fechaVuelo: '2026-12-10' } });
+    await expect(repo.guardarDatos(c.id, { versionEsperada: 1, respuestas: { fechaVuelo: '2026-02-30' } })).rejects.toThrow();
+    expect((await repo.leer(c.id))!.versionDatos).toBe(1);
+  });
   it('acumula respuestas y cambia país sin borrar respuestas ni gastar corridas', async () => {
     const repo = crear(tipo);
     const c = await repo.crear(nuevo);

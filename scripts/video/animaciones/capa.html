@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="comun.css">
 <style>
   /* Capa transparente que va sobre todo el corte: aviso fijo, rótulos, subtítulos y la tarjeta final. */
-  #aviso { left: 96px; top: 946px; height: 38px; padding: 0 14px; border-radius: 10px; background: rgba(247, 245, 240, 0.92);
+  #aviso { right: 96px; top: 946px; height: 38px; padding: 0 14px; border-radius: 10px; background: rgba(247, 245, 240, 0.92);
            border: 2px solid var(--line); font-size: 24px; line-height: 34px; color: var(--text); white-space: nowrap; }
   #sub { position: absolute; display: flex; justify-content: center; }
   #sub .caja { background: rgba(19, 32, 31, 0.9); color: #ffffff; border-radius: 12px; padding: 10px 22px; font-size: 38px;
@@ -37,8 +37,8 @@
 <script src="comun.js"></script>
 <script>
   // window.CAPA lo inyecta montaje.py: { dur, subtitulos: [{desde, hasta, texto, pos}], rotulos: [{desde, hasta, texto}],
-  // final: {desde, hasta, enlace, repo, equipo} }. pos: 'abajo' (centrado) o 'derecha' (columna derecha, en las tomas
-  // de teléfono, para no tapar los botones de la app). Sin animaciones: el estado es constante entre cambios.
+  // final: {desde, hasta, enlace, repo, equipo} }. pos: 'abajo' (centrado) o 'derecha' (columna derecha, x 780–1824, en las tomas
+  // de teléfono, para no tapar la app). Sin animaciones: el estado es constante entre cambios.
   const C = window.CAPA || { dur: 1, subtitulos: [], rotulos: [], final: null };
   const $ = (id) => document.getElementById(id);
   const en = (lista, t) => (lista || []).find((x) => t >= x.desde && t < x.hasta);
@@ -62,8 +62,8 @@
       caja.innerHTML = s.texto;
       sub.style.opacity = 1;
       if (s.pos === 'derecha') {
-        Object.assign(sub.style, { left: '1000px', width: '824px', top: 'auto', bottom: '150px', justifyContent: 'center' });
-        caja.style.maxWidth = '824px';
+        Object.assign(sub.style, { left: '780px', width: '1044px', top: 'auto', bottom: '150px', justifyContent: 'center' });
+        caja.style.maxWidth = '1044px';
       } else {
         Object.assign(sub.style, { left: '96px', width: '1728px', top: 'auto', bottom: '150px', justifyContent: 'center' });
         caja.style.maxWidth = '1120px';

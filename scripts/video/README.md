@@ -7,28 +7,40 @@ Código del video de `docs/video/guion.md`, según la especificación de `docs/v
 | Archivo | Qué hace |
 |---|---|
 | `animaciones/b-promesa.html`, `d-por-dentro.html`, `e-cinco-caminos.html`, `g-como-lo-hicimos.html` | Las cuatro animaciones (5, 20, 14 y 8 s). Cada una es una página determinista: la imagen es una función pura de `t` (`window.__frame(t)`) |
+| `animaciones/c2-agentes.html` | Fondo de C2 (20 s): en la columna derecha, el agente que nombra la voz y las herramientas que emite en la app; el teléfono va encima, a la izquierda |
+| `animaciones/c3-ley.html` | Fondo de C3 (7 s): el artículo principal que cita la carta, su resumen y su fuente oficial (los del caso de demostración), y «Tú decides: Aprobar y enviar» |
 | `animaciones/comun.js`, `comun.css`, `iconos.js` | Motor común (tiempos, curvas, registro de cajas para el QA), tokens de marca, fuentes del repo e íconos de lucide |
 | `animaciones/capa.html`, `tarjeta.html` | Capa transparente del montaje (aviso fijo, rótulos, subtítulos y tarjeta final) y tarjeta «TOMA PENDIENTE» |
 | `guion.py` | Lee los bloques del guion (tiempos y texto de la voz, sin lo que va entre corchetes) |
 | `voz.py` | Narración provisoria con ElevenLabs, un archivo por bloque con alineación por palabra (clave solo desde `ELEVENLABS_API_KEY`) |
-| `render.py` | Renderiza las animaciones a MP4 1920 × 1080 a 30 fps con Chromium sin interfaz en N procesos. Ancla los tiempos internos a la voz (`anclas.json`) y lee las cifras de G de `docs/metodologia.md` |
+| `render.py` | Renderiza las animaciones a MP4 1920 × 1080 a 30 fps con Chromium sin interfaz en N procesos. Ancla los tiempos internos a la voz (`anclas.json`). Al renderizar G recalcula las cifras con `cifras.py` |
+| `cifras.py` | Cifras del repositorio en el momento: commits en `origin/main` (`git rev-list --count`), PR fusionados (`gh pr list --state merged`) y pruebas que pasaron en el último job verde de la CI en `main` (`gh run view --log`, paso «Run unit tests»: la misma cifra que reporta la CI, no una corrida local). Las guarda con fecha y hora en `docs/cifras-repositorio.json` y reescribe con ellas la línea de cifras de `docs/metodologia.md` |
 | `grabar-recorrido.ts`, `privacidad.ts` | Grabación real de la app con Playwright (ver la sección de abajo); deja las tomas con los nombres de `tomas.json` |
-| `tomas.json` | Contrato con la grabación: qué archivo va en cada bloque, cómo encaja y su velocidad |
+| `tomas.json` | Contrato con la grabación: qué archivo va en cada bloque, cómo encaja, su velocidad, el fondo animado (C2) y las claves de cámara (C3) |
 | `montaje.py` | Arma el corte completo con ffmpeg: bloques, tomas en los huecos de E, capa, subtítulos quemados, `.srt`, voz a −14 LUFS y música opcional |
-| `qa.py` | Control de calidad: zona segura de 96 px, franja de subtítulos, solapes (también entre la capa y la animación de debajo), tamaño de letra, duración, formato y sonoridad. Hojas de contacto |
+| `qa.py` | Control de calidad: zona segura de 96 px, franja de subtítulos, solapes (también entre la capa y la animación de debajo), tamaño de letra, duración, formato y sonoridad. Comprueba también que ningún texto de la capa tape el teléfono, con la cámara acercada incluida. Hojas de contacto |
 
 ## Uso
 
 ```sh
 export RECLAMO_VIDEO_DIR="D:/work/New folder (2)/trabajo/reclamo-listo-video"   # o --salida en cada paso
 python -I scripts/video/voz.py                                  # opcional: narración provisoria
-python -I scripts/video/render.py B D E G --palabras "$RECLAMO_VIDEO_DIR/voz"
+python -I scripts/video/render.py B C2 C3 D E G --palabras "$RECLAMO_VIDEO_DIR/voz"   # G recalcula las cifras (git y gh: ~20 s)
+python -I scripts/video/cifras.py                               # solo las cifras (o render.py G --cifras-guardadas para no recalcular)
 python -I scripts/video/montaje.py [--musica pista.mp3]
 python -I scripts/video/qa.py
 python -I scripts/video/render.py D --cuadros 4,12.5,19    # PNG sueltos para revisar una animación
 ```
 
 Requisitos: Python 3.11 con `playwright` (Chromium), `Pillow` y `numpy`; ffmpeg con libx264. La narración final de Daniel entra con el mismo nombre (`voz/voz_<bloque>.mp3`); con su `.palabras.json` las animaciones y los subtítulos se reajustan solos al volver a correr `render.py` y `montaje.py`.
+
+## Encuadre de las tomas del teléfono (C1 a C4)
+
+El teléfono ocupa el 92 % del alto del cuadro (994 px, a la izquierda, x ≈ 190–650). La columna derecha (x 780–1824) es para lo que acompaña a la toma: en C2 la tarjeta del agente, en C4 la toma del buzón y, en todos, los subtítulos. El aviso fijo va abajo a la derecha para no cruzarse con el teléfono. En C3 la cámara se acerca (×1,5) sobre la carta y vuelve antes del botón «Aprobar y enviar». Se mueve solo sobre el lienzo del teléfono (la mitad izquierda, 780 × 1080): el teléfono acercado queda centrado en su mitad y la tarjeta de la ley no se mueve. Se usa `perspective` de ffmpeg con interpolación subpíxel, que no tiembla como `zoompan`. El contenido de la app no se cambia ni se tapa; `qa.py` lo comprueba con las cajas del teléfono que deja `montaje.py` en `corte/montaje.json`.
+
+## Cifras de G
+
+`render.py G` calcula las cifras, las escribe en `docs/cifras-repositorio.json` y dibuja G con ese mismo objeto. G muestra las cifras completas desde que entran (sin contador), así que cualquier cuadro pausado coincide con el JSON. `G.tiempos.json` guarda las cifras usadas: `montaje.py` se detiene si el JSON cambió después del render y `qa.py` compara, cuadro por cuadro, los números dibujados (`data-qa-valor`) con el JSON. Un render que falla borra antes su MP4 y su registro, para que el montaje no use uno viejo.
 
 ## Por qué no HyperFrames
 
@@ -98,8 +110,13 @@ animaciones, conservando su esquema de montaje. El registro compartido
 **tres intentos**, incluyendo ensayos interrumpidos. Cambiar `--output` no reinicia
 ese contador; no borrarlo para repetir una corrida. No hay reintentos automáticos.
 
-Los correos y los enlaces privados se cubren con máscaras visuales desde el
-navegador, antes de grabarlos. El campo de correo muestra puntos. El texto original,
+Los correos de personas y los enlaces privados se cubren con máscaras visuales desde el
+navegador, antes de grabarlos (`privacidad.ts`). Se tapan siempre la dirección de la persona de
+demostración y la del destinatario (`DEMO_RECIPIENT`, `ALLOWED_RECIPIENTS`), y cualquier otra que no sea
+de un dominio del directorio de tiendas (`src/legal/directorio.ts`). El canal público de atención de la
+tienda que encuentra el Detective (por ejemplo, la dirección de atención de Coppel publicada en su centro de
+ayuda) queda visible: es la prueba de que el agente lo encontró. Como la máscara se pinta en la página, la
+captura original de `raw/` ya la trae: para que se vea el canal en una toma vieja hay que grabarla de nuevo. El campo de correo muestra puntos. El texto original,
 el estado de la app y todas las respuestas permanecen intactos: no hay rutas
 interceptadas, servicios falsos, respuestas fabricadas ni cambios a código de la
 app. La captura original también lleva esas máscaras. No se guardan cuerpos de
