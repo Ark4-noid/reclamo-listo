@@ -45,6 +45,7 @@ export function crearClasificadorReal(modelo: LanguageModel): ClasificarConSenal
       ] }],
       abortSignal: signal,
       maxRetries: 0,
+      maxOutputTokens: 512,
     });
     return object;
   };

@@ -6,6 +6,7 @@ import {
 import type { Env, EnvFalso } from '@/lib/env';
 import type { RepositorioEntradas } from './persistencia';
 import { clasificarConTope, type ClasificarConSenal } from './clasificador';
+import { ConfirmacionPendiente } from './http';
 
 type BanderasEntrada = Pick<Env | EnvFalso,
   'SUSCRIPCIONES' | 'VUELOS' | 'COBROS' | 'PLAZOS' | 'PAISES_HABILITADOS' | 'PLAZOS_PAISES' | 'COBROS_PAISES'>;
@@ -50,7 +51,7 @@ export function crearServicioEntradas({ repo, clasificar, banderas, contenedor }
       if ('url' in entrada) return { resultado: entrada, creado: false };
       const tipo = datos.tipoElegido ?? entrada.clasificacion.tipo;
       if (!documentoHabilitado(tipo, banderas)) throw new ErrorReclamo('CAMINO_NO_DISPONIBLE');
-      if (!datos.tipoElegido && entrada.clasificacion.confianza < 0.7) throw new ErrorReclamo('DATOS_INVALIDOS');
+      if (!datos.tipoElegido && entrada.clasificacion.confianza < 0.7) throw new ConfirmacionPendiente();
       const pais: Pais = datos.pais ?? entrada.clasificacion.pais ?? 'MX';
       if (!banderas.PAISES_HABILITADOS.includes(pais)
         || (tipo === 'suscripcion' && pais !== 'MX')
@@ -82,7 +83,7 @@ export function crearServicioEntradas({ repo, clasificar, banderas, contenedor }
         const opciones = { claveIdempotencia: `entrada:${id}` };
         if (plan.tipo === 'suscripcion') {
           const modulo = contenedor.suscripciones!;
-          if (!await modulo.servicios.limites.permitir(ip, 'crear')) throw new ErrorReclamo('LIMITE_ALCANZADO');
+          await repo.cobrarSuscripcionUnaVez(id, () => modulo.servicios.limites.permitir(ip, 'crear'));
           const suscripcion = await modulo.servicios.suscripciones.crear({ persona: null, captura: foto }, opciones);
           return { tipo: 'suscripcion', id: suscripcion.id, url: `/suscripcion/${suscripcion.id}` } satisfies IniciarEntradaRespuesta;
         }

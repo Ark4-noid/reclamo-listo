@@ -20,11 +20,13 @@ import { POST as iniciar } from '@/app/api/entradas/[id]/iniciar/route';
 import { POST as contacto } from '@/app/api/suscripciones/[id]/contacto/route';
 import { POST as datos } from '@/app/api/casos/[id]/datos/route';
 import { POST as aprobar } from '@/app/api/casos/[id]/aprobar/route';
+import { POST as procesarAnterior } from '@/app/api/casos/[id]/procesar/route';
 
 const BASE = 'http://localhost:3000';
 const BUZON = 'buzon-demo@reclamolisto.test';
 const PERSONA = { nombre: 'Persona Demo', correo: 'persona@example.com' };
 const PNG = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+const WEBM = new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 1, 2, 3]);
 const params = (id: string) => ({ params: Promise.resolve({ id }) });
 let reloj: Date;
 let falso: ContenedorFalso;
@@ -119,6 +121,30 @@ describe('entrada única: rutas y clasificación', () => {
     expect(clasificar).not.toHaveBeenCalled();
   });
 
+  it('rechaza PDF/HTML/ZIP declarados como PNG y firmas que no coinciden, sin llamar al Lector', async () => {
+    const clasificar = vi.spyOn(contenedor, 'clasificarDocumento');
+    for (const contenido of ['%PDF-1.7', '<html>documento</html>', 'PK\u0003\u0004archivo']) {
+      const r = await crear(multipart('/api/entradas', { foto: foto('ticket.png', 'image/png', new TextEncoder().encode(contenido)) }));
+      expect(r.status).toBe(400); expect(await codigo(r)).toBe('DATOS_INVALIDOS');
+    }
+    expect((await crear(multipart('/api/entradas', { foto: foto('ticket.jpg', 'image/jpeg') }))).status).toBe(400);
+    expect(clasificar).not.toHaveBeenCalled();
+  });
+
+  it('corta el cuerpo a 1 MB más 16 KB antes de intentar leerlo', async () => {
+    const r = multipart('/api/entradas', { foto: foto() }, { 'content-length': String(1_000_000 + 16_385) });
+    const leer = vi.spyOn(r.body!, 'getReader');
+    expect((await crear(r)).status).toBe(413); expect(leer).not.toHaveBeenCalled();
+  });
+
+  it('descarta una zona inválida y conserva una zona IANA válida', async () => {
+    const clasificar = vi.spyOn(contenedor, 'clasificarDocumento');
+    expect((await subir(undefined, { zonaHoraria: 'zona-inventada' })).status).toBe(201);
+    expect(clasificar.mock.calls[0]?.[0].zonaHoraria).toBeUndefined();
+    expect((await subir(undefined, { zonaHoraria: 'America/Santiago' })).status).toBe(201);
+    expect(clasificar.mock.calls[1]?.[0].zonaHoraria).toBe('America/Santiago');
+  });
+
   it('limita a 20 por hora aunque el cliente cambie x-forwarded-for y x-real-ip', async () => {
     for (let i = 0; i < 20; i++) {
       expect((await subir(undefined, {}, { 'x-forwarded-for': `192.0.2.${i}`, 'x-real-ip': `198.51.100.${i}` })).status).toBe(201);
@@ -162,7 +188,9 @@ describe('iniciar: certeza, relato, país e idempotencia', () => {
   it('EV-130: no inicia con baja confianza; una elección manual confirma el tipo', async () => {
     contenedor.clasificarDocumento = async () => ({ tipo: 'boleta', confianza: 0.5, pais: 'MX', paisOrigen: 'documento', senales: [], resumen: 'Ticket' });
     const id = await entrada();
-    expect((await empezar(id)).status).toBe(400); expect(tareas).toHaveLength(0);
+    const pendiente = await empezar(id);
+    expect(pendiente.status).toBe(422); expect(await pendiente.json()).toMatchObject({ error: { codigo: 'DATOS_INVALIDOS', mensaje: 'Confirma qué documento es.' } });
+    expect(tareas).toHaveLength(0);
     expect((await empezar(id, { relato: RELATO_EJEMPLO, tipoElegido: 'boleta' })).status).toBe(201);
   });
 
@@ -207,7 +235,7 @@ describe('iniciar: certeza, relato, país e idempotencia', () => {
     expect(claves).toHaveLength(1); expect(tareas).toHaveLength(0);
     const original = await contenedor.servicios.casos.leer(claves[0]!.slice(5));
     const r = await empezar(id, { relato: 'Quiero escribir un relato distinto al del primer inicio.' });
-    expect(r.status).toBe(201);
+    expect(r.status).toBe(200);
     expect(IniciarEntradaRespuesta.parse(await r.json()).id).toBe(original!.id);
     expect((await contenedor.servicios.casos.leer(original!.id))!.relatoEscrito).toBe(RELATO_EJEMPLO);
     expect(almacen.claves().filter(k => /^caso:[A-Za-z0-9_-]{21}$/.test(k))).toHaveLength(1);
@@ -234,7 +262,7 @@ describe('iniciar: certeza, relato, país e idempotencia', () => {
     });
     expect((await empezar(id)).status).toBe(500);
     const r = await empezar(id, { relato: 'Este otro relato no debe reemplazar al original.' });
-    expect(r.status).toBe(201); expect(IniciarEntradaRespuesta.parse(await r.json()).id).toBe(idOriginal);
+    expect(r.status).toBe(200); expect(IniciarEntradaRespuesta.parse(await r.json()).id).toBe(idOriginal);
     expect(await repo.leerBoleta(idOriginal)).toEqual({ mime: 'image/png', bytes: PNG });
     expect((await repo.leer(idOriginal))!.relatoEscrito).toBe(RELATO_EJEMPLO);
   });
@@ -256,11 +284,13 @@ describe('iniciar: certeza, relato, país e idempotencia', () => {
     const id = await entrada();
     const vacio = await empezar(id, {});
     expect(vacio.status).toBe(422); expect(await codigo(vacio)).toBe('RELATO_VACIO');
-    expect((await empezar(id, { relato: 'corto' })).status).toBe(400);
-    const r = await empezar(id, { audio: new File(['voz'], 'nota.webm', { type: 'audio/webm;codecs=opus' }) });
+    const corto = await empezar(id, { relato: 'corto' });
+    expect(corto.status).toBe(422); expect(await codigo(corto)).toBe('RELATO_VACIO');
+    expect((await empezar(id, { audio: new File(['%PDF-1.7'], 'nota.webm', { type: 'audio/webm' }) })).status).toBe(400);
+    const r = await empezar(id, { audio: new File([WEBM], 'nota.webm', { type: 'audio/webm;codecs=opus' }) });
     expect(r.status).toBe(201);
     const destino = IniciarEntradaRespuesta.parse(await r.json());
-    expect(await contenedor.servicios.casos.leerAudio(destino.id)).toEqual({ mime: 'audio/webm', bytes: new TextEncoder().encode('voz') });
+    expect(await contenedor.servicios.casos.leerAudio(destino.id)).toEqual({ mime: 'audio/webm', bytes: WEBM });
     expect(await obtenerEntradas().almacen.get(`entrada-inicio:${id}`)).toBeNull();
     await asentar();
     expect(await contenedor.servicios.casos.leerAudio(destino.id)).toBeNull();
@@ -274,6 +304,12 @@ describe('iniciar: certeza, relato, país e idempotencia', () => {
     const destino = IniciarEntradaRespuesta.parse(await r.json());
     expect(destino.tipo).toBe('plazos'); await asentar();
     expect(await contenedor.servicios.casos.leer(destino.id)).toMatchObject({ estado: 'plazos_guardados', persona: null });
+  });
+
+  it('un resultado idempotente se devuelve aunque el cupo de procesar esté agotado', async () => {
+    const id = await entrada(); expect((await empezar(id)).status).toBe(201);
+    const permitir = vi.spyOn(obtenerEntradas().limites, 'permitir').mockResolvedValue(false);
+    expect((await empezar(id)).status).toBe(200); expect(permitir).not.toHaveBeenCalled();
   });
 });
 
@@ -301,6 +337,19 @@ describe('R7: contacto de primera visita', () => {
     const id = await preparada(); reloj = new Date(reloj.getTime() + 86_400_000);
     expect((await contacto(json('/contacto', PERSONA), params(id))).status).toBe(404);
     expect(falso.correo.enviados).toHaveLength(0);
+  });
+
+  it('inicios simultáneos y recuperación tras crear no cobran otra vez el cupo de suscripción', async () => {
+    const id = await entrada('cine-demo.png');
+    const permitir = vi.spyOn(modulo.servicios.limites, 'permitir');
+    const respuestas = await Promise.all([empezar(id, {}), empezar(id, {})]);
+    expect(respuestas.map(r => r.status).sort()).toEqual([200, 201]); expect(permitir).toHaveBeenCalledOnce();
+    const otro = await entrada('cine-demo.png');
+    const repo = modulo.servicios.suscripciones; const crearSub = repo.crear.bind(repo);
+    vi.spyOn(repo, 'crear').mockImplementationOnce(async (...args) => { await crearSub(...args); throw new Error('Respuesta perdida'); });
+    expect((await empezar(otro, {})).status).toBe(500);
+    const cobros = permitir.mock.calls.length; permitir.mockResolvedValue(false);
+    expect((await empezar(otro, {})).status).toBe(200); expect(permitir).toHaveBeenCalledTimes(cobros);
   });
 
   it('valida contacto y rechaza el paso antes de que termine la lectura', async () => {
@@ -373,6 +422,22 @@ describe('R17: acumulación de datos por ruta', () => {
       estado: 'listo_para_aprobar', enviosDatos: 4, corridas: 1,
       respuestas: { precioBoleto: 1000, minutosRetraso: 300, causa: 'tecnica', eleccion: 'reembolso' },
     });
+  });
+
+  it('EV-127: la ruta anterior de procesar tampoco consume corridas si faltan datos', async () => {
+    vi.stubEnv('VUELOS', '1'); instalar();
+    const caso = await recibido();
+    const r = await procesarAnterior(json('/procesar', {}), params(caso.id));
+    expect(r.status).toBe(422); expect(await codigo(r)).toBe('FALTAN_DATOS');
+    expect((await contenedor.servicios.casos.leer(caso.id))!.corridas).toBe(0);
+    expect(tareas).toHaveLength(0);
+  });
+
+  it('con ENTRADA_UNICA apagada procesar conserva su comportamiento anterior', async () => {
+    vi.stubEnv('ENTRADA_UNICA', '0');
+    const caso = await recibido();
+    expect((await procesarAnterior(json('/procesar', {}), params(caso.id))).status).toBe(202);
+    expect((await contenedor.servicios.casos.leer(caso.id))!.corridas).toBe(1);
   });
 
   it('EV-128: cambiar el país vuelve a despachar con las respuestas acumuladas y sin gastar otro reintento', async () => {

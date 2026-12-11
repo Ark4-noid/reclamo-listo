@@ -50,14 +50,26 @@ export async function leerCuerpoAcotado(peticion: Request, maximo = MAX_BYTES_CU
   return bytes;
 }
 
-export async function leerFormulario(peticion: Request): Promise<FormData> {
-  const bytes = await leerCuerpoAcotado(peticion);
+export async function leerFormulario(peticion: Request, maximo = MAX_BYTES_CUERPO): Promise<FormData> {
+  const bytes = await leerCuerpoAcotado(peticion, maximo);
   try {
     return await new Response(bytes, {
       headers: { 'content-type': peticion.headers.get('content-type') ?? '' },
     }).formData();
   } catch {
     throw new ErrorReclamo('DATOS_INVALIDOS');
+  }
+}
+
+export function zonaIana(zona?: string): string | undefined {
+  if (!zona) return undefined;
+  try { new Intl.DateTimeFormat('en', { timeZone: zona }); return zona; } catch { return undefined; }
+}
+
+export class ConfirmacionPendiente extends Error {
+  constructor() { super('Confirma qué documento es.'); this.name = 'ConfirmacionPendiente'; }
+  static override [Symbol.hasInstance](valor: unknown): boolean {
+    return typeof valor === 'object' && valor !== null && (valor as { name?: unknown }).name === 'ConfirmacionPendiente';
   }
 }
 

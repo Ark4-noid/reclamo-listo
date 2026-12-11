@@ -46,10 +46,28 @@ export function crearRepositorioEntradas(almacen: AlmacenRedis, ahora: () => Dat
       const crudo = await almacen.get(claveResultado(id));
       return crudo ? IniciarEntradaRespuesta.parse(JSON.parse(crudo)) : null;
     },
+    async cobrarSuscripcionUnaVez(id: string, permitir: () => Promise<boolean>): Promise<void> {
+      const cupo = `entrada-cupo:${id}`;
+      if (await almacen.set(cupo, 'pendiente', { nx: true, px: VIDA_ENTRADA_MS })) {
+        const admitida = await permitir();
+        await almacen.set(cupo, admitida ? 'si' : 'no', { px: VIDA_ENTRADA_MS });
+        if (!admitida) throw new ErrorReclamo('LIMITE_ALCANZADO');
+        return;
+      }
+      const limite = Date.now() + 1_500;
+      do {
+        const estado = await almacen.get(cupo);
+        if (estado === 'si') return;
+        if (estado === 'no') throw new ErrorReclamo('LIMITE_ALCANZADO');
+        await new Promise<void>(r => setTimeout(r, 25));
+      } while (Date.now() < limite);
+      // An uncertain quota write never charges the same entry a second time.
+      throw new ErrorReclamo('ENVIO_EN_CURSO');
+    },
     /** Freeze the first selection; the domain creates its receipt, record and files atomically. */
     async iniciarUnaVez(id: string, propuesto: PlanInicio, crear: (plan: PlanInicio) => Promise<IniciarEntradaRespuesta>) {
       const recibo = claveInicio(id);
-      await almacen.set(recibo, JSON.stringify(PlanInicio.parse(propuesto)), { nx: true, px: VIDA_ENTRADA_MS });
+      const primero = await almacen.set(recibo, JSON.stringify(PlanInicio.parse(propuesto)), { nx: true, px: VIDA_ENTRADA_MS });
       const crudo = await almacen.get(recibo);
       // A previous request may have completed and removed its plan while this one was reading.
       const anterior = await almacen.get(claveResultado(id));
@@ -59,10 +77,10 @@ export function crearRepositorioEntradas(almacen: AlmacenRedis, ahora: () => Dat
       }
       if (!crudo) throw new ErrorReclamo('ENTRADA_VENCIDA');
       const resultado = await crear(PlanInicio.parse(JSON.parse(crudo)));
-      const creado = await almacen.set(claveResultado(id), JSON.stringify(resultado), { nx: true, ex: VIDA_RESULTADO_S });
+      await almacen.set(claveResultado(id), JSON.stringify(resultado), { nx: true, ex: VIDA_RESULTADO_S });
       // The receipt now protects late requests; keep no extra photo, story or audio copy here.
       await almacen.del(clave(id), recibo);
-      return { resultado, creado };
+      return { resultado, creado: primero };
     },
   };
 }
