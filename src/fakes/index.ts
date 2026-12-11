@@ -11,6 +11,11 @@ export * from './mensajeroFalso';
 export * from './orquestadorFalso';
 export * from './repositorioMemoria';
 export * from './serviciosFalsos';
+// Módulo «Cancela a tiempo». El contenedor (src/lib/container.ts) arma `suscripciones` con estas piezas.
+export * from './suscripcionEjemplo';
+export * from './eventosSuscripcion';
+export * from './orquestadorSuscripcionFalso';
+export * from './repositorioSuscripcionesMemoria';
 
 export type OpcionesContenedorFalso = OpcionesOrquestadorFalso & Partial<OpcionesMensajeroFalso> & {
   ahora?: () => Date;

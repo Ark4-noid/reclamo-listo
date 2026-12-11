@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Check, Square } from 'lucide-react';
+import { Check, Mic, Play, Square, Trash2 } from 'lucide-react';
 import {
   BITS_POR_SEGUNDO, MAXIMO_ALCANZADO, MAXIMO_SEGUNDOS, SIN_MICROFONO,
   armarNota, duracionTexto, elegirMime, type NotaDeVoz,
@@ -158,8 +158,14 @@ export function GrabadorVoz({ nota, onCambio, deshabilitado = false }: Props) {
         <div className="flex items-center gap-3 rounded-2xl border-2 border-rojo-borde bg-rojo-suave p-3">
           <span aria-hidden className="size-3 shrink-0 animate-pulse rounded-full bg-rojo" />
           <p role="timer" className="flex-1 text-lg font-bold tabular-nums text-rojo">Grabando… {duracionTexto(segundos)}</p>
-          <button type="button" className="boton-secundario min-h-12 w-auto px-4" onClick={detener}>
-            <Square aria-hidden className="size-4 fill-current" /> Detener
+          <button
+            type="button"
+            className="boton-icono border-rojo bg-rojo text-white hover:not-disabled:bg-rojo"
+            aria-label="Detener"
+            title="Detener la grabación"
+            onClick={detener}
+          >
+            <Square aria-hidden className="size-5 fill-current" />
           </button>
         </div>
       ) : nota ? (
@@ -170,15 +176,35 @@ export function GrabadorVoz({ nota, onCambio, deshabilitado = false }: Props) {
           </p>
           {/* Solo sonido: la grabación de la persona no tiene subtítulos. */}
           {escucha && <audio ref={audio} src={escucha} preload="metadata" className="hidden" />}
-          <div className="grid grid-cols-2 gap-2">
-            <button type="button" className="boton-secundario min-h-12" onClick={escuchar} disabled={deshabilitado}>Escuchar</button>
-            <button type="button" className="boton-secundario min-h-12" onClick={() => void grabar()} disabled={deshabilitado}>Grabar de nuevo</button>
+          <div className="flex items-center gap-3">
+            <button type="button" className="boton-icono" aria-label="Escuchar" title="Escuchar la nota de voz" onClick={escuchar} disabled={deshabilitado}>
+              <Play aria-hidden className="size-6 fill-current" />
+            </button>
+            <button type="button" className="boton-icono" aria-label="Grabar de nuevo" title="Grabar de nuevo" onClick={() => void grabar()} disabled={deshabilitado}>
+              <Mic aria-hidden className="size-6" />
+            </button>
+            <button
+              type="button"
+              className="boton-icono ml-auto border-borde text-tinta-suave"
+              aria-label="Borrar la nota de voz"
+              title="Borrar la nota de voz"
+              onClick={descartar}
+              disabled={deshabilitado}
+            >
+              <Trash2 aria-hidden className="size-6" />
+            </button>
           </div>
-          <button type="button" className="enlace self-center" onClick={descartar} disabled={deshabilitado}>Mejor lo escribo</button>
         </div>
       ) : (
-        <button type="button" className="boton-secundario min-h-13" onClick={() => void grabar()} disabled={deshabilitado || pidiendo}>
-          <span aria-hidden>🎙</span> Prefiero contarlo con una nota de voz
+        <button
+          type="button"
+          className="boton-icono size-14 self-start"
+          aria-label="Prefiero contarlo con una nota de voz"
+          title="Grabar una nota de voz"
+          onClick={() => void grabar()}
+          disabled={deshabilitado || pidiendo}
+        >
+          <Mic aria-hidden className="size-7" />
         </button>
       )}
 

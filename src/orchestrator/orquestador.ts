@@ -21,7 +21,7 @@ import { cruce as cruceEnCodigo } from './cruce';
 import { armarEscalamiento } from './escalamiento';
 import { cartaDePlantilla } from './plantillas';
 import { TOTAL_MS, conSenal, crearPresupuesto } from './presupuesto';
-import { canalDeRespaldo, comprobarAnalisis, comprobarCanal, dominioDe, relatoMinimo } from './respaldos';
+import { NOTA_CITA_BUSQUEDA, canalDeRespaldo, comprobarAnalisis, comprobarCanal, dominioDe, lecturaDeLaFuente, relatoMinimo } from './respaldos';
 import { validarCarta } from './validadores';
 
 /** Topes y reservas de cada etapa, en ms (03-agentes.md §5). */
@@ -331,7 +331,19 @@ export function crearOrquestador(agentes: Agentes, opciones: OpcionesOrquestador
           await resultado('detective', 'No encontré un canal oficial', [dato('Qué sigue', 'Te dejamos la carta lista para llevarla')]);
         } else {
           const verificadoEl = buscarTienda(hechos.tienda, hechos.pais)?.respaldo?.verificadoEl;
-          await resultado('detective', canal.origen === 'directorio' ? 'Usé el canal de nuestro directorio' : 'Encontré el canal oficial', [
+          // El resultado cuenta la decisión completa: qué pasó con el sitio oficial y qué canal se usa.
+          const verificamos = verificadoEl ? `que verificamos el ${fechaSinAnio(verificadoEl)}` : 'de nuestro directorio';
+          const lectura = lecturaDeLaFuente(canal, hechos.tienda, hechos.pais);
+          // Tres finales: confirmado al leer la página, confirmado en un resultado de la búsqueda, o directorio.
+          const decision = canal.origen !== 'directorio'
+            ? (canal.tipo === 'formulario' ? 'Encontré el formulario en una página oficial'
+              : canal.notas === NOTA_CITA_BUSQUEDA ? 'Confirmé el correo en un resultado de la búsqueda en el sitio oficial'
+                : 'Confirmé el correo al leer la página oficial')
+            : lectura === 'no_abrio' ? `La página oficial no se dejó leer; usé el canal ${verificamos}`
+              : lectura === 'sin_dato' ? `La página oficial no muestra el correo en su texto; usé el canal ${verificamos}`
+                : canal.descartados.length > 0 ? `No pude confirmar el canal en el sitio oficial; usé el ${verificamos}`
+                  : 'Usé el canal de nuestro directorio';
+          await resultado('detective', decision, [
             canal.tipo === 'correo' ? dato('Correo', canal.correo ?? '') : dato('Formulario', dominioDe(canal.urlFormulario) ?? ''),
             canal.origen === 'directorio'
               ? dato('Fuente', `nuestro directorio${verificadoEl ? `, verificado el ${fechaLarga(verificadoEl)}` : ''}`)

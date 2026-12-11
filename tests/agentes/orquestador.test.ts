@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Agentes } from '@/agents/tipos';
 import {
   CorridaObsoleta, ErrorAgente, textoCarta,
-  type Boleta, type Caso, type Contexto, type EventoCaso, type RevisionCarta, type Servicios,
+  type Boleta, type CanalReclamo, type Caso, type Contexto, type EventoCaso, type RevisionCarta, type Servicios,
 } from '@/contracts';
 import { BOLETA, CANAL, HECHOS, HOY_DEMO, PERSONA_EJEMPLO, RELATO, RELATO_EJEMPLO, derechoEjemplo } from '@/fakes/casoEjemplo';
 import { crearRepositorioMemoria } from '@/fakes/repositorioMemoria';
@@ -10,6 +10,7 @@ import { crearCorreoConsola, crearLimitesAbiertos, crearPdfSimple, crearTranscri
 import { armarCarta } from '@/orchestrator/bloques';
 import { crearOrquestador } from '@/orchestrator/orquestador';
 import { conSenal, crearPresupuesto } from '@/orchestrator/presupuesto';
+import { NOTA_CITA_BUSQUEDA, canalDeRespaldo } from '@/orchestrator/respaldos';
 import { validarCartaDeCaso } from '@/orchestrator/validadores';
 
 const AHORA = new Date(`${HOY_DEMO}T18:00:00.000Z`); // mediodía en Ciudad de México
@@ -174,7 +175,7 @@ describe('orquestador con agentes simulados', () => {
     const porAgente = (agente: string) => eventos.find(e => e.tipo === 'agente.resultado' && e.agente === agente);
     expect(porAgente('lector')).toMatchObject({ texto: 'Ticket leído', datos: [{ etiqueta: 'Tienda', valor: 'Coppel' }, { etiqueta: 'Fecha', valor: '21 nov 2026' }, { etiqueta: 'Total', valor: '$8,999.00 MXN' }] });
     expect(porAgente('derechos')).toMatchObject({ texto: 'Estás dentro del plazo', datos: [{ etiqueta: 'Norma', valor: 'arts. 82, 92 y 93 LFPC' }, { etiqueta: 'Límite', valor: '23 ene 2027' }, { etiqueta: 'Quedan', valor: '42 días' }] });
-    expect(porAgente('detective')).toMatchObject({ texto: 'Encontré el canal oficial', datos: [{ etiqueta: 'Correo', valor: 'atencion@coppel.com' }, { etiqueta: 'Fuente', valor: 'centrodeayuda.coppel.com' }] });
+    expect(porAgente('detective')).toMatchObject({ texto: 'Confirmé el correo al leer la página oficial', datos: [{ etiqueta: 'Correo', valor: 'atencion@coppel.com' }, { etiqueta: 'Fuente', valor: 'centrodeayuda.coppel.com' }] });
     expect(porAgente('revisor')).toMatchObject({ texto: 'Carta aprobada' });
     expect(eventos.find(e => e.tipo === 'agente.mensaje' && e.para === 'redactor')).toMatchObject({ texto: 'Puede pedir cambio o devolución del dinero. Cita los artículos 82, 92 y 93.' });
     expect(eventos.find(e => e.tipo === 'agente.mensaje' && e.para === 'derechos')).toMatchObject({
@@ -370,6 +371,26 @@ describe('orquestador con agentes simulados', () => {
       texto: 'Usé el canal de nuestro directorio',
       datos: [{ etiqueta: 'Correo', valor: 'atencion@coppel.com' }, { etiqueta: 'Fuente', valor: 'nuestro directorio, verificado el 10 de diciembre de 2026' }],
     });
+
+    // El resultado cuenta la decisión completa cuando el sitio oficial no sirvió.
+    const textoCon = async (canal: CanalReclamo) => {
+      const { eventos } = await correr(simulados({}, { detective: async () => canal }).agentes);
+      return eventos.find(e => e.tipo === 'agente.resultado' && e.agente === 'detective');
+    };
+    expect(await textoCon(canalDeRespaldo('Coppel', 'MX', [], 'no_abrio')))
+      .toMatchObject({ texto: 'La página oficial no se dejó leer; usé el canal que verificamos el 10 de diciembre' });
+    expect(await textoCon(canalDeRespaldo('Coppel', 'MX', [], 'sin_dato')))
+      .toMatchObject({ texto: 'La página oficial no muestra el correo en su texto; usé el canal que verificamos el 10 de diciembre' });
+    expect(await textoCon(canalDeRespaldo('Coppel', 'MX', [{ valor: 'quejas@coppel.com', motivo: 'No está escrito en el sitio.' }])))
+      .toMatchObject({ texto: 'No pude confirmar el canal en el sitio oficial; usé el que verificamos el 10 de diciembre' });
+    // Los otros dos finales: confirmado en un resultado de la búsqueda, o en un formulario oficial.
+    expect(await textoCon({ ...CANAL, notas: NOTA_CITA_BUSQUEDA }))
+      .toMatchObject({ texto: 'Confirmé el correo en un resultado de la búsqueda en el sitio oficial', datos: [{ valor: 'atencion@coppel.com' }, { etiqueta: 'Fuente', valor: 'centrodeayuda.coppel.com' }] });
+    expect(await textoCon({ ...CANAL, tipo: 'formulario', correo: null, urlFormulario: 'https://www.coppel.com/contacto', notas: NOTA_CITA_BUSQUEDA }))
+      .toMatchObject({ texto: 'Encontré el formulario en una página oficial' });
+    // Lo que el modelo diga de la página fuente no basta para afirmar que no se dejó leer.
+    expect(await textoCon({ ...CANAL, verificado: false, correo: 'atencion@coppel.com', descartados: [{ valor: 'https://centrodeayuda.coppel.com/s/', motivo: 'No cargó.' }] }))
+      .toMatchObject({ texto: 'Usé el canal de nuestro directorio' });
 
     // Un correo «encontrado» fuera del dominio oficial, o sin verificar, se descarta.
     for (const canal of [{ ...CANAL, correo: 'quejas@otro-sitio.com', fuenteUrl: 'https://otro-sitio.com/coppel' }, { ...CANAL, correo: 'ventas@coppel.com', verificado: false }]) {

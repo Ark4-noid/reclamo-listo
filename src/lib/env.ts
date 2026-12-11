@@ -25,6 +25,9 @@ const Comunes = {
   USE_FAKE_ORCHESTRATOR: bandera,
   USE_FAKE_EMAIL: bandera,
   USE_FAKES: bandera,
+  // Módulo «Cancela a tiempo» (docs/spec/suscripciones/02-agentes-y-contratos.md, sección 8)
+  SUSCRIPCIONES: bandera,
+  SUBS_DAILY_LIMIT: enteroOpcional.transform(v => v ?? 30),
 };
 
 const EnvReal = z.object({
@@ -92,6 +95,11 @@ function conUrlBase(fuente: Record<string, string | undefined>): Record<string, 
 
 export function enMantenimiento(fuente: Record<string, string | undefined> = process.env): boolean {
   return fuente.MAINTENANCE === '1';
+}
+
+/** Bandera del módulo «Cancela a tiempo». Apagada: el inicio no muestra el enlace y sus rutas responden 404. */
+export function suscripcionesActivas(fuente: Record<string, string | undefined> = process.env): boolean {
+  return fuente.SUSCRIPCIONES === '1' || fuente.SUSCRIPCIONES === 'true';
 }
 
 /** Valida y devuelve el entorno. Lanza ErrorDeEntorno nombrando lo que falta (nunca imprime valores). */

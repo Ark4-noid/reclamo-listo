@@ -60,6 +60,15 @@ export class ErrorResend extends Error {
   }
 }
 
+/**
+ * Resend rechazó la cancelación de forma definitiva (el correo ya salió, ya estaba cancelado, no existe o la
+ * clave no tiene permiso): repetirla no cambia nada. Cualquier otra falla (red, límite de peticiones, error
+ * del proveedor) es transitoria.
+ */
+export function cancelacionRechazada(e: unknown): boolean {
+  return e instanceof ErrorResend && e.estado !== null && e.estado >= 400 && e.estado < 500 && e.estado !== 408 && e.estado !== 429;
+}
+
 export function crearCorreoResend(o: OpcionesCorreoResend): ServicioCorreo {
   if (o.modo !== 'demo') throw new Error('EMAIL_MODE debe ser "demo": no hay otro modo de envío');
   const permitido = destinosPermitidos(o.buzonDemo, o.permitidos);

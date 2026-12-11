@@ -2,6 +2,10 @@
 import type { AprobarRespuesta } from './api';
 import type { Caso, ErrorCaso, NuevoCaso } from './caso';
 import type { EventoCaso, EventoNuevo } from './eventos';
+import type { Fecha, ProblemaCarta } from './agentes';
+import type {
+  DatosSuscripcion, DecidirRespuesta, ErrorSuscripcion, NuevaSuscripcion, OpcionDecision, SolicitudCancelacion, Suscripcion,
+} from './suscripcion';
 
 export type Archivo = { mime: string; bytes: Uint8Array };
 
@@ -128,5 +132,110 @@ export interface Contenedor {
   procesarCaso: ProcesarCaso;
   aprobarYEnviar: AprobarYEnviar;
   responderSeguimiento: ResponderSeguimiento;
+  /** Módulo «Cancela a tiempo». `undefined` con la bandera SUSCRIPCIONES apagada. */
+  suscripciones?: ModuloSuscripciones;
 }
 export type ObtenerContenedor = () => Contenedor;
+
+// --- Módulo «Cancela a tiempo» (docs/spec/suscripciones/02-agentes-y-contratos.md, sección 8) ---
+
+/** Cómo termina una corrida de suscripción. Ver `RepositorioSuscripciones.cerrarCorrida`. */
+export type CierreCorridaSuscripcion =
+  | { estado: 'vigilando'; cambios: Partial<Suscripcion> }
+  | { estado: 'error'; error: ErrorSuscripcion; cambios?: Partial<Suscripcion> };
+
+export interface RepositorioSuscripciones {
+  // Fija `venceEn` = creadoEn + 45 días. El vencimiento es absoluto: ninguna escritura lo cambia.
+  crear(datos: NuevaSuscripcion): Promise<Suscripcion>;
+
+  // Aplica la transición perezosa `vigilando` → `toca_decidir` cuando ahora ≥ `aviso.instante`
+  // (una sola vez; no depende del correo) y devuelve el registro ya actualizado.
+  leer(id: string): Promise<Suscripcion | null>;
+
+  // Adquisición atómica de la corrida (candado de 150 s). Mismos resultados que en reclamos:
+  // 'iniciada': generó runId, borró eventos previos, sumó 1 a corridas, estado → procesando y,
+  //             si llega `cambios.fechaCobroManual`, la guarda en ese mismo paso.
+  // 'en_curso': hay otra corrida viva; devuelve su runId.
+  // 'ya_lista': el registro está en `vigilando` o posterior.
+  // 'sin_reintentos': el registro está en error con 3 corridas.
+  // Si el registro no existe lanza ErrorReclamo('SUSCRIPCION_NO_EXISTE').
+  iniciarCorrida(id: string, cambios?: { fechaCobroManual: Fecha }): Promise<ResultadoIniciarCorrida>;
+
+  // Lanza CorridaObsoleta si runId no es el vigente o si el estado ya no es 'procesando'.
+  agregarEvento(id: string, runId: string, evento: EventoNuevo): Promise<void>;
+
+  // Cierre ATÓMICO de la corrida. Es la ÚNICA vía para salir de 'procesando': guarda `cambios`
+  // (incluido `aviso`, con su correo ya en `pendiente` o en `null`), cambia el estado, agrega el
+  // evento terminal y libera el candado. Los eventos terminales los pone el repositorio:
+  //   vigilando → `caso.listo` (no se emite ningún `caso.estado` final)
+  //   error     → `caso.error` con el código y el mensaje de `cierre.error`
+  // Si el resultado no cumple los invariantes de `Suscripcion`, lanza y no queda nada escrito.
+  // Con un runId viejo, o si la corrida ya cerró, lanza CorridaObsoleta.
+  cerrarCorrida(id: string, runId: string, cierre: CierreCorridaSuscripcion): Promise<Suscripcion>;
+
+  // Escrituras fuera de la corrida (aviso, decisión). Validan TRANSICIONES_SUSCRIPCION.
+  // No sacan un registro de 'procesando': eso solo lo hace `cerrarCorrida`.
+  guardar(id: string, cambios: Partial<Suscripcion>): Promise<Suscripcion>;
+
+  // Candado de envío (60 s), con token. Lo comparten `asegurarAviso` y `decidir`.
+  tomarCandadoEnvio(id: string): Promise<string | null>;
+  soltarCandadoEnvio(id: string, token: string): Promise<void>;
+
+  leerEventos(id: string, desde?: number): Promise<EventoCaso[]>;
+  leerCaptura(id: string): Promise<Archivo | null>;
+
+  // Escritura CERCADA: como `guardar`, pero solo escribe si el candado de envío sigue siendo de `token`
+  // (la comprobación y la escritura son un solo paso). Si venció o es de otra petición, lanza ENVIO_EN_CURSO
+  // y no escribe nada. Es la única escritura que usa el mensajero mientras tiene el candado.
+  guardarConCandado(id: string, token: string, cambios: Partial<Suscripcion>): Promise<Suscripcion>;
+
+  // Marca de «envío en vuelo» (330 s): sobrevive al candado. Se pone antes de llamar al proveedor de correo
+  // y se quita cuando la llamada termina, bien o mal; si la función muere, vence sola.
+  //   - `marcarEnvioEnVuelo` devuelve la marca, o null si ya hay un envío en vuelo. DESPUÉS de poner la marca
+  //     comprueba que el candado de envío sigue siendo de `token`; si no, quita la marca y lanza ENVIO_EN_CURSO.
+  //     Así, quien perdió el candado no llega a llamar al proveedor, y quien lo tome después ve la marca.
+  //   - `desmarcarEnvioEnVuelo` solo la quita si sigue siendo `marca`.
+  marcarEnvioEnVuelo(id: string, token: string): Promise<string | null>;
+  desmarcarEnvioEnVuelo(id: string, marca: string): Promise<void>;
+  hayEnvioEnVuelo(id: string): Promise<boolean>;
+
+  // Índice para el retroceso: registros cuyo aviso quedó programado en el proveedor.
+  registrarAvisoProgramado(id: string): Promise<void>;
+  listarAvisosProgramados(): Promise<string[]>;
+}
+
+export type ServiciosSuscripcion = {
+  suscripciones: RepositorioSuscripciones;
+  correo: ServicioCorreo;                                 // el mismo de reclamos: única salida de correo
+  limites: ServicioLimites;                               // INSTANCIA PROPIA, con prefijo `sus:`
+  ahora(): Date;
+};
+
+// Paquete N1. `opciones.segundosAviso` es FOLLOWUP_SECONDS (o undefined).
+export type ProcesarSuscripcion = (
+  id: string, runId: string, deps: ServiciosSuscripcion, opciones: { segundosAviso?: number },
+) => Promise<void>;
+
+// Paquete N1. Validadores de código sobre `textoSolicitud`. Sin problemas = la solicitud se puede enviar.
+export type ValidarSolicitud = (solicitud: SolicitudCancelacion, datos: DatosSuscripcion, hoy: Fecha) => ProblemaCarta[];
+
+// Paquete N3. Idempotente y no depende del estado: actúa mientras `aviso.correo.estado = pendiente`
+// y no exista `decision`. Nunca lanza por una falla del proveedor.
+export type AsegurarAviso = (id: string, deps: ServiciosSuscripcion) => Promise<void>;
+
+// Paquete N3. Lanza ErrorReclamo con el código de la ruta (SUSCRIPCION_NO_EXISTE, ESTADO_INVALIDO,
+// ENVIO_EN_CURSO, DECISION_YA_TOMADA, SOLICITUD_NO_VALIDA con `problemas`, CORREO_FALLO).
+export type DecidirSuscripcion = (
+  id: string, opcion: OpcionDecision, deps: ServiciosSuscripcion,
+) => Promise<DecidirRespuesta>;
+
+// Paquete N3. Retroceso: cancela en el proveedor cada aviso `hecho` con instante futuro y lo marca `cancelado`.
+export type RetirarAvisos = (deps: ServiciosSuscripcion) => Promise<{ cancelados: number; fallidos: string[] }>;
+
+export type ModuloSuscripciones = {
+  servicios: ServiciosSuscripcion;
+  procesar: ProcesarSuscripcion;
+  asegurarAviso: AsegurarAviso;
+  decidir: DecidirSuscripcion;
+  retirarAvisos: RetirarAvisos;
+};

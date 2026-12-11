@@ -7,6 +7,13 @@ import type { AlmacenRedis } from './redis/almacen';
 
 export const LIMITE_POR_HORA: Readonly<Record<AccionLimitada, number>> = { crear: 20, procesar: 40, aprobar: 40 };
 
+/**
+ * Lecturas públicas (panel de Deska) por IP y por minuto. El panel refresca cada 60 s por caso:
+ * esto deja margen para decenas de casos y frena un barrido de ids.
+ */
+export const LIMITE_LECTURA_POR_MINUTO = 60;
+
+const MINUTO_S = 60;
 const HORA_S = 3600;
 const DIA_S = 86_400;
 
@@ -21,6 +28,19 @@ export type OpcionesLimites = {
 /** La IP llega de una cabecera: se deja solo lo que puede tener una dirección y se acota el largo. */
 function limpiarIp(ip: string): string {
   return ip.replace(/[^0-9a-zA-Z.:_-]/g, '').slice(0, 64) || 'desconocida';
+}
+
+/**
+ * Límite de la lectura pública, con contador propio: `limite:publico:ip:{ip}:{minuto}`, vence en 1 minuto.
+ * No comparte contador con crear, procesar ni aprobar.
+ */
+export function crearLimiteLectura(almacen: AlmacenRedis, o: Pick<OpcionesLimites, 'ahora' | 'prefijo'> = {}): (ip: string) => Promise<boolean> {
+  const ahora = o.ahora ?? (() => new Date());
+  return async (ip) => {
+    const minuto = ahora().toISOString().slice(0, 16); // AAAA-MM-DDTHH:MM (UTC)
+    const n = Number(await almacen.ejecutar('contar', [`${o.prefijo ?? ''}limite:publico:ip:${limpiarIp(ip)}:${minuto}`], [String(MINUTO_S)]));
+    return n <= LIMITE_LECTURA_POR_MINUTO;
+  };
 }
 
 export function crearLimitesRedis(almacen: AlmacenRedis, o: OpcionesLimites): ServicioLimites {

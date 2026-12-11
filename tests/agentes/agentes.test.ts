@@ -1,7 +1,10 @@
+import { MockLanguageModelV2 } from 'ai/test';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
 import { crearAgentes, modelosDeEntorno } from '@/agents';
 import { crearDerechos } from '@/agents/derechos';
-import { crearDetective } from '@/agents/detective';
+import { citasDeBusqueda, correosDe, crearDetective, verificarCanal, TOPE_BUSQUEDA_MS, senalConTope } from '@/agents/detective';
 import { crearEscucha } from '@/agents/escucha';
 import { crearLector } from '@/agents/lector';
 import { crearRedactor, topesDePalabras } from '@/agents/redactor';
@@ -13,6 +16,7 @@ import {
 import { BOLETA, CARTA, HECHOS, HOY_DEMO, PERSONA_EJEMPLO, RELATO, RELATO_EJEMPLO, derechoEjemplo } from '@/fakes/casoEjemplo';
 import { normasPorId } from '@/legal';
 import { crearOrquestador } from '@/orchestrator/orquestador';
+import { NOTA_CITA_BUSQUEDA } from '@/orchestrator/respaldos';
 import { MAX_PALABRAS, validarCarta, validarCartaDeCaso } from '@/orchestrator/validadores';
 import { contexto, modeloEnOrden, modeloQue, pasos, sinLlamar, textoDe, type Turno } from './simulados';
 
@@ -297,11 +301,35 @@ describe('Detective', () => {
     ];
     for (const turnos of variantes) {
       const encontrado = await crearDetective(modeloEnOrden(...turnos), { fetch: pedir, busquedaWeb: false, resolver: PUBLICO })(entrada, contexto().c);
-      expect(CanalReclamo.parse(encontrado)).toMatchObject({
-        correo: 'atencion@coppel.com', origen: 'directorio', verificado: true, fuenteUrl: FUENTE,
-        descartados: [{ valor: 'quejas@coppel.com', motivo: 'No aparece escrito en ninguna página oficial que hayamos abierto.' }],
-      });
+      expect(CanalReclamo.parse(encontrado)).toMatchObject({ correo: 'atencion@coppel.com', origen: 'directorio', verificado: true, fuenteUrl: FUENTE });
+      // Si abrió la fuente del directorio y el correo no está en su texto, eso también se dice; si no la abrió, no.
+      const abrio = turnos.includes(abrir);
+      expect(encontrado.descartados).toEqual([
+        ...(abrio ? [{ valor: FUENTE, motivo: 'La abrimos, pero el correo no aparece en el texto que entrega la página. El dato viene de nuestra revisión del 10 de diciembre de 2026.' }] : []),
+        { valor: 'quejas@coppel.com', motivo: 'No aparece escrito en ninguna página oficial que hayamos abierto.' },
+      ]);
     }
+  });
+
+  it('recorrido real: la página del directorio no carga y el modelo anota como descartados el canal y su fuente', async () => {
+    const conConsulta = `${FUENTE}?language=es_MX`;
+    const modelo = modeloEnOrden(
+      { herramientas: [{ nombre: 'leerPagina', entrada: { url: conConsulta } }] },
+      { herramientas: [{ nombre: 'consultarDirectorio', entrada: {} }] },
+      { texto: 'La página no cargó. Uso el directorio.' },
+      canal({ fuenteUrl: conConsulta, descartados: [
+        { valor: 'atencion@coppel.com', motivo: 'No aparece escrito en ninguna página oficial que hayamos abierto.' },
+        { valor: conConsulta, motivo: 'No cargó y solo mostró un error de CSS.' },
+        { valor: 'https://www.coppel.com/contacto?language=es_MX', motivo: 'La página respondió 403.' },
+      ] }),
+    );
+    const encontrado = await crearDetective(modelo, { fetch: fetchDe({}), busquedaWeb: false, resolver: PUBLICO })(entrada, contexto().c);
+    expect(CanalReclamo.parse(encontrado)).toMatchObject({ correo: 'atencion@coppel.com', origen: 'directorio', verificado: true, fuenteUrl: FUENTE });
+    expect(encontrado.descartados).toEqual([
+      { valor: FUENTE, motivo: 'Hoy no pudimos leerla de forma automática. El dato viene de nuestra revisión del 10 de diciembre de 2026.' },
+      { valor: 'https://www.coppel.com/contacto', motivo: 'No pudimos abrir esa página.' },
+    ]);
+    expect(textoDe(modelo.doGenerateCalls[0]!)).toContain('sin códigos de error');
   });
 
   it('leerPagina no abre dominios ajenos: el modelo recibe el motivo y el candidato no se verifica', async () => {
@@ -373,12 +401,12 @@ describe('Detective', () => {
     expect(CanalReclamo.parse(encontrado)).toMatchObject({ tipo: 'no_encontrado', origen: 'ninguno', verificado: false, urlFormulario: null, descartados: [{ valor: OFERTAS }] });
   });
 
-  it('el cupo de páginas cuenta intentos: ocho llamadas a la vez hacen tres descargas, y las fallidas también gastan', async () => {
+  it('el cupo de páginas cuenta intentos: ocho llamadas a la vez hacen dos descargas, y las fallidas también gastan', async () => {
     const pedir = fetchDe({ [FUENTE]: PAGINA_COPPEL });
     const ocho: Turno = { herramientas: Array.from({ length: 8 }, (_, i) => ({ nombre: 'leerPagina', entrada: { url: `https://coppel.com/pagina-${i}` } })) };
     const modelo = modeloEnOrden(ocho, abrir, { texto: 'Nada.' }, canal());
     const encontrado = await crearDetective(modelo, { fetch: pedir, busquedaWeb: false, resolver: PUBLICO })(entrada, contexto().c);
-    expect(pedir).toHaveBeenCalledTimes(3); // tres intentos (404) y ninguno más, ni siquiera la página buena
+    expect(pedir).toHaveBeenCalledTimes(2); // dos intentos (404) y ninguno más, ni siquiera la página buena
     expect(textoDe(modelo.doGenerateCalls[1]!)).toContain('Ya abriste el máximo de páginas');
     expect(encontrado).toMatchObject({ origen: 'directorio', correo: 'atencion@coppel.com' });
   });
@@ -388,17 +416,219 @@ describe('Detective', () => {
     expect(CanalReclamo.parse(encontrado)).toMatchObject({ tipo: 'no_encontrado', origen: 'ninguno' });
   });
 
-  it('ofrece al modelo la búsqueda del proveedor, acotada a los dominios oficiales de la tienda', async () => {
+  it('el orden lo fija el código: primero una llamada en la que el modelo solo puede buscar; después, leer y consultar el directorio', async () => {
     const modelo = modeloQue(llamada => (llamada.tools?.length ? { texto: 'Nada.' } : canal({ tipo: 'no_encontrado', correo: null, fuenteUrl: null })));
     const encontrado = await crearDetective(modelo, { resolver: PUBLICO })(entrada, contexto().c);
-    const herramientas = modelo.doGenerateCalls[0]!.tools!;
-    expect(herramientas.map(h => h.name).sort()).toEqual(['consultarDirectorio', 'leerPagina', 'web_search']);
-    expect(herramientas.find(h => h.name === 'web_search')).toMatchObject({
+    const herramientasDe = (n: number) => (modelo.doGenerateCalls[n]!.tools ?? []).map(h => h.name).sort();
+    expect(herramientasDe(0)).toEqual(['web_search']);
+    expect(modelo.doGenerateCalls[0]!.tools![0]).toMatchObject({
       type: 'provider-defined', id: 'anthropic.web_search_20250305',
-      args: { maxUses: 2, allowedDomains: ['coppel.com', 'centrodeayuda.coppel.com'] },
+      args: { maxUses: 1, allowedDomains: ['coppel.com', 'centrodeayuda.coppel.com'] },
     });
+    expect(herramientasDe(1)).toEqual(['consultarDirectorio', 'leerPagina']);
+    expect(herramientasDe(2)).toEqual([]);
+    expect(modelo.doGenerateCalls).toHaveLength(3);
     // Sin nada confirmado, Coppel sale del directorio.
     expect(encontrado).toMatchObject({ origen: 'directorio', correo: 'atencion@coppel.com' });
+  });
+
+  describe('evidencia de la búsqueda del proveedor', () => {
+    const CONTACTO = 'https://www.coppel.com/contacto';
+    const cita = (cambios: Record<string, string> = {}): Record<string, string> => ({
+      type: 'web_search_result_location', url: CONTACTO, title: 'Contacto | Coppel', encrypted_index: 'abc',
+      cited_text: 'Comunícate a nuestros canales de atención. Correo: atencion@coppel.com', ...cambios,
+    });
+    const buscar = (citas: Record<string, string>[], texto = 'El correo de atención es atencion@coppel.com.'): Turno => ({ busqueda: {
+      consulta: 'correo atención a clientes reclamos Coppel', resultados: [{ url: CONTACTO, title: 'Contacto | Coppel' }], texto, citas,
+    } });
+    // El modelo responde según la fase: con solo web_search, busca; con las otras herramientas, lo que
+    // diga `fase2`; sin herramientas, escribe el canal.
+    const esBusqueda = (llamada: { tools?: { name: string }[] }) => llamada.tools?.some(h => h.name === 'web_search') ?? false;
+    const correr = async (
+      turno: Turno, propuesto: Turno = canal({ fuenteUrl: CONTACTO }),
+      o: { fase2?: Turno[]; paginas?: Record<string, string>; topeBusquedaMs?: number } = {},
+    ) => {
+      const pedir = fetchDe(o.paginas ?? {});
+      const fase2 = [...(o.fase2 ?? [{ texto: 'Nada.' }])];
+      const modelo = modeloQue(llamada => (esBusqueda(llamada) ? turno : llamada.tools?.length ? fase2.shift() ?? { texto: 'Nada.' } : propuesto));
+      const { c, eventos } = contexto();
+      const encontrado = await crearDetective(modelo, { fetch: pedir, resolver: PUBLICO, topeBusquedaMs: o.topeBusquedaMs })(entrada, c);
+      const fases = modelo.doGenerateCalls.map(ll => (esBusqueda(ll) ? 'buscar' : ll.tools?.length ? 'leer' : 'escribir'));
+      return { encontrado, eventos, pedir, modelo, fases };
+    };
+
+    it('el correo escrito en el texto citado de un resultado oficial queda confirmado «por búsqueda», con la dirección citada como fuente', async () => {
+      const { encontrado, eventos, pedir, modelo, fases } = await correr(buscar([cita()]));
+      // Con la cita basta: ni lee páginas ni consulta el directorio.
+      expect(fases).toEqual(['buscar', 'escribir']);
+      expect(CanalReclamo.parse(encontrado)).toMatchObject({
+        tipo: 'correo', correo: 'atencion@coppel.com', verificado: true, origen: 'busqueda',
+        fuenteUrl: CONTACTO, fuenteTitulo: 'Contacto | Coppel', notas: NOTA_CITA_BUSQUEDA, descartados: [],
+      });
+      expect(eventos).toEqual([expect.objectContaining({
+        agente: 'detective', herramienta: 'buscar_web', texto: 'Buscando en coppel.com: «correo atención a clientes reclamos Coppel»',
+      })]);
+      expect(pedir).not.toHaveBeenCalled();
+      // El modelo que escribe el canal recibe el texto citado, no el contenido cifrado.
+      expect(textoDe(modelo.doGenerateCalls[1]!)).toContain('resultado citado de https://www.coppel.com/contacto');
+      expect(textoDe(modelo.doGenerateCalls[1]!)).not.toContain('Y2lmcmFkbw');
+    });
+
+    it('sin texto citado no hay confirmación: lo que el modelo dice haber visto, los títulos y las direcciones no bastan', async () => {
+      const variantes: Turno[] = [
+        buscar([]),                                                     // el modelo lo afirma, sin cita
+        buscar([cita({ cited_text: 'Comunícate a nuestros canales de atención.' })]), // la cita no trae el correo
+        buscar([cita({ cited_text: 'Escribe a otraatencion@coppel.com' })]),          // otro correo que lo contiene
+        buscar([cita({ title: 'atencion@coppel.com', cited_text: 'Canales de atención' })]), // solo en el título
+        buscar([cita({ url: 'https://quejas-coppel.com/contacto' })]),  // dominio ajeno
+        buscar([cita({ url: 'http://www.coppel.com/contacto' })]),      // sin https
+        buscar([cita({ type: 'char_location' })]),                      // otra clase de cita
+      ];
+      for (const turno of variantes) {
+        const { encontrado } = await correr(turno);
+        expect(CanalReclamo.parse(encontrado)).toMatchObject({ origen: 'directorio', correo: 'atencion@coppel.com', fuenteUrl: FUENTE, notas: null });
+      }
+      // Un correo distinto del directorio, sin cita que lo traiga, queda descartado.
+      const { encontrado } = await correr(buscar([cita()]), canal({ correo: 'quejas@coppel.com', fuenteUrl: CONTACTO }));
+      expect(encontrado).toMatchObject({ origen: 'directorio', descartados: [{ valor: 'quejas@coppel.com' }] });
+    });
+
+    it('orden efectivo de los pasos: buscar, luego leer; el directorio solo si hace falta', async () => {
+      const abrirContacto: Turno = { herramientas: [{ nombre: 'leerPagina', entrada: { url: CONTACTO } }] };
+      const directorio: Turno = { herramientas: [{ nombre: 'consultarDirectorio', entrada: {} }] };
+      // La búsqueda no cita el correo; la página leída sí lo trae.
+      const leyendo = await correr(buscar([], 'Conviene abrir la página de contacto.'), canal({ fuenteUrl: CONTACTO }), {
+        fase2: [abrirContacto, { texto: 'Está en la página de contacto.' }], paginas: { [CONTACTO]: PAGINA_COPPEL },
+      });
+      expect(leyendo.fases).toEqual(['buscar', 'leer', 'leer', 'escribir']);
+      expect(pasos(leyendo.eventos)).toEqual(['detective:buscar_web', 'detective:leer_pagina']);
+      expect(leyendo.encontrado).toMatchObject({ origen: 'busqueda', fuenteUrl: CONTACTO, notas: null });
+      // En la segunda fase el modelo recibe las direcciones que devolvió la búsqueda.
+      expect(textoDe(leyendo.modelo.doGenerateCalls[1]!)).toContain('https://www.coppel.com/contacto — Contacto | Coppel');
+
+      // Nada lo confirma: busca, lee, consulta el directorio.
+      const sinDato = await correr(buscar([]), canal({ fuenteUrl: CONTACTO }), { fase2: [abrirContacto, directorio, { texto: 'Uso el directorio.' }], paginas: { [CONTACTO]: '<p>Chatea con nosotros.</p>' } });
+      expect(pasos(sinDato.eventos)).toEqual(['detective:buscar_web', 'detective:leer_pagina', 'detective:directorio']);
+      expect(sinDato.encontrado).toMatchObject({ origen: 'directorio' });
+    });
+
+    it('si la búsqueda falla o no responde a tiempo, la corrida sigue con la segunda fase', async () => {
+      const abrir2: Turno = { herramientas: [{ nombre: 'leerPagina', entrada: { url: FUENTE } }] };
+      const o = { fase2: [abrir2, { texto: 'Está en el centro de ayuda.' }], paginas: { [FUENTE]: PAGINA_COPPEL } };
+      const conError = await correr({ error: new Error('web_search no disponible') }, canal(), o);
+      expect(conError.fases).toEqual(['buscar', 'leer', 'leer', 'escribir']);
+      expect(pasos(conError.eventos)).toEqual(['detective:leer_pagina']);
+      expect(conError.encontrado).toMatchObject({ origen: 'busqueda', correo: 'atencion@coppel.com', fuenteUrl: FUENTE });
+
+      // La búsqueda no responde nunca: vence su tope propio, no el de la corrida.
+      const pedir = fetchDe({ [FUENTE]: PAGINA_COPPEL });
+      const fase2 = [abrir2, { texto: 'Está en el centro de ayuda.' } as Turno];
+      const colgado = new MockLanguageModelV2({
+        doGenerate: async (llamada) => {
+          if (esBusqueda(llamada as never)) {
+            const senal = llamada.abortSignal!;
+            return new Promise<never>((_, reject) => {
+              if (senal.aborted) reject(senal.reason);
+              else senal.addEventListener('abort', () => reject(senal.reason), { once: true });
+            });
+          }
+          const turno = llamada.tools?.length ? fase2.shift()! : canal();
+          const contenido = 'herramientas' in turno
+            ? turno.herramientas.map((h, i) => ({ type: 'tool-call' as const, toolCallId: `ll-${i}`, toolName: h.nombre, input: JSON.stringify(h.entrada) }))
+            : [{ type: 'text' as const, text: 'texto' in turno ? turno.texto : JSON.stringify((turno as { objeto: unknown }).objeto) }];
+          return { content: contenido, finishReason: 'herramientas' in turno ? 'tool-calls' as const : 'stop' as const, usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 }, warnings: [] };
+        },
+      });
+      // Reloj simulado y el tope de producción: la prueba no espera tiempo real ni depende de la carga.
+      vi.useFakeTimers();
+      try {
+        let listo = false;
+        const corriendo = crearDetective(colgado, { fetch: pedir, resolver: PUBLICO })(entrada, contexto().c).finally(() => { listo = true; });
+        await vi.advanceTimersByTimeAsync(TOPE_BUSQUEDA_MS - 1);
+        expect(listo).toBe(false); // sigue esperando a la búsqueda
+        await vi.advanceTimersByTimeAsync(1);
+        vi.useRealTimers();
+        expect(await corriendo).toMatchObject({ origen: 'busqueda', correo: 'atencion@coppel.com', fuenteUrl: FUENTE });
+      } finally {
+        vi.useRealTimers();
+      }
+
+      // Si lo que venció fue la corrida entera, no sigue: lanza y el orquestador usa el directorio.
+      const corrida = new AbortController();
+      corrida.abort(new Error('tope de la corrida'));
+      await expect(crearDetective(modeloQue(() => ({ texto: 'x' })), { resolver: PUBLICO })(entrada, contexto({ signal: corrida.signal }).c)).rejects.toThrow();
+    });
+
+    it('el tope de la búsqueda lleva su propio reloj: vence aunque pase el recolector de basura', async () => {
+      // Regresión: `AbortSignal.any([señal, AbortSignal.timeout(ms)])` deja de vencer en Node 22 si el
+      // recolector se lleva la señal del tope. Así colgaba la búsqueda, y con ella esta suite bajo carga.
+      setFlagsFromString('--expose-gc');
+      const recolectar = runInNewContext('gc') as () => void;
+      const corrida = new AbortController();
+      const vencidas = Array.from({ length: 50 }, () => {
+        const { signal } = senalConTope(corrida.signal, 20);
+        let vencio = false;
+        signal.addEventListener('abort', () => { vencio = true; });
+        return () => vencio;
+      });
+      recolectar();
+      await new Promise(resolve => setTimeout(resolve, 5));
+      recolectar();
+      await vi.waitFor(() => expect(vencidas.filter(v => v())).toHaveLength(50), { timeout: 4_000 });
+
+      // Sigue a la señal de la corrida, y `soltar` detiene el reloj.
+      const seguida = senalConTope(corrida.signal, 60_000);
+      vi.useFakeTimers();
+      try {
+        const suelta = senalConTope(new AbortController().signal, 100);
+        suelta.soltar();
+        await vi.advanceTimersByTimeAsync(1_000);
+        expect(suelta.signal.aborted).toBe(false);
+        const viva = senalConTope(new AbortController().signal, 100);
+        await vi.advanceTimersByTimeAsync(100);
+        expect(viva.signal.aborted).toBe(true);
+        expect((viva.signal.reason as Error).name).toBe('TimeoutError');
+      } finally {
+        vi.useRealTimers();
+      }
+      corrida.abort(new Error('tope de la corrida'));
+      expect(seguida.signal.aborted).toBe(true);
+      expect((seguida.signal.reason as Error).message).toBe('tope de la corrida');
+      seguida.soltar();
+      expect(senalConTope(corrida.signal, 60_000).signal.aborted).toBe(true); // ya abortada al crearla
+    });
+
+    it('un correo es el token completo: prefijos y sufijos no confirman, ni en citas ni en páginas leídas', () => {
+      const propuesto = { tipo: 'correo' as const, correo: 'quejas@coppel.com', urlFormulario: null, nombreCanal: null, fuenteUrl: CONTACTO, fuenteTitulo: null, descartados: [], notas: null };
+      const con = (texto: string) => [{ url: CONTACTO, titulo: null, texto }];
+      const ajenos = [
+        '+quejas@coppel.com', 'mis.quejas@coppel.com', 'mis-quejas@coppel.com', 'no_quejas@coppel.com', 'x%quejas@coppel.com',
+        'ñquejas@coppel.com', '1quejas@coppel.com', 'quejas@coppel.com.mx', 'quejas@coppel.com-x.mx', 'quejas@coppel.comercial',
+        'quejas@coppel.com_viejo', 'quejas@coppel.com@otro.com', 'otro@quejas@coppel.com',
+      ];
+      for (const ajeno of ajenos) {
+        expect(correosDe(`Escribe a ${ajeno} hoy`).has('quejas@coppel.com'), ajeno).toBe(false);
+        expect(verificarCanal(propuesto, con(`Escribe a ${ajeno} hoy`), 'Coppel', 'MX', ['coppel.com']), `página: ${ajeno}`).toMatchObject({ origen: 'directorio' });
+        expect(verificarCanal(propuesto, [], 'Coppel', 'MX', ['coppel.com'], [], con(`Escribe a ${ajeno} hoy`)), `cita: ${ajeno}`).toMatchObject({ origen: 'directorio' });
+      }
+      const propios = ['Escribe a quejas@coppel.com.', 'Correo:quejas@coppel.com, o llama', '(quejas@coppel.com)', '<quejas@coppel.com>', 'QUEJAS@COPPEL.COM', 'mailto:quejas@coppel.com'];
+      for (const propio of propios) {
+        expect(verificarCanal(propuesto, con(propio), 'Coppel', 'MX', ['coppel.com']), `página: ${propio}`).toMatchObject({ origen: 'busqueda', correo: 'quejas@coppel.com' });
+        expect(verificarCanal(propuesto, [], 'Coppel', 'MX', ['coppel.com'], [], con(propio)), `cita: ${propio}`).toMatchObject({ origen: 'busqueda', notas: NOTA_CITA_BUSQUEDA });
+      }
+    });
+
+    it('si además se leyó la página y trae el correo, gana la página leída; la nota de la cita no la puede poner el modelo', async () => {
+      const leida = { url: FUENTE, titulo: 'Centro de ayuda Coppel', texto: 'Correo: atencion@coppel.com' };
+      const propuesto = { tipo: 'correo' as const, correo: 'atencion@coppel.com', urlFormulario: null, nombreCanal: null, fuenteUrl: CONTACTO, fuenteTitulo: null, descartados: [], notas: NOTA_CITA_BUSQUEDA };
+      const citas = citasDeBusqueda([{ type: 'text', text: 'x', providerMetadata: { anthropic: { citations: [cita()] } } }], ['coppel.com']);
+      expect(citas).toEqual([{ url: CONTACTO, titulo: 'Contacto | Coppel', texto: 'Comunícate a nuestros canales de atención. Correo: atencion@coppel.com' }]);
+      expect(verificarCanal(propuesto, [leida], 'Coppel', 'MX', ['coppel.com'], [], citas)).toMatchObject({ origen: 'busqueda', fuenteUrl: FUENTE, notas: null });
+      expect(verificarCanal(propuesto, [], 'Coppel', 'MX', ['coppel.com'], [], citas)).toMatchObject({ origen: 'busqueda', fuenteUrl: CONTACTO, notas: NOTA_CITA_BUSQUEDA });
+      expect(verificarCanal(propuesto, [], 'Coppel', 'MX', ['coppel.com'])).toMatchObject({ origen: 'directorio', notas: null });
+      // El texto del modelo y los resultados de la herramienta (contenido cifrado) no son citas.
+      expect(citasDeBusqueda([{ type: 'text', text: 'atencion@coppel.com' }, { type: 'tool-result', output: [{ url: CONTACTO, encryptedContent: 'x' }] }], ['coppel.com'])).toEqual([]);
+    });
   });
 
   it('un error del modelo se lanza (el orquestador usa el directorio): nunca inventa un canal', async () => {
