@@ -188,7 +188,7 @@ Quién lo llama (todas son rutas que se vuelven a ejecutar):
 Límites, dichos sin adornos:
 
 - No hay cron. Si el servidor se cae antes de programar el aviso **y nadie abre la página** antes del instante, el correo no sale. La pantalla de vigilando pide guardar el enlace.
-- Un reintento posterior al instante repite el mismo envío con un `scheduledAt` ya pasado. S3 comprueba en la prueba de humo qué hace Resend con eso; si lo rechaza, el efecto queda en `fallo` y la pantalla lo dice. No se cambia de clave para forzar el envío: preferimos un aviso de menos a dos avisos.
+- Un reintento posterior al instante repite el mismo envío con un `scheduledAt` ya pasado. N3 comprueba en la prueba de humo qué hace Resend con eso; si lo rechaza, el efecto queda en `fallo` y la pantalla lo dice. No se cambia de clave para forzar el envío: preferimos un aviso de menos a dos avisos.
 - `hecho` significa **aceptado por Resend**, no entregado ni enviado: un aviso `hecho` con instante futuro sigue siendo cancelable (sección 6).
 
 ## 6. Decidir: exclusión entre «Cancelar» y «Mantener»
