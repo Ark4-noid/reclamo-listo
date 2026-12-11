@@ -8,7 +8,11 @@ export interface OpcionesCalculoVuelo {
   paisDestino: string;
 }
 
-const NATURALEZA = { descuento: 'descuento_vuelo_posterior', dinero: 'dinero', servicio: 'servicio' } as const;
+const NATURALEZA = {
+  descuento: 'descuento_vuelo_posterior', dinero: 'dinero', servicio: 'servicio',
+  /** 1 a 2 h: la ley remite a la política de la aerolínea (descuentos, alimentos o ambos), sin cifra. */
+  politica: 'politica_aerolinea',
+} as const;
 export interface ConceptoCalculado extends ConceptoCompensacion {
   montoCentavos: number | null;
   naturaleza: (typeof NATURALEZA)[keyof typeof NATURALEZA];
@@ -47,6 +51,8 @@ const NORMA = {
   cancelacion: 'mx-lac47bis-vi', pago: 'mx-lac47bis-pago',
 } as const satisfies Record<string, FundamentoVuelo['id']>;
 const CONDICION = 'Si la causa es de la aerolínea';
+/** R12: con causa no informada, ni la fórmula se muestra como cifra incondicional. */
+const condicionar = (formula: string, condicionada: boolean) => (condicionada ? `${CONDICION}: ${formula}` : formula);
 const SIN_CIFRA = 'Sin cifra: se solicita la compensación que corresponda conforme al artículo 47 Bis.';
 
 function propia<T extends object>(tabla: T, valor: unknown): valor is keyof T {
@@ -76,13 +82,24 @@ function pesos(monto: bigint): string {
   return `$${entero}.${(monto % 100n).toString().padStart(2, '0')}`;
 }
 
+/**
+ * Mínimo legal en centavos enteros: techo de `base × numerador / denominador`.
+ * La ley dice «no inferior a» (fr. V a: «no podrán ser menores al 7.5%»; fr. VI: «no inferior al
+ * veinticinco por ciento»). El menor importe pagable en centavos que cumple esa condición es el techo:
+ * 7,5 % × $10.02 = $0.7515 → $0.76 (con mitades hacia arriba saldría $0.75, que queda por debajo).
+ * Con los ejemplos de la spec no cambia nada: 131.175 → 131.18 y 437.25 es exacto.
+ */
+export function minimoEnCentavos(base: bigint, numerador: bigint, denominador: bigint): bigint {
+  return (base * numerador + denominador - 1n) / denominador;
+}
+
 function concepto(
   tipo: ConceptoCompensacion['tipo'], base: bigint, numerador: bigint, denominador: bigint,
   porcentaje: number | null, etiqueta: string, condicionada: boolean,
 ): ConceptoCalculado {
-  // División entera con redondeo de la mitad hacia arriba en el centavo final.
-  const monto = (base * numerador + denominador / 2n) / denominador;
-  const formula = `${porcentaje === null ? '100' : porcentaje === 7.5 ? '7,5' : porcentaje} % × ${pesos(base)} = ${pesos(monto)}`;
+  const monto = minimoEnCentavos(base, numerador, denominador);
+  const formula = condicionar(
+    `${porcentaje === null ? '100' : porcentaje === 7.5 ? '7,5' : porcentaje} % × ${pesos(base)} = ${pesos(monto)}`, condicionada);
   return {
     tipo, porcentaje, monto: Number(monto) / 100, base: Number(base) / 100,
     montoCentavos: Number(monto), formula,
@@ -91,9 +108,9 @@ function concepto(
   };
 }
 
-function asistencia(texto: string): ConceptoCalculado {
+function asistencia(texto: string, naturaleza: ConceptoCalculado['naturaleza'] = NATURALEZA.servicio): ConceptoCalculado {
   return { tipo: 'asistencia', porcentaje: null, monto: null, base: null, montoCentavos: null,
-    naturaleza: NATURALEZA.servicio, texto, formula: SIN_CIFRA };
+    naturaleza, texto, formula: SIN_CIFRA };
 }
 
 function resultado(
@@ -107,9 +124,10 @@ function resultado(
   return { error: null, compensacion: {
     tramo, normas, conceptos, fundamentos, condicionada, bordeSinRegla: tramo === 'exactamente_4h',
     formula: conceptos.find(c => c.porcentaje !== null)?.formula ?? SIN_CIFRA,
+    // Bajo 60 minutos no hay compensación legal: los avisos sobre la causa no aportan y confunden.
     avisos: [
-      ...(condicionada ? [`${CONDICION}. La carta pide la causa por escrito y la compensación si le es atribuible.`] : []),
-      ...(!condicionada && tramo !== 'causa_no_atribuible' ? ['Aplica si la causa es de la aerolínea; el cálculo no determina su responsabilidad.'] : []),
+      ...(condicionada && tramo !== 'menos_de_1h' ? [`${CONDICION}. La carta pide la causa por escrito y la compensación si le es atribuible.`] : []),
+      ...(!condicionada && tramo !== 'causa_no_atribuible' && tramo !== 'menos_de_1h' ? ['Aplica si la causa es de la aerolínea; el cálculo no determina su responsabilidad.'] : []),
       ...avisos,
     ],
   } };
@@ -127,7 +145,9 @@ export function calcularCompensacionVuelo(
     return error('VUELO_FUERA_DE_ALCANCE', 'ruta', 'Por ahora solo vemos vuelos nacionales en México.');
   }
   if (!situacion || !propia(TIPOS, situacion.tipo)) {
-    return error('DATOS_INVALIDOS', 'tipo', 'Indica si tu vuelo se retrasó o se canceló.');
+    // La pregunta de la duración ofrece «Lo cancelaron»: responde las dos cosas. El catálogo de
+    // DATOS_INVALIDOS habla de nombre, correo y foto, que aquí no aplica.
+    return error('FALTA_DURACION_RETRASO', 'tipo', '¿Qué pasó con tu vuelo? ¿Se retrasó o lo cancelaron?');
   }
   if (!propia(CAUSAS, situacion.causa)) {
     return error('FALTA_CAUSA', 'causa', '¿Qué causa te dio la aerolínea?');
@@ -158,6 +178,7 @@ export function calcularCompensacionVuelo(
   if (!cancelacion && minutos! <= 120) {
     return resultado('de_1_a_2h', [NORMA.retraso], [asistencia(
       `${condicionada ? `${CONDICION}, p` : 'P'}odrías tener derecho a al menos descuentos para vuelos posteriores al mismo destino o alimentos y bebidas, según la política de la aerolínea.`,
+      NATURALEZA.politica,
     )], condicionada);
   }
   if (!cancelacion && minutos! < 240) {
@@ -175,7 +196,7 @@ export function calcularCompensacionVuelo(
   }
   const tramo = cancelacion ? 'cancelacion' : 'mas_de_4h';
   const normas: FundamentoVuelo['id'][] = cancelacion ? [NORMA.cancelacion] : [NORMA.largo, NORMA.cancelacion];
-  const avisos = cancelacion ? [] : ['Además corresponde la compensación conforme al artículo 47 Bis; no se inventa un monto adicional.'];
+  const avisos = cancelacion ? [] : ['Con más de 4 horas de demora, la ley da las mismas opciones que ante una cancelación (art. 47 Bis, fracción V, inciso b).'];
   if (eleccion === 'vuelo_sustituto') {
     return resultado(tramo, normas, [asistencia(
       `${condicionada ? `${CONDICION}, p` : 'P'}odrías tener derecho a al menos transporte en el primer vuelo disponible, comunicaciones, alimentos y, si hace falta, hospedaje y traslados.`,

@@ -134,11 +134,12 @@ describe('límites de autoridad del módulo', () => {
   });
 
   it('los tipos pendientes tienen resumen público pero no pueden adquirir trabajo', () => {
-    expect(moduloDisponible('vuelo')).toBe(false);
-    expect(() => exigirModuloDisponible('vuelo')).toThrow(expect.objectContaining({ codigo: 'CAMINO_NO_DISPONIBLE' }));
-    // `plazos` ya tiene módulo (C7): el tipo pendiente de ejemplo es `vuelo`, que usa el resumen por defecto.
-    const vuelo = casoV2Ejemplo('vuelo');
-    expect(resumenDeCaso(vuelo, 'https://ejemplo.test')).toEqual(resumenDefecto(vuelo, 'https://ejemplo.test'));
+    // vuelo (C8) y plazos (C7) ya tienen módulo; cobro sigue pendiente hasta C9 y usa el resumen por defecto.
+    expect(moduloDisponible('vuelo')).toBe(true);
+    expect(moduloDisponible('cobro')).toBe(false);
+    expect(() => exigirModuloDisponible('cobro')).toThrow(expect.objectContaining({ codigo: 'CAMINO_NO_DISPONIBLE' }));
+    const cobro = casoV2Ejemplo('cobro');
+    expect(resumenDeCaso(cobro, 'https://ejemplo.test')).toEqual(resumenDefecto(cobro, 'https://ejemplo.test'));
   });
 
   it.each(['bien', 'reintento', 'fallo', 'sin_tiempo'] as const)('persistencia posterior al cierre: %s no revierte la corrida', async escenario => {
