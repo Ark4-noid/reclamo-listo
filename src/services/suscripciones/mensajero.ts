@@ -413,10 +413,14 @@ export function crearMensajeroSuscripciones(o: OpcionesMensajeroSuscripciones): 
         const { correo: retirado, sinCancelar } = await retirarAviso(s, s.aviso, candado, deps);
         if (sinCancelar) {
           fallidos.push(id); // el proveedor no permitió cancelarlo: sigue programado
-        } else if (retirado?.estado === 'cancelado') {
-          await escribir(repo, id, candado, { aviso: { ...s.aviso, correo: retirado } });
-          cancelados += 1;
+          continue;
         }
+        // Ya no puede salir (cancelado ahora, o ya no existe en el proveedor): la marca `sinCancelar` que
+        // dejó una decisión anterior deja de ser cierta y se quita en la misma escritura.
+        const { sinCancelar: marca, ...aviso } = s.aviso;
+        const ahoraCancelado = retirado?.estado === 'cancelado';
+        if (ahoraCancelado || marca) await escribir(repo, id, candado, { aviso: { ...aviso, correo: retirado } });
+        if (ahoraCancelado) cancelados += 1;
       } catch (e) {
         if (esCodigo(e, 'SUSCRIPCION_NO_EXISTE')) continue; // el registro ya venció
         registrar(`no se pudo retirar el aviso de ${id}`, e);
