@@ -72,6 +72,7 @@ export function crearMotorSuscripcion(id: string, api: ApiSuscripcion, alCambiar
   let agotado = false;
   // Sube cada vez que el registro llega por otra ruta (decidir): una lectura pedida antes ya no vale.
   let generacion = 0;
+  let enVuelo: Promise<void> | null = null;
   let tSondeo: Temporizador | undefined;
   let tVence: Temporizador | undefined;
 
@@ -238,7 +239,18 @@ export function crearMotorSuscripcion(id: string, api: ApiSuscripcion, alCambiar
     drenar();
   }
 
-  async function leer(): Promise<void> {
+  /** Lee el registro. Si ya hay una lectura en curso, devuelve esa misma: quien espera sabe cuándo terminó. */
+  function leer(): Promise<void> {
+    if (!vivo) return Promise.resolve();
+    if (enVuelo) return enVuelo;
+    const lectura: Promise<void> = leerUnaVez().finally(() => {
+      if (enVuelo === lectura) enVuelo = null;
+    });
+    enVuelo = lectura;
+    return lectura;
+  }
+
+  async function leerUnaVez(): Promise<void> {
     if (!vivo || leyendo) return;
     leyendo = true;
     const desde = ultimoSeq;

@@ -9,6 +9,8 @@ import type { MotorSuscripcion } from './motorSuscripcion';
 export type EstadoDecision =
   | { fase: 'inactivo' }
   | { fase: 'enviando'; opcion: OpcionDecision }
+  /** Hay una decisión registrada y todavía no se pudo leer cuál: ninguna opción se puede tocar. */
+  | { fase: 'comprobando'; opcion: OpcionDecision }
   /** `codigo` nulo: no hubo respuesta. `opcion`: la que se puede repetir. */
   | { fase: 'fallo'; opcion: OpcionDecision; codigo: CodigoError | null; mensaje: string };
 
@@ -26,6 +28,8 @@ export type AccionesSuscripcion = {
 
 /** Otra pestaña está enviando: se lee el registro pasado este tiempo. */
 export const ESPERA_ENVIO_EN_CURSO_MS = 2_000;
+/** Entre dos intentos de leer el registro cuando la lectura falla. */
+export const REINTENTO_LECTURA_MS = 2_000;
 
 export function crearAccionesSuscripcion(
   id: string,
@@ -35,11 +39,9 @@ export function crearAccionesSuscripcion(
 ): AccionesSuscripcion {
   let vivo = true;
   let ocupado = false;
-  let decision: EstadoDecision = { fase: 'inactivo' };
   let soltarEspera: (() => void) | null = null;
 
   const publicar = (nueva: EstadoDecision) => {
-    decision = nueva;
     if (vivo) alCambiar(nueva);
   };
 
@@ -55,6 +57,23 @@ export function crearAccionesSuscripcion(
       resolver();
     };
   });
+
+  /**
+   * Lee el registro hasta que el servidor responda. `motor.leer` absorbe los fallos y deja la
+   * conexión en «reconectando»: mientras siga así, el registro en pantalla es el de antes y no
+   * sirve para decidir qué botones mostrar. Devuelve false si la página se desmontó o el registro no existe.
+   */
+  const leerHastaSaber = async (): Promise<boolean> => {
+    for (;;) {
+      await motor.leer();
+      if (!vivo) return false;
+      const e = motor.estado();
+      if (e.conexion === 'no_existe') return false;
+      if (e.conexion === 'conectado') return true;
+      await esperar(REINTENTO_LECTURA_MS);
+      if (!vivo) return false;
+    }
+  };
 
   return {
     async decidir(opcion) {
@@ -74,13 +93,12 @@ export function crearAccionesSuscripcion(
           publicar({ fase: 'fallo', opcion, codigo: e.codigo, mensaje: 'Estamos en eso.' });
           await esperar(ESPERA_ENVIO_EN_CURSO_MS);
           if (!vivo) return;
-          await motor.leer();
-          if (!vivo) return;
-          if (decision.fase === 'fallo' && decision.codigo === 'ENVIO_EN_CURSO') publicar({ fase: 'inactivo' });
+          if (!(await leerHastaSaber())) return;
+          publicar({ fase: 'inactivo' });
         } else if (e.codigo === 'DECISION_YA_TOMADA' || e.codigo === 'ESTADO_INVALIDO') {
-          // Ya hay una decisión registrada: manda lo que diga el registro.
-          await motor.leer();
-          if (!vivo) return;
+          // Ya hay una decisión registrada: manda lo que diga el registro. Hasta leerlo, nada se puede tocar.
+          publicar({ fase: 'comprobando', opcion });
+          if (!(await leerHastaSaber())) return;
           const actual = motor.estado().suscripcion;
           const aMedias = actual?.decision?.opcion === 'cancelar' && actual.estado !== 'solicitud_enviada';
           publicar(aMedias
@@ -110,6 +128,11 @@ export function crearAccionesSuscripcion(
         if (!vivo) return null;
         if (e instanceof ErrorApi && e.codigo === 'SUSCRIPCION_NO_EXISTE') {
           motor.marcarNoExiste();
+          return null;
+        }
+        if (e instanceof ErrorApi && e.codigo === 'SIN_REINTENTOS') {
+          // Cambia la salida de la pantalla (ya no hay «Intentar de nuevo»): se publica con su código.
+          motor.ponerError({ codigo: e.codigo, mensaje: e.message });
           return null;
         }
         return e instanceof ErrorApi ? e.message : SIN_CONEXION;

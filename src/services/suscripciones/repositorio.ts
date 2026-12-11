@@ -6,6 +6,7 @@
 //   sus:{id}:eventos          eventos de la corrida vigente              lo que le quede a sus:{id}
 //   sus:{id}:candado:corrida  runId                                      150 s
 //   sus:{id}:candado:envio    token de quien lo tomó                     60 s
+//   sus:{id}:envio:vuelo      marca de una llamada de envío en curso     330 s (se borra al terminar la llamada)
 //   sus:avisos:seq            contador del índice de avisos programados  45 días
 //   sus:avisos:{n}            id de un registro con aviso programado     45 días
 //
@@ -44,6 +45,12 @@ export type OpcionesRepositorioSuscripciones = {
   venceCandadoEnvioMs?: number;
 };
 
+/**
+ * Una llamada de envío al proveedor no puede seguir viva más que la función que la hizo (300 s como máximo
+ * en este proyecto). La marca dura un poco más: mientras exista, no se puede asegurar que el envío terminó.
+ */
+export const VENCE_ENVIO_EN_VUELO_MS = 330_000;
+
 type ArchivoGuardado = { mime: string; base64: string };
 type Leido = { crudo: string; suscripcion: Suscripcion };
 
@@ -61,6 +68,7 @@ export function crearRepositorioSuscripciones(almacen: AlmacenRedis, opciones: O
     eventos: (id: string) => `${raiz}${id}:eventos`,
     corrida: (id: string) => `${raiz}${id}:candado:corrida`,
     envio: (id: string) => `${raiz}${id}:candado:envio`,
+    vuelo: (id: string) => `${raiz}${id}:envio:vuelo`,
     avisosSeq: `${raiz}avisos:seq`,
     aviso: (n: number) => `${raiz}avisos:${n}`,
   };
@@ -114,6 +122,15 @@ export function crearRepositorioSuscripciones(almacen: AlmacenRedis, opciones: O
       if (resultado === 'obsoleta') throw new CorridaObsoleta(id, corrida?.runId ?? '');
     }
     throw new Error(`No se pudo escribir la suscripción ${id}: demasiadas escrituras simultáneas`);
+  }
+
+  /** Valida la transición y fusiona los cambios; lo comparten `guardar` y `guardarConCandado`. */
+  function aplicar(s: Suscripcion, cambios: Partial<Suscripcion>): Suscripcion {
+    if (cambios.estado && cambios.estado !== s.estado
+      && (s.estado === 'procesando' || !puedeTransicionarSuscripcion(s.estado, cambios.estado))) {
+      throw new TransicionInvalida(s.estado, cambios.estado);
+    }
+    return fusionar(s, cambios);
   }
 
   /** La corrida `runId` es la vigente según el registro. El candado lo comprueba el guion. */
@@ -213,13 +230,50 @@ export function crearRepositorioSuscripciones(almacen: AlmacenRedis, opciones: O
     },
 
     async guardar(id, cambios) {
-      return actualizar(id, s => {
-        if (cambios.estado && cambios.estado !== s.estado
-          && (s.estado === 'procesando' || !puedeTransicionarSuscripcion(s.estado, cambios.estado))) {
-          throw new TransicionInvalida(s.estado, cambios.estado);
+      return actualizar(id, s => ({ suscripcion: aplicar(s, cambios) }));
+    },
+
+    async guardarConCandado(id, token, cambios) {
+      // El guion `confirmar` de reclamos, sin cambios: con el candado de ENVÍO en el lugar del de corrida,
+      // escribe solo si ese candado guarda `token` y el registro sigue siendo el que se leyó.
+      const claves = [clave.registro(id), clave.envio(id), clave.eventos(id)];
+      for (let intento = 0; intento < MAX_INTENTOS; intento += 1) {
+        const { crudo, suscripcion } = await exigirCrudo(id);
+        const nueva = aplicar(suscripcion, cambios);
+        const resultado = await almacen.ejecutar('confirmar', claves, [crudo, JSON.stringify(nueva), token, '0']);
+        if (resultado === 'ok') return nueva;
+        if (resultado === 'obsoleta') throw new ErrorReclamo('ENVIO_EN_CURSO'); // el candado venció o es de otro
+      }
+      throw new Error(`No se pudo escribir la suscripción ${id}: demasiadas escrituras simultáneas`);
+    },
+
+    async marcarEnvioEnVuelo(id, token) {
+      const marca = idCorrida();
+      if (!await almacen.set(clave.vuelo(id), marca, { nx: true, px: VENCE_ENVIO_EN_VUELO_MS })) return null;
+      // Con la marca ya puesta, una operación cercada comprueba que el candado sigue siendo de `token`:
+      // el guion `confirmar` reescribe el registro con el mismo texto, solo si el candado guarda ese token.
+      // El orden importa: quien tome el candado después de esta comprobación ya encuentra la marca.
+      try {
+        const claves = [clave.registro(id), clave.envio(id), clave.eventos(id)];
+        for (let intento = 0; intento < MAX_INTENTOS; intento += 1) {
+          const { crudo } = await exigirCrudo(id);
+          const resultado = await almacen.ejecutar('confirmar', claves, [crudo, crudo, token, '0']);
+          if (resultado === 'ok') return marca;
+          if (resultado === 'obsoleta') throw new ErrorReclamo('ENVIO_EN_CURSO'); // el candado venció o es de otro
         }
-        return { suscripcion: fusionar(s, cambios) };
-      });
+        throw new Error(`No se pudo comprobar el candado de envío de ${id}: demasiadas escrituras simultáneas`);
+      } catch (e) {
+        await almacen.ejecutar('soltar', [clave.vuelo(id)], [marca]);
+        throw e;
+      }
+    },
+
+    async desmarcarEnvioEnVuelo(id, marca) {
+      await almacen.ejecutar('soltar', [clave.vuelo(id)], [marca]);
+    },
+
+    async hayEnvioEnVuelo(id) {
+      return await almacen.get(clave.vuelo(id)) !== null;
     },
 
     async tomarCandadoEnvio(id) {
