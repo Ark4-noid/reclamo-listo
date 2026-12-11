@@ -391,9 +391,11 @@ describe('Revisión PR #78: privacidad, bordes, ruta y fecha', () => {
     expect(caso.carta!.origen).toBe('plantilla');
   });
 
-  it('la petición aclara que la respuesta pedida no cambia los diez días naturales para pagar', async () => {
+  it('el cierre pide respuesta en 10 días naturales, igual que el plazo de pago (plazoRespuesta)', async () => {
     const { caso } = await corrida(RELATO_CANCELADO, CANCELADO);
-    expect(caso.carta!.parrafoPeticion).toContain('la respuesta que pido abajo no cambia ese plazo');
+    expect(caso.carta!.plazoRespuesta).toEqual({ dias: 10, unidad: 'naturales' });
+    expect(textoCarta(caso.carta!)).toContain('10 días naturales');
+    expect(textoCarta(caso.carta!)).not.toContain('días hábiles');
     expect(caso.carta!.parrafoPeticion.length).toBeLessThanOrEqual(400);
   });
 
@@ -403,5 +405,12 @@ describe('Revisión PR #78: privacidad, bordes, ruta y fecha', () => {
     expect(preguntasVuelo({ ...caso, respuestas: { precioBoleto: 0.5 } }).map(p => p.campo)).toContain('precioBoleto');
     expect(preguntasVuelo({ ...caso, respuestas: { precioBoleto: 1_000_000 } }).map(p => p.campo)).not.toContain('precioBoleto');
     expect(leerMonto('1,000,001')).toBeNull();
+  });
+
+  it('fechaVuelo respondida (PR #83) manda sobre el pase y evita FALTA_FECHA', async () => {
+    expect(datosDelPase({ boleta: { ...paseLeido, fechaCompra: '2026-12-05' }, clasificacion, relato: null, hoy: HOY, fechaRespondida: '2026-12-04' }).fecha).toBe('2026-12-04');
+    const { caso } = await corrida('Aero Demo canceló mi vuelo AD 214 de Ciudad de México a Guadalajara.', { ...CANCELADO, fechaVuelo: '2026-12-05' });
+    expect(caso.estado).toBe('listo_para_aprobar');
+    expect(caso.vuelo!.fecha).toBe('2026-12-05');
   });
 });

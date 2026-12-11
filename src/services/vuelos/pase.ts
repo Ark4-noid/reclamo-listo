@@ -157,6 +157,8 @@ function aerolineaDe(boleta: Boleta | null, pareceUnPase: boolean, clasificacion
  */
 export function datosDelPase(e: {
   boleta: Boleta | null; clasificacion: Clasificacion | null; relato: string | null; hoy: Fecha;
+  /** RespuestasDatos.fechaVuelo (PR #83): la que la persona confirma manda sobre lo leído. */
+  fechaRespondida?: Fecha | null;
 }): DatosPase {
   const { boleta, clasificacion, relato, hoy } = e;
   const items = boleta?.legible ? boleta.items.map(i => i.descripcion).join(' · ') : '';
@@ -168,7 +170,8 @@ export function datosDelPase(e: {
   const ruta = fuentes.map(rutaDeTexto).find(r => r !== null) ?? { origen: ORIGEN_NO_INDICADO, destino: DESTINO_NO_INDICADO };
   // La fecha del documento manda sobre la del relato; una fecha futura no es la de un vuelo que ya falló.
   const delPase = pareceUnPase && boleta?.fechaCompra && boleta.fechaCompra <= hoy ? boleta.fechaCompra : null;
-  const fecha = delPase ?? fechaDeTexto(relato, hoy);
+  const respondida = e.fechaRespondida && e.fechaRespondida <= hoy ? e.fechaRespondida : null;
+  const fecha = respondida ?? delPase ?? fechaDeTexto(relato, hoy);
   const precio = pareceUnPase && boleta?.total && boleta.total > 0 && boleta.moneda !== 'CLP' ? boleta.total : null;
   return {
     aerolinea: aerolineaDe(boleta, pareceUnPase, clasificacion) ?? 'La aerolínea',

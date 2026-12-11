@@ -152,7 +152,7 @@ export async function procesarVuelo(caso: Caso, contexto: ContextoTipo): Promise
   const boleta = rLector.status === 'fulfilled' ? rLector.value : null;
   const transcripcion = rEscucha.status === 'fulfilled' ? rEscucha.value?.transcripcion ?? null : null;
   const relato = caso.relatoEscrito ?? transcripcion ?? insumos.transcripcionRecuperada();
-  const leido = datosDelPase({ boleta, clasificacion: caso.clasificacion, relato, hoy });
+  const leido = datosDelPase({ boleta, clasificacion: caso.clasificacion, relato, hoy, fechaRespondida: caso.respuestas.fechaVuelo ?? null });
   // Sin la fecha del vuelo en el pase ni en el relato no se inventa una (ni se usa la de hoy).
   if (leido.fecha === null) throw new ErrorReclamo('FALTA_FECHA');
   const pase: PaseConFecha = { ...leido, fecha: leido.fecha };
@@ -257,6 +257,8 @@ function exigirVuelo(caso: Caso): { vuelo: Vuelo; hechos: Hechos } {
 
 export const moduloVuelo: ModuloTipo = {
   tipo: 'vuelo',
+  // El cierre pide respuesta en los mismos 10 días naturales que la fracción X da para pagar (PR #83).
+  plazoRespuesta: { dias: DIAS_SEGUIMIENTO_VUELO, unidad: 'naturales' },
   datosFaltantes: caso => preguntasVuelo(caso),
   procesar: procesarVuelo,
   validarCarta: caso => validarCartaVuelo(caso),

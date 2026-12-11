@@ -104,7 +104,7 @@ export function peticionVuelo(s: SituacionVuelo, c: CompensacionVuelo | null): s
         const primero = reintegro?.monto != null
           ? `el reintegro de ${pesos(aCentavos(reintegro.monto))}`
           : 'el transporte en una fecha posterior que me convenga';
-        pedido = `${primero} y la indemnización que establece la ley, no inferior a ${pesos(aCentavos(indemnizacion.monto))}, dentro de los diez días naturales que fija el artículo 47 Bis para pagarla; la respuesta que pido abajo no cambia ese plazo`;
+        pedido = `${primero} y la indemnización que establece la ley, no inferior a ${pesos(aCentavos(indemnizacion.monto))}, dentro de los diez días naturales que fija el artículo 47 Bis`;
       } else {
         pedido = 'el transporte en el primer vuelo disponible y la asistencia que establece la ley: comunicaciones, alimentos y, si hace falta, hospedaje y traslados';
       }

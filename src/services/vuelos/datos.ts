@@ -1,6 +1,6 @@
 // Datos de un caso de vuelo (07 §5, R12, R17). Puro y sin dependencias de servidor:
 // lo usan el módulo, para declarar qué falta, y la pantalla, para hacer las preguntas.
-import type { CausaVuelo, Caso, EleccionVuelo, RespuestasDatos, SituacionVuelo } from '@/contracts';
+import { PRECIO_BOLETO_MAXIMO, PRECIO_BOLETO_MINIMO, type CausaVuelo, type Caso, type EleccionVuelo, type RespuestasDatos, type SituacionVuelo } from '@/contracts';
 
 export type TipoVuelo = SituacionVuelo['tipo'];
 export type CampoVuelo = 'precioBoleto' | 'minutosRetraso' | 'causa' | 'eleccion';
@@ -146,8 +146,8 @@ export function preguntasPendientes(caso: CasoVuelo, locales: RespuestasDatos): 
 }
 
 /** Rango único del precio del boleto, en pesos, para la interfaz y el servidor. */
-export const PRECIO_MINIMO = 1;
-export const PRECIO_MAXIMO = 1_000_000;
+export const PRECIO_MINIMO = PRECIO_BOLETO_MINIMO;
+export const PRECIO_MAXIMO = PRECIO_BOLETO_MAXIMO;
 export function precioValido(precio: number | null | undefined): precio is number {
   return typeof precio === 'number' && Number.isFinite(precio) && precio >= PRECIO_MINIMO && precio <= PRECIO_MAXIMO;
 }
