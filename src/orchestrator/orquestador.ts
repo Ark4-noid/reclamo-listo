@@ -99,7 +99,7 @@ export function crearOrquestador(agentes: Agentes, opciones: OpcionesOrquestador
         }
       }
 
-      return modulo.procesar(caso, {
+      const resultado = await modulo.procesar(caso, {
         deps, hoy, signal: presupuesto.signal, emitir, agentes, modulo, seguir, llamar,
         restante: presupuesto.restante,
         guardarParcial(cambios) {
@@ -108,6 +108,12 @@ export function crearOrquestador(agentes: Agentes, opciones: OpcionesOrquestador
           if (cambios.pais) pais = cambios.pais;
         },
       });
+      seguir();
+      if (resultado.estado === 'listo_para_aprobar') {
+        const problemas = modulo.validarCarta({ ...caso, ...resultado.cambios }, hoy);
+        if (problemas.length) throw new ErrorAgente('CARTA_NO_VALIDA', { seRecupera: false, agente: 'revisor' });
+      }
+      return resultado;
     }
 
     function aErrorCaso(e: unknown): ErrorCaso {

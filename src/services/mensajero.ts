@@ -11,7 +11,7 @@ import {
 } from '@/contracts';
 import { fechaLarga, hoyEn } from '@/lib/fechas';
 import { obtenerModuloTipo } from './tipos';
-import { cuerpoCarta as cuerpoCartaComun } from './tipos/defecto/correos';
+import { cuerpoCarta as cuerpoCartaComun } from './cuerpoCarta';
 import { ErrorResend, destinosPermitidos } from './correo';
 
 export type OpcionesMensajero = {
