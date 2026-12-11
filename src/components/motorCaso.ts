@@ -8,6 +8,9 @@
 import { mensajeError, type Caso, type CasoConEventos, type CodigoError, type EventoCaso } from '@/contracts';
 import { ErrorApi, ErrorRed } from './clienteApi';
 import { leerSeguimientoPrevisto } from './recordatorio';
+import { ENTRE_EVENTOS_MS, esperaTras, instanteBase, type EventoEnCola } from './ritmoEventos';
+
+export { ENTRE_EVENTOS_MS } from './ritmoEventos';
 
 export type EstadoConexion = 'cargando' | 'conectado' | 'reconectando' | 'no_existe';
 
@@ -47,7 +50,6 @@ export type MotorCaso = {
 
 export const SONDEO_MS = 1_000;
 export const REINTENTO_RED_MS = 2_000;
-export const ENTRE_EVENTOS_MS = 250;
 export const PAUSA_FINAL_MS = 1_000;
 export const LIMITE_CORRIDA_MS = 110_000;
 export const TIEMPO_PETICION_MS = 8_000;
@@ -67,7 +69,8 @@ export function crearMotorCaso(id: string, api: ApiCaso, alCambiar: (estado: Est
   let pendiente: Caso | null = null;    // caso final, a la espera de que se muestren sus eventos
   let runId: string | null | undefined; // corrida de los eventos mostrados
   let ultimoSeq = 0;
-  let cola: EventoCaso[] = [];
+  let cola: EventoEnCola[] = [];
+  let baseAnterior: number | null = null; // ritmo de referencia del último evento encolado
   let drenando = false;
   let leyendo = false;
   let peticion: AbortController | null = null;
@@ -172,10 +175,11 @@ export function crearMotorCaso(id: string, api: ApiCaso, alCambiar: (estado: Est
     if (drenando) return;
     drenando = true;
     const paso = () => {
-      const evento = cola.shift();
-      if (evento) {
-        publicar({ eventos: [...estado.eventos, evento] });
-        despues(paso, ENTRE_EVENTOS_MS);
+      const actual = cola.shift();
+      if (actual) {
+        publicar({ eventos: [...estado.eventos, actual.evento] });
+        // Los pasos de «Escribir» se quedan a la vista un poco más (ritmoEventos.ts).
+        despues(paso, esperaTras(actual, Date.now(), cola));
         return;
       }
       drenando = false;
@@ -239,7 +243,10 @@ export function crearMotorCaso(id: string, api: ApiCaso, alCambiar: (estado: Est
     }
 
     // En la pantalla del equipo, lo que llega junto se muestra con 250 ms de separación.
-    cola.push(...nuevos);
+    for (const evento of nuevos) {
+      baseAnterior = instanteBase(Date.now(), baseAnterior);
+      cola.push({ evento, base: baseAnterior });
+    }
     if (enCorrida(c)) mostrar(c);
     else {
       cancelar(tSondeo);
