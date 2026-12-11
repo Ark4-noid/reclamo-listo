@@ -1,18 +1,50 @@
 import Link from 'next/link';
 import { BellRing, ChevronRight } from 'lucide-react';
 import { FormularioRelato } from '@/components/FormularioRelato';
-import { enMantenimiento, suscripcionesActivas } from '@/lib/env';
+import { EntradaUnica } from '@/components/entrada/EntradaUnica';
+import type { ConfigEntrada } from '@/components/entrada/motorEntrada';
+import type { Pais } from '@/contracts';
+import {
+  cobrosActivos, enMantenimiento, entradaUnicaActiva, obtenerEnv, plazosActivos, suscripcionesActivas, vuelosActivos,
+} from '@/lib/env';
 import { PAISES_ACTIVOS } from '@/lib/paises';
 
-// MAINTENANCE y SUSCRIPCIONES se leen en cada visita, no al compilar.
+// Las banderas se leen en cada visita, no al compilar.
 export const dynamic = 'force-dynamic';
 
+function paisesHabilitados(): Pais[] {
+  try {
+    return obtenerEnv().PAISES_HABILITADOS;
+  } catch {
+    return ['MX'];
+  }
+}
+
+function configEntrada(): ConfigEntrada {
+  return {
+    suscripciones: suscripcionesActivas(),
+    plazos: plazosActivos(),
+    vuelos: vuelosActivos(),
+    cobros: cobrosActivos(),
+    paisesHabilitados: paisesHabilitados(),
+  };
+}
+
+// El nombre y el aviso legal corto ya los trae el marco común (MarcoSitio): aquí no se repiten.
 export default function Inicio() {
   if (enMantenimiento()) {
     return (
-      <main className="mx-auto flex min-h-dvh w-full max-w-[640px] flex-col justify-center gap-3 px-4 py-8">
-        <p className="text-lg font-bold text-acento-fuerte">Reclamo Listo</p>
+      <main className="mx-auto flex w-full max-w-[640px] flex-col justify-center gap-3 px-4 py-16">
         <h1 className="text-2xl font-bold leading-tight">Estamos en mantenimiento. Vuelve en un rato.</h1>
+      </main>
+    );
+  }
+
+  // Bandera ENTRADA_UNICA (docs/spec/v2/01-flujo.md §5). Apagada, el formulario de siempre.
+  if (entradaUnicaActiva()) {
+    return (
+      <main className="mx-auto w-full max-w-[1120px] px-4 pt-6 pb-10 md:px-6 lg:px-8 lg:pt-10">
+        <EntradaUnica config={configEntrada()} />
       </main>
     );
   }
@@ -20,7 +52,6 @@ export default function Inicio() {
   return (
     <main className="mx-auto flex w-full max-w-[640px] flex-col gap-7 px-4 pb-10 pt-6">
       <header className="flex flex-col gap-2">
-        <p className="text-lg font-bold text-acento-fuerte">Reclamo Listo</p>
         <h1 className="text-3xl font-bold leading-tight">¿Compraste algo y salió malo?</h1>
         <p className="text-lg text-tinta-suave">
           Cuéntanos qué pasó. Nosotros hacemos el reclamo: lo escribimos, lo enviamos y te recordamos darle seguimiento.
@@ -41,10 +72,6 @@ export default function Inicio() {
           <ChevronRight aria-hidden className="size-5 shrink-0 text-tinta-suave" />
         </Link>
       )}
-
-      <footer className="border-t border-borde pt-4 text-[15px] text-tinta-suave">
-        Reclamo Listo no es un estudio de abogados y esto no es asesoría legal.
-      </footer>
     </main>
   );
 }

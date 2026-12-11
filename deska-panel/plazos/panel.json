@@ -1,0 +1,129 @@
+{
+  "schema": 1,
+  "id": "reclamo-listo-plazos",
+  "name": "Plazos del consumidor",
+  "version": "0.1.0",
+  "description": "Calcula tus plazos de garantía y de arrepentimiento de una compra, y arma un borrador de reclamo. Sin red.",
+  "author": "Shinsekai",
+  "icon": "icon.svg",
+  "category": "productivity",
+  "permissions": ["agent"],
+  "sdk": 8,
+  "agent": {
+    "summary": "Plazos legales de garantía y de arrepentimiento de una compra (México) y borradores de reclamo. No es asesoría legal.",
+    "actions": [
+      {
+        "name": "calcular_plazos",
+        "description": "Calcula los plazos legales de una compra: arrepentimiento, reclamación y garantía, con fecha límite, días restantes, certeza y artículo con su fuente. Fechas AAAA-MM-DD. México con fechas; Chile, pasos generales sin fechas. No es asesoría legal.",
+        "kind": "read",
+        "input": {
+          "type": "object",
+          "properties": {
+            "pais": { "type": "string", "maxLength": 2, "enum": ["MX", "CL"] },
+            "fechaCompra": { "type": "string", "maxLength": 10, "description": "Fecha de compra, AAAA-MM-DD." },
+            "tipo": { "type": "string", "maxLength": 8, "enum": ["producto", "servicio"] },
+            "enLinea": { "type": "boolean", "description": "Compra en línea, por teléfono o a distancia." },
+            "fechaEntrega": { "type": "string", "maxLength": 10, "description": "Fecha en que se recibió, AAAA-MM-DD." },
+            "fechaFirma": { "type": "string", "maxLength": 10, "description": "Fecha de firma del contrato, AAAA-MM-DD." },
+            "garantiaMeses": { "type": "integer", "minimum": 0, "maximum": 240, "description": "Duración de la garantía escrita, en meses." },
+            "conGarantia": { "type": "boolean", "description": "Consta que se vendió con garantía." }
+          },
+          "required": ["pais", "fechaCompra", "tipo", "enLinea"],
+          "additionalProperties": false
+        },
+        "output": {
+          "type": "object",
+          "properties": {
+            "pais": { "type": "string", "maxLength": 2, "enum": ["MX", "CL"] },
+            "hoy": { "type": "string", "maxLength": 10 },
+            "fechasCalculadas": { "type": "boolean" },
+            "plazos": {
+              "type": "array",
+              "maxItems": 4,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": { "type": "string", "maxLength": 17, "enum": ["retracto", "reclamo_directo", "garantia_legal", "garantia_ofrecida"] },
+                  "titulo": { "type": "string", "maxLength": 60 },
+                  "vence": { "type": "string", "maxLength": 10 },
+                  "diasRestantes": { "type": "integer" },
+                  "certeza": { "type": "string", "maxLength": 12, "enum": ["confirmada", "estimada", "minimo_legal"] },
+                  "base": { "type": "string", "maxLength": 7, "enum": ["entrega", "firma", "compra"] },
+                  "estado": { "type": "string", "maxLength": 13, "enum": ["vigente", "por_vencer", "vencido", "pudo_terminar", "no_aplica", "falta_dato"] },
+                  "texto": { "type": "string", "maxLength": 200 },
+                  "accionDisponible": { "type": "boolean" },
+                  "articulo": { "type": "string", "maxLength": 200 },
+                  "fuente": { "type": "string", "maxLength": 300 },
+                  "notas": { "type": "string", "maxLength": 600 },
+                  "pregunta": { "type": "string", "maxLength": 120 }
+                },
+                "required": ["id", "titulo", "certeza", "estado", "accionDisponible", "articulo", "fuente"],
+                "additionalProperties": false
+              }
+            },
+            "pasos": {
+              "type": "array",
+              "maxItems": 8,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "texto": { "type": "string", "maxLength": 400 },
+                  "articulo": { "type": "string", "maxLength": 200 },
+                  "fuente": { "type": "string", "maxLength": 300 }
+                },
+                "required": ["texto"],
+                "additionalProperties": false
+              }
+            },
+            "siguiente": { "type": "string", "maxLength": 300 },
+            "aviso": { "type": "string", "maxLength": 200 },
+            "error": { "type": "string", "maxLength": 300 }
+          },
+          "required": ["pais", "fechasCalculadas", "plazos", "pasos", "aviso"],
+          "additionalProperties": false
+        }
+      },
+      {
+        "name": "armar_borrador_reclamo",
+        "description": "Arma el texto de un borrador de reclamo a la tienda con la ley aplicable y su fuente, a partir de los datos de la compra y del problema. Para enviarlo de verdad, se usa Reclamo Listo. México; Chile sin fechas. No es asesoría legal.",
+        "kind": "read",
+        "input": {
+          "type": "object",
+          "properties": {
+            "pais": { "type": "string", "maxLength": 2, "enum": ["MX", "CL"] },
+            "tienda": { "type": "string", "maxLength": 80 },
+            "producto": { "type": "string", "maxLength": 120 },
+            "fechaCompra": { "type": "string", "maxLength": 10, "description": "Fecha de compra, AAAA-MM-DD." },
+            "problema": { "type": "string", "maxLength": 1000, "description": "Qué pasó, en pocas frases." },
+            "peticion": { "type": "string", "maxLength": 12, "enum": ["cambio", "devolucion", "reparacion", "arrepentirme"] },
+            "enLinea": { "type": "boolean", "description": "Compra en línea, por teléfono o a distancia." },
+            "fechaEntrega": { "type": "string", "maxLength": 10, "description": "Fecha en que se recibió, AAAA-MM-DD." },
+            "monto": { "type": "number", "minimum": 0, "maximum": 100000000 },
+            "conGarantia": { "type": "boolean", "description": "Consta que se vendió con garantía." }
+          },
+          "required": ["pais", "tienda", "producto", "fechaCompra", "problema", "peticion"],
+          "additionalProperties": false
+        },
+        "output": {
+          "type": "object",
+          "properties": {
+            "borrador": { "type": "string", "maxLength": 4000 },
+            "leyes": { "type": "string", "maxLength": 300 },
+            "fuentes": { "type": "array", "maxItems": 4, "items": { "type": "string", "maxLength": 400 } },
+            "plazo": { "type": "string", "maxLength": 200 },
+            "notas": { "type": "string", "maxLength": 600 },
+            "siguiente": { "type": "string", "maxLength": 300 },
+            "enlace": { "type": "string", "maxLength": 100 },
+            "aviso": { "type": "string", "maxLength": 200 },
+            "error": { "type": "string", "maxLength": 300 }
+          },
+          "required": ["siguiente", "enlace", "aviso"],
+          "additionalProperties": false
+        }
+      }
+    ]
+  },
+  "contributes": {
+    "panel": { "entry": "index.html", "scope": "workspace", "size": { "width": 380, "height": 560 } }
+  }
+}
