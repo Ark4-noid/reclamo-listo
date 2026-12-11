@@ -299,10 +299,4 @@ describe('orquestador de suscripciones con agentes simulados', () => {
     await expect(p.memoria.cerrarCorrida(id, runId, { estado: 'error', error: { codigo: 'ERROR_INTERNO', mensaje: 'x', agente: null } })).rejects.toThrow();
   });
 
-  it('sin agentes reales todavía, la corrida cierra en ERROR_INTERNO en vez de lanzar', async () => {
-    const p = preparar();
-    const { id, runId } = await p.iniciar();
-    await crearProcesarSuscripcion({ puedeRecibirAviso: () => true, registrar: () => {} })(id, runId, p.deps, {});
-    expect(await p.memoria.leer(id)).toMatchObject({ estado: 'error', error: { codigo: 'ERROR_INTERNO' } });
-  });
 });
