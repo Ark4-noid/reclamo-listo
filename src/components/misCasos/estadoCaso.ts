@@ -1,0 +1,87 @@
+// De un resumen público a lo que muestra cada fila de «Mis casos» (04 §1, «Qué muestra cada fila»).
+import type { CasoGuardado, EstadoCaso, EstadoSuscripcion, ResumenCaso, ResumenSuscripcion } from '@/contracts';
+import type { EstadoChip } from '@/components/ui/ChipEstado';
+
+/** Lo que se sabe hoy de un caso guardado. */
+export type EstadoFila =
+  | { tipo: 'cargando' }
+  | { tipo: 'vencido' }
+  | { tipo: 'sin-datos' }
+  | { tipo: 'listo'; chip: EstadoChip; chipTexto?: string; vigilando?: boolean; siguiente: string; titulo: string | null };
+
+const CHIP_CASO: Record<EstadoCaso, { chip: EstadoChip; chipTexto?: string; vigilando?: boolean }> = {
+  recibido: { chip: 'preparacion' },
+  procesando: { chip: 'preparacion' },
+  listo_para_aprobar: { chip: 'te-toca' },
+  toca_seguimiento: { chip: 'te-toca' },
+  escalado: { chip: 'te-toca' },
+  enviado: { chip: 'enviado' },
+  resuelto: { chip: 'resuelto' },
+  error: { chip: 'problema' },
+  plazos_guardados: { chip: 'preparacion', chipTexto: 'Vigilando', vigilando: true },
+};
+
+const CHIP_SUSCRIPCION: Record<EstadoSuscripcion, { chip: EstadoChip; chipTexto?: string; vigilando?: boolean }> = {
+  recibido: { chip: 'preparacion' },
+  procesando: { chip: 'preparacion' },
+  preparada: { chip: 'te-toca' },
+  toca_decidir: { chip: 'te-toca' },
+  vigilando: { chip: 'preparacion', chipTexto: 'Vigilando', vigilando: true },
+  solicitud_enviada: { chip: 'enviado' },
+  mantenida: { chip: 'resuelto', chipTexto: 'Mantenida' },
+  error: { chip: 'problema' },
+};
+
+export function filaDeResumenCaso(r: Pick<ResumenCaso, 'estado' | 'estadoTexto' | 'tienda'>): EstadoFila {
+  return { tipo: 'listo', ...CHIP_CASO[r.estado], siguiente: r.estadoTexto, titulo: r.tienda };
+}
+
+export function filaDeResumenSuscripcion(r: Pick<ResumenSuscripcion, 'estado' | 'estadoTexto' | 'servicio'>): EstadoFila {
+  return { tipo: 'listo', ...CHIP_SUSCRIPCION[r.estado], siguiente: r.estadoTexto, titulo: r.servicio };
+}
+
+export const teToca = (e: EstadoFila | undefined) => e?.tipo === 'listo' && e.chip === 'te-toca';
+
+/** Primero lo que le toca a la persona; después, del más reciente al más antiguo. */
+export function ordenarCasos(casos: readonly CasoGuardado[], estados: ReadonlyMap<string, EstadoFila>): CasoGuardado[] {
+  return [...casos].sort((a, b) => {
+    const ta = teToca(estados.get(llaveCaso(a))) ? 0 : 1;
+    const tb = teToca(estados.get(llaveCaso(b))) ? 0 : 1;
+    return ta - tb || b.guardadoEn.localeCompare(a.guardadoEn);
+  });
+}
+
+export const llaveCaso = (c: Pick<CasoGuardado, 'tipo' | 'id'>) => `${c.tipo}:${c.id}`;
+
+const TIPO_TEXTO: Record<NonNullable<CasoGuardado['subtipo']>, string> = {
+  defecto: 'Reclamo', retracto: 'Reclamo', plazos: 'Plazos', vuelo: 'Vuelo', cobro: 'Cobro',
+};
+
+export function tipoTexto(c: Pick<CasoGuardado, 'tipo' | 'subtipo'>): string {
+  if (c.tipo === 'suscripcion') return 'Suscripción';
+  return c.subtipo ? TIPO_TEXTO[c.subtipo] : 'Reclamo';
+}
+
+/** URL del resumen público de cada tipo. */
+export function urlResumen(c: Pick<CasoGuardado, 'tipo' | 'id'>): string {
+  const id = encodeURIComponent(c.id);
+  return c.tipo === 'suscripcion' ? `/api/publico/suscripciones/${id}` : `/api/publico/casos/${id}`;
+}
+
+/** URL de la página del caso. */
+export function urlCaso(c: Pick<CasoGuardado, 'tipo' | 'id'>): string {
+  const id = encodeURIComponent(c.id);
+  return c.tipo === 'suscripcion' ? `/suscripcion/${id}` : `/caso/${id}`;
+}
+
+/** Ejecuta `tareas` con a lo más `tope` a la vez (04 §1: «tope de 10 a la vez»). */
+export async function enParalelo<T>(entradas: readonly T[], tope: number, tarea: (e: T) => Promise<void>): Promise<void> {
+  let siguiente = 0;
+  const trabajador = async () => {
+    while (siguiente < entradas.length) {
+      const e = entradas[siguiente++] as T;
+      await tarea(e);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(tope, entradas.length) }, trabajador));
+}

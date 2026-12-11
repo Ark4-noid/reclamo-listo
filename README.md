@@ -4,7 +4,7 @@
 
 Reclamo Listo convierte un relato (escrito o por nota de voz) y la foto de un ticket en un reclamo de consumo **hecho**: la carta enviada a la tienda con el PDF adjunto, un recordatorio de seguimiento programado y el texto listo para Profeco por si la tienda no responde. No es un chat: la persona cuenta una vez, aprueba una vez y recibe el resultado.
 
-Proyecto del equipo Shinsekai para la Deskathon 2026 («Agentes para todos»). México es el caso completo; Chile está condicionado. La especificación está en [`docs/spec/`](docs/spec/README.md) y la descripción de la entrega en [`docs/entrega/descripcion.md`](docs/entrega/descripcion.md).
+Proyecto del equipo Shinsekai para la Deskathon 2026 («Agentes para todos»). México es el caso completo; Chile está condicionado. La especificación está en [`docs/spec/`](docs/spec/README.md) la descripción de la entrega en [`docs/entrega/descripcion.md`](docs/entrega/descripcion.md) y cómo lo construimos con agentes en [`docs/metodologia.md`](docs/metodologia.md).
 
 > Reclamo Listo no es un estudio de abogados y esto no es asesoría legal. En esta versión todo correo sale hacia un buzón de demostración: ninguna empresa real recibe nada.
 
@@ -147,6 +147,8 @@ La primera vez hay que instalar el navegador: `npx playwright install chromium`.
 | `tests/` | Vitest (`api`, `contratos`, `lib`, …) y Playwright (`e2e`) |
 | `docs/spec/` | Especificación del MVP |
 | `docs/entrega/` | Descripción de la entrega, lista del ensayo y errores encontrados |
+| `docs/video/` | Guion y plan de producción del video |
+| `docs/metodologia.md` | Cómo se construyó: personas, orquestador, director y workers |
 
 ## Límites de esta versión
 
