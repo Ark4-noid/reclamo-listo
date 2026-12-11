@@ -80,6 +80,21 @@ async function abrir(pagina: Page, opciones: Opciones): Promise<{ pedidos: strin
   return { pedidos, api };
 }
 
+/** Contraste WCAG entre dos colores «rgb(r, g, b)». */
+function contraste(a: string, b: string): number {
+  const luz = (rgb: string): number => {
+    const canales = (rgb.match(/\d+(\.\d+)?/g) ?? []).slice(0, 3).map((v) => {
+      const c = Number(v) / 255;
+      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    const [r = 0, g = 0, bl = 0] = canales;
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const la = luz(a);
+  const lb = luz(b);
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+
 function comprobar(condicion: boolean, mensaje: string): void {
   if (!condicion) throw new Error(`✗ ${mensaje}`);
   console.log(`✓ ${mensaje}`);
@@ -128,6 +143,14 @@ async function main(): Promise<void> {
     comprobar((await pagina.locator('.estado').allTextContents()).join('|') === 'Enviado. Te recordamos revisar el 18 de diciembre|Toca revisar: ¿te respondieron?|Resuelto', `con casos (${modo}): cada fila trae su estadoTexto`);
     comprobar((await pagina.locator('.punto').evaluateAll((puntos) => puntos.map((p) => p.className))).join('|') === 'punto curso|punto accion|punto ok', `con casos (${modo}): punto de color según el estado`);
     comprobar(pedidos.length === 3 && (await pagina.locator('#aviso').isHidden()), `con casos (${modo}): una consulta por caso y sin aviso`);
+    // Marca v2: petróleo (claro #0E6B63, oscuro #4FC7B8) en el botón y en el punto de «enviado»,
+    // con su texto legible (contraste de 4,5:1 o más).
+    const boton = await pagina.locator('#boton').evaluate((b) => ({ fondo: getComputedStyle(b).backgroundColor, texto: getComputedStyle(b).color }));
+    const punto = await pagina.locator('.punto.curso').first().evaluate((p) => getComputedStyle(p).backgroundColor);
+    const marca = { boton: boton.fondo, texto: boton.texto, punto };
+    const petroleo = modo === 'light' ? 'rgb(14, 107, 99)' : 'rgb(79, 199, 184)';
+    comprobar(marca.boton === petroleo && marca.punto === petroleo, `con casos (${modo}): botón y punto en petróleo (${marca.boton}, ${marca.punto})`);
+    comprobar(contraste(marca.boton, marca.texto) >= 4.5, `con casos (${modo}): texto del botón legible (${contraste(marca.boton, marca.texto).toFixed(2)}:1)`);
     await captura(pagina, modo === 'dark' ? '3-con-casos-oscuro' : '3-con-casos-claro');
     if (modo === 'dark') await captura(pagina, 'screenshot', join(CARPETA_PANEL, 'screenshots', '1.png'));
   }
