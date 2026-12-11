@@ -1,6 +1,6 @@
 # Especificación v2 — Reclamo Listo
 
-Fase A: spec, boceto y plan. **Todavía no hay código de la app.** Daniel revisa el boceto y esta spec pasa por revisión antes de construir.
+Spec, boceto y plan de la v2. El boceto fue aprobado el 11-12 y la spec pasó por revisión: sus correcciones están en `10-cambios-de-revision.md`.
 
 Leer en este orden. La spec del MVP (`../`) sigue vigente en todo lo que estos documentos no cambian.
 
@@ -16,11 +16,12 @@ Leer en este orden. La spec del MVP (`../`) sigue vigente en todo lo que estos d
 | [07-vuelos-mx.md](07-vuelos-mx.md) | Función 2: vuelo retrasado o cancelado (México) |
 | [08-cobros-indebidos.md](08-cobros-indebidos.md) | Función 3: cobros duplicados o no reconocidos |
 | [09-plan.md](09-plan.md) | Cortes de trabajo, dependencias, banderas, línea de corte y reparto |
+| [10-cambios-de-revision.md](10-cambios-de-revision.md) | **Correcciones de la revisión y decisiones del 11-12. Manda sobre 00 a 09** |
 | [PREGUNTAS.md](PREGUNTAS.md) | Dudas abiertas, cada una con el supuesto tomado |
 
 Boceto navegable: [`../../boceto/boceto.html`](../../boceto/boceto.html). Capturas en `../../boceto/capturas/`.
 
-Si dos documentos se contradicen: mandan `00-decisiones.md` para alcance y, para contratos, el documento de cada función sobre `../06-api-y-contratos.md`.
+Si dos documentos se contradicen: manda primero `10-cambios-de-revision.md`; después `00-decisiones.md` para alcance y, para contratos, el documento de cada función sobre `../06-api-y-contratos.md`.
 
 ## Convenciones
 

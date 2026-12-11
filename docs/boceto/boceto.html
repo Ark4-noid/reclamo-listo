@@ -639,7 +639,7 @@ kbd{font:600 13px/1 var(--ui-font-mono);padding:3px 7px;border-radius:6px;border
       <h1>Listo. Tu reclamo fue enviado.</h1>
       <ul class="tl rl-card pad">
         <li class="ok"><span class="d"><i data-i="check"></i></span><div><b>Hoy, 10:42</b><span>Carta enviada a Tienda Centro</span></div></li>
-        <li class="nx"><span class="d"><i data-i="bell"></i></span><div><b>18 de diciembre</b><span>Te recordamos revisar si te respondieron. Respondes con un toque desde el correo.</span></div></li>
+        <li class="nx"><span class="d"><i data-i="bell"></i></span><div><b>18 de diciembre</b><span>Te recordamos revisar si te respondieron. Respondes desde el correo.</span></div></li>
         <li><span class="d"><i data-i="file"></i></span><div><b>Si no responden</b><span>Tu queja ante Profeco, ya escrita. La presentas tú.</span></div></li>
       </ul>
       <div class="stack-s">
@@ -727,12 +727,13 @@ kbd{font:600 13px/1 var(--ui-font-mono);padding:3px 7px;border-radius:6px;border
       <p class="lead">Un día antes del cobro, con la cancelación lista. No cancelamos nada sin que tú lo decidas.</p>
       <ul class="tl rl-card pad">
         <li class="ok"><span class="d"><i data-i="check"></i></span><div><b>Hoy</b><span>Registrada. No tuviste que escribir nada.</span></div></li>
-        <li class="nx"><span class="d"><i data-i="bell"></i></span><div><b>18 de diciembre</b><span>Te avisamos por correo. Decides con un toque: Cancelar o Mantener.</span></div></li>
+        <li class="nx"><span class="d"><i data-i="bell"></i></span><div><b>18 de diciembre</b><span>Te avisamos por correo. Decides desde el correo: Cancelar o Mantener.</span></div></li>
         <li><span class="d"><i data-i="card"></i></span><div><b>19 de diciembre</b><span>Cine Demo cobra $149.00</span></div></li>
       </ul>
       <div class="rl-card pad who turn">
         <span class="rl-chip rl-chip--turn" style="justify-self:start"><i data-i="hand"></i>Te toca a ti</span>
-        <div class="rl-field"><label class="rl-label">¿A qué correo te avisamos?</label><input class="rl-input" type="email" autocomplete="email" value="mariana.torres@correo.example"><span class="rl-help">Recordado de tu caso anterior.</span></div>
+        <div class="rl-field"><label class="rl-label">Tu nombre</label><input class="rl-input" autocomplete="name" value="Mariana Torres"></div>
+        <div class="rl-field"><label class="rl-label">¿A qué correo te avisamos?</label><input class="rl-input" type="email" autocomplete="email" value="mariana.torres@correo.example"><span class="rl-help">Recordados de tu caso anterior. Hasta que toques el botón, no hay aviso programado.</span></div>
         <button class="rl-btn rl-btn--primary" type="button"><i data-i="bell"></i>Avísame aquí</button>
       </div>
     </div>
@@ -793,7 +794,7 @@ kbd{font:600 13px/1 var(--ui-font-mono);padding:3px 7px;border-radius:6px;border
       <div class="rl-card pad who">
         <div class="rl-field"><label class="rl-label">¿Te avisamos antes de que venzan?</label><input class="rl-input" type="email" autocomplete="email" placeholder="Tu correo"></div>
         <button class="rl-btn rl-btn--primary rl-btn--block" type="button"><i data-i="bell"></i>Avísame</button>
-        <p class="rl-help">Te escribimos 2 días antes del primero y 15 días antes del segundo.</p>
+        <p class="rl-help">Te escribimos 2 días antes del primero y 15 días antes del segundo. Los días hábiles son una estimación: no contamos feriados.</p>
       </div>
     </div>
   </div>
@@ -882,7 +883,7 @@ kbd{font:600 13px/1 var(--ui-font-mono);padding:3px 7px;border-radius:6px;border
         <p style="font-size:15px">Le compraste a Tienda Centro y te cobró dos veces. Le pedimos que devuelva $1,299.00.</p>
         <a href="#" class="lk">No hice esa compra</a>
       </div>
-      <div class="law"><b class="t">Tu plazo con el banco</b><span>Si prefieres pedir la aclaración a tu banco, tienes hasta el <b>2 de marzo</b>. Mientras se resuelve, puedes no pagar ese monto.</span><span><b>Art. 23, Ley para la Transparencia y Ordenamiento de los Servicios Financieros.</b> <a href="#">Ver la ley</a></span></div>
+      <div class="law"><b class="t">Tu plazo con el banco</b><span>Si prefieres pedir la aclaración a tu banco, calculamos que tienes hasta el <b>2 de marzo</b> (estimación desde la fecha del cobro). Mientras el banco resuelve, la ley prevé que no te exija ese pago: confírmalo al presentar tu solicitud.</span><span><b>Art. 23, Ley para la Transparencia y Ordenamiento de los Servicios Financieros.</b> <a href="#">Ver la ley</a></span></div>
       <p class="demo-n"><i data-i="lock"></i>No guardamos tu número de cuenta ni tu saldo. La captura se borra al terminar.</p>
       <button class="rl-btn rl-btn--primary rl-btn--block only-wide" type="button"><i data-i="send"></i>Aprobar y enviar</button>
       <p class="mini">Banco Demo y este estado de cuenta son de demostración.</p>
@@ -899,7 +900,7 @@ kbd{font:600 13px/1 var(--ui-font-mono);padding:3px 7px;border-radius:6px;border
     <div class="mb">
       <h3>Hola, Mariana. Hoy toca revisar tu correo.</h3>
       <p>El 12 de diciembre enviamos tu reclamo a Tienda Centro. Revisa tu correo: ¿te respondieron?</p>
-      <div class="mbtns btns2"><a class="mbtn p" data-go="confirmar-reclamo">Sí, se resolvió</a><a class="mbtn s" data-go="confirmar-reclamo">No me han respondido</a></div>
+      <div class="mbtns btns2"><a class="mbtn p" data-go="confirmar-reclamo">Sí, se resolvió</a><a class="mbtn s" data-go="confirmar-reclamo" data-opt="1">No me han respondido</a></div>
       <p class="sm">Al tocar un botón te pedimos confirmar. O abre tu reclamo: <a href="#" data-go="seguimiento" style="color:#0E6B63">tu-dominio/caso/7f3a…</a></p>
       <p class="sm">Si no te respondieron, ya tenemos lista tu queja ante Profeco. La presentas tú.</p>
     </div>
@@ -930,7 +931,7 @@ kbd{font:600 13px/1 var(--ui-font-mono);padding:3px 7px;border-radius:6px;border
     <div class="mb">
       <h3>Hola, Mariana. Tu prueba gratis de Cine Demo termina el 19 de diciembre.</h3>
       <p>Ya dejamos lista la cancelación: tú decides.</p>
-      <div class="mbtns btns2"><a class="mbtn p" data-go="confirmar-suscripcion">Cancelar</a><a class="mbtn s" data-go="confirmar-suscripcion">Mantener</a></div>
+      <div class="mbtns btns2"><a class="mbtn p" data-go="confirmar-suscripcion">Cancelar</a><a class="mbtn s" data-go="confirmar-suscripcion" data-opt="1">Mantener</a></div>
       <p class="sm">No cancelamos nada sin ti. Al tocar un botón te pedimos confirmar.</p>
     </div>
     <div class="mf">Recibes este correo porque registraste tu suscripción el 12 de diciembre. Cine Demo es un servicio de demostración.</div>
@@ -1066,18 +1067,18 @@ var S=[
  {g:'Reclamo',id:'inicio-listo',t:'Parte solo, con 3 s para deshacer',u:'/',taps:'5 toques hasta aquí',n:['El Lector ya clasificó la foto mientras la persona hablaba: «Ticket de Tienda Centro», país deducido.','Al detener la grabación empieza la cuenta de 3 s. «Deshacer» cancela sin enviar nada.','«No es eso» abre la pregunta manual. «Solo guardar mis plazos» salta la carta.','Con relato escrito no hay cuenta regresiva: aparece «Hacer mi reclamo».']},
  {g:'Reclamo',id:'pregunta',t:'¿Qué es esta foto?',u:'/',n:['Solo aparece si la clasificación no tiene certeza (menos de 0,7) o si la persona toca «No es eso».','Cuesta un toque. No se ofrecen los caminos con la bandera apagada.']},
  {g:'Reclamo',id:'equipo',t:'El equipo trabaja',u:'/caso/7f3a…',sub:{t:'Reclamo a Tienda Centro',chip:['prep','loader','En preparación'],at:1},n:['Escritorio: lo que nos diste y las etapas a la izquierda; las tarjetas de la etapa activa en rejilla a la derecha.','Celular: etapas apiladas, como hoy, con la marca nueva.','Derechos muestra el paso nuevo «Calculando tus plazos».']},
- {g:'Reclamo',id:'aprobar',t:'Aprobación: nombre, correo y un botón',u:'/caso/7f3a…',taps:'6.º y último toque',sub:{t:'Reclamo a Tienda Centro',chip:['turn','hand','Te toca a ti'],at:2},n:['Nombre y correo se piden aquí, con la carta a la vista. Quedan guardados en el navegador.','Un solo botón: «Aprobar y enviar». Editar la carta es opcional.','El borde maíz marca lo que le toca a la persona.','Escritorio: carta a la izquierda, panel fijo a la derecha. Celular: barra fija abajo.','La hoja de la carta es blanca también en modo oscuro.']},
+ {g:'Reclamo',id:'aprobar',t:'Aprobación: nombre, correo y un botón',u:'/caso/7f3a…',taps:'6.º toque con datos recordados · 8 la primera vez',sub:{t:'Reclamo a Tienda Centro',chip:['turn','hand','Te toca a ti'],at:2},n:['Nombre y correo se piden aquí, con la carta a la vista. Quedan guardados en el navegador.','Un solo botón: «Aprobar y enviar». Editar la carta es opcional.','El borde maíz marca lo que le toca a la persona.','Escritorio: carta a la izquierda, panel fijo a la derecha. Celular: barra fija abajo.','La hoja de la carta es blanca también en modo oscuro.']},
  {g:'Reclamo',id:'enviado',t:'Enviado',u:'/caso/7f3a…',sub:{t:'Reclamo a Tienda Centro',chip:['sent','send','Enviado'],at:3},n:['«No necesitas cuenta. Este enlace es tu caso.» El caso queda en Mis casos.','Aparece el bloque «Tus plazos» (función 1).','Ante la autoridad: dejamos el texto y los pasos. La presenta la persona.']},
  {g:'Reclamo',id:'seguimiento',t:'Seguimiento en la app',u:'/caso/7f3a…',sub:{t:'Reclamo a Tienda Centro',chip:['turn','hand','Te toca a ti'],at:3},n:['Es lo mismo que el correo con botones, para quien abre el caso directo.']},
  {g:'Reclamo',id:'escalado',t:'Queja ante Profeco, lista',u:'/caso/7f3a…',sub:{t:'Reclamo a Tienda Centro',chip:['turn','hand','Te toca a ti'],at:3},n:['En México se llama «queja» ante Profeco; en Chile, «reclamo» ante el SERNAC.','Nunca decimos que la presentamos nosotros.','Sin logotipos ni colores de la institución.']},
  {g:'Sin cuenta',id:'mis-casos',t:'Mis casos',u:'/mis-casos',n:['Lista guardada en el navegador: reclamos, suscripciones, plazos y vuelos.','Primero lo que le toca a la persona (borde maíz).','«Envíame mis enlaces» responde siempre lo mismo, haya o no casos.','Escritorio: filas con columnas. Celular: tarjetas.']},
- {g:'Suscripción',id:'sus-vigilando',t:'Cancela a tiempo: te avisamos',u:'/suscripcion/k2Pd…',glyph:'bell',taps:'3 toques (solo la foto)',sub:{t:'Tu suscripción a Cine Demo',chip:['prep','clock','Vigilando'],at:2,pasos:'s'},n:['La misma entrada única: el Lector reconoció una suscripción y partió sola.','El correo se pide después, no antes.','El símbolo cambia a la campana.']},
+ {g:'Suscripción',id:'sus-vigilando',t:'Cancela a tiempo: te avisamos',u:'/suscripcion/k2Pd…',glyph:'bell',taps:'4 toques con datos recordados · 6 la primera vez',sub:{t:'Tu suscripción a Cine Demo',chip:['prep','clock','Vigilando'],at:2,pasos:'s'},n:['La misma entrada única: el Lector reconoció una suscripción y partió sola.','Nombre y correo se piden después de leer la captura, no antes. Hasta «Avísame aquí» la suscripción queda preparada, sin aviso programado.','El símbolo cambia a la campana.']},
  {g:'Suscripción',id:'sus-decidir',t:'Cancela a tiempo: tú decides',u:'/suscripcion/k2Pd…',glyph:'bell',sub:{t:'Tu suscripción a Cine Demo',chip:['turn','hand','Te toca a ti'],at:3,pasos:'s'},n:['Dos botones del mismo peso visual: cancelar no se esconde ni se empuja.','No entramos a la cuenta de nadie: lo dice la pantalla.']},
- {g:'Funciones nuevas',id:'plazos',t:'Garantía y retracto: tus plazos',u:'/caso/Qm81…',sub:{t:'Compra en Casa Norte',chip:['prep','clock','Vigilando'],at:null},n:['Una foto, sin relato, arma dos relojes con fecha.','Cada plazo cita su artículo, con enlace a la fuente.','Un plazo vencido nunca dice «perdiste tu derecho».','Bandera PLAZOS.']},
- {g:'Funciones nuevas',id:'vuelo-pregunta',t:'Vuelo: un dato que falta',u:'/caso/Vb27…',sub:{t:'Reclamo a Aero Demo',chip:['turn','hand','Te toca a ti'],at:1},n:['Una pregunta por pantalla, con opciones grandes.','La app no decide si la causa es de la aerolínea: registra lo que le dijeron a la persona.','Con «Clima» la carta no lleva cifra.']},
+ {g:'Funciones nuevas',id:'plazos',t:'Garantía y retracto: tus plazos',u:'/caso/Qm81…',sub:{t:'Compra en Casa Norte',chip:['prep','clock','Vigilando'],at:null},n:['Una foto, sin relato, arma dos relojes con fecha. Cada fecha dice si es confirmada, estimada o un mínimo legal; una estimación nunca oculta la acción.','Cada plazo cita su artículo, con enlace a la fuente.','Un plazo vencido nunca dice «perdiste tu derecho».','Bandera PLAZOS.']},
+ {g:'Funciones nuevas',id:'vuelo-pregunta',t:'Vuelo: un dato que falta',u:'/caso/Vb27…',sub:{t:'Reclamo a Aero Demo',chip:['turn','hand','Te toca a ti'],at:1},n:['Una pregunta por pantalla, con opciones grandes.','La app no decide si la causa es de la aerolínea: registra lo que le dijeron a la persona.','Con «Clima» la carta no lleva cifra. Con «No me dijeron», la cifra se muestra como condicionada y la carta pide la causa por escrito.']},
  {g:'Funciones nuevas',id:'vuelo',t:'Vuelo: la cifra y la carta',u:'/caso/Vb27…',sub:{t:'Reclamo a Aero Demo',chip:['turn','hand','Te toca a ti'],at:2},n:['La cifra es el mínimo que fija el artículo, calculada por código: 25 % × $1,749.00.','Siempre «podrías tener derecho a al menos» y la condición a la vista.','Firma con «[Tu nombre]» hasta que la persona lo escribe; el botón dice qué falta.','Bandera VUELOS. Aero Demo es ficticia.']},
  {g:'Funciones nuevas',id:'cobro',t:'Cobro indebido: el repetido, marcado',u:'/caso/Ck55…',sub:{t:'Cobro de Tienda Centro',chip:['turn','hand','Te toca a ti'],at:2},n:['El cobro repetido se marca con borde maíz, ícono y palabra (no solo color).','La app elige la vía (tienda o banco) y deja cambiarla.','No se guarda número de cuenta ni saldo.','Bandera COBROS. Es la primera función que se corta si falta tiempo.']},
- {g:'Correos',id:'correo-seguimiento',t:'Correo de seguimiento con botones',u:'Bandeja de entrada',mail:1,n:['Dos botones: «Sí, se resolvió» y «No me han respondido».','Ningún botón ejecuta la acción: abren la página de confirmación.','Los correos son siempre claros.']},
+ {g:'Correos',id:'correo-seguimiento',t:'Correo de seguimiento con botones',u:'Bandeja de entrada',mail:1,n:['Dos botones: «Sí, se resolvió» y «No me han respondido». Cada uno abre la confirmación con su opción marcada.','Ningún botón ejecuta la acción: abren la página de confirmación.','Los correos son siempre claros.']},
  {g:'Correos',id:'confirmar-reclamo',t:'Página de confirmación (reclamo)',u:'/a/eyJ2IjoxLCJ0Ijoi…',bare:1,taps:'2 toques desde el correo',n:['La opción del correo viene marcada; se puede cambiar.','La acción ocurre solo con «Confirmar» (POST). Abrir el enlace no cambia nada: los filtros de correo abren enlaces.','El enlace lleva un token firmado y con vencimiento.']},
  {g:'Correos',id:'correo-suscripcion',t:'Aviso de suscripción con botones',u:'Bandeja de entrada',mail:1,n:['«Cancelar» y «Mantener» con el mismo mecanismo.','Encabezado «Cancela a tiempo, por Reclamo Listo», con la campana.']},
  {g:'Correos',id:'confirmar-suscripcion',t:'Página de confirmación (suscripción)',u:'/a/eyJ2IjoxLCJ0Ijoi…',bare:1,glyph:'bell',taps:'2 toques desde el correo',n:['Cada opción dice qué va a pasar.','Si ya se decidió antes, la página dice «Ya nos dijiste que…» y no ofrece confirmar.']},
@@ -1132,7 +1133,7 @@ hydrate(D.body);
 
 D.addEventListener('click',function(e){
   var b=e.target.closest('#lista button');if(b){show(b.dataset.id);return;}
-  var go=e.target.closest('[data-go]');if(go){e.preventDefault();show(go.getAttribute('data-go'));window.scrollTo(0,0);return;}
+  var go=e.target.closest('[data-go]');if(go){e.preventDefault();show(go.getAttribute('data-go'));var op=go.getAttribute('data-opt');if(op!==null)$$('.opts[role="radiogroup"]').forEach(function(g){$$('.opt',g).forEach(function(x,k){var on=k===+op;x.classList.toggle('sel',on);x.setAttribute('aria-checked',on?'true':'false');x.lastElementChild.style.visibility=on?'':'hidden';});});window.scrollTo(0,0);return;}
   var v=e.target.closest('[data-view]');if(v&&v.tagName==='BUTTON'){$('.bz').setAttribute('data-view',v.dataset.view);$$('button[data-view]').forEach(function(x){x.setAttribute('aria-pressed',x===v?'true':'false');});return;}
   var t=e.target.closest('[data-tema]');if(t){setTema(t.dataset.tema);return;}
   var a=e.target.closest('.app a[href="#"], .mailc a[href="#"]');if(a)e.preventDefault();
