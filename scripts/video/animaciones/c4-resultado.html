@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>C4 · Resultado</title>
+<link rel="stylesheet" href="comun.css">
+<style>
+  /* Pantalla dividida: a la izquierda la app en el marco del teléfono; a la derecha el buzón de prueba en una ventana
+     sólida. Encima, el rótulo «Un minuto después (en la vida real, 5 días hábiles)», tecleado como una línea de texto. */
+  #rotulo { left: 840px; top: 190px; font-size: 32px; }
+  #buzon { left: 840px; top: 268px; width: 984px; height: 520px; padding: 12px; border-radius: var(--radius-2xl); }
+  #buzon .barra { height: 34px; display: flex; align-items: center; gap: 10px; padding: 0 10px; }
+  #buzon .barra .mono { font-size: 24px; color: var(--muted); }
+  #buzon .pantalla { position: absolute; left: 12px; right: 12px; top: 50px; bottom: 12px; border-radius: 8px; overflow: hidden;
+                     background: var(--surface); }
+  #buzon .pantalla img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+</style>
+</head>
+<body>
+<div id="escena">
+  <div id="rotulo" class="abs ficha glass" data-qa="rotulo"><span id="rotulo-t"></span></div>
+  <div id="buzon" class="abs glass" data-qa="buzon" data-qa-forma>
+    <div class="barra"><span class="mono" data-qa="buzon-t" data-qa-grupo="buzon">Buzón de prueba</span></div>
+    <div class="pantalla" data-qa-pantalla><img alt=""></div>
+  </div>
+</div>
+<script src="iconos.js"></script>
+<script src="comun.js"></script>
+<script src="telefono.js"></script>
+<script>
+  // Guion C4: «Sale el correo con el PDF y tu ticket, y queda agendado el seguimiento. Si la tienda no responde, ya tienes
+  // escrita tu queja ante Profeco.» Tomas: telefono (c4.mp4, la app) y buzon (c4-buzon.mp4, el buzón de prueba).
+  const { E, prog, tiempos, entra } = RL;
+  const T = tiempos({ rotulo: 0.35, buzon: 0.15 });
+  const $ = (id) => document.getElementById(id);
+  const tel = RL.escenaTel();
+  const ROTULO = 'Un minuto después (en la vida real, 5 días hábiles)';
+
+  const buzon = (window.TOMAS || {}).buzon || null;
+  const pant = $('buzon').querySelector('.pantalla');
+  const img = pant.querySelector('img');
+  if (!buzon) {
+    pant.innerHTML += '<div class="pendiente"><b>Toma pendiente</b><span>' +
+      ((window.TOMAS_FALTAN || {}).buzon || '') + '</span></div>';
+  }
+
+  function render(t) {
+    tel(t);
+    entra($('rotulo'), t, T.rotulo, { dy: 10 });
+    // el rótulo se escribe en vivo (60 caracteres en 1,4 s)
+    RL.teclear($('rotulo-t'), ROTULO, prog(t, T.rotulo + 0.2, 1.4, E.lineal), t, t < T.rotulo + 2.6);
+    entra($('buzon'), t, T.buzon, { dy: 18 });
+    if (buzon) RL.tomaCuadro({ toma: buzon, img }, t);
+  }
+
+  RL.registrar({ id: 'C4', dur: 11, render });
+</script>
+</body>
+</html>
