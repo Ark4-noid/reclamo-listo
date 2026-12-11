@@ -18,6 +18,7 @@ import { olvidarRelato } from './borrador';
 import { useCaso } from './useCaso';
 import { cobroPideAlgo } from './cobros/pideAlgo';
 import { VistaCobro } from './cobros/VistaCobro';
+import { EnviadoCobro } from './cobros/EnviadoCobro';
 import { hoyEn } from '@/lib/fechas';
 
 type Props = { id: string };
@@ -77,6 +78,14 @@ export function PantallaCaso({ id }: Props) {
       <main className={CONTENEDOR}>
         {encabezado}
         <VistaCobro caso={caso} hoy={hoyEn(caso.pais ?? 'MX', new Date())} alCambiar={() => void reintentar()} />
+      </main>
+    );
+  }
+  if (caso.tipo === 'cobro' && vista === 'enviado' && !error) {
+    return (
+      <main className={CONTENEDOR}>
+        {encabezado}
+        <EnviadoCobro caso={caso} onYaRespondieron={() => setQuiereResponder(true)} />
       </main>
     );
   }

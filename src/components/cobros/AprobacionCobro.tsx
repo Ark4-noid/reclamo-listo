@@ -28,6 +28,7 @@ export function AprobacionCobro({ caso, hoy, alCambiar }: Props) {
   const [error, setError] = useState<string | null>(null);
   if (!cobro || !carta) return null;
   const banco = cobro.via === 'banco';
+  const fuera = (caso.respuestas.senalados ?? []).filter(n => !cobro.senalados.includes(n)).length;
 
   async function cambiarVia(reconoceComercio: 'si' | 'no') {
     setOcupado(true);
@@ -60,6 +61,11 @@ export function AprobacionCobro({ caso, hoy, alCambiar }: Props) {
       <div className="flex flex-col gap-2.5">
         <h1 className="text-3xl font-bold tracking-[-0.02em] text-balance lg:text-4xl">{tituloCobro(cobro)}</h1>
         <p className="text-lg text-muted">{loQueVimos(cobro)}</p>
+        {fuera > 0 && (
+          <p role="note" className="text-[15px]">
+            Dejamos fuera {fuera === 1 ? 'un cargo' : `${fuera} cargos`} de otro comercio: cada carta va a un solo comercio. Para reclamarlos, haz otro reclamo.
+          </p>
+        )}
       </div>
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-8">
         <div className="flex min-w-0 flex-col gap-5">

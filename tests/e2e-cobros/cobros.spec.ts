@@ -103,3 +103,55 @@ test('revísalo tú: sin señal clara, la persona elige el cobro y la vía del b
   expect(caso.cobro.limite).toBe(new Date(Date.parse(`${caso.cobro.fechaCorte}T00:00:00Z`) + 90 * 86_400_000).toISOString().slice(0, 10));
   expect(JSON.stringify(caso)).not.toMatch(/profeco/i);
 });
+
+// Revisión #80, hallazgo 5: después de aprobar la vía del banco, la confirmación dice la verdad.
+test('vía del banco: la confirmación pide presentarla y no promete respuesta de la tienda', async ({ page, request }) => {
+  const id = await crearCobro(request, 'No hice esa compra de Cine Demo.');
+  await page.goto(`/caso/${id}`);
+  await expect(page.getByRole('heading', { level: 1, name: 'Tu solicitud de aclaración está lista' })).toBeVisible({ timeout: 90_000 });
+  await page.getByLabel('Tu nombre').fill(PERSONA.nombre);
+  await page.getByLabel('Tu correo').fill(PERSONA.correo);
+  await page.getByRole('button', { name: 'Aprobar y guardar mi solicitud' }).click();
+  await expect.poll(async () => (await leerCaso(request, id)).estado, { timeout: 30_000 }).toBe('enviado');
+  await expect(page.getByRole('heading', { level: 1, name: 'Listo. Tu solicitud de aclaración está guardada.' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText('Ahora preséntala tú en tu banco. Nosotros no la presentamos.')).toBeVisible();
+  const main = page.locator('main');
+  await expect(main).not.toContainText('La tienda te responderá');
+  await expect(main).not.toContainText('ticket.jpg');
+  await expect(main).not.toContainText(/profeco/i);
+  await expect(main).toContainText('reclamo.pdf (sin tu captura)');
+  await sinInfraccionesSerias(page);
+});
+
+// Revisión #80, hallazgo 4: si falla guardar las respuestas, quedan y se puede reintentar.
+test('si falla guardar las respuestas, se conservan y se puede reintentar', async ({ page, request }) => {
+  const id = await crearCobro(request, 'Hay algo raro en mi estado de cuenta de este mes.');
+  await page.goto(`/caso/${id}`);
+  await expect(page.getByRole('heading', { name: '¿Cuál de estos cobros quieres reclamar?' })).toBeVisible({ timeout: 90_000 });
+  let fallar = true;
+  await page.route('**/datos', route => (fallar
+    ? route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: { codigo: 'ERROR_INTERNO', mensaje: 'Falla temporal' } }) })
+    : route.continue()));
+  await page.getByRole('checkbox', { name: /Cine Demo/ }).check();
+  await page.getByRole('button', { name: 'Reclamar estos cobros' }).click();
+  await page.getByRole('button', { name: /No hice esa compra/ }).click();
+  const reintentar = page.getByRole('button', { name: 'Enviar mis respuestas de nuevo' });
+  await expect(reintentar).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Cambiar mis respuestas' })).toBeVisible();
+  await sinInfraccionesSerias(page);
+  fallar = false;
+  await reintentar.click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Tu solicitud de aclaración está lista' })).toBeVisible({ timeout: 90_000 });
+  expect((await leerCaso(request, id)).cobro).toMatchObject({ via: 'banco', senalados: [5] });
+});
+
+// Revisión #80, hallazgo 3: un reclamo junta cargos de un solo comercio.
+test('revísalo tú no deja mezclar comercios en un reclamo', async ({ page, request }) => {
+  const id = await crearCobro(request, 'Hay algo raro en mi estado de cuenta de este mes.');
+  await page.goto(`/caso/${id}`);
+  await expect(page.getByRole('heading', { name: '¿Cuál de estos cobros quieres reclamar?' })).toBeVisible({ timeout: 90_000 });
+  await page.getByRole('checkbox', { name: /Super del Valle/ }).check();
+  await page.getByRole('checkbox', { name: /Cine Demo/ }).click();
+  await expect(page.getByRole('checkbox', { name: /Cine Demo/ })).not.toBeChecked();
+  await expect(page.getByRole('alert').filter({ hasText: 'Un reclamo es para un solo comercio' })).toBeVisible();
+});
