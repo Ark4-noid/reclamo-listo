@@ -10,8 +10,35 @@ function compatibles(a: MovimientoCentavos, b: MovimientoCentavos): boolean {
   return normalizar(a.comercioNormalizado) === normalizar(b.comercioNormalizado) &&
     a.moneda === b.moneda && a.montoCentavos === b.montoCentavos;
 }
-function duplicados(a: MovimientoCentavos, b: MovimientoCentavos): boolean {
-  return compatibles(a, b) && Math.abs(diasEntre(a.fecha, b.fecha)) <= 3;
+function gruposDuplicados(filas: MovimientoCentavos[]): MovimientoCentavos[][] {
+  const usados = new Set<number>();
+  const grupos: MovimientoCentavos[][] = [];
+  for (const a of filas) {
+    if (usados.has(a.n)) continue;
+    // Anchor every member to the first date, so chains never widen the 72-hour window.
+    const grupo = filas.filter(b => !usados.has(b.n) && compatibles(a, b) && diasEntre(a.fecha, b.fecha) >= 0 && diasEntre(a.fecha, b.fecha) <= 3);
+    if (grupo.length > 1) {
+      grupos.push(grupo);
+      grupo.forEach(m => usados.add(m.n));
+    }
+  }
+  return grupos;
+}
+function gruposRecurrentes(filas: MovimientoCentavos[]): MovimientoCentavos[][] {
+  const grupos: MovimientoCentavos[][] = [];
+  for (const fila of filas) {
+    const grupo = grupos.find(g => {
+      const ultima = g[g.length - 1]!;
+      const dias = diasEntre(ultima.fecha, fila.fecha);
+      return compatibles(ultima, fila) && dias >= 27 && dias <= 33 && ultima.fecha.slice(0, 7) !== fila.fecha.slice(0, 7);
+    });
+    if (grupo) grupo.push(fila);
+    else grupos.push([fila]);
+  }
+  return grupos.filter(g => g.length > 1);
+}
+function etiqueta(grupo: MovimientoCentavos[]): string {
+  return grupo.length <= 4 ? `Filas ${grupo.map(m => m.n).join(', ')}` : `Filas ${grupo[0]!.n}, ${grupo[1]!.n} y ${grupo.length - 2} más`;
 }
 
 /** Uses extracted rows and structured narrative signals; never infers wrongdoing. */
@@ -29,6 +56,7 @@ export function detectarAnomalias(entrada: unknown, hoy: string): ResultadoDetec
   if (!entrada.movimientos.length) return fallar('CAPTURA_SIN_MOVIMIENTOS', 'movimientos', 'No encontramos cobros; sube una captura con fecha, comercio y monto.');
   const posiciones = new Set<number>();
   const movimientos: MovimientoCentavos[] = [];
+  const abonos: MovimientoCentavos[] = [];
   for (const fila of entrada.movimientos) {
     if (!objeto(fila)) return fallar('DATO_INVALIDO', 'movimientos', 'Cada movimiento debe ser una fila válida.');
     const extraFila = campos(fila, CAMPOS_MOVIMIENTO);
@@ -46,18 +74,21 @@ export function detectarAnomalias(entrada: unknown, hoy: string): ResultadoDetec
     if (typeof fila.fechaCorte === 'string' && fila.fechaCorte < fila.fecha) {
       return fallar('FECHA_INCOHERENTE', 'fechaCorte', 'El corte no puede ser anterior a la operación.');
     }
-    if (!textoSeguro(fila.comercio) || !textoSeguro(fila.comercioNormalizado) || !ultimosValidos(fila.ultimosCuatro)) {
+    if (!ultimosValidos(fila.ultimosCuatro)) return fallar('DATO_SENSIBLE', 'ultimosCuatro', 'Aceptamos solo los últimos cuatro dígitos.');
+    if (!textoSeguro(fila.comercio) || !textoSeguro(fila.comercioNormalizado)) {
       return fallar('DATO_SENSIBLE', 'comercio', 'Usa nombres de comercio de hasta 80 caracteres, sin números de cuenta o tarjeta, y solo los últimos cuatro dígitos.');
     }
     if (!propia(MONEDAS, fila.moneda) || !Number.isSafeInteger(fila.montoCentavos)) {
       return fallar('DATO_INVALIDO', 'montoCentavos', 'Usa MXN o CLP y dinero en centavos enteros seguros.');
     }
-    if ((fila.montoCentavos as number) > 0) movimientos.push({
+    const movimiento: MovimientoCentavos = {
       n: fila.n as number, fecha: fila.fecha, comercio: fila.comercio,
       comercioNormalizado: fila.comercioNormalizado, montoCentavos: fila.montoCentavos as number,
       moneda: fila.moneda, ...(fila.fechaCorte === undefined ? {} : { fechaCorte: fila.fechaCorte as string }),
       ...(fila.ultimosCuatro === undefined ? {} : { ultimosCuatro: fila.ultimosCuatro as string }),
-    });
+    };
+    if (movimiento.montoCentavos > 0) movimientos.push(movimiento);
+    else if (movimiento.montoCentavos < 0) abonos.push(movimiento);
   }
   if (!movimientos.length) return fallar('CAPTURA_SIN_MOVIMIENTOS', 'movimientos', 'No encontramos cargos positivos en la captura.');
   movimientos.sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : a.n - b.n));
@@ -79,46 +110,57 @@ export function detectarAnomalias(entrada: unknown, hoy: string): ResultadoDetec
     return fallar('DATO_INVALIDO', 'senalados', 'Elige entre una y cinco filas de cargos positivos, sin repetir.');
   }
   const anomalias: Anomalia[] = [];
-  const repetidos = new Set<number>();
-  for (let i = 0; i < movimientos.length; i++) {
-    const a = movimientos[i]!;
-    for (const b of movimientos.slice(i + 1)) {
-      if (!compatibles(a, b)) continue;
-      const dias = diasEntre(a.fecha, b.fecha);
-      if (dias <= 3) {
-        repetidos.add(b.n);
-        anomalias.push({ tipo: 'duplicado', movimientos: [a.n, b.n], confianza: dias === 0 ? 'alta' : 'media',
-          texto: `Filas ${a.n} y ${b.n}: mismo comercio normalizado, importe y moneda; ${dias} días de diferencia.` });
-      } else if (dias >= 27 && dias <= 33 && a.fecha.slice(0, 7) !== b.fecha.slice(0, 7)) {
-        anomalias.push({ tipo: 'recurrente', movimientos: [a.n, b.n], confianza: 'media',
-          texto: `Filas ${a.n} y ${b.n}: mismo comercio, importe y moneda en meses distintos, a ${dias} días; ¿es una suscripción? Mira Cancela a tiempo.` });
-      }
-    }
+  const hayAbono = (m: MovimientoCentavos) => abonos.some(a => compatibles(m, { ...a, montoCentavos: -a.montoCentavos }));
+  const duplicados = gruposDuplicados(movimientos);
+  for (const grupo of duplicados) {
+    const dias = diasEntre(grupo[0]!.fecha, grupo[grupo.length - 1]!.fecha);
+    const advertencia = hayAbono(grupo[0]!) ? ' Hay un abono: revisa si ya te lo devolvieron.' :
+      dias > 0 ? ' Puede ser una preautorización y su cargo.' : '';
+    anomalias.push({ tipo: 'duplicado', movimientos: grupo.map(m => m.n), confianza: dias === 0 ? 'alta' : 'media',
+      texto: `${etiqueta(grupo)}: mismo comercio, importe y moneda en ${dias} días.${advertencia}` });
   }
+  for (const grupo of gruposRecurrentes(movimientos)) anomalias.push({
+    tipo: 'recurrente', movimientos: grupo.map(m => m.n), confianza: 'media',
+    texto: `${etiqueta(grupo)}: mismo comercio, importe y moneda en meses distintos, a 27–33 días; ¿es una suscripción? Mira Cancela a tiempo.`,
+  });
   const coincidencias = senal ? movimientos.filter(m =>
-    (typeof senal.comercio === 'string' && [m.comercio, m.comercioNormalizado].some(c => normalizar(c) === normalizar(senal.comercio as string))) ||
-    (senal.montoCentavos !== undefined && m.montoCentavos === senal.montoCentavos)) : [];
+    (senal.comercio === undefined || [m.comercio, m.comercioNormalizado].some(c => normalizar(c) === normalizar(senal.comercio as string))) &&
+    (senal.montoCentavos === undefined || m.montoCentavos === senal.montoCentavos)) : [];
   if (senal && !coincidencias.length && !manual) {
     return { deteccion: null, error: { ...error('COBRO_NO_ENCONTRADO', 'senal', '¿Cuál de estos cobros es? Elige una de las filas extraídas.'), movimientos } };
   }
   const elegidos = manual as number[] | undefined;
   const senaladas = movimientos.filter(m => elegidos ? elegidos.includes(m.n) : coincidencias.some(c => c.n === m.n));
-  for (const m of senaladas) {
-    const exacto = senal?.montoCentavos === m.montoCentavos;
-    anomalias.push({ tipo: 'senalado', movimientos: [m.n], confianza: elegidos || exacto ? 'alta' : 'media',
-      texto: `Fila ${m.n}: ${elegidos ? 'seleccionada por la persona' : exacto ? 'el importe coincide exactamente con el señalado' : 'el comercio coincide con el señalado'}.` });
+  const gruposSenalados = duplicados.filter(g => g.every(m => coincidencias.some(c => c.n === m.n)));
+  if (!elegidos && senal && (gruposSenalados.length > 1 || (!gruposSenalados.length && coincidencias.length > 1))) {
+    return { deteccion: null, error: { ...error('COBRO_AMBIGUO', 'senal', '¿Cuál de estos cobros es? Elige las filas que quieres reclamar.'), movimientos: coincidencias } };
   }
-  // Manual selection wins. Otherwise claim only extra copies, never both copies of a duplicate.
-  const seleccion = elegidos ? senaladas : senal ? senaladas.filter(m => repetidos.has(m.n) ||
-    !senaladas.some(otra => otra.n !== m.n && duplicados(m, otra))) : movimientos.filter(m => repetidos.has(m.n));
+  // Detection never grants permission to claim. A signal may select only one unambiguous set.
+  let seleccion = elegidos ? senaladas : !senal ? [] : gruposSenalados.length ? gruposSenalados[0]!.slice(1) : coincidencias;
+  let pregunta: string | null = null;
+  if (!elegidos && seleccion.some(hayAbono)) {
+    seleccion = [];
+    pregunta = 'Hay un abono del mismo importe; revisa si ya te lo devolvieron antes de elegir el cargo.';
+  }
+  if (!elegidos && seleccion.length > 5) {
+    seleccion = [];
+    pregunta = 'Elige hasta cinco cargos del conjunto que quieres reclamar.';
+  }
   if (new Set(seleccion.map(m => m.moneda)).size > 1) {
     return fallar('MONEDA_INCONSISTENTE', 'senalados', 'Elige cargos de una sola moneda; no se suman MXN y CLP.');
   }
-  const total = seleccion.reduce((suma, m) => suma + BigInt(m.montoCentavos), 0n);
-  if (seleccion.length > 5 || total > BigInt(Number.MAX_SAFE_INTEGER)) {
-    return fallar('SELECCION_INVALIDA', 'senalados', 'Elige hasta cinco cargos cuyo total sea un entero seguro en centavos.');
+  let total = seleccion.reduce((suma, m) => suma + BigInt(m.montoCentavos), 0n);
+  if (total > BigInt(Number.MAX_SAFE_INTEGER)) {
+    if (elegidos) return fallar('SELECCION_INVALIDA', 'senalados', 'El total debe ser un entero seguro en centavos.');
+    seleccion = [];
+    total = 0n;
+    pregunta = 'Elige cargos cuyo total sea un entero seguro en centavos.';
   }
-  return { deteccion: { movimientos, anomalias, senalados: seleccion.map(m => m.n), montoReclamadoCentavos: Number(total) }, error: null };
+  if (seleccion.length) anomalias.push({ tipo: 'senalado', movimientos: seleccion.map(m => m.n),
+    confianza: elegidos || senal?.montoCentavos !== undefined ? 'alta' : 'media',
+    texto: `${etiqueta(seleccion)}: ${elegidos ? 'seleccionadas por la persona' : senal?.montoCentavos !== undefined ? 'coinciden con el importe y los demás datos señalados' : 'coinciden con el comercio señalado'}.` });
+  return { deteccion: { movimientos, anomalias, senalados: seleccion.map(m => m.n), montoReclamadoCentavos: Number(total),
+    requiereSeleccion: pregunta !== null || (!elegidos && !senal), pregunta }, error: null };
 }
 
 export function resolverViaCobro(entrada: unknown): ResultadoViaCobro {

@@ -135,9 +135,10 @@ describe('Chile R13: cuatro plazos separados', () => {
   it('sobre umbral nunca promete restitución fija ni escribe cifra UF', () => {
     const r = calcular({ ...CL, superaUmbral: true }, COMPLETO);
     const p = plazo(r, 'restitucion');
-    expect(p.vence).toBeNull();
+    expect(p.vence).toBe('2026-11-17');
+    expect(p.texto).toContain('solo a la parte hasta el monto');
     expect(p.texto).toContain('siete días adicionales');
-    expect(p.texto).toContain('demandar si tiene antecedentes');
+    expect(p.texto).toContain('demandar con antecedentes');
     expect(JSON.stringify(r)).not.toMatch(/35 UF|15 UF/);
   });
   it.each([['2026-11-16', 'a_tiempo'], ['2026-11-17', 'sin_datos'], ['2026-11-18', 'tardio']] as const)('respaldo %s: %s', (fechaRespaldo, estadoRespaldo) => {

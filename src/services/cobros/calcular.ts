@@ -124,13 +124,14 @@ export function calcularPlazosCobro(entrada: unknown, hoy: string, contexto: Con
     r.suspensionPago = SUSPENSION;
     r.pasos = ['Solicita la aclaración al banco por un medio que compruebe su recepción.',
       'Mientras se resuelve, el banco no puede reportar como vencida la cantidad en aclaración.',
-      'Si no responde, prepara el texto y los pasos para acudir a la Condusef.'];
+      'Si no responde, podrías presentar una queja ante la Condusef; dejamos el texto y los pasos para que la presentes tú.'];
     return { resultado: r, error: null };
   }
   const certezaBancaria: Certeza = contexto.calendarioBancarioCompleto ? 'confirmada' : 'estimada';
   const calendario = certezaBancaria === 'estimada' ? ['Estimación: excluye sábados y domingos; el calendario de feriados bancarios no está confirmado.'] : [];
   r.pasos = ['Avisa a tu banco ahora y bloquea la tarjeta.', 'Guarda el código de recepción del aviso.',
-    'La denuncia la presentas tú; entrega el respaldo al emisor.'];
+    'La denuncia la presentas tú; entrega el respaldo al emisor.',
+    'Si el emisor no responde, podrías presentar un reclamo ante la CMF o el SERNAC; lo presentas tú.'];
   r.plazos.push(plazo('aviso', fundamentos[0]!, e.fechaConocimiento, null, 'inmediata', 'confirmada',
     'Avisa al emisor tan pronto tomes conocimiento; no hay un plazo numérico en días.'));
   r.plazos.push(plazo('reclamo', fundamentos[0]!, e.fechaAviso, 30, 'bancarios', certezaBancaria,
@@ -148,9 +149,7 @@ export function calcularPlazosCobro(entrada: unknown, hoy: string, contexto: Con
     restitucion.estado = 'falta_dato';
     restitucion.condiciones.push('Confirma si el monto supera el umbral del reglamento vigente.');
   } else if (e.superaUmbral) {
-    restitucion.vence = null;
-    restitucion.estado = 'falta_dato';
-    restitucion.texto = 'Sobre el monto que fija el reglamento vigente, el emisor tiene siete días adicionales para restituir el excedente o demandar si tiene antecedentes de dolo o culpa grave; no hay devolución prometida en plazo fijo.';
+    restitucion.texto = 'La fecha estimada corresponde solo a la parte hasta el monto que fija el reglamento vigente, sujeta al art. 5 bis; para el excedente hay siete días adicionales para restituir o demandar con antecedentes de dolo o culpa grave, sin devolución prometida en plazo fijo.';
   }
   r.plazos.push(restitucion);
   if (e.fechaAviso) {
@@ -162,7 +161,7 @@ export function calcularPlazosCobro(entrada: unknown, hoy: string, contexto: Con
     r.estadoRespaldo = e.fechaRespaldo < restitucion.vence ? 'a_tiempo' :
       e.fechaRespaldo > restitucion.vence ? 'tardio' : 'sin_datos';
     if (certezaBancaria === 'estimada') r.estadoRespaldo = 'sin_datos';
-  } else if (!e.fechaRespaldo && e.fechaReclamo) r.estadoRespaldo = 'sin_respaldo';
+  } else if (!e.fechaRespaldo && e.fechaReclamo && sumarDias(e.fechaReclamo, 30) < hoy) r.estadoRespaldo = 'sin_respaldo';
   return { resultado: r, error: null };
 }
 

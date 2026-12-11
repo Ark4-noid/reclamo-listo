@@ -17,12 +17,12 @@ function detectar(movimientos: MovimientoCentavos[], datos = {}): DeteccionCobro
 const tipos = (d: DeteccionCobros) => d.anomalias.map(a => a.tipo);
 
 describe('detección determinista de cobros', () => {
-  it('EV-84: dos cargos el mismo día, alta y solo se reclama el repetido', () => {
+  it('EV-84: dos cargos el mismo día, alta, sin reclamarlos hasta recibir señal', () => {
     const r = detectar([fila(), fila({ n: 2 })]);
     expect(r.anomalias).toEqual([{ tipo: 'duplicado', movimientos: [1, 2], confianza: 'alta',
-      texto: 'Filas 1 y 2: mismo comercio normalizado, importe y moneda; 0 días de diferencia.' }]);
-    expect(r.senalados).toEqual([2]);
-    expect(r.montoReclamadoCentavos).toBe(129900);
+      texto: 'Filas 1, 2: mismo comercio, importe y moneda en 0 días.' }]);
+    expect(r.senalados).toEqual([]);
+    expect(r.montoReclamadoCentavos).toBe(0);
   });
   it.each([[1, true], [2, true], [3, true], [4, false]])('duplicado a %i días: %s', (dias, duplicado) => {
     const r = detectar([fila(), fila({ n: 2, fecha: `2026-11-0${1 + dias}` })]);
@@ -57,10 +57,10 @@ describe('detección determinista de cobros', () => {
     const r = detectar([fila(), fila({ n: 2 })], { senal: { comercio: 'tienda centro' } });
     expect(r.senalados).toEqual([2]);
     expect(r.montoReclamadoCentavos).toBe(129900);
-    expect(r.anomalias.filter(a => a.tipo === 'senalado')).toHaveLength(2);
+    expect(r.anomalias.filter(a => a.tipo === 'senalado')).toHaveLength(1);
   });
   it('tres copias reclaman dos, sin sumar pares duplicados', () => {
-    const r = detectar([fila(), fila({ n: 2 }), fila({ n: 3 })]);
+    const r = detectar([fila(), fila({ n: 2 }), fila({ n: 3 })], { senal: { comercio: 'Tienda Centro' } });
     expect(r.senalados).toEqual([2, 3]);
     expect(r.montoReclamadoCentavos).toBe(259800);
   });
@@ -68,8 +68,8 @@ describe('detección determinista de cobros', () => {
     expect(detectar([fila()], { senal: { montoCentavos: 129900 } }).anomalias[0]).toMatchObject({ tipo: 'senalado', confianza: 'alta' });
     expect(detectarAnomalias({ movimientos: [fila()], senal: { montoCentavos: 129901 } }, HOY).error?.codigo).toBe('COBRO_NO_ENCONTRADO');
   });
-  it('la señal coincide por comercio O por importe, sin exigir ambos', () => {
-    expect(detectar([fila()], { senal: { comercio: 'Tienda Norte', montoCentavos: 129900 } }).senalados).toEqual([1]);
+  it('la señal con comercio e importe exige ambos y pregunta si no coinciden', () => {
+    expect(detectarAnomalias({ movimientos: [fila()], senal: { comercio: 'Tienda Norte', montoCentavos: 129900 } }, HOY).error?.codigo).toBe('COBRO_NO_ENCONTRADO');
   });
   it('manda la selección manual aunque el detector o la señal no encuentren el cobro', () => {
     expect(detectar([fila(), fila({ n: 2, montoCentavos: 120 })], {
@@ -128,9 +128,9 @@ describe('entradas recuperables y datos sensibles', () => {
   it.each([[1, 1], [7], [], [1.1], [1, 2, 3, 4, 5, 6]].map(senalados => ({ senalados })))('selección inválida %j', ({ senalados }) => {
     expect(detectarAnomalias({ movimientos: [fila()], senalados }, HOY).error?.codigo).toBe('DATO_INVALIDO');
   });
-  it('no suma importes inseguros ni permite más de cinco cargos repetidos', () => {
+  it('no suma importes inseguros y conserva la detección con más de cinco copias', () => {
     expect(detectarAnomalias({ movimientos: [fila({ montoCentavos: Number.MAX_SAFE_INTEGER }), fila({ n: 2, montoCentavos: Number.MAX_SAFE_INTEGER })], senalados: [1, 2] }, HOY).error?.codigo).toBe('SELECCION_INVALIDA');
-    expect(detectarAnomalias({ movimientos: Array.from({ length: 7 }, (_, n) => fila({ n })) }, HOY).error?.codigo).toBe('SELECCION_INVALIDA');
+    expect(detectarAnomalias({ movimientos: Array.from({ length: 7 }, (_, n) => fila({ n })) }, HOY).deteccion).toMatchObject({ senalados: [], montoReclamadoCentavos: 0 });
   });
   it('rechaza filas repetidas y más de cuarenta movimientos', () => {
     expect(detectarAnomalias({ movimientos: [fila(), fila()] }, HOY).error?.codigo).toBe('DATO_INVALIDO');

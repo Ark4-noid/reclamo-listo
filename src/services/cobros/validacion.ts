@@ -18,7 +18,7 @@ export function campos(valor: Record<string, unknown>, permitidos: readonly stri
 }
 export function textoSeguro(valor: unknown, maximo = 80): valor is string {
   return typeof valor === 'string' && valor.trim().length > 0 && valor.length <= maximo &&
-    !/(?:\p{Nd}[\s.\-]*){8}/u.test(valor.normalize('NFKC')) && !/[\p{Cc}\p{Cf}]/u.test(valor);
+    (valor.normalize('NFKC').match(/\p{Nd}/gu)?.length ?? 0) < 8 && !/[\p{Cc}\p{Cf}]/u.test(valor);
 }
 export function ultimosValidos(valor: unknown): boolean {
   return valor === undefined || (typeof valor === 'string' && /^\d{4}$/.test(valor));

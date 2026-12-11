@@ -27,6 +27,8 @@ export interface DeteccionCobros {
   anomalias: Anomalia[];
   senalados: number[];
   montoReclamadoCentavos: number;
+  requiereSeleccion: boolean;
+  pregunta: string | null;
 }
 export type ResultadoDeteccionCobros =
   | { deteccion: DeteccionCobros; error: null }
