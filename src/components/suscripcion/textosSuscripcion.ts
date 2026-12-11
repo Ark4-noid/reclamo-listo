@@ -135,6 +135,17 @@ export function fechaEnRango(fecha: string, limites: { minimo: Fecha; maximo: Fe
   return /^\d{4}-\d{2}-\d{2}$/.test(fecha) && fecha >= limites.minimo && fecha <= limites.maximo;
 }
 
+// --- Error ----------------------------------------------------------------------
+
+export type SalidaDelError = 'subir_captura' | 'empezar_de_nuevo' | 'reintentar';
+
+/** Qué se ofrece en la pantalla de error. Sin reintentos, repetir la corrida ya no es posible. */
+export function salidaDelError(codigo: CodigoError): SalidaDelError {
+  if (codigo === 'CAPTURA_ILEGIBLE') return 'subir_captura';
+  if (codigo === 'SIN_REINTENTOS') return 'empezar_de_nuevo';
+  return 'reintentar';
+}
+
 // --- Registro --------------------------------------------------------------------
 
 /** Lo que falta para poder tocar «Avísame a tiempo», en el orden de la pantalla. */

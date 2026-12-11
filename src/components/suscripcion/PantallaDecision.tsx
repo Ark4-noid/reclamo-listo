@@ -26,7 +26,8 @@ export function PantallaDecision({ suscripcion, hoy, decision, onDecidir }: Prop
   const aMedias = suscripcion.decision?.opcion === 'cancelar'
     || (decision.fase === 'fallo' && decision.codigo === 'DECISION_YA_TOMADA');
   const fallo = decision.fase === 'fallo' && !enCurso ? decision : null;
-  const apagados = enviando !== null || enCurso;
+  const comprobando = decision.fase === 'comprobando';
+  const apagados = enviando !== null || enCurso || comprobando;
 
   return (
     <div className="flex animate-aparecer flex-col gap-4">
@@ -52,6 +53,7 @@ export function PantallaDecision({ suscripcion, hoy, decision, onDecidir }: Prop
         )}
 
         {enCurso && <p role="status" className="aviso-ambar">Estamos en eso.</p>}
+        {comprobando && <p role="status" className="aviso-ambar">Ya hay una decisión registrada. La estamos comprobando.</p>}
         {fallo && <p role="alert" className={aMedias ? 'aviso-ambar' : 'aviso-rojo'}>{fallo.mensaje}</p>}
         {aMedias && !fallo && !apagados && <p role="status" className="aviso-ambar">Estamos terminando de enviar tu solicitud.</p>}
 

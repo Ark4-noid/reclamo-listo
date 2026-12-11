@@ -24,7 +24,7 @@ export function DondeSeCancela({ canal, servicio }: Props) {
           {canal.origen === 'pagina' && canal.fuenteUrl && (
             <p>
               <span className="font-semibold">Lo confirmamos en:</span>{' '}
-              <a href={canal.fuenteUrl} target="_blank" rel="noopener noreferrer" className="enlace min-h-0 break-all">
+              <a href={canal.fuenteUrl} target="_blank" rel="noopener noreferrer" className="enlace break-all">
                 {canal.fuenteTitulo ?? dominioDe(canal.fuenteUrl)}
               </a>
             </p>
