@@ -17,5 +17,17 @@ playwright-report/
 !.env.example
 .atl/
 
+# Video sources and recordings stay outside Git.
+*.mp4
+*.wav
+*.webm
+.video-production-runs.json*
+
 # Next
 next-env.d.ts
+
+# Video: renders, cuadros, voz y tomas van fuera de git (scripts/video/README.md)
+video-salida/
+scripts/video/**/__pycache__/
+scripts/video/**/*.mp3
+scripts/video/**/*.png
