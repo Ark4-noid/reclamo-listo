@@ -16,6 +16,9 @@ import { PantallaSeguimiento } from './PantallaSeguimiento';
 import { TableroEquipo } from './TableroEquipo';
 import { olvidarRelato } from './borrador';
 import { useCaso } from './useCaso';
+import { cobroPideAlgo } from './cobros/pideAlgo';
+import { VistaCobro } from './cobros/VistaCobro';
+import { hoyEn } from '@/lib/fechas';
 
 type Props = { id: string };
 
@@ -64,6 +67,16 @@ export function PantallaCaso({ id }: Props) {
         <p role="status" className="text-muted">
           {estadoConexion === 'reconectando' ? 'Reconectando…' : 'Abriendo tu reclamo…'}
         </p>
+      </main>
+    );
+  }
+
+  // Corte C9 · cobros: las preguntas y la aprobación del tipo `cobro` son propias. Lo demás es común.
+  if (cobroPideAlgo(caso) && (caso.estado === 'error' || !error)) {
+    return (
+      <main className={CONTENEDOR}>
+        {encabezado}
+        <VistaCobro caso={caso} hoy={hoyEn(caso.pais ?? 'MX', new Date())} alCambiar={() => void reintentar()} />
       </main>
     );
   }
