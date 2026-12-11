@@ -47,7 +47,7 @@ export function ListaMovimientos({ cobro, seleccion }: Props) {
           <li key={m.n} className="[&+&]:border-t [&+&]:border-line">
             <label className={`${clases} cursor-pointer`}>
               <input type="checkbox" className="size-5 accent-[var(--ui-primary)]" checked={reclamada}
-                onChange={() => seleccion.alCambiar(m.n)} aria-label={`${m.comercio}, ${montoFila(m)}, ${fechaCorta(m.fecha)}`} />
+                onChange={() => seleccion.alCambiar(m.n)} aria-label={`Movimiento ${m.n}: ${m.comercio}, ${montoFila(m)}, ${fechaCorta(m.fecha)}`} />
               {contenido}
             </label>
           </li>

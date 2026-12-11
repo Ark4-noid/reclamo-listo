@@ -30,6 +30,14 @@ async function sinInfraccionesSerias(page: Page) {
   expect(serias.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(', ')}`)).toEqual([]);
 }
 
+/** «Revísalo tú»: nada viene marcado; la persona marca un cobro y confirma. */
+async function elegir(page: Page, fila: RegExp) {
+  await expect(page.getByRole('heading', { name: '¿Cuál de estos cobros quieres reclamar?' })).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(0);
+  await page.getByRole('checkbox', { name: fila }).check();
+  await page.getByRole('button', { name: 'Reclamar estos cobros' }).click();
+}
+
 async function leerCaso(request: APIRequestContext, id: string) {
   const r = await request.get(`/api/casos/${id}`);
   expect(r.ok()).toBe(true);
@@ -39,6 +47,8 @@ async function leerCaso(request: APIRequestContext, id: string) {
 test('recorrido mínimo: cobro repetido → carta al comercio → aprobar → enviado', async ({ page, request }, info) => {
   const id = await crearCobro(request, 'Me cobraron dos veces en Tienda Centro, quiero que me devuelvan uno.');
   await page.goto(`/caso/${id}`);
+  // El relato nunca selecciona: la persona marca a mano el cobro repetido (nada viene marcado).
+  await elegir(page, /^Movimiento 4: Tienda Centro/);
   await expect(page.getByRole('heading', { level: 1, name: 'Encontramos el cobro repetido' })).toBeVisible({ timeout: 90_000 });
   await expect(page.getByText('Dos cobros de $1,299.00 de Tienda Centro')).toBeVisible();
   // La fila reclamada se distingue con palabra e ícono, no solo con color.
@@ -108,6 +118,7 @@ test('revísalo tú: sin señal clara, la persona elige el cobro y la vía del b
 test('vía del banco: la confirmación pide presentarla y no promete respuesta de la tienda', async ({ page, request }) => {
   const id = await crearCobro(request, 'No hice esa compra de Cine Demo.');
   await page.goto(`/caso/${id}`);
+  await elegir(page, /Cine Demo/);
   await expect(page.getByRole('heading', { level: 1, name: 'Tu solicitud de aclaración está lista' })).toBeVisible({ timeout: 90_000 });
   await page.getByLabel('Tu nombre').fill(PERSONA.nombre);
   await page.getByLabel('Tu correo').fill(PERSONA.correo);
