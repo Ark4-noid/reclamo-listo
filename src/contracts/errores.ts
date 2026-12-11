@@ -20,6 +20,14 @@ export const CodigoError = z.enum([
   'CORREO_FALLO',
   'DESTINO_NO_PERMITIDO',
   'ERROR_INTERNO',
+  // Módulo «Cancela a tiempo» (docs/spec/suscripciones/02-agentes-y-contratos.md, sección 7)
+  'SUSCRIPCION_NO_EXISTE',
+  'CAPTURA_ILEGIBLE',
+  'FALTA_FECHA_COBRO',
+  'COBRO_YA_PASO',
+  'COBRO_MUY_LEJOS',
+  'SOLICITUD_NO_VALIDA',
+  'DECISION_YA_TOMADA',
 ]);
 export type CodigoError = z.infer<typeof CodigoError>;
 
@@ -48,6 +56,13 @@ export const ERRORES: Record<CodigoError, DefinicionError> = {
   CORREO_FALLO: { http: 502, texto: 'No pudimos enviar el correo. Tu carta está guardada; inténtalo de nuevo.' },
   DESTINO_NO_PERMITIDO: { http: 500, texto: 'Algo falló de nuestro lado. Inténtalo de nuevo.' }, // interno; no se muestra
   ERROR_INTERNO: { http: 500, texto: 'Algo falló de nuestro lado. Inténtalo de nuevo.' },
+  SUSCRIPCION_NO_EXISTE: { http: 404, texto: 'No encontramos esta suscripción.' },
+  CAPTURA_ILEGIBLE: { http: null, texto: 'No pudimos leer la captura. Sube otra donde se vea el nombre del servicio.' },
+  FALTA_FECHA_COBRO: { http: null, texto: 'No encontramos la fecha del cobro. Escríbela y seguimos.' },
+  COBRO_YA_PASO: { http: null, texto: 'Ese cobro ya pasó. Si la fecha está mal, corrígela.' },
+  COBRO_MUY_LEJOS: { http: null, texto: 'Por ahora solo avisamos cobros de los próximos 30 días.' },
+  SOLICITUD_NO_VALIDA: { http: 422, texto: 'No pudimos dejar la solicitud en condiciones de enviarse. Inténtalo de nuevo.' },
+  DECISION_YA_TOMADA: { http: 409, texto: 'Ya registramos tu decisión.' },
 };
 
 /** Texto para la persona. En Chile, «ticket» se reemplaza por «boleta». */
