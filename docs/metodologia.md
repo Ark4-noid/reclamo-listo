@@ -1,0 +1,68 @@
+# Cómo lo construimos
+
+Reclamo Listo se construyó en la Deskathon 2026, del jueves 10 al sábado 12 de diciembre. El primer commit es del jueves 10 a las 17:35 (hora de Santiago). Somos dos personas del equipo Shinsekai. **Las personas decidimos qué hacer y aprobamos cada paso importante; agentes de IA hicieron casi todo el trabajo.** Este documento cuenta cómo, sin ocultar lo que falló.
+
+Cifras al viernes 11 a las 13:00, para actualizar el sábado: 153 commits en `main`, 67 pull requests fusionados y unas 950 pruebas automáticas.
+
+## 1. El flujo
+
+```mermaid
+flowchart TD
+  P[Personas: qué construir y qué aprobar] --> O[Orquestador: Claude Code en el escritorio]
+  V[Vigía: revisa las bases y las preguntas de la hackathon] -->|novedades| O
+  O -->|spec y plan por cortes| D[Director en Orca]
+  D --> W1[Worker Codex: lógica y pruebas]
+  D --> W2[Worker Claude: diseño e interfaz]
+  D --> W3[Worker: revisión de otro PR]
+  W1 --> PR[Pull request + CI: tipos, lint y pruebas]
+  W2 --> PR
+  W3 --> PR
+  PR -->|checks en verde| M[Fusión a main → despliegue en Vercel]
+  O -->|uso del computador, con aprobación| K[Deska: cargar, probar y enviar los paneles]
+  R[Revisor independiente: otro modelo lee la spec] --> O
+```
+
+| Rol | Quién | Qué hace |
+|---|---|---|
+| **Personas** | Daniel (dirección) y el equipo | Eligen la idea, toman las decisiones de producto y aprueban lo irreversible: publicar, enviar a revisión o gastar |
+| **Orquestador** | Claude Code en la app de escritorio | Convierte cada pedido en una spec, la divide en cortes, la entrega al director, revisa lo que vuelve y responde lo que puede sin molestar a las personas |
+| **Vigía** | Un agente con navegador | Desde el arranque capturó el tema, la rúbrica y las reglas, y revisó cada cierto tiempo las páginas «En vivo» y «Preguntas» para avisar de cambios. Así quedaron por escrito, desde el primer día, dos reglas que cambiaban el plan: el video es de hasta 2 minutos (antes decía 3) y el código debe empezar en el evento |
+| **Director** | Un agente en Orca | Lanza un worker por corte, cada uno en su propio worktree de git; ordena la cola, revisa los PR, pide cambios y fusiona |
+| **Workers** | Codex y Claude | Codex para lógica, cálculos legales y pruebas; Claude para todo lo de diseño e interfaz. Cada uno abre su PR |
+| **Revisor independiente** | Otro modelo (GPT) | Lee la spec sin el contexto de quien la escribió y busca errores. Sus revisiones y nuestras respuestas están en `docs/revision/` |
+| **Uso del computador** | El orquestador, con permiso explícito | Manejó la app de Deska: actualizarla, cargar los paneles, probar sus acciones con un agente real, tomar las capturas y enviarlos a revisión |
+
+## 2. Spec antes que código
+
+Ninguna función se programó sin spec. Las specs están en el repositorio y se pueden leer en orden:
+
+1. `docs/contexto-deskathon.md`: el tema, la rúbrica y las reglas, tal como las capturó el vigía.
+2. `docs/spec/`: el producto mínimo (v1), con su guion de demostración.
+3. `docs/spec/v2/`: la versión ampliada (entrada única, tres funciones nuevas, «Mis casos» y correos con acciones). `00-decisiones.md` lista lo que decidieron las personas; `10-cambios-de-revision.md` lo que cambió tras la revisión independiente.
+4. `docs/spec/v2/L0-verificacion.md`: cada artículo de ley citado, cotejado con el texto oficial antes de escribir código.
+
+## 3. Reglas que se aprendieron en el camino
+
+El viernes medimos el método y cambiamos cuatro cosas:
+
+1. **Enrutar por tamaño.** Un arreglo chico lo hace un solo agente con un encargo corto. Solo lo grande pasa por el director: tres capas de agentes para cambiar una línea es lento y caro.
+2. **Fusionar solo con la CI en verde.** Cada PR corre tipos, lint y pruebas, y antes de fusionar se actualiza con `main`. Lo aprendimos a la mala: dos PR que pasaban por separado rompieron `main` al juntarse.
+3. **Avisos por evento.** El director avisa al orquestador cuando cierra una ola, cuando algo se bloquea o cuando se atrasa, en vez de que el orquestador le pregunte cada pocos minutos.
+4. **Costo medido por parte.** Un worktree por corte permite medir cuántos tokens costó cada uno con las transcripciones locales.
+
+## 4. Barandas
+
+- **Nada irreversible sin una persona.** Los agentes no publican, no envían a revisión, no crean cuentas, no aceptan términos y no gastan dinero sin que una persona lo apruebe en el chat.
+- **Los agentes nunca inician sesión por nosotros.** Cuando una herramienta pidió iniciar sesión, el agente se detuvo y probó otro camino.
+- **Sin secretos en el repositorio.** Las claves viven en las variables de entorno de Vercel; el repositorio solo dice cómo se llaman.
+- **Modo demostración.** Los correos solo llegan a buzones de prueba autorizados. Ninguna empresa real recibe nada.
+- **El modelo no hace las cuentas.** Plazos, montos y artículos se calculan con código y pruebas; el modelo solo redacta, y otro agente lo coteja.
+
+## 5. Qué falló (y qué hicimos)
+
+| Problema | Qué hicimos |
+|---|---|
+| `main` quedó en rojo tras fusionar dos PR que pasaban cada uno por separado | Un PR de arreglo y una regla nueva: actualizar con `main` y esperar la CI antes de fusionar |
+| El panel de Deska exigía una versión de su SDK que la app instalada no tenía | Actualizamos Deska con aprobación de la persona y lo volvimos a cargar |
+| El asistente de la barra de Deska no ejecuta acciones de solo lectura | Probamos la acción con una tarea de Codex dentro de Deska: la llamó y el panel registró la consulta |
+| Mensajes de los workers que llegaban al orquestador y no al director | El orquestador los reenvía, y quedó como parte del procedimiento |
