@@ -1,0 +1,106 @@
+// Entrada única en escritorio (1280 px, ratón): arrastrar, pegar con Ctrl+V, dos columnas.
+import { expect, test, type Page } from '@playwright/test';
+import { TICKET, capturar, simularEntrada, sinDesbordeHorizontal, sinInfraccionesSerias } from './apoyo';
+
+/** Arma en la página un PNG de verdad y lo entrega como pegado o soltado. */
+async function entregarImagen(page: Page, como: 'paste' | 'drop'): Promise<void> {
+  await page.evaluate(async modo => {
+    const lienzo = document.createElement('canvas');
+    lienzo.width = 320;
+    lienzo.height = 480;
+    const ctx = lienzo.getContext('2d');
+    if (!ctx) throw new Error('sin lienzo');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, 320, 480);
+    ctx.fillStyle = '#333';
+    ctx.fillText('TIENDA CENTRO · TICKET', 20, 40);
+    const blob = await new Promise<Blob>((ok, mal) => lienzo.toBlob(b => (b ? ok(b) : mal(new Error('png'))), 'image/png'));
+    const datos = new DataTransfer();
+    datos.items.add(new File([blob], 'ticket.png', { type: 'image/png' }));
+    if (modo === 'paste') {
+      document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: datos, bubbles: true, cancelable: true }));
+    } else {
+      const zona = document.querySelector('main') ?? document.body;
+      zona.dispatchEvent(new DragEvent('dragover', { dataTransfer: datos, bubbles: true, cancelable: true }));
+      zona.dispatchEvent(new DragEvent('drop', { dataTransfer: datos, bubbles: true, cancelable: true }));
+    }
+  }, como);
+}
+
+test.describe('Entrada única · escritorio', () => {
+  test('EV-02 · pegar con Ctrl+V en cualquier parte del inicio carga la foto', async ({ page }) => {
+    const sim = await simularEntrada(page);
+    await page.goto('/');
+    expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(false);
+    await expect(page.getByRole('button', { name: 'Tomar foto' })).toBeHidden();
+    await expect(page.getByText('Arrastra tu foto aquí')).toBeVisible();
+
+    await entregarImagen(page, 'paste');
+    await expect(page.getByText('Foto leída')).toBeVisible();
+    await expect(page.getByText(TICKET.resumen)).toBeVisible();
+    expect(sim.entradas).toHaveLength(1);
+  });
+
+  test('EV-02 · arrastrar y soltar en la página también la carga', async ({ page }) => {
+    const sim = await simularEntrada(page);
+    await page.goto('/');
+    await expect(page.getByText('Arrastra tu foto aquí')).toBeVisible();
+    await entregarImagen(page, 'drop');
+    await expect(page.getByText('Foto leída')).toBeVisible();
+    expect(sim.entradas).toHaveLength(1);
+  });
+
+  test('pegar texto en el relato no se confunde con una foto', async ({ page }) => {
+    const sim = await simularEntrada(page);
+    await page.goto('/');
+    const relato = page.getByRole('textbox', { name: 'Cuéntanos qué pasó' });
+    await relato.focus();
+    await page.evaluate(() => {
+      const datos = new DataTransfer();
+      datos.setData('text/plain', 'Se rompió a la semana.');
+      document.activeElement?.dispatchEvent(new ClipboardEvent('paste', { clipboardData: datos, bubbles: true, cancelable: true }));
+    });
+    await expect(page.getByText('Foto leída')).toHaveCount(0);
+    expect(sim.entradas).toHaveLength(0);
+  });
+
+  test('EV-22 · dos columnas y zona de arrastre de al menos 420 px; con relato escrito, 3 toques hasta el equipo', async ({ page }) => {
+    const sim = await simularEntrada(page);
+    await page.goto('/');
+    const titulo = await page.getByRole('heading', { level: 1 }).boundingBox();
+    const zona = await page.locator('[data-zona="arrastre"]').boundingBox();
+    expect(zona?.width ?? 0).toBeGreaterThanOrEqual(420);
+    expect((zona?.x ?? 0) > (titulo?.x ?? 0) + (titulo?.width ?? 0) - 1, 'la tarjeta va a la derecha del título').toBe(true);
+    await expect(page.getByText('Qué puedes traer').first()).toBeVisible();
+
+    await entregarImagen(page, 'paste');
+    await page.getByRole('textbox', { name: 'Cuéntanos qué pasó' }).fill('Compré una pantalla y a las dos semanas dejó de encender.');
+    await page.getByRole('button', { name: 'Hacer mi reclamo' }).click();
+    await page.waitForURL(/\/caso\/[^/]+$/, { timeout: 45_000 });
+    expect(sim.inicios).toHaveLength(1);
+  });
+
+  for (const esquema of ['light', 'dark'] as const) {
+    test(`a 1280 px en ${esquema}: axe sin infracciones serias y capturas`, async ({ page }) => {
+      const nombre = esquema === 'light' ? 'claro' : 'oscuro';
+      await page.emulateMedia({ colorScheme: esquema });
+      await simularEntrada(page);
+      await page.goto('/');
+      await expect(page.getByText('Arrastra tu foto aquí')).toBeVisible();
+      await sinInfraccionesSerias(page, `inicio (${esquema})`);
+      await sinDesbordeHorizontal(page);
+      await capturar(page, { path: `docs/capturas/v2-c2b/inicio-1280-${nombre}.png`, fullPage: true });
+
+      await entregarImagen(page, 'paste');
+      await expect(page.getByText('Foto leída')).toBeVisible();
+      await page.getByRole('textbox', { name: 'Cuéntanos qué pasó' }).fill('Compré una pantalla y a las dos semanas dejó de encender.');
+      await sinInfraccionesSerias(page, `foto leída (${esquema})`);
+      await capturar(page, { path: `docs/capturas/v2-c2b/foto-leida-1280-${nombre}.png`, fullPage: true });
+
+      await page.getByRole('button', { name: 'No es eso' }).click();
+      await expect(page.getByRole('heading', { level: 1, name: '¿Qué es esta foto?' })).toBeVisible();
+      await sinInfraccionesSerias(page, `pregunta (${esquema})`);
+      await capturar(page, { path: `docs/capturas/v2-c2b/pregunta-1280-${nombre}.png`, fullPage: true });
+    });
+  }
+});
