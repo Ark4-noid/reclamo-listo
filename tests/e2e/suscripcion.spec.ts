@@ -1,6 +1,14 @@
 // «Cancela a tiempo» de punta a punta, en 390 px y con servicios falsos.
-// Se corre con: USE_FAKES=1 SUSCRIPCIONES=1 npm run e2e   (docs/spec/suscripciones/03-plan-construccion.md, sección 7).
-// Con la bandera apagada todo el archivo se omite: el módulo no existe y el e2e de reclamos queda igual.
+// Se corre con: USE_FAKES=1 SUSCRIPCIONES=1 E2E_SUSCRIPCIONES=1 npm run e2e
+// (docs/spec/suscripciones/03-plan-construccion.md, sección 7).
+//
+// Qué se omite lo deciden SOLO dos variables de la terminal, nunca una respuesta del servidor:
+//   SUSCRIPCIONES=1        enciende el módulo en el servidor de pruebas. Sin ella el archivo se omite entero.
+//   E2E_SUSCRIPCIONES=1    corre todo: API y navegador. Cero omisiones.
+//   E2E_SUSCRIPCIONES=api  corre solo la parte por API (mientras las pantallas de N2 no estén en main).
+//   (sin E2E_SUSCRIPCIONES) el archivo se omite entero: así el e2e de reclamos se puede correr con la
+//                          bandera encendida mientras faltan piezas del módulo.
+// Con el control encendido, una ruta o una pantalla ausente hace FALLAR la prueba.
 // Se escribe contra los textos exactos de docs/spec/suscripciones/01-flujo-y-pantallas.md y los contratos.
 import { readFileSync } from 'node:fs';
 import { expect, test, type APIRequestContext, type APIResponse, type Page, type Request } from '@playwright/test';
@@ -14,6 +22,9 @@ const PERSONA = { nombre: 'Mariana Torres', correo: 'mariana@example.com' };
 /** `DEMO_INBOX` en `webServer.env` de playwright.config.ts. */
 const BUZON_DEMO = 'tienda-demo@example.com';
 const BANDERA = process.env.SUSCRIPCIONES === '1' || process.env.SUSCRIPCIONES === 'true';
+const ALCANCE = process.env.E2E_SUSCRIPCIONES ?? '';
+const CORRE_API = BANDERA && (ALCANCE === '1' || ALCANCE === 'api');
+const CORRE_NAVEGADOR = BANDERA && ALCANCE === '1';
 
 /** Secuencia de 02-agentes-y-contratos.md, sección 10: tipo y quién lo emite. */
 const firma = (e: EventoCaso): string => {
@@ -73,29 +84,14 @@ async function registrada(request: APIRequestContext): Promise<SuscripcionConEve
 const segundosParaElAviso = (l: SuscripcionConEventos): number =>
   Math.ceil((Date.parse(l.suscripcion.aviso!.instante) - Date.parse(l.ahora)) / 1000);
 
-/** ¿Ya están en `main` las rutas de N3? Mientras no, las pruebas por API se omiten con su motivo. */
-async function hayRutas(request: APIRequestContext): Promise<boolean> {
-  const r = await request.get('/api/suscripciones/no-existe');
-  if (r.status() !== 404 || !(r.headers()['content-type'] ?? '').includes('json')) return false;
-  return RespuestaError.safeParse(await r.json()).data?.error.codigo === 'SUSCRIPCION_NO_EXISTE';
-}
-
-/** ¿Ya está en `main` la página de registro de N2? */
-async function hayPantallas(request: APIRequestContext): Promise<boolean> {
-  return (await request.get('/suscripcion')).status() === 200;
-}
-
 test.describe('Suscripciones · «Cancela a tiempo» con servicios falsos', () => {
-  test.skip(!BANDERA, 'Módulo apagado: se corre con SUSCRIPCIONES=1');
 
   // ------------------------------------------------------------------
   // Por la API
   // ------------------------------------------------------------------
   test.describe('API', () => {
     test.describe.configure({ mode: 'parallel' });
-    test.beforeEach(async ({ request }) => {
-      test.skip(!(await hayRutas(request)), 'Las rutas /api/suscripciones (paquete N3) todavía no están en esta rama');
-    });
+    test.skip(!CORRE_API, 'Se corre con SUSCRIPCIONES=1 y E2E_SUSCRIPCIONES=1 (o E2E_SUSCRIPCIONES=api)');
 
     test('registrar → corrida → vigilando → llega el aviso → cancelar dos veces a la vez: una sola solicitud', async ({ request }) => {
       const id = await crear(request);
@@ -212,7 +208,7 @@ test.describe('Suscripciones · «Cancela a tiempo» con servicios falsos', () =
       expect((await procesar(request, id, { fechaCobroManual: fecha })).status()).toBe(202);
       const { suscripcion } = await hasta(request, id, ['vigilando']);
       expect(suscripcion.fechaCobroManual).toBe(fecha);
-      expect(suscripcion.datos).toMatchObject({ fechaCobro: fecha, fechaCobroOrigen: 'manual' });
+      expect(suscripcion.datos).toMatchObject({ fechaCobro: fecha, fechaCobroOrigen: 'persona' });
     });
 
     test('errores con la forma acordada: 404 en las rutas del registro y 400 al crear sin captura', async ({ request }) => {
@@ -252,9 +248,8 @@ test.describe('Suscripciones · «Cancela a tiempo» con servicios falsos', () =
   // En el navegador
   // ------------------------------------------------------------------
   test.describe('Navegador · 390 px', () => {
-    test.beforeEach(async ({ page, request }) => {
-      test.skip(!(await hayRutas(request)), 'Las rutas /api/suscripciones (paquete N3) todavía no están en esta rama');
-      test.skip(!(await hayPantallas(request)), 'La página /suscripcion (paquete N2) todavía no está en esta rama');
+    test.skip(!CORRE_NAVEGADOR, 'Se corre con SUSCRIPCIONES=1 y E2E_SUSCRIPCIONES=1');
+    test.beforeEach(({ page }) => {
       expect(page.viewportSize()?.width).toBe(390);
     });
 

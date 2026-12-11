@@ -19,11 +19,17 @@ La captura sale de `demo/suscripcion/bienvenida-cine-demo.html` (390 px de ancho
 `tests/e2e/suscripcion.spec.ts`, archivo nuevo. No se modificó ninguna prueba existente.
 
 ```sh
-USE_FAKES=1 SUSCRIPCIONES=1 npm run e2e
+USE_FAKES=1 SUSCRIPCIONES=1 E2E_SUSCRIPCIONES=1 npm run e2e
 ```
 
-- Con la bandera apagada, el archivo completo se omite.
-- Con la bandera encendida, las pruebas por API se omiten mientras no existan las rutas `/api/suscripciones` (N3), y las de navegador mientras no exista `/suscripcion` (N2). Se activan solas cuando esos paquetes lleguen a `main`. **Cuando estén, esas comprobaciones se quitan** para que una ruta ausente haga fallar la prueba.
+Qué se omite lo deciden solo dos variables de la terminal; la prueba nunca lo deduce de una respuesta del servidor.
+
+| Variables | Qué corre |
+|---|---|
+| Sin `SUSCRIPCIONES` | Solo reclamos. El archivo de suscripciones se omite entero |
+| `SUSCRIPCIONES=1`, sin `E2E_SUSCRIPCIONES` | Solo reclamos, con el módulo encendido en el servidor (regresión con la bandera encendida) |
+| `SUSCRIPCIONES=1 E2E_SUSCRIPCIONES=api` | Reclamos y la parte por API de suscripciones. Para mientras las pantallas de N2 no estén en `main` |
+| `SUSCRIPCIONES=1 E2E_SUSCRIPCIONES=1` | Todo, con cero omisiones. Una ruta o una pantalla ausente hace fallar la prueba |
 
 | Prueba | Qué cubre |
 |---|---|
@@ -41,7 +47,7 @@ USE_FAKES=1 SUSCRIPCIONES=1 npm run e2e
 | Fecha | Qué | Resultado |
 |---|---|---|
 | 11 de diciembre | e2e de reclamos con la bandera apagada | 15 de 15 (8 de suscripciones omitidas) |
-| 11 de diciembre | e2e de reclamos con la bandera encendida | 15 de 15 (8 de suscripciones omitidas: faltan rutas y pantallas) |
+| 11 de diciembre | e2e de reclamos con la bandera encendida, sin `E2E_SUSCRIPCIONES` | 15 de 15 (8 de suscripciones omitidas) |
 | pendiente | **A1**: el e2e pasa de registrar a «Solicitud enviada» en `main` | — |
 | pendiente | Ventana de integración: tres corridas reales y regresión real de reclamos | — |
 
