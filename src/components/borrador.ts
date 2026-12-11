@@ -43,6 +43,11 @@ export function guardarPersona(persona: PersonaGuardada): void {
   escribir(() => window.localStorage, CLAVE_PERSONA, JSON.stringify(persona));
 }
 
+/** «Olvidar mis datos»: borra de este navegador solo el nombre y el correo recordados. */
+export function olvidarPersona(): void {
+  escribir(() => window.localStorage, CLAVE_PERSONA, null);
+}
+
 export function leerRelato(): string {
   return leer(() => window.sessionStorage, CLAVE_RELATO) ?? '';
 }
