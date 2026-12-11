@@ -5,83 +5,78 @@
 <title>E · Una puerta, cinco caminos</title>
 <link rel="stylesheet" href="comun.css">
 <style>
-  /* La foto entra al centro y se abre en abanico en cinco tarjetas de vidrio (el gesto de S2 de la landing). Cuando la
-     voz nombra un camino, su tarjeta se ilumina y a la derecha se acerca su objeto de papel y, si hay toma, su pantalla
-     real en el teléfono. Los caminos sin toma quedan solo con la animación (plan B del guion). */
-  #luz { left: 820px; top: 40px; width: 1100px; height: 900px; }
-  #foto { left: 760px; top: 180px; width: 400px; height: 560px; display: flex; align-items: center; justify-content: center; }
-  #foto img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 30px 40px rgb(0 0 0 / 0.6)); }
-  .camino { left: 135px; width: 640px; height: 100px; border-radius: 26px; display: flex; align-items: center; gap: 20px;
-            padding: 0 22px; font-size: 32px; font-weight: 700; line-height: 1; white-space: nowrap; transform-origin: 0 50%; }
-  .camino .obj { width: 72px; height: 72px; flex: none; display: flex; align-items: center; justify-content: center; }
-  .camino .obj img { width: 100%; height: 100%; object-fit: contain; }
-  .camino .obj .icono { color: var(--primary); }
-  .camino.activo { box-shadow: var(--shadow-glow), inset 0 1px 0 rgb(255 255 255 / 0.12); border-color: rgb(244 192 78 / 0.6); }
-  .camino .listo { margin-left: auto; color: var(--done-fg); }
-  .escenario { left: 900px; top: 150px; width: 885px; height: 640px; }
-  .escenario .obj { position: absolute; left: 0; top: 40px; width: 470px; height: 470px; display: flex; align-items: center; justify-content: center; }
-  .escenario .obj img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 30px 40px rgb(0 0 0 / 0.6)); }
-  .escenario .obj .icono { color: var(--primary); }
-  .escenario .nombre { position: absolute; left: 0; top: 540px; width: 470px; text-align: center; font-size: 48px; line-height: 1.04; }
-  .escenario.solo .obj, .escenario.solo .nombre { left: 207px; }
-  .escenario .tel-escena { left: 548px; top: 0; width: 300px; height: 630px; }
+  /* Dirección §11: los caminos van como lista editorial, una fila por camino (número grande, nombre y una frase concreta
+     del caso), sin tarjetas iguales ni rotaciones. Cuando la voz nombra un camino, su fila queda al frente y a la derecha
+     se ve su pantalla real (si hay toma) con su objeto de papel como acompañante. Sin toma, queda solo el objeto (plan B). */
+  #foto { left: 760px; top: 170px; width: 400px; height: 560px; display: flex; align-items: center; justify-content: center; }
+  #foto img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 12px 18px rgb(0 0 0 / 0.5)); }
+  .camino { left: 135px; width: 720px; height: 124px; display: flex; align-items: center; gap: 28px;
+            border-top: 1px solid var(--glass-line); }
+  .camino .n { width: 72px; flex: none; font-family: var(--display); font-weight: 800; font-size: 72px; line-height: 1;
+               letter-spacing: -0.045em; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .camino .t { font-size: 34px; font-weight: 700; line-height: 1.1; color: var(--text); white-space: nowrap; }
+  .camino .f { margin-top: 8px; font-size: 26px; line-height: 1.2; color: var(--muted); white-space: nowrap; }
+  .camino.activo .n { color: var(--maiz); }
+  .escenario { left: 920px; top: 150px; width: 865px; height: 640px; }
+  .escenario .obj { position: absolute; left: 40px; top: 210px; width: 260px; height: 260px; display: flex; align-items: center; justify-content: center; }
+  .escenario .obj img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 12px 18px rgb(0 0 0 / 0.5)); }
+  .escenario.solo .obj { left: 262px; top: 150px; width: 340px; height: 340px; }
+  .escenario .tel-escena { left: 400px; top: 0; width: 300px; height: 630px; }
   .escenario .tel { border-radius: 40px; padding: 9px; }
   .escenario .tel .pantalla { border-radius: 31px; }
-  #decide { left: 960px; top: 650px; }
+  #decide { left: 920px; top: 420px; width: 865px; text-align: center; font-size: 60px; line-height: 1.05; }
 </style>
 </head>
 <body>
 <div id="escena">
-  <div id="luz" class="luz"></div>
   <div id="caminos"></div>
   <div id="escenarios"></div>
   <div id="foto" class="abs"></div>
-  <div id="decide" class="abs ficha glass" data-qa="decide"></div>
+  <div id="decide" class="abs display" data-qa="decide">La foto decide el camino.</div>
 </div>
 <script src="iconos.js"></script>
 <script src="comun.js"></script>
 <script>
   // E · Una puerta, cinco caminos (14 s). Voz: «Y es una sola puerta para cinco problemas: una falla, un plazo para
   // arrepentirte, un vuelo retrasado, un cobro duplicado o una suscripción que quieres cancelar a tiempo. La foto decide
-  // el camino.» Cada camino se ilumina cuando la voz lo nombra; mientras está activo, a la derecha se ve su toma real
-  // (window.TOMAS[id], de tomas.json) o, si no hay, su objeto de papel. La caja de cada pantalla queda en el registro para el QA de la capa.
+  // el camino.» Cada fila pasa al frente cuando la voz la nombra; mientras está activa, a la derecha se ve su toma real
+  // (window.TOMAS[id], de tomas.json) o, si no hay, su objeto de papel. La caja de cada pantalla queda en el registro
+  // para el QA de la capa.
   const T = RL.tiempos({
     foto: 0.0, abanico: 1.2, falla: 3.4, retracto: 5.0, vuelo: 6.9, cobro: 8.5, suscripcion: 10.1, decide: 12.3,
     minimo: 1.8, fin: 13.7,
   });
-  const { prog, E, icono, entra, lerp } = RL;
+  const { prog, E, icono, entra } = RL;
   const $ = (id) => document.getElementById(id);
   const OBJ = (RL.activo('objetos') || {});
 
+  // Frases del caso de demostración: la pantalla de Mariana (demo/mx/relato.txt) y la suscripción de
+  // demo/suscripcion/registro-esperado.json; las demás dicen lo que muestra la pantalla de ese camino.
   const CAMINOS = [
-    { id: 'falla', icono: 'wrench', texto: 'Un producto con falla', obj: 'falla' },
-    { id: 'retracto', icono: 'undo-2', texto: 'Un plazo para arrepentirte', obj: 'boleta' },
-    { id: 'vuelo', icono: 'plane', texto: 'Un vuelo retrasado', obj: 'pase' },
-    { id: 'cobro', icono: 'credit-card', texto: 'Un cobro duplicado', obj: 'estado' },
-    { id: 'suscripcion', icono: 'bell-ring', texto: 'Una suscripción por cancelar', obj: 'suscripcion' },
+    { id: 'falla', texto: 'Un producto con falla', frase: 'Una pantalla de $8,999 que dejó de encender.', obj: 'falla' },
+    { id: 'retracto', texto: 'Un plazo para arrepentirte', frase: 'Cuántos días te quedan para devolverlo.', obj: 'boleta' },
+    { id: 'vuelo', texto: 'Un vuelo retrasado', frase: 'La compensación mínima que te corresponde.', obj: 'pase' },
+    { id: 'cobro', texto: 'Un cobro duplicado', frase: 'Si el reclamo va al banco o a la tienda.', obj: 'estado' },
+    { id: 'suscripcion', texto: 'Una suscripción por cancelar', frase: 'Cine Demo cobra $149 el 19 de diciembre.', obj: 'suscripcion' },
   ];
-  const Y = [178, 302, 426, 550, 674];
-  const objeto = (k, tam) => (OBJ[k] ? '<img alt="" src="' + OBJ[k] + '">' : icono(CAMINOS.find((c) => c.obj === k).icono, tam));
+  const Y = [170, 294, 418, 542, 666];
+  const objeto = (k) => (OBJ[k] ? '<img alt="" src="' + OBJ[k] + '">' : '');
 
   $('foto').innerHTML = OBJ.boleta ? '<img alt="" src="' + OBJ.boleta + '">' :
     '<div class="papel" style="width:300px;height:420px;display:flex;align-items:center;justify-content:center">' + icono('receipt-text', 120, '#0e6b63') + '</div>';
   $('caminos').innerHTML = CAMINOS.map((c, i) =>
-    '<div class="camino abs glass" id="c-' + c.id + '" style="top:' + Y[i] + 'px" data-qa="c-' + c.id + '">' +
-    '<span class="obj">' + objeto(c.obj, 40) + '</span><span>' + c.texto + '</span>' +
-    '<span class="listo">' + icono('check', 28, 'currentColor', 3) + '</span></div>').join('');
+    '<div class="camino abs" id="c-' + c.id + '" style="top:' + Y[i] + 'px" data-qa="c-' + c.id + '" data-qa-forma>' +
+    '<span class="n">' + (i + 1) + '</span><div><div class="t" data-qa="c-' + c.id + '-t" data-qa-grupo="c-' + c.id + '">' + c.texto + '</div>' +
+    '<div class="f" data-qa="c-' + c.id + '-f" data-qa-grupo="c-' + c.id + '">' + c.frase + '</div></div></div>').join('');
   const TOMAS = window.TOMAS || {};
   const tels = {};
   $('escenarios').innerHTML = CAMINOS.map((c) =>
-    '<div class="escenario abs' + (TOMAS[c.id] ? '' : ' solo') + '" id="e-' + c.id + '"><div class="obj">' + objeto(c.obj, 200) + '</div>' +
-    '<div class="nombre display" data-qa="e-' + c.id + '-n">' + c.texto + '</div>' +
+    '<div class="escenario abs' + (TOMAS[c.id] ? '' : ' solo') + '" id="e-' + c.id + '"><div class="obj">' + objeto(c.obj) + '</div>' +
     (TOMAS[c.id] ? '<div class="tel-slot"></div>' : '') + '</div>').join('');
   CAMINOS.forEach((c) => {
     if (!TOMAS[c.id]) return;
-    const slot = $('e-' + c.id).querySelector('.tel-slot');
-    const api = RL.telefonoMontar(slot, c.id);
-    tels[c.id] = api;
+    tels[c.id] = RL.telefonoMontar($('e-' + c.id).querySelector('.tel-slot'), c.id);
   });
-  $('decide').innerHTML = icono('camera', 32) + '<span>La foto decide el camino</span>';
 
   /** Ventana de cada camino: empieza cuando la voz lo nombra, pero dura al menos T.minimo para que se alcance a ver
    *  su toma real (la voz enumera más rápido); el último llega hasta T.decide. */
@@ -94,48 +89,25 @@
   function render(t) {
     const vs = ventanas();
     const activo = vs.find((v) => t >= v.desde && t < v.hasta);
-    // la foto entra al centro dentro de la luz, y se va hacia la puerta cuando se abre el abanico
-    const pf = prog(t, T.foto, 0.9, E.expo);
-    const pa = prog(t, T.abanico, 0.9, E.expo);
-    const foto = $('foto');
     const enDecide = t >= T.decide;
-    const pd = prog(t, T.decide, 0.9, E.expo);
-    foto.style.opacity = enDecide ? pd : Math.min(prog(t, T.foto, 0.4, E.lineal), 1 - prog(t, T.abanico + 0.2, 0.5, E.expoIn));
-    foto.style.filter = pf < 1 ? 'blur(' + (1 - pf) * 12 + 'px)' : 'none';
-    foto.style.transform = enDecide ? 'scale(' + lerp(0.9, 0.82, 0) + ') translateY(-30px)' :
-      'translate(' + lerp(0, -380, pa) + 'px,0) scale(' + lerp(0.9, 1, pf) * lerp(1, 0.3, pa) + ') rotate(' + lerp(-10, -3, pf) + 'deg)';
-    // la luz parte detrás de la foto (centro) y se corre al escenario cuando se abre el abanico
-    $('luz').style.left = lerp(410, 790, pa) + 'px';
-    RL.luz($('luz'), t, { alfa: 0.8 * pf * (activo || enDecide ? 1 : lerp(1, 0.45, pa)), escala: 0.9 });
+    // la foto entra al centro y se va cuando aparece la lista
+    const foto = $('foto');
+    entra(foto, t, T.foto, { dy: 16 });
+    if (t >= T.abanico) foto.style.opacity = 1 - prog(t, T.abanico, 0.3, E.lineal);
 
     CAMINOS.forEach((c, i) => {
       const el = $('c-' + c.id);
-      // abanico: cada tarjeta sale del centro hacia su lugar, una tras otra (60 ms)
-      const a0 = T.abanico + i * 0.06;
-      const p = prog(t, a0, 0.9, E.expo);
-      el.style.opacity = prog(t, a0, 0.5, E.lineal);
-      const dx = lerp(560, 0, p);
-      const dy = lerp(500 - Y[i] - 50, 0, p);
+      entra(el, t, T.abanico + 0.15 + i * 0.06, { dy: 12, blur: 0 });
       const v = vs[i];
       const on = t >= v.desde && t < v.hasta;
-      const hecho = t >= v.hasta;
-      el.classList.toggle('activo', on || enDecide);
-      el.querySelector('.listo').style.opacity = hecho && !enDecide ? 1 : 0;
-      const z = on ? 1 + 0.05 * prog(t, v.desde, 0.6, E.expo) : 1;
-      el.style.transform = 'translate(' + dx + 'px,' + dy + 'px) rotate(' + lerp(-14 + 7 * i, 0, p) + 'deg) scale(' + lerp(0.6, 1, p) * z + ')';
-      el.style.filter = (p < 1 ? 'blur(' + (1 - p) * 6 + 'px) ' : '') + (activo && !on && !enDecide ? 'brightness(.6)' : '');
+      el.classList.toggle('activo', on);
+      if (activo && !on && t >= T.abanico + 0.8) el.style.opacity = 0.4;
 
-      // escenario del camino: entra en expo-out y sale seco en el beat del siguiente
+      // a la derecha, la pantalla del camino: entra en expo-out y sale seca en el beat del siguiente
       const es = $('e-' + c.id);
       if (on) {
-        entra(es, t, v.desde, { dy: 0, dx: 30, escala: 0.96, blur: 8 });
-        const ob = es.querySelector('.obj');
-        ob.style.transform = 'translateY(' + Math.sin((t - v.desde) * 1.6) * 8 + 'px) rotate(' + lerp(-6, 2, prog(t, v.desde, 1.8, E.out)) + 'deg)';
-        if (tels[c.id]) {
-          const tp = prog(t, v.desde, 0.9, E.expo);
-          tels[c.id].tel.style.transform = 'rotateY(' + lerp(-14, -4, tp) + 'deg)';
-          RL.tomaCuadro(tels[c.id], t - v.desde);
-        }
+        entra(es, t, v.desde, { dy: 12 });
+        if (tels[c.id]) RL.tomaCuadro(tels[c.id], t - v.desde);
       } else {
         es.style.opacity = 0;
       }

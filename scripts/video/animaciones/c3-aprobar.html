@@ -5,29 +5,26 @@
 <title>C3 · Aprobar</title>
 <link rel="stylesheet" href="comun.css">
 <style>
-  /* La «tarjeta en perspectiva que entra girando» de la referencia: el teléfono con la pantalla de aprobación entra en
-     3D y se endereza; la cámara se acerca a la carta y vuelve antes del botón. A la derecha, el artículo que cita la carta
-     con su fuente oficial y «Tú decides»: el anillo Maíz late una vez y el visto se dibuja (el único rebote del video). */
+  /* El teléfono, recto, con la pantalla de aprobación; la cámara se acerca a la carta y vuelve antes del botón. A la
+     derecha, el artículo que cita la carta con su fuente oficial y «Tú decides»: el visto del botón se dibuja con el único
+     rebote del video. Sin luz ni fichas (dirección §11). */
   #ley { left: 840px; top: 176px; width: 984px; height: 454px; padding: 34px 44px; }
   #ley .etq { display: flex; gap: 12px; align-items: center; }
   #ley .art { margin-top: 22px; font-size: 64px; line-height: 1; }
   #ley .norma { margin-top: 10px; font-size: 30px; line-height: 1.15; color: var(--muted); }
   #ley .resumen { margin-top: 20px; font-family: var(--serif); font-size: 28px; line-height: 1.36; color: var(--text); }
   #tambien { margin-top: 12px; font-size: 26px; line-height: 1.1; color: var(--muted); }
-  #fuente { left: 840px; top: 646px; height: 62px; font-size: 26px; padding: 0 22px; }
-  #fuente .mono { font-size: 26px; }
-  #turno-luz { left: 780px; top: 560px; width: 620px; height: 400px; }
-  #turno { left: 840px; top: 728px; height: 62px; font-size: 28px; padding: 0 24px; }
-  #turno .check { color: var(--maiz); }
-  #anillo { position: absolute; inset: -4px; border-radius: 999px; border: 3px solid var(--maiz); pointer-events: none; }
+  #fuente { left: 840px; top: 652px; font-family: var(--mono); font-size: 26px; line-height: 1; color: var(--muted); }
+  #turno { left: 840px; top: 716px; display: flex; align-items: center; gap: 20px; font-size: 30px; font-weight: 700; line-height: 1; }
+  #boton { height: 64px; padding: 0 26px; border-radius: 10px; display: inline-flex; align-items: center; gap: 12px;
+           background: var(--primary); color: var(--on-primary); }
 </style>
 </head>
 <body>
 <div id="escena">
   <div id="ley" class="abs glass" data-qa="ley" data-qa-forma></div>
-  <div id="fuente" class="abs ficha glass" data-qa="l-fuente"></div>
-  <div id="turno-luz" class="luz"></div>
-  <div id="turno" class="abs ficha glass" data-qa="turno"></div>
+  <div id="fuente" class="abs" data-qa="l-fuente"></div>
+  <div id="turno" class="abs" data-qa="turno"></div>
 </div>
 <script src="iconos.js"></script>
 <script src="comun.js"></script>
@@ -37,10 +34,10 @@
   // demostración (demo/mx/caso-esperado.json: derecho.normaPrincipal mx-art82 y normas[].fuenteUrl), los mismos que la
   // pantalla de aprobación muestra en «Lo que dice la ley». tests/video/contrato-video.test.ts comprueba que coincidan.
   // Las cifras legales aparecen quietas (§3.2): aquí no se teclea ni se anima ningún texto de la ley.
-  const { E, prog, icono, tiempos, entra, lerp } = RL;
+  const { E, prog, tiempos, entra } = RL;
   const T = tiempos({ ley: 0.6, turno: 1.9 });
   const $ = (id) => document.getElementById(id);
-  const tel = RL.escenaTel({ entrada: 'giro' });
+  const tel = RL.escenaTel();
 
   const LEY = {
     articulo: 'Artículo 82',
@@ -51,35 +48,29 @@
   };
 
   $('ley').innerHTML =
-    '<div class="etq eyebrow" data-qa="l-etq" data-qa-grupo="ley">' + icono('book-open', 26, 'var(--primary)') + '<span>La ley que cita tu carta</span></div>' +
+    '<div class="etq eyebrow" data-qa="l-etq" data-qa-grupo="ley">La ley que cita tu carta</div>' +
     '<div class="art display" data-qa="l-art" data-qa-grupo="ley">' + LEY.articulo + '</div>' +
     '<div class="norma" data-qa="l-norma" data-qa-grupo="ley">' + LEY.norma + '</div>' +
     '<div class="resumen" data-qa="l-resumen" data-qa-grupo="ley">' + LEY.resumen + '</div>' +
     '<div id="tambien" data-qa="l-tambien" data-qa-grupo="ley">' + LEY.tambien + '</div>';
-  $('fuente').innerHTML = icono('globe', 28) + '<span class="mono">' + LEY.fuente + '</span>';
-  $('turno').innerHTML = '<span class="check">' + '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
-    'stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path id="visto" d="M4 12.5l5 5L20 6.5"/></svg></span>' +
-    '<span>Tú decides: Aprobar y enviar</span><div id="anillo"></div>';
+  $('fuente').textContent = 'Fuente: ' + LEY.fuente;
+  $('turno').innerHTML = '<span>Tú decides:</span><span id="boton"><span class="check">' +
+    '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" ' +
+    'stroke-linejoin="round"><path id="visto" d="M4 12.5l5 5L20 6.5"/></svg></span><span>Aprobar y enviar</span></span>';
   const visto = $('visto');
   const LARGO = visto.getTotalLength();
 
   function render(t) {
     tel(t);
     entra($('ley'), t, T.ley, { dy: 16 });
-    entra($('fuente'), t, T.ley + 0.35, { dx: -14, dy: 0 });
+    entra($('fuente'), t, T.ley + 0.35, { dy: 8 });
     entra($('turno'), t, T.turno, { dy: 14, escala: 0.96 });
-    // el anillo Maíz late una vez y el visto se dibuja con el único rebote del video (§3.1, 420 ms)
-    const pl = prog(t, T.turno + 0.45, 0.7, E.expo);
-    const anillo = $('anillo');
-    anillo.style.opacity = t >= T.turno + 0.45 ? 1 - pl * 0.65 : 0;
-    anillo.style.transform = 'scale(' + lerp(1, 1.12, pl) + ')';
+    // el visto se dibuja con el único rebote del video (§3.1, 420 ms)
     const pv = prog(t, T.turno + 0.6, 0.42, E.press);
     visto.style.strokeDasharray = LARGO;
     visto.style.strokeDashoffset = LARGO * (1 - Math.min(pv, 1));
     $('turno').querySelector('.check').style.display = 'inline-flex';
     $('turno').querySelector('.check').style.transform = 'scale(' + (0.8 + 0.2 * pv) + ')';
-    $('turno').classList.toggle('luzon', t >= T.turno + 0.45);
-    RL.luz($('turno-luz'), t, { alfa: 0.4 * prog(t, T.turno + 0.45, 0.6, E.lineal), escala: 0.7, desfase: 4 });
   }
 
   RL.registrar({ id: 'C3', dur: 7, render });

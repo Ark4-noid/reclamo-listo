@@ -5,14 +5,14 @@
 <title>C1 · Pedir</title>
 <link rel="stylesheet" href="comun.css">
 <style>
-  /* La app en el marco 3D a la izquierda. A la derecha, el «prompt que se escribe en vivo» de la referencia: con la
+  /* La app en el marco del teléfono, a la izquierda. A la derecha, el «prompt que se escribe en vivo» de la referencia: con la
      nota de voz, su onda viva; con el plan B (relato escrito), el relato del caso de demostración tecleado. */
   #foto { left: 840px; top: 200px; }
   #prompt { left: 840px; top: 300px; width: 984px; min-height: 330px; padding: 34px 40px 40px; }
   #prompt .etq { display: flex; align-items: center; gap: 12px; }
   #texto { margin-top: 22px; font-size: 36px; line-height: 1.32; font-weight: 600; color: var(--text); }
   #onda { margin-top: 30px; height: 120px; display: flex; align-items: center; gap: 7px; }
-  #onda i { display: block; width: 9px; border-radius: 5px; background: var(--maiz); box-shadow: 0 0 14px rgb(244 192 78 / 0.5); }
+  #onda i { display: block; width: 9px; border-radius: 5px; background: var(--primary); }
 </style>
 </head>
 <body>
@@ -35,12 +35,11 @@
   const { prog, E, entra, icono } = RL;
   const $ = (id) => document.getElementById(id);
   const P = window.PROMPT || { modo: 'relato', relato: '' };
-  const tel = RL.escenaTel({ accion: 0.35 });
+  const tel = RL.escenaTel();
   const voz = P.modo === 'voz';
 
-  $('foto').innerHTML = icono('camera', 32) + '<span>Foto del ticket</span>' + icono('check', 30, 'var(--done-fg)', 3);
-  $('prompt').querySelector('.etq').innerHTML = icono(voz ? 'mic' : 'pen-line', 26, 'var(--primary)') +
-    '<span>' + (voz ? 'Tu nota de voz' : 'Cuéntanos qué pasó') + '</span>';
+  $('foto').innerHTML = '<span>Foto del ticket cargada</span>';
+  $('prompt').querySelector('.etq').textContent = voz ? 'Tu nota de voz' : 'Cuéntanos qué pasó';
   $('texto').style.display = voz ? 'none' : 'block';
   $('onda').style.display = voz ? 'flex' : 'none';
   const BARRAS = 64;

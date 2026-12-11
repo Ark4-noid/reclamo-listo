@@ -15,12 +15,10 @@
   #lema { font-size: 92px; line-height: 1.05; white-space: nowrap; text-shadow: 0 2px 22px rgb(11 19 18 / 0.75); }
   #lema span { display: inline-block; margin-right: 0.24em; }
   #lema span:last-child { margin-right: 0; }
-  #lema .acento { color: var(--primary); }
   .fila { left: 0; width: 1920px; display: flex; justify-content: center; }
   #fila-enlaces { top: 630px; }
   #fila-equipo { top: 700px; }
   .mono-linea { display: inline-flex; align-items: center; gap: 14px; font-family: var(--mono); font-size: 30px; line-height: 1; color: var(--text); }
-  .mono-linea .icono { color: var(--primary); }
   .mono-linea .sep { color: var(--muted); padding: 0 8px; }
   #equipo { color: var(--muted); }
 </style>
@@ -40,14 +38,13 @@
   // repo y equipo) lo inyecta render.py.
   const T = RL.tiempos({ luz: 0.15, simbolo: 0.45, lema: 1.35, datos: 2.6 });
   const F = window.FINAL || { enlace: '', repo: '', equipo: '' };
-  const { prog, E, lerp, entra, icono } = RL;
+  const { prog, E, lerp, entra } = RL;
   const $ = (id) => document.getElementById(id);
   const ticket = RL.activo('ticket');
   $('simbolo').innerHTML = ticket ? '<img alt="" src="' + ticket + '">' : RL.simboloSVG(220);
   const PALABRAS = ['Tú', 'lo', 'cuentas,', 'nosotros', 'reclamamos.'];
-  $('lema').innerHTML = PALABRAS.map((p, i) => '<span' + (i >= 3 ? ' class="acento"' : '') + '>' + p + '</span>').join('');
-  $('enlaces').innerHTML = icono('rocket', 30) + '<span>' + F.enlace + '</span><span class="sep">·</span>' +
-    icono('git-pull-request', 30) + '<span>' + F.repo + '</span>';
+  $('lema').innerHTML = PALABRAS.map((p) => '<span>' + p + '</span>').join('');
+  $('enlaces').innerHTML = '<span>' + F.enlace + '</span><span class="sep">·</span><span>' + F.repo + '</span>';
   $('equipo').textContent = F.equipo;
 
   function render(t) {

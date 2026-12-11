@@ -165,7 +165,7 @@
     const toma = (window.TOMAS || {})[clave] || null;
     const pant = el.querySelector('.pantalla');
     if (!toma) {
-      pant.innerHTML += '<div class="pendiente">' + icono('camera', 48) + '<b>Toma pendiente</b><span>' +
+      pant.innerHTML += '<div class="pendiente"><b>Toma pendiente</b><span>' +
         ((window.TOMAS_FALTAN || {})[clave] || '') + '</span></div>';
     }
     return { el, tel: el.querySelector('.tel'), img: pant.querySelector('img'), pantalla: pant, toma };

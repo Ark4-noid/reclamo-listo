@@ -5,38 +5,31 @@
 <title>C2 · Los agentes trabajan</title>
 <link rel="stylesheet" href="comun.css">
 <style>
-  /* El tablero real (acelerado) en el teléfono. A la derecha, el equipo en fichas de vidrio: cuando la voz nombra un
-     agente, su ficha se acerca (1 → 1,15 en 600 ms) y el resto baja al 60 % de brillo (una sola luz). Debajo, su
-     tarjeta con la herramienta que emite en la app, subrayada en Maíz. */
+  /* El tablero real (acelerado) en el teléfono. A la derecha, el tablero de agentes: el único vidrio del video, porque
+     aquí significa «sistema trabajando» (dirección §11.8). Cuando la voz nombra un agente, su casilla toma el borde Maíz
+     y el resto baja; debajo, su tarjeta con la herramienta que emite en la app. */
   #equipo { left: 856px; top: 196px; width: 936px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px 22px; }
-  .ag { height: 64px; border-radius: 999px; display: flex; align-items: center; gap: 10px; padding: 0 14px; font-size: 24px;
-        font-weight: 700; line-height: 1; color: var(--text); transform-origin: 50% 50%; }
-  .ag .icono { color: var(--primary); }
+  .ag { height: 64px; border-radius: 10px; display: flex; align-items: center; gap: 10px; padding: 0 16px; font-size: 26px;
+        font-weight: 700; line-height: 1; color: var(--text); }
   .ag .listo { margin-left: auto; color: var(--done-fg); }
-  .ag.ahora { box-shadow: var(--shadow-glow), inset 0 1px 0 rgb(255 255 255 / 0.12); border-color: rgb(244 192 78 / 0.6); }
-  .ag.ahora .icono { color: var(--maiz); }
-
-  #luz-tarjeta { left: 980px; top: 300px; width: 720px; height: 560px; }
+  .ag.ahora { border-color: var(--maiz); }
   #tarjeta { left: 840px; top: 370px; width: 984px; height: 410px; }
   .cara { position: absolute; inset: 0; padding: 34px 44px; }
-  .cara .quien { display: flex; align-items: center; gap: 28px; margin-top: 22px; }
-  .cara .circulo { width: 104px; height: 104px; border-radius: 999px; display: flex; align-items: center; justify-content: center;
-                   color: var(--maiz); flex: none; background: rgb(244 192 78 / 0.10); border: 1px solid rgb(244 192 78 / 0.35); }
+  .cara .quien { margin-top: 22px; }
   .cara .nombre { font-size: 76px; line-height: 1; }
   .cara .oficio { margin-top: 10px; font-size: 32px; line-height: 1.15; color: var(--muted); }
   .cara .herrs { position: absolute; left: 44px; right: 44px; top: 238px; display: flex; flex-direction: column; gap: 16px; }
   .herr { display: flex; align-items: baseline; gap: 20px; font-size: 30px; }
   .herr .fn { position: relative; font-family: var(--mono); font-size: 32px; line-height: 1.2; color: var(--primary); }
   .herr .fn::after { content: ''; position: absolute; left: 0; right: 0; bottom: -6px; height: 3px; border-radius: 2px;
-                     background: var(--maiz); box-shadow: 0 0 10px rgb(244 192 78 / 0.7); transform: scaleX(var(--sub, 0)); transform-origin: 0 50%; }
+                     background: var(--maiz); transform: scaleX(var(--sub, 0)); transform-origin: 0 50%; }
   .herr .que { font-size: 28px; color: var(--muted); }
 </style>
 </head>
 <body>
 <div id="escena">
-  <div id="luz-tarjeta" class="luz"></div>
   <div id="equipo" class="abs"></div>
-  <div id="tarjeta" class="abs glass" data-qa="tarjeta" data-qa-forma></div>
+  <div id="tarjeta" class="abs vidrio" data-qa="tarjeta" data-qa-forma></div>
 </div>
 <script src="iconos.js"></script>
 <script src="comun.js"></script>
@@ -47,10 +40,10 @@
   // dato por dato.» Cada frase pone en la tarjeta al agente que se nombra y las herramientas que ese agente emite en la app
   // (src/agents/*: herramienta del evento agente.paso; nombres de src/components/textos.ts e íconos de IconoHerramienta.tsx).
   // Los tiempos se anclan a la voz (anclas.json → window.ANIM_T).
-  const { E, prog, icono, tiempos, entra, lerp } = RL;
+  const { E, prog, icono, tiempos, entra } = RL;
   const T = tiempos({ equipo: 0.25, lector: 3.15, escucha: 4.45, derechos: 6.1, detective: 8.35, redactor: 12.1, revisor: 13.4, fin: 16.6 });
   const $ = (id) => document.getElementById(id);
-  const tel = RL.escenaTel({ accion: 0.3 });
+  const tel = RL.escenaTel();
 
   // Los ocho agentes de la animación D (cuatro parejas), en el orden en que los nombra la voz.
   const EQUIPO = [
@@ -86,12 +79,12 @@
   ];
 
   $('equipo').innerHTML = EQUIPO.map((a) =>
-    '<div class="ag glass" id="p-' + a.id + '" data-qa="p-' + a.id + '">' + icono(a.icono, 28) + '<span>' + a.nombre + '</span>' +
+    '<div class="ag vidrio" id="p-' + a.id + '" data-qa="p-' + a.id + '"><span>' + a.nombre + '</span>' +
     '<span class="listo">' + icono('check', 24, 'currentColor', 3) + '</span></div>').join('');
   $('tarjeta').innerHTML = CARAS.map((c, i) =>
     '<div class="cara" id="c-' + i + '">' +
       '<div class="eyebrow" data-qa="c' + i + '-etq" data-qa-grupo="tarjeta">' + (i ? 'Trabaja ahora' : 'El equipo') + '</div>' +
-      '<div class="quien"><div class="circulo">' + icono(c.icono, 56) + '</div><div>' +
+      '<div class="quien"><div>' +
         '<div class="nombre display" data-qa="c' + i + '-nombre" data-qa-grupo="tarjeta">' + c.nombre + '</div>' +
         '<div class="oficio" data-qa="c' + i + '-oficio" data-qa-grupo="tarjeta">' + c.oficio + '</div></div></div>' +
       (c.herr.length ? '<div class="herrs">' + c.herr.map((h, k) =>
@@ -106,8 +99,6 @@
     tel(t);
     const k = quien(t);
     entra($('tarjeta'), t, T.equipo - 0.2, { dy: 16 });
-    // la luz de la tarjeta solo mientras un agente trabaja (un solo protagonista a la vez)
-    RL.luz($('luz-tarjeta'), t, { alfa: 0.45 * prog(t, T.lector - 0.2, 0.6, E.lineal) * (1 - prog(t, T.fin, 0.6, E.lineal)), escala: 0.8, desfase: 2.5 });
 
     CARAS.forEach((c, i) => {
       const el = $('c-' + i);
@@ -124,16 +115,13 @@
       });
     });
 
-    // Fichas del equipo: entran los ocho; luego se acerca el que trabaja y el resto baja al 60 % de brillo.
+    // Casillas del equipo: entran las ocho; luego la del que trabaja toma el borde Maíz y el resto baja al 60 % de brillo.
     EQUIPO.forEach((a, i) => {
       const el = $('p-' + a.id);
       const idx = CARAS.findIndex((c) => c.resalta === a.id);
       const actual = k >= 1 && CARAS[k].resalta === a.id && t < T.fin;
       const hecho = idx >= 1 && t >= (idx + 1 < CARAS.length ? inicio(idx + 1) : T.fin);
       entra(el, t, T.equipo + 0.06 * Math.min(i, 6), { dy: 10 });
-      const z = actual ? 1 + 0.15 * prog(t, inicio(idx), 0.6, E.expo) : 1;
-      el.style.transform += ' scale(' + z + ')';
-      el.style.zIndex = actual ? 2 : 1;
       el.classList.toggle('ahora', actual);
       el.querySelector('.listo').style.opacity = hecho ? 1 : 0;
       const enfoque = k >= 1 && t < T.fin && !actual;

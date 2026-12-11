@@ -6,8 +6,7 @@
 <link rel="stylesheet" href="comun.css">
 <style>
   /* Tarjeta para una toma que todavía no existe: así el corte completo siempre se puede armar. Va en el lenguaje v3
-     (Tinta, una luz baja y vidrio) para que el corte de respaldo no rompa el ritmo. */
-  #luz { left: 360px; top: 140px; width: 1200px; height: 700px; }
+     (Tinta y una superficie sólida con borde de 1 px) para que el corte de respaldo no rompa el ritmo. */
   #caja { left: 360px; top: 250px; width: 1200px; height: 460px; padding: 56px 64px; border-radius: var(--radius-2xl); }
   #cab { display: flex; gap: 22px; align-items: center; }
   #titulo { font-size: 60px; line-height: 1.05; }
@@ -17,9 +16,8 @@
 </head>
 <body>
 <div id="escena">
-  <div id="luz" class="luz"></div>
   <div id="caja" class="abs glass" data-qa="caja" data-qa-forma>
-    <div id="cab"><span id="sim"></span><div id="titulo" class="display" data-qa="titulo" data-qa-grupo="caja"></div></div>
+    <div id="cab"><div id="titulo" class="display" data-qa="titulo" data-qa-grupo="caja"></div></div>
     <div id="archivo" data-qa="archivo" data-qa-grupo="caja"></div>
     <div id="imagen" data-qa="imagen" data-qa-grupo="caja"></div>
   </div>
@@ -29,11 +27,10 @@
 <script>
   // window.TARJETA = { bloque, archivo, imagen } lo inyecta montaje.py.
   const K = window.TARJETA || { bloque: '', archivo: '', imagen: '' };
-  document.getElementById('sim').innerHTML = RL.simboloSVG(56);
   document.getElementById('titulo').textContent = 'Toma pendiente · ' + K.bloque;
   document.getElementById('archivo').textContent = 'tomas/' + K.archivo;
   document.getElementById('imagen').textContent = K.imagen;
-  RL.registrar({ id: 'tarjeta', dur: 1, render: (t) => RL.luz(document.getElementById('luz'), t, { alfa: 0.35 }) });
+  RL.registrar({ id: 'tarjeta', dur: 1, render: () => {} });
 </script>
 </body>
 </html>

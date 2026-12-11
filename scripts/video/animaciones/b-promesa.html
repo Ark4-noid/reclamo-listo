@@ -5,8 +5,8 @@
 <title>B · Promesa</title>
 <link rel="stylesheet" href="comun.css">
 <style>
-  /* Rima del inicio de la referencia: negro → la luz Maíz se enciende y respira → el símbolo aparece dentro de la luz →
-     tres fichas de vidrio, una por segundo → un toque enciende la tercera. */
+  /* Negro → la luz Maíz se enciende y respira (B y H son los únicos lugares con luz, dirección §11) → el símbolo aparece
+     dentro de la luz → el logotipo (el mismo de src/components/marca/Logo.tsx) → la frase del guion en una línea. */
   #luz { left: 260px; top: 40px; width: 1400px; height: 788px; }
   #simbolo-escena { left: 760px; top: 150px; width: 400px; height: 400px; perspective: 1200px; }
   #simbolo { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
@@ -15,8 +15,8 @@
   #marca-fila { left: 0; width: 1920px; top: 520px; display: flex; justify-content: center; }
   #marca { font-size: 72px; line-height: 1; text-shadow: 0 2px 18px rgb(11 19 18 / 0.7); }
   #marca .listo { color: var(--primary); }
-  #fichas { left: 0; width: 1920px; top: 660px; display: flex; justify-content: center; gap: 26px; }
-  .puntero { left: 0; top: 0; }
+  #frase-fila { left: 0; width: 1920px; top: 650px; display: flex; justify-content: center; }
+  #frase { font-size: 40px; font-weight: 600; line-height: 1.1; color: var(--text); white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -24,63 +24,33 @@
   <div id="luz" class="luz"></div>
   <div id="simbolo-escena" class="abs"><div id="simbolo"></div></div>
   <div id="marca-fila" class="abs"><div id="marca" class="display" data-qa="marca">reclamo <span class="listo">listo</span></div></div>
-  <div id="fichas" class="abs">
-    <div class="ficha glass" id="f1" data-qa="f1"></div>
-    <div class="ficha glass" id="f2" data-qa="f2"></div>
-    <div class="ficha glass" id="f3" data-qa="f3"></div>
-  </div>
-  <div id="onda" class="onda"></div>
-  <div id="puntero" class="puntero"></div>
+  <div id="frase-fila" class="abs"><div id="frase" data-qa="frase">Una foto. Un equipo de agentes. Un botón tuyo.</div></div>
 </div>
 <script src="iconos.js"></script>
 <script src="comun.js"></script>
 <script>
   // B · Promesa (5 s). Voz: «Reclamo Listo no te explica cómo reclamar. Lo hace por ti.»
-  // Dirección v2 §7: el resplandor se enciende, el símbolo aparece dentro de la luz (escala 0,9 → 1, desenfoque 12 → 0)
-  // y las tres fichas entran una por segundo. Un cursor toca la tercera y se ilumina. Tiempos en segundos.
-  const T = RL.tiempos({ luz: 0.0, simbolo: 0.45, marca: 1.0, f1: 1.55, f2: 2.4, f3: 3.25, toque: 4.15 });
-  const { prog, E, lerp, entra, icono } = RL;
+  // La luz se enciende, el símbolo aparece dentro de ella (escala 0,9 → 1, desenfoque 12 → 0), entra el logotipo y,
+  // debajo, la frase del guion en una sola línea de texto. Tiempos en segundos.
+  const T = RL.tiempos({ luz: 0.0, simbolo: 0.45, marca: 1.0, frase: 1.7 });
+  const { prog, E, lerp, entra } = RL;
   const $ = (id) => document.getElementById(id);
   const ticket = RL.activo('ticket');
   $('simbolo').innerHTML = ticket ? '<img alt="" src="' + ticket + '">' : RL.simboloSVG(250);
-  $('f1').innerHTML = icono('camera', 34) + '<span>Una foto.</span>';
-  $('f2').innerHTML = icono('users', 34) + '<span>Un equipo de agentes.</span>';
-  $('f3').innerHTML = icono('check', 34, 'currentColor', 3) + '<span>Un botón tuyo.</span>';
-  $('puntero').innerHTML = RL.PUNTERO;
 
   function render(t) {
     // la luz se enciende desde el negro (900 ms de escena) y queda respirando
     const pl = prog(t, T.luz, 1.1, E.expo);
-    RL.luz($('luz'), t, { alfa: pl * (0.9 + 0.1 * prog(t, T.toque, 0.4)), escala: lerp(0.7, 1, pl) });
+    RL.luz($('luz'), t, { alfa: pl, escala: lerp(0.7, 1, pl) });
 
-    // el símbolo aparece dentro de la luz: escala 0,9 → 1, desenfoque 12 → 0 y un giro corto en 3D
     const ps = prog(t, T.simbolo, 0.9, E.expo);
     const sim = $('simbolo');
     sim.style.opacity = prog(t, T.simbolo, 0.5, E.lineal);
-    sim.style.transform = 'scale(' + lerp(0.9, 1, ps) + ') rotateY(' + lerp(-28, 0, ps) + 'deg) translateY(' +
-      Math.sin(t * 1.3) * 4 + 'px)';
+    sim.style.transform = 'scale(' + lerp(0.9, 1, ps) + ') translateY(' + Math.sin(t * 1.3) * 4 + 'px)';
     sim.style.filter = ps < 1 ? 'blur(' + (1 - ps) * 12 + 'px)' : 'none';
 
     entra($('marca'), t, T.marca, { dy: 0.4 * 72, blur: 8 });
-    [['f1', T.f1], ['f2', T.f2], ['f3', T.f3]].forEach(([id, a]) => entra($(id), t, a, { dy: 18, escala: 0.94 }));
-
-    // el toque: el cursor llega a «Un botón tuyo.», la ficha se ilumina y queda la onda
-    const f3 = $('f3').getBoundingClientRect();
-    const px = f3.left + f3.width * 0.62;
-    const py = f3.top + f3.height * 0.62;
-    const pc = prog(t, T.toque - 0.55, 0.55, E.expo);
-    const cur = $('puntero');
-    cur.style.opacity = prog(t, T.toque - 0.55, 0.2, E.lineal);
-    cur.style.transform = 'translate(' + lerp(px + 260, px, pc) + 'px,' + lerp(py + 150, py, pc) + 'px) scale(' +
-      (t >= T.toque && t < T.toque + 0.12 ? 0.86 : 1) + ')';
-    const on = t >= T.toque;
-    $('f3').classList.toggle('luzon', on);
-    const po = prog(t, T.toque, 0.6, E.expo);
-    const onda = $('onda');
-    onda.style.left = px + 'px';
-    onda.style.top = py + 'px';
-    onda.style.opacity = on ? 1 - po : 0;
-    onda.style.transform = 'scale(' + lerp(0.3, 1.4, po) + ')';
+    entra($('frase'), t, T.frase, { dy: 14 });
   }
 
   RL.registrar({ id: 'B', dur: 5, render });
