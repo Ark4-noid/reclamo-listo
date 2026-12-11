@@ -5,6 +5,8 @@ import {
   crearAgentesSuscripcion, crearDetectiveSuscripcion, enlacesDe, promptDetectiveSuscripcion, verificarCanalCancelacion,
   type CanalDelModeloSuscripcion,
 } from '@/agents/suscripcion';
+import { esEnlaceParaCancelar, mismaDireccion, pasosEscritos } from '@/agents/suscripcion/detective';
+import { textoDeHtml } from '@/agents/leerPagina';
 import type { ContextoSuscripcion } from '@/agents/suscripcion/tipos';
 import { PASOS_CANCELAR, TITULO_AYUDA, URL_CANCELAR, URL_PAUSAR } from '@/app/(demo)/demo/cine-demo/contenido';
 import { CanalCancelacion, Suscripcion, type EventoNuevo, type ServiciosSuscripcion } from '@/contracts';
@@ -55,7 +57,15 @@ async function correr(turnos: Turno[], paginas: Record<string, string> = { [AYUD
   const canal = await crearDetectiveSuscripcion(modelo, { fetch: pedir, resolver: PUBLICO })({ servicio }, c);
   return { canal: CanalCancelacion.parse(canal), eventos, pedir, modelo };
 }
-const leida = (html: string = paginaAyuda(), url = AYUDA) => [{ url, titulo: TITULO_AYUDA, texto: html.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<a href="([^"]+)">/g, ' $1 ').replace(/<\/?(p|li|ol|h1|main)[^>]*>/g, '\n').replace(/<[^>]+>/g, ' ') }];
+// El mismo texto que obtiene el Detective al descargar la página.
+const leida = (html: string = paginaAyuda(), url = AYUDA) => [{ url, ...textoDeHtml(html, url) }];
+/** Página de ayuda con los pasos reales y los enlaces que se indiquen (rótulo y dirección). */
+const paginaCon = (enlaces: [rotulo: string, url: string][], o: { juntos?: boolean } = {}) => {
+  const linea = ([rotulo, url]: [string, string]) => `${rotulo}: <a href="${url}">${url}</a>`;
+  const cuerpo = o.juntos ? `<p>${enlaces.map(linea).join(' · ')}</p>` : enlaces.map(e => `<p>${linea(e)}</p>`).join('\n');
+  return `<html><head><title>${TITULO_AYUDA}</title></head><body><main><ol>${PASOS_CANCELAR.map(p => `<li>${p}</li>`).join('')}</ol>\n${cuerpo}</main></body></html>`;
+};
+const BASE = 'https://reclamo-listo-omega.vercel.app/demo/cine-demo';
 
 describe('Detective de suscripciones', () => {
   it('caso de la demo: consulta el directorio, abre la ayuda y confirma el enlace y los tres pasos', async () => {
@@ -112,7 +122,95 @@ describe('Detective de suscripciones', () => {
     expect(verificarCanalCancelacion(propuesto({ urlCancelacion: `${URL_CANCELAR}/` }), leida(conPunto), 'Cine Demo')).toMatchObject({ origen: 'pagina', verificado: true, urlCancelacion: URL_CANCELAR });
     const numerados = PASOS_CANCELAR.map((p, i) => `${i + 1}. ${p.toUpperCase()}`);
     expect(verificarCanalCancelacion(propuesto({ pasos: numerados }), leida(), 'Cine Demo')).toMatchObject({ pasosVerificados: true });
-    expect(enlacesDe('Ve a https://a.example/x. O a (https://a.example/y), o https://a.example/z/')).toEqual(['https://a.example/x', 'https://a.example/y', 'https://a.example/z']);
+    // Las direcciones se leen tal como están publicadas: solo se quita la puntuación de la frase.
+    expect(enlacesDe('Ve a https://a.example/x. O a (https://a.example/y), o https://a.example/z/, o https://a.example/c?return=/.'))
+      .toEqual(['https://a.example/x', 'https://a.example/y', 'https://a.example/z/', 'https://a.example/c?return=/']);
+  });
+
+  it('revisión #46 (1): una pausa nunca queda como cancelación confirmada, aunque su rótulo diga «no cancela»', () => {
+    const pausas: [string, string][] = [
+      ['Pausar membresía (no cancela)', `${BASE}/gestion?accion=pausar`],   // el caso de la revisión
+      ['Pausar membresía (no cancela)', `${BASE}/gestion?id=2`],            // dirección neutra: decide el rótulo
+      ['Gestionar membresía', `${BASE}/gestion?accion=pausar`],             // rótulo neutro: decide la dirección
+      ['Cancelar y recibir una oferta', `${BASE}/gestion?id=3`],
+      ['¿Cancelar? Mejor cambia de plan', `${BASE}/gestion?id=4`],
+      ['Cambiar plan en vez de cancelar', `${BASE}/planes`],
+      ['Suspender sin cancelar', `${BASE}/gestion?id=5`],
+      ['Administrar membresía', `${BASE}/gestion?id=6`],                    // nada dice que cancele
+    ];
+    for (const [rotulo, url] of pausas) {
+      const paginas = leida(paginaCon([[rotulo, url]]));
+      expect(esEnlaceParaCancelar(paginas[0]!, url), rotulo).toBe(false);
+      expect(verificarCanalCancelacion(propuesto({ urlCancelacion: url, descartados: [] }), paginas, 'Cine Demo'), rotulo)
+        .toMatchObject({ origen: 'directorio', verificado: false, urlCancelacion: URL_CANCELAR });
+    }
+    // Sí cancelan: por el rótulo, con dirección neutra; o por la dirección, con rótulo neutro.
+    for (const [rotulo, url] of [['Cancelar membresía', `${BASE}/gestion?id=7`], ['Dar de baja mi cuenta', `${BASE}/gestion?id=8`], ['Continuar', `${BASE}/gestion?accion=cancelar`]] as [string, string][]) {
+      expect(verificarCanalCancelacion(propuesto({ urlCancelacion: url, descartados: [] }), leida(paginaCon([[rotulo, url]])), 'Cine Demo'), rotulo)
+        .toMatchObject({ origen: 'pagina', verificado: true, urlCancelacion: url });
+    }
+    // El rótulo va con su enlace: en bloques separados, el de pausa no contamina al de cancelar.
+    const dos: [string, string][] = [['Cancelar membresía', `${BASE}/gestion?id=7`], ['Pausar membresía (no cancela)', `${BASE}/gestion?id=2`]];
+    expect(verificarCanalCancelacion(propuesto({ urlCancelacion: dos[0]![1], descartados: [] }), leida(paginaCon(dos)), 'Cine Demo')).toMatchObject({ origen: 'pagina', urlCancelacion: dos[0]![1] });
+    expect(verificarCanalCancelacion(propuesto({ urlCancelacion: dos[1]![1], descartados: [] }), leida(paginaCon(dos)), 'Cine Demo')).toMatchObject({ origen: 'directorio' });
+    // En un mismo bloque no se puede saber de quién es cada rótulo: no se confirma ninguno.
+    expect(verificarCanalCancelacion(propuesto({ urlCancelacion: dos[0]![1], descartados: [] }), leida(paginaCon(dos, { juntos: true })), 'Cine Demo')).toMatchObject({ origen: 'directorio' });
+  });
+
+  it('revisión #46 (2): la dirección se guarda tal como está publicada; los parámetros no se recortan', () => {
+    const conRetorno = `${BASE}/cancelar?return=/`;
+    const paginas = leida(paginaCon([['Cancelar membresía', conRetorno]]));
+    expect(verificarCanalCancelacion(propuesto({ urlCancelacion: conRetorno, descartados: [] }), paginas, 'Cine Demo'))
+      .toMatchObject({ origen: 'pagina', verificado: true, urlCancelacion: conRetorno });
+    // La variante recortada es otra dirección: no está publicada.
+    for (const otra of [`${BASE}/cancelar?return=`, `${BASE}/cancelar`, `${BASE}/cancelar?return=/x`]) {
+      expect(verificarCanalCancelacion(propuesto({ urlCancelacion: otra, descartados: [] }), paginas, 'Cine Demo'), otra).toMatchObject({ origen: 'directorio' });
+    }
+    // La barra final de la RUTA sí se tolera al comparar, y se guarda la forma publicada.
+    const conBarra = leida(paginaCon([['Cancelar membresía', `${BASE}/cancelar/`]]));
+    expect(verificarCanalCancelacion(propuesto({ urlCancelacion: `${BASE}/cancelar`, descartados: [] }), conBarra, 'Cine Demo')).toMatchObject({ origen: 'pagina', urlCancelacion: `${BASE}/cancelar/` });
+    expect(mismaDireccion(`${BASE}/c?return=/`, `${BASE}/c?return=`)).toBe(false);
+    expect(mismaDireccion(`${BASE}/c/#a/`, `${BASE}/c#a`)).toBe(false);
+    expect(mismaDireccion(`${BASE}/c/?a=1`, `${BASE}/c?a=1`)).toBe(true);
+    // Un descartado también se guarda como está publicado.
+    const conPausa = leida(paginaCon([['Cancelar membresía', conRetorno], ['Pausar membresía', `${BASE}/pausar?return=/`]]));
+    expect(verificarCanalCancelacion(propuesto({ urlCancelacion: conRetorno, descartados: [{ valor: `${BASE}/pausar?return=/`, motivo: 'Pausa.' }, { valor: `${BASE}/pausar?return=`, motivo: 'No está.' }] }), conPausa, 'Cine Demo').descartados)
+      .toEqual([{ valor: `${BASE}/pausar?return=/`, motivo: 'Pausa.' }]);
+  });
+
+  it('revisión #46 (3): los pasos son instrucciones completas y en el orden de la página', () => {
+    const pagina = leida()[0]!;
+    const [uno, dos, tres] = PASOS_CANCELAR as [string, string, string];
+    expect(pasosEscritos([uno, dos, tres], pagina)).toBe(true);
+    // El número y el punto final no cuentan; el resto de la instrucción, sí.
+    expect(pasosEscritos([`1) ${uno.replace(/\.$/, '')}`, `2) ${dos.toUpperCase()}`, `Paso 3: ${tres}`], pagina)).toBe(true);
+    expect(pasosEscritos([dos, tres], pagina)).toBe(true); // límite conocido: no sabe dónde empieza ni termina la lista
+    const malos: string[][] = [
+      [tres, dos, uno],                                   // invertidos
+      [uno, tres, dos],
+      ['Finalizar cancelación'],                          // un trozo de un paso
+      [uno, tres],                                        // se salta uno
+      [uno, uno, dos, tres],
+      [uno, `${dos} ${tres}`],                            // dos pasos pegados en uno
+      [uno, dos, tres, 'Puedes cancelar cuando quieras.'], // texto de la página que no es un paso de la lista
+      [],
+    ];
+    for (const pasos of malos) {
+      expect(pasosEscritos(pasos, pagina), JSON.stringify(pasos)).toBe(false);
+      if (pasos.length === 0) continue;
+      expect(verificarCanalCancelacion(propuesto({ pasos }), [pagina], 'Cine Demo'), JSON.stringify(pasos))
+        .toMatchObject({ origen: 'pagina', verificado: true, pasosVerificados: false, pasos: [...PASOS_GENERALES] });
+    }
+  });
+
+  it('revisión #46 (5): llamadas simultáneas a la misma dirección comparten una descarga, también si falla', async () => {
+    const caida = `${BASE}/no-existe`;
+    const cinco: Turno = { herramientas: Array.from({ length: 5 }, () => ({ nombre: 'leerPagina', entrada: { url: caida } })) };
+    const { pedir, canal, eventos } = await correr([cinco, abrir(), abrir(`${BASE}/pausar`), { objeto: propuesto() }]);
+    // Seis llamadas a la herramienta y una más fuera de cupo: dos descargas.
+    expect(pedir.mock.calls.map(l => String(l[0]))).toEqual([caida, AYUDA]);
+    expect(pasos(eventos)).toEqual(['detective:directorio', 'detective:leer_pagina', 'detective:leer_pagina']);
+    expect(canal).toEqual(CANAL_CANCELACION);
   });
 
   it('si un paso no está escrito en la página, se usan los pasos generales y se dice', async () => {
