@@ -80,12 +80,27 @@ export type Plazo = {
 /** Paso general sin fechas (Chile con R11 apagado). */
 export type PasoGeneral = { texto: string; norma: string | null; cita: string | null; fuenteUrl: string | null };
 
+/** Error de entrada recuperable: la interfaz o el agente corrigen el dato y vuelven a pedir. */
+export type ErrorEntrada = {
+  codigo: 'PAIS_NO_VALIDO' | 'FECHA_INVALIDA' | 'FECHA_FUTURA' | 'DATO_INVALIDO';
+  campo: 'pais' | 'fechaCompra' | 'fechaEntrega' | 'fechaFirma' | 'garantiaMeses';
+  mensaje: string;
+};
+
 export type ResultadoPlazos = {
-  pais: PaisPlazos;
-  /** Falso cuando el país no tiene el cálculo de fechas encendido: solo hay `pasos`. */
+  /** `null` solo cuando el país de la entrada no es uno de la lista cerrada (`error` lo explica). */
+  pais: PaisPlazos | null;
+  /** Falso cuando el país no tiene el cálculo de fechas encendido (solo hay `pasos`) o hay `error`. */
   fechasCalculadas: boolean;
   plazos: Plazo[];
   pasos: PasoGeneral[];
+  /** Con error no se calcula nada ni se cierra ninguna acción. */
+  error: ErrorEntrada | null;
+  /**
+   * Fechas de entrega o firma que no cuadran (anteriores a la compra o posteriores a `hoy`).
+   * No se usan: el cálculo vuelve a la compra, queda `estimada` y pregunta la fecha de nuevo.
+   */
+  fechasDescartadas: ('fechaEntrega' | 'fechaFirma')[];
 };
 
 export type ContextoPlazos = {
@@ -108,6 +123,8 @@ export const SUPUESTO_DESDE_COMPRA =
 export const TEXTO_YA_PASO = 'Este plazo ya pasó. Puede que tu garantía te cubra por más tiempo.';
 export const PREGUNTA_ENTREGA = '¿Qué día lo recibiste?';
 export const PREGUNTA_MODALIDAD = '¿Lo compraste por internet o por teléfono?';
+export const SUPUESTO_FECHA_DESCARTADA =
+  'La fecha que nos diste no cuadra con la compra o con hoy: contamos desde la compra. Confírmala para afinar el plazo.';
 
 const DIAS_POR_VENCER: Readonly<Record<PlazoId, number>> = {
   retracto: 3, reclamo_directo: 15, garantia_legal: 15, garantia_ofrecida: 15,
@@ -119,11 +136,10 @@ const DIAS_POR_VENCER: Readonly<Record<PlazoId, number>> = {
 
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 
-function validarFecha(nombre: string, f: Fecha | null | undefined): void {
-  if (f == null) return;
-  if (!FECHA.test(f) || Number.isNaN(Date.parse(`${f}T00:00:00Z`)) || new Date(`${f}T00:00:00Z`).toISOString().slice(0, 10) !== f) {
-    throw new Error(`calcularPlazos: ${nombre} inválida (${f})`);
-  }
+function fechaValida(f: string): boolean {
+  if (!FECHA.test(f)) return false;
+  const d = new Date(`${f}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === f;
 }
 
 type Base = { desde: Fecha; base: BaseFecha; confirmada: boolean };
@@ -329,34 +345,86 @@ const PASOS_GENERALES: Readonly<Record<PaisPlazos, (normas: BuscarNorma) => Paso
 
 export const PAISES_CON_FECHAS_POR_DEFECTO: readonly PaisPlazos[] = ['MX'];
 
+/** Países con regla o pasos: lista cerrada. `in` no sirve: acepta `toString` o `__proto__`. */
+export const PAISES_PLAZOS: readonly PaisPlazos[] = ['MX', 'CL'];
+
+function esPais(valor: unknown): valor is PaisPlazos {
+  return typeof valor === 'string' && (PAISES_PLAZOS as readonly string[]).includes(valor) &&
+    Object.hasOwn(REGLAS, valor) && Object.hasOwn(PASOS_GENERALES, valor);
+}
+
+function conError(pais: PaisPlazos | null, error: ErrorEntrada): ResultadoPlazos {
+  return { pais, fechasCalculadas: false, plazos: [], pasos: [], error, fechasDescartadas: [] };
+}
+
+/**
+ * Revisa la entrada. Formato o país inválidos y compra futura son errores recuperables.
+ * Entrega o firma incoherentes no se usan: se devuelven en `descartadas`.
+ */
+function revisar(e: EntradaPlazos, hoy: Fecha):
+  { error: ErrorEntrada } | { error: null; limpia: EntradaPlazos; descartadas: ('fechaEntrega' | 'fechaFirma')[] } {
+  if (!esPais(e.pais)) {
+    return { error: { codigo: 'PAIS_NO_VALIDO', campo: 'pais', mensaje: 'El país debe ser MX o CL.' } };
+  }
+  for (const campo of ['fechaCompra', 'fechaEntrega', 'fechaFirma'] as const) {
+    const f = e[campo];
+    if (campo !== 'fechaCompra' && f == null) continue;
+    if (typeof f !== 'string' || !fechaValida(f)) {
+      return { error: { codigo: 'FECHA_INVALIDA', campo, mensaje: `${campo} debe ser una fecha AAAA-MM-DD válida.` } };
+    }
+  }
+  if (e.fechaCompra > hoy) {
+    return { error: { codigo: 'FECHA_FUTURA', campo: 'fechaCompra', mensaje: 'La fecha de compra no puede ser posterior a hoy.' } };
+  }
+  if (e.garantiaMeses != null &&
+      (!Number.isInteger(e.garantiaMeses) || e.garantiaMeses < 0 || e.garantiaMeses > 240)) {
+    return { error: { codigo: 'DATO_INVALIDO', campo: 'garantiaMeses', mensaje: 'garantiaMeses debe ser un entero entre 0 y 240.' } };
+  }
+  const descartadas: ('fechaEntrega' | 'fechaFirma')[] = [];
+  const entrega = e.fechaEntrega && (e.fechaEntrega < e.fechaCompra || e.fechaEntrega > hoy) ? null : e.fechaEntrega;
+  if (e.fechaEntrega && !entrega) descartadas.push('fechaEntrega');
+  const firma = e.fechaFirma && e.fechaFirma > hoy ? null : e.fechaFirma;
+  if (e.fechaFirma && !firma) descartadas.push('fechaFirma');
+  return { error: null, limpia: { ...e, fechaEntrega: entrega ?? null, fechaFirma: firma ?? null }, descartadas };
+}
+
 /**
  * Plazos de una compra. Pura y determinista: misma entrada, mismo `hoy`, misma tabla → mismo
- * resultado. Lanza un error si falta en la tabla una norma que necesita (nunca inventa una).
+ * resultado. Un dato de entrada malo nunca lanza: vuelve como `error` recuperable, sin plazos.
+ * Solo lanza ante errores de programación: `hoy` inválido o una norma que falta en la tabla
+ * (nunca inventa una).
  */
 export function calcularPlazos(entrada: EntradaPlazos, hoy: Fecha, contexto: ContextoPlazos): ResultadoPlazos {
-  validarFecha('hoy', hoy);
-  validarFecha('fechaCompra', entrada.fechaCompra);
-  validarFecha('fechaEntrega', entrada.fechaEntrega);
-  validarFecha('fechaFirma', entrada.fechaFirma);
-  if (entrada.garantiaMeses != null &&
-      (!Number.isInteger(entrada.garantiaMeses) || entrada.garantiaMeses < 0 || entrada.garantiaMeses > 240)) {
-    throw new Error(`calcularPlazos: garantiaMeses inválida (${entrada.garantiaMeses})`);
-  }
-  if (!(entrada.pais in REGLAS)) throw new Error(`calcularPlazos: país desconocido (${String(entrada.pais)})`);
+  if (!fechaValida(hoy)) throw new Error(`calcularPlazos: hoy inválido (${hoy})`);
+  const revision = revisar(entrada, hoy);
+  if (revision.error) return conError(esPais(entrada.pais) ? entrada.pais : null, revision.error);
+  const { limpia: e, descartadas } = revision;
 
   const buscar: BuscarNorma = id => {
     const n = contexto.normas.find(x => x.id === id);
     if (!n) throw new Error(`calcularPlazos: falta la norma ${id} en la tabla`);
-    if (n.pais !== entrada.pais) throw new Error(`calcularPlazos: la norma ${id} es de otro país`);
+    if (n.pais !== e.pais) throw new Error(`calcularPlazos: la norma ${id} es de otro país`);
     return n;
   };
 
   const encendidos = contexto.paisesConFechas ?? PAISES_CON_FECHAS_POR_DEFECTO;
-  const regla = REGLAS[entrada.pais];
-  if (!regla || !encendidos.includes(entrada.pais)) {
-    return { pais: entrada.pais, fechasCalculadas: false, plazos: [], pasos: PASOS_GENERALES[entrada.pais](buscar) };
+  const regla = REGLAS[e.pais];
+  if (!regla || !encendidos.includes(e.pais)) {
+    return {
+      pais: e.pais, fechasCalculadas: false, plazos: [], pasos: PASOS_GENERALES[e.pais](buscar),
+      error: null, fechasDescartadas: descartadas,
+    };
   }
-  return { pais: entrada.pais, fechasCalculadas: true, plazos: regla(entrada, hoy, buscar), pasos: [] };
+  let plazos = regla(e, hoy, buscar);
+  if (descartadas.length > 0) {
+    // La fecha que se ignoró se explica en lugar del supuesto general de «contamos desde la compra».
+    plazos = plazos.map(p => (p.base !== 'compra' ? p : {
+      ...p,
+      supuestos: [...p.supuestos.filter(x => x !== SUPUESTO_DESDE_COMPRA), SUPUESTO_FECHA_DESCARTADA].slice(0, 3),
+      pregunta: p.pregunta ?? PREGUNTA_ENTREGA,
+    }));
+  }
+  return { pais: e.pais, fechasCalculadas: true, plazos, pasos: [], error: null, fechasDescartadas: descartadas };
 }
 
 /** Ids de norma que el cálculo puede necesitar, por país (para comprobar la tabla). */

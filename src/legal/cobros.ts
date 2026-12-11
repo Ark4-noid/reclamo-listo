@@ -19,7 +19,8 @@ function ltosf(datos: Pick<NormaVerificada, 'id' | 'articulo' | 'resumen' | 'cua
 }
 
 function ley20009(
-  datos: Pick<NormaVerificada, 'id' | 'articulo' | 'resumen' | 'cuandoUsar' | 'citaTextual'>, idParte: number,
+  datos: Pick<NormaVerificada, 'id' | 'articulo' | 'resumen' | 'cuandoUsar' | 'citaTextual' | 'salvedades'>,
+  idParte: number,
 ): NormaVerificada {
   return {
     pais: 'CL', ley: LEY_20009, cita: `${datos.articulo} de la ${LEY_20009}`,
@@ -70,6 +71,10 @@ export const NORMAS_COBROS: readonly NormaVerificada[] = [
     cuandoUsar: 'Operación no reconocida con tarjeta o transferencia electrónica (Chile), después del aviso y bloqueo.',
     citaTextual:
       'El reclamo podrá incluir operaciones realizadas en los sesenta días corridos anteriores a la fecha del aviso',
+    salvedades: [
+      'El aviso no tiene plazo en días: se da «tan pronto» el usuario sabe de las operaciones no autorizadas (art. 4).',
+      'Los días hábiles son bancarios: sin sábados, domingos ni festivos (art. 1).',
+    ],
   }, 10124283),
   ley20009({
     id: 'cl-ley20009-respaldo',
@@ -77,23 +82,41 @@ export const NORMAS_COBROS: readonly NormaVerificada[] = [
     resumen:
       'El emisor puede pedir una declaración jurada simple. Para la restitución, el usuario debe denunciar el hecho ' +
       'ante el Ministerio Público, Carabineros, la PDI o un tribunal con competencia criminal y entregar el respaldo ' +
-      'al emisor. Si pasan treinta días corridos desde el reclamo sin respaldo, se entiende que se retracta.',
+      'al emisor antes de que venza el plazo de restitución. Si lo entrega después, el emisor retiene los fondos hasta ' +
+      'recibirlo y desde ahí tiene veinticuatro horas para restituir. Si pasan treinta días corridos desde el reclamo ' +
+      'sin respaldo, se entiende que se retracta.',
     cuandoUsar: 'Pasos que debe dar la persona tras reclamar una operación no reconocida (Chile).',
     citaTextual:
       'Si transcurridos treinta días corridos desde el reclamo del usuario este no hubiere presentado respaldo',
+    salvedades: [
+      'Respaldo a tiempo (antes del vencimiento del plazo de restitución del art. 5): corre ese plazo.',
+      'Respaldo tardío: el emisor retiene los fondos y tiene veinticuatro horas desde que lo recibe.',
+      'Sin respaldo durante treinta días corridos desde el reclamo: se entiende que se retracta y no hay restitución.',
+    ],
   }, 10124283),
   ley20009({
     id: 'cl-ley20009-restitucion',
-    articulo: 'artículo 5',
+    articulo: 'artículos 5 y 5 bis',
     resumen:
-      'Hasta el umbral que fija el reglamento vigente (la ley lo acota entre 15 y 35 UF), el emisor cancela los cargos ' +
-      'o restituye los fondos dentro de diez días hábiles desde el reclamo; quince si fueron avances en efectivo o giros ' +
-      'en cajeros. Sobre el umbral, restituye hasta el umbral en ese plazo y tiene siete días adicionales para restituir ' +
-      'el resto o, si tiene antecedentes de dolo o culpa grave del usuario, acudir al juez de policía local.',
+      'Hasta el umbral que fija el reglamento vigente (la ley lo acota entre 15 y 35 UF), el emisor debe cancelar los ' +
+      'cargos o restituir los fondos dentro de diez días hábiles desde el reclamo o desde que se produjo el daño ' +
+      'patrimonial; quince si fueron avances en efectivo o giros en cajeros. Sobre el umbral, tiene siete días ' +
+      'adicionales para restituir el resto o ejercer acciones ante el juez de policía local. Con antecedentes ' +
+      'suficientes de dolo o culpa grave del usuario, el emisor puede suspender la restitución de cualquier monto, ' +
+      'con autorización del juez.',
     cuandoUsar:
-      'Plazo de restitución del emisor (Chile). Se cita «el monto que fija el reglamento vigente», nunca una cifra en UF ' +
-      '(el umbral se revisa cada año; ver L0-verificacion.md).',
+      'Plazo de restitución del emisor (Chile). Se presenta como el plazo que la ley fija, salvo suspensión del ' +
+      'art. 5 bis. Se cita «el monto que fija el reglamento vigente», nunca una cifra en UF (se revisa cada año).',
     citaTextual:
-      'no podrán ser inferiores a 15 unidades de fomento, ni superiores a 35 unidades de fomento',
+      'el emisor podrá suspender la cancelación de cargos y/o la restitución de los fondos, cualquiera sea el monto reclamado',
+    salvedades: [
+      'Art. 5 bis: con antecedentes suficientes de dolo o culpa grave, el emisor puede suspender la restitución de ' +
+        'cualquier monto; informa la suspensión en el mismo plazo y debe pedir autorización al juez de policía local ' +
+        'dentro de tres días hábiles.',
+      'Sobre el umbral no hay devolución prometida en plazo fijo: en los siete días adicionales el emisor restituye o ' +
+        'demanda, si tiene antecedentes de dolo o culpa grave (art. 5).',
+      'El plazo corre desde el reclamo o desde que se produjo el daño patrimonial (art. 5).',
+      'Requiere el respaldo de la denuncia (art. 4): ver cl-ley20009-respaldo.',
+    ],
   }, 10124285),
 ];

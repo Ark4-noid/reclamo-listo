@@ -40,16 +40,25 @@ export const NORMAS_PLAZOS: readonly NormaVerificada[] = [
     cita: `artículo 3.º bis de la ${LEY_19496}`,
     resumen:
       'En contratos celebrados por medios electrónicos o a distancia, y en compras presenciales sin acceso directo ' +
-      'al bien, el consumidor puede poner término al contrato dentro de 10 días desde que recibe el producto o ' +
-      'contrata el servicio. Si el proveedor no envió la confirmación escrita del contrato, el plazo se extiende a ' +
-      '90 días. El proveedor devuelve lo pagado antes de 45 días desde la comunicación del retracto.',
+      'al bien, el consumidor puede poner término al contrato dentro de 10 días desde que recibe el producto o, en ' +
+      'servicios, desde que los contrata y antes de que se presten. Si el proveedor no envió la confirmación escrita ' +
+      'del contrato, el plazo se extiende a 90 días. El proveedor devuelve lo pagado antes de 45 días desde la ' +
+      'comunicación del retracto; en servicios, solo lo que no corresponda a servicios ya prestados.',
     cuandoUsar:
-      'Retracto de una compra a distancia. Excluidos: bienes que por su naturaleza no se pueden devolver, que se ' +
-      'deterioran o caducan rápido, hechos a medida o de uso personal, y servicios que el proveedor excluyó de ' +
-      'forma inequívoca antes de contratar.',
+      'Retracto de una compra a distancia o presencial sin acceso directo al bien. No procede si el bien se deterioró ' +
+      'por hecho imputable al consumidor, ni en los bienes y servicios excluidos (ver salvedades).',
     citaTextual:
       'De no ser así, el plazo se extenderá a noventa días.',
     version: 'DFL 3 (2019), última versión desde 11-07-2025 (Ley 21.755); art. 3.º bis reformado por Ley 21.398, D.O. 24-12-2021',
+    salvedades: [
+      'Servicios: el retracto se ejerce antes de la prestación; la devolución excluye lo ya prestado.',
+      'Servicios: el proveedor puede excluir el retracto si lo informó de forma inequívoca, destacada y fácilmente ' +
+        'accesible antes de contratar y pagar.',
+      'Bienes excluidos: los que por su naturaleza no se pueden devolver, se deterioran o caducan con rapidez, se ' +
+        'confeccionaron según especificaciones del consumidor, o son de uso personal.',
+      'No procede si el bien se deterioró por hecho imputable al consumidor.',
+      'Se restituyen en buen estado los elementos originales del embalaje, o su valor informado.',
+    ],
     fuenteUrl: leyChile(DFL3, 10239814),
     verificadoEl: VERIFICADO_L0,
   },
@@ -77,13 +86,21 @@ export const NORMAS_PLAZOS: readonly NormaVerificada[] = [
     articulo: 'artículo 21',
     cita: `artículo 21 de la ${LEY_19496}`,
     resumen:
-      'Los derechos del artículo 20 se ejercen ante el vendedor dentro de los seis meses siguientes a la ' +
-      'recepción del producto. Si se vendió con una garantía mayor, prevalece esa. Para la devolución del dinero, ' +
-      'el plazo se cuenta desde la fecha de la boleta o factura.',
-    cuandoUsar: 'Plazo de la garantía legal en Chile; solo junto al artículo 20.',
+      'Los derechos del artículo 20 se ejercen ante el vendedor dentro de los seis meses siguientes a la recepción del ' +
+      'producto, si no se deterioró por hecho imputable al consumidor. Si se vendió con una garantía mayor, prevalece ' +
+      'esa. En perecibles, el plazo es el impreso en el producto o, a falta de él, siete días. Para la devolución del ' +
+      'dinero, el plazo se cuenta desde la fecha de la boleta o factura y no se suspende nunca.',
+    cuandoUsar: 'Plazo de la garantía legal en Chile; solo junto al artículo 20. Las bases cambian por remedio (ver salvedades).',
     citaTextual:
       'dentro de los seis meses siguientes a la fecha en que se haya recibido el producto',
     version: 'DFL 3 (2019), última versión desde 11-07-2025; plazo de seis meses por Ley 21.398, D.O. 24-12-2021',
+    salvedades: [
+      'Reparación y cambio: seis meses desde la recepción del producto.',
+      'Devolución del dinero: desde la fecha de la boleta o factura, sin suspensión en caso alguno.',
+      'Perecibles o de uso en plazos breves: el plazo impreso en el producto o su envoltorio; si no hay, siete días.',
+      'El plazo legal y el de la póliza se suspenden mientras se ejerce cualquiera de las garantías (salvo devolución).',
+      'El consumidor elige libremente entre la garantía del proveedor y la garantía legal.',
+    ],
     fuenteUrl: leyChile(DFL3, 10239858),
     verificadoEl: VERIFICADO_L0,
   },
