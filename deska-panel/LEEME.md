@@ -78,6 +78,12 @@ npx tsx tests/panel/verificar.ts   # abre el panel en Chromium, comprueba cada e
 npm test                           # incluye tests/panel: lógica de app.js y reglas del paquete
 ```
 
+Contra la ruta real de producción, con el origen opaco (`Origin: null`) que usa Deska y el id de un caso de demo pasado por variable de entorno (nunca escrito en el repositorio):
+
+```sh
+CASO_ID=<id-del-caso> npx tsx tests/panel/real.ts
+```
+
 `verificar.ts` no toca la red: intercepta el host de producción con respuestas grabadas del contrato. Deja las capturas de cada estado en `deska-panel/capturas/` y reescribe `mis-reclamos/screenshots/1.png` (si ya pusiste la captura real, no lo corras o descarta ese cambio).
 
 ## Documentación de Deska usada (leída el 10-12-2026)
