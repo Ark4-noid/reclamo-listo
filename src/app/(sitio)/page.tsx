@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { BellRing, ChevronRight } from 'lucide-react';
 import { FormularioRelato } from '@/components/FormularioRelato';
 import { EntradaUnica } from '@/components/entrada/EntradaUnica';
+import { Landing } from '@/components/landing/Landing';
 import type { ConfigEntrada } from '@/components/entrada/motorEntrada';
 import type { Pais } from '@/contracts';
 import {
@@ -41,10 +42,14 @@ export default function Inicio() {
   }
 
   // Bandera ENTRADA_UNICA (docs/spec/v2/01-flujo.md §5). Apagada, el formulario de siempre.
+  // El héroe ES la entrada; debajo, la landing (direccion.md §5), que se esconde al subir una foto.
   if (entradaUnicaActiva()) {
+    const config = configEntrada();
     return (
-      <main className="mx-auto w-full max-w-[1120px] px-4 pt-6 pb-10 md:px-6 lg:px-8 lg:pt-10">
-        <EntradaUnica config={configEntrada()} />
+      <main className="mx-auto w-full max-w-[1120px] overflow-x-clip px-4 pt-6 pb-10 md:px-6 lg:px-8 lg:pt-10">
+        <EntradaUnica config={config}>
+          <Landing config={config} />
+        </EntradaUnica>
       </main>
     );
   }

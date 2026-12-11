@@ -159,8 +159,10 @@ def lufs(p):
 
 def qa_corte(salida, bloques):
     corte = salida / "corte"
-    mp4 = next(corte.glob("*.mp4"), None)
-    if not mp4:
+    # el corte que armó el último montaje (montaje.json), no cualquier MP4 de la carpeta (conviven el respaldo y el v3)
+    mj = corte / "montaje.json"
+    mp4 = Path(json.loads(mj.read_text(encoding="utf-8"))["video"]) if mj.exists() else None
+    if not mp4 or not mp4.exists():
         return {"error": "sin corte: corre montaje.py"}
     res = {"archivo": mp4.name, **probe(mp4)}
     res["dur_ok"] = res["duracion_s"] <= DUR_MAX

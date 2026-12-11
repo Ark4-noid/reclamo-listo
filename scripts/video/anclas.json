@@ -1,46 +1,162 @@
 {
-  "_nota": "Tiempos internos de cada animación anclados a una palabra de la voz de su bloque: inicio de la palabra (vez-ésima aparición) más el desfase, en segundos desde el inicio del bloque. Las claves son las de RL.tiempos() en cada HTML; las que no están aquí quedan con su valor por defecto.",
-  "B": {},
-  "C2": {
-    "equipo": { "palabra": "equipo", "desfase": -0.25 },
-    "lector": { "palabra": "uno", "desfase": -0.1 },
-    "escucha": { "palabra": "otro", "desfase": -0.1 },
-    "derechos": { "palabra": "este", "desfase": -0.1 },
-    "detective": { "palabra": "este", "vez": 2, "desfase": -0.1 },
-    "redactor": { "palabra": "uno", "vez": 2, "desfase": -0.1 },
-    "revisor": { "palabra": "otro", "vez": 2, "desfase": -0.1 },
-    "fin": { "palabra": "dato", "vez": 2, "desfase": 0.6 }
+ "_nota": "Tiempos internos de cada animación anclados a una palabra de la voz de su bloque: inicio de la palabra (vez-ésima aparición) más el desfase, en segundos desde el inicio del bloque. Las claves son las de RL.tiempos() en cada HTML; las que no están aquí quedan con su valor por defecto.",
+ "B": {},
+ "C1": {
+  "foto": {
+   "palabra": "foto",
+   "desfase": -0.1
   },
-  "C3": {
-    "ley": { "palabra": "revisas", "desfase": -0.1 },
-    "turno": { "palabra": "decides", "desfase": -0.1 }
-  },
-  "D": {
-    "escribe": { "palabra": "escribe", "desfase": -0.1 },
-    "codigo": { "palabra": "cuentas", "desfase": -0.2 },
-    "plazos": { "palabra": "plazos", "desfase": -0.2 },
-    "montos": { "palabra": "montos", "desfase": -0.2 },
-    "articulos": { "palabra": "artículos", "desfase": -0.2 },
-    "revisor": { "palabra": "revisor", "desfase": -0.2 },
-    "rechaza": { "palabra": "rechaza", "desfase": 0.1 },
-    "corrige": { "palabra": "coincida", "desfase": 0.9 },
-    "aprobacion": { "palabra": "nada", "desfase": 0.0 }
-  },
-  "E": {
-    "falla": { "palabra": "falla", "desfase": -0.35 },
-    "retracto": { "palabra": "plazo", "desfase": -0.3 },
-    "vuelo": { "palabra": "vuelo", "desfase": -0.3 },
-    "cobro": { "palabra": "cobro", "desfase": -0.3 },
-    "suscripcion": { "palabra": "suscripción", "desfase": -0.3 },
-    "decide": { "palabra": "decide", "desfase": -0.2 }
-  },
-  "G": {
-    "personas": { "palabra": "personas", "desfase": -0.2 },
-    "dirigiendo": { "palabra": "dirigiendo", "desfase": -0.1 },
-    "agentes": { "palabra": "agentes", "desfase": -0.2 },
-    "programo": { "palabra": "programó", "desfase": -0.1 },
-    "probo": { "palabra": "probó", "desfase": -0.1 },
-    "produccion": { "palabra": "probó", "desfase": 0.5 },
-    "vigilo": { "palabra": "vigiló", "desfase": -0.2 }
+  "cuentas": {
+   "palabra": "cuentas",
+   "desfase": -0.1
   }
+ },
+ "C2": {
+  "equipo": {
+   "palabra": "equipo",
+   "desfase": -0.25
+  },
+  "lector": {
+   "palabra": "uno",
+   "desfase": -0.1
+  },
+  "escucha": {
+   "palabra": "otro",
+   "desfase": -0.1
+  },
+  "derechos": {
+   "palabra": "este",
+   "desfase": -0.1
+  },
+  "detective": {
+   "palabra": "este",
+   "vez": 2,
+   "desfase": -0.1
+  },
+  "redactor": {
+   "palabra": "uno",
+   "vez": 2,
+   "desfase": -0.1
+  },
+  "revisor": {
+   "palabra": "otro",
+   "vez": 2,
+   "desfase": -0.1
+  },
+  "fin": {
+   "palabra": "dato",
+   "vez": 2,
+   "desfase": 0.6
+  }
+ },
+ "C3": {
+  "ley": {
+   "palabra": "revisas",
+   "desfase": -0.1
+  },
+  "turno": {
+   "palabra": "decides",
+   "desfase": -0.1
+  }
+ },
+ "D": {
+  "escribe": {
+   "palabra": "escribe",
+   "desfase": -0.1
+  },
+  "codigo": {
+   "palabra": "cuentas",
+   "desfase": -0.2
+  },
+  "plazos": {
+   "palabra": "plazos",
+   "desfase": -0.2
+  },
+  "montos": {
+   "palabra": "montos",
+   "desfase": -0.2
+  },
+  "articulos": {
+   "palabra": "artículos",
+   "desfase": -0.2
+  },
+  "revisor": {
+   "palabra": "revisor",
+   "desfase": -0.2
+  },
+  "rechaza": {
+   "palabra": "rechaza",
+   "desfase": 0.1
+  },
+  "corrige": {
+   "palabra": "coincida",
+   "desfase": 0.9
+  },
+  "aprobacion": {
+   "palabra": "nada",
+   "desfase": 0.0
+  }
+ },
+ "E": {
+  "falla": {
+   "palabra": "falla",
+   "desfase": -0.35
+  },
+  "retracto": {
+   "palabra": "plazo",
+   "desfase": -0.3
+  },
+  "vuelo": {
+   "palabra": "vuelo",
+   "desfase": -0.3
+  },
+  "cobro": {
+   "palabra": "cobro",
+   "desfase": -0.3
+  },
+  "suscripcion": {
+   "palabra": "suscripción",
+   "desfase": -0.3
+  },
+  "decide": {
+   "palabra": "decide",
+   "desfase": -0.2
+  }
+ },
+ "G": {
+  "personas": {
+   "palabra": "personas",
+   "desfase": -0.2
+  },
+  "dirigiendo": {
+   "palabra": "dirigiendo",
+   "desfase": -0.1
+  },
+  "agentes": {
+   "palabra": "agentes",
+   "desfase": -0.2
+  },
+  "programo": {
+   "palabra": "programó",
+   "desfase": -0.1
+  },
+  "probo": {
+   "palabra": "probó",
+   "desfase": -0.1
+  },
+  "produccion": {
+   "palabra": "probó",
+   "desfase": 0.5
+  },
+  "vigilo": {
+   "palabra": "vigiló",
+   "desfase": -0.2
+  }
+ },
+ "H": {
+  "lema": {
+   "palabra": "tú",
+   "desfase": -0.15
+  }
+ }
 }

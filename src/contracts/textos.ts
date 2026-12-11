@@ -1,11 +1,38 @@
 // Textos fijos compartidos por la pantalla, el correo, el PDF y los validadores.
 import { PlazoRespuestaCarta, type Carta } from './agentes';
 
-/** Aviso obligatorio (04-base-legal.md, sección 1): pantalla de aprobación y pie del PDF. */
-export const AVISO_LEGAL =
-  'Reclamo Listo no es un estudio de abogados y esto no es asesoría legal. ' +
-  'La carta cita la ley de protección al consumidor para respaldar tu petición, ' +
-  'pero no reemplaza la opinión de un abogado. Tú decides si la envías.';
+/** Aviso obligatorio (04-base-legal.md, sección 1) con la norma que de verdad cita la carta. */
+export function avisoLegal(normaCitada: string = 'la ley de protección al consumidor'): string {
+  return 'Reclamo Listo no es un estudio de abogados y esto no es asesoría legal. ' +
+    `La carta cita ${normaCitada} para respaldar tu petición, ` +
+    'pero no reemplaza la opinión de un abogado. Tú decides si la envías.';
+}
+
+/** Aviso obligatorio de los reclamos de consumo: pantalla de aprobación y pie del PDF. */
+export const AVISO_LEGAL = avisoLegal();
+
+/** Vuelos (C8): la carta cita el artículo 47 Bis de la Ley de Aviación Civil (`src/legal/vuelos.mx.ts`), no la de consumo. */
+export const NORMA_CARTA_VUELO = 'el artículo 47 Bis de la Ley de Aviación Civil';
+
+/** El aviso legal del tipo de caso: el vuelo nombra la norma de su carta. */
+export function avisoLegalDe(tipo: string): string {
+  return tipo === 'vuelo' ? avisoLegal(NORMA_CARTA_VUELO) : AVISO_LEGAL;
+}
+
+/** A quién va la carta, en minúscula y con artículo: «la aerolínea» en un vuelo, «la tienda» en lo demás. */
+export function destinatarioDe(tipo: string): string {
+  return tipo === 'vuelo' ? 'la aerolínea' : 'la tienda';
+}
+
+/** «la aerolínea» → «La aerolínea», para empezar una oración. */
+export function conMayuscula(texto: string): string {
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
+}
+
+/** Nombre del adjunto con la foto, sin extensión: el pase de abordar en un vuelo, el ticket en lo demás. */
+export function nombreFotoDe(tipo: string): string {
+  return tipo === 'vuelo' ? 'pase' : 'ticket';
+}
 
 /** Aviso visible durante toda la demostración. */
 export const AVISO_DEMO = 'Caso de demostración. El correo se envía a un buzón de prueba.';

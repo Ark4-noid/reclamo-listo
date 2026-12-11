@@ -5,6 +5,21 @@ import { Moneda, NormaId, Pais } from './comunes';
 export const TipoDocumento = z.enum(['boleta', 'suscripcion', 'pase_abordar', 'estado_cuenta', 'otro']);
 export type TipoDocumento = z.infer<typeof TipoDocumento>;
 
+/**
+ * Rastro del clasificador rápido (Jev): solo datos estructurados, nunca texto de un tercero. Lo fija el código
+ * después de consultar a Jev; el modelo que clasifica nunca lo ve ni lo escribe. El texto del tablero se arma en
+ * src/services/entradas/procesar.ts.
+ */
+export const RastroRapido = z.object({
+  decision: z.enum(['usado', 'duda', 'duda_pais', 'otro', 'error', 'tiempo', 'invalida']),
+  tipo: TipoDocumento.optional(),
+  confianza: z.number().min(0).max(1).optional(),
+  pais: Pais.optional(),
+  confianzaPais: z.number().min(0).max(1).optional(),
+  ms: z.number().int().nonnegative(),
+});
+export type RastroRapido = z.infer<typeof RastroRapido>;
+
 export const Clasificacion = z.object({
   tipo: TipoDocumento,
   confianza: z.number().min(0).max(1),
@@ -12,6 +27,8 @@ export const Clasificacion = z.object({
   paisOrigen: z.enum(['documento', 'zona_horaria', 'supuesto']),
   senales: z.array(z.string().max(80)).max(4),
   resumen: z.string().max(120),
+  /** Opcional: ausente en todo lo guardado antes y cuando el clasificador rápido está apagado. */
+  rapido: RastroRapido.optional(),
 });
 export type Clasificacion = z.infer<typeof Clasificacion>;
 
@@ -79,8 +96,14 @@ export const SituacionVuelo = z.object({
   eleccion: EleccionVuelo,
   precioBoleto: PrecioBoleto,
   parteNoRealizada: z.number().positive().nullable(),
+  /**
+   * De dónde salió `minutosRetraso` y si es exacta o una cota («más de 4 horas» es estrictamente mayor que 240).
+   * Opcional: los casos guardados antes no lo traen y se leen como una cifra exacta.
+   */
+  duracionRetraso: z.object({ origen: z.enum(['respuesta', 'relato']), cota: z.enum(['exacta', 'mas_de', 'menos_de']) }).nullable().optional(),
 });
 export type SituacionVuelo = z.infer<typeof SituacionVuelo>;
+export type DuracionRetraso = NonNullable<SituacionVuelo['duracionRetraso']>;
 
 export const ConceptoCompensacion = z.object({
   tipo: z.enum(['descuento_minimo', 'indemnizacion_minima', 'reintegro', 'asistencia']),

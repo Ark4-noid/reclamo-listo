@@ -224,6 +224,7 @@ test.describe('Páginas de contenido', () => {
     }
     await expect(page.getByRole('heading', { name: 'Cómo quitar un caso de este dispositivo' })).toBeVisible();
     await expect(page.getByText('Tu reclamo no se publica.')).toBeVisible();
+    await expect(page.getByText(/un segundo servicio de clasificación, TypeSafe, ve la foto/)).toBeVisible();
   });
 
   for (const esquema of ESQUEMAS) {
