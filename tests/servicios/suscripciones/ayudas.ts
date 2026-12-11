@@ -17,7 +17,7 @@ export type BancoSuscripciones = {
   /** Crea un registro en `recibido`. */
   crear: () => Promise<Suscripcion>;
   /** Crea, inicia una corrida y la cierra en `vigilando` con el resultado de ejemplo. */
-  vigilando: (o?: { segundosAviso?: number; correoPermitido?: boolean }) => Promise<Suscripcion>;
+  vigilando: (o?: { segundosAviso?: number; correoPermitido?: boolean; fechaCobroManual?: string }) => Promise<Suscripcion>;
 };
 
 export function crearBancoSuscripciones(): BancoSuscripciones {
