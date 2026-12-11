@@ -7,6 +7,8 @@ import { CHIP_DE_VISTA, pasoDeVista, vistaDelCaso } from './caso/vistaCaso';
 import { Kicker } from './caso/Kicker';
 import { EncabezadoCaso } from './EncabezadoCaso';
 import { PantallaAprobacion } from './PantallaAprobacion';
+import { edicionCartaEnPrueba } from './aprobacion/edicionCarta';
+import { useBorradorPersona } from './aprobacion/useBorradorPersona';
 import { PantallaEnviado } from './PantallaEnviado';
 import { PantallaEquipo } from './PantallaEquipo';
 import { PantallaError } from './PantallaError';
@@ -25,9 +27,11 @@ const CONTENEDOR = 'mx-auto flex w-full max-w-[1120px] flex-col gap-5 px-4 pt-3 
 
 /** `/caso/[id]`: una sola página que cambia según el estado del caso. */
 export function PantallaCaso({ id }: Props) {
-  const { caso, eventos, estadoConexion, seguimientoPrevisto, error, envio, aprobar, responder, reintentar } = useCaso(id);
+  const { caso, eventos, estadoConexion, seguimientoPrevisto, error, envio, aprobar, aplicarCaso, responder, reintentar } = useCaso(id);
   // «¿Ya te respondieron?»: pasa a la pregunta de seguimiento sin esperar la fecha.
   const [quiereResponder, setQuiereResponder] = useState(false);
+  // «Tus datos» sobrevive si la aprobación se desmonta (el caso pasa por procesando y vuelve, R17).
+  const [borradorPersona, setBorradorPersona] = useBorradorPersona();
 
   // El reclamo ya salió: el relato guardado para volver al inicio deja de hacer falta.
   const yaEnviado = caso !== null && ESTADOS_ENVIADOS.includes(caso.estado);
@@ -95,11 +99,18 @@ export function PantallaCaso({ id }: Props) {
   } else if (vista === 'enviado') {
     contenido = <PantallaEnviado caso={caso} onYaRespondieron={() => setQuiereResponder(true)} />;
   } else if (vista === 'aprobacion') {
-    // La aprobación es del corte C3: mientras no rehaga su layout de dos columnas, conserva su columna de 640 px.
     contenido = (
-      <div className="mx-auto w-full max-w-[640px]">
-        <PantallaAprobacion caso={caso} seguimientoPrevisto={seguimientoPrevisto} envio={envio} onAprobar={() => void aprobar()} />
-      </div>
+      <PantallaAprobacion
+        caso={caso}
+        seguimientoPrevisto={seguimientoPrevisto}
+        envio={envio}
+        onAprobar={persona => void aprobar(persona)}
+        onCasoActualizado={aplicarCaso}
+        // Apagada en producción hasta que PUT /carta esté en main; solo las pruebas e2e de edición la encienden.
+        edicionCarta={edicionCartaEnPrueba()}
+        borrador={borradorPersona}
+        onBorrador={setBorradorPersona}
+      />
     );
   } else {
     contenido = (
