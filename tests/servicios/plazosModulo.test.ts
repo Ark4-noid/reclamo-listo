@@ -7,7 +7,8 @@ import { casoV2Ejemplo } from '@/fakes/casosV2Ejemplo';
 import type { CambiosCorrida, ContextoTipo } from '@/services/tipos';
 import { obtenerModuloTipo } from '@/services/tipos';
 import {
-  crearModuloPlazos, garantiaEscritaMeses, quiereArrepentirse, retractoDisponible, validarCartaRetracto,
+  crearModuloPlazos, garantiaEscritaMeses, PARRAFO_REVOCACION, PARRAFO_REVOCACION_ESTIMADA, quiereArrepentirse, retractoDisponible,
+  validarCartaRetracto,
 } from '@/services/tipos/plazos';
 
 const ID = 'caso_plazos_demo_0000000001';
@@ -223,6 +224,20 @@ describe('procesar: «Arrepentirme»', () => {
     expect(retracto?.textoFecha).toMatch(/^Según nuestra estimación, este plazo pudo terminar el/);
     expect(retractoDisponible(retracto ?? null)).toBe(true);
     expect(r.estado).toBe('listo_para_aprobar');
+    // R10: la carta no afirma que sigue dentro del plazo; lo plantea como cálculo y pide confirmarlo.
+    expect(r.cambios.carta?.parrafoFalla).not.toMatch(/dentro del plazo/);
+    expect(r.cambios.carta?.parrafoFalla).toMatch(/pudo terminar el .* Les pido confirmar si la revocación aún procede\./);
+    const conCarta = { ...caso, ...r.cambios } as Caso;
+    expect(validarCartaRetracto(conCarta, '2026-12-17')).toEqual([]);
+    // Una carta que afirma la vigencia sobre una estimación pasada no pasa el validador.
+    const afirmando = { ...conCarta, carta: { ...conCarta.carta!, parrafoFalla: PARRAFO_REVOCACION } };
+    expect(validarCartaRetracto(afirmando, '2026-12-17').map(x => x.tipo)).toContain('dato_contradictorio');
+  });
+
+  it('vigente pero estimado: la carta lo plantea como cálculo propio', async () => {
+    const { contexto } = preparar('2026-12-14');
+    const r = await modulo.procesar(casoPlazos({ respuestas: { intencion: 'arrepentirse' } }), contexto);
+    expect(r.cambios.carta?.parrafoFalla).toBe(PARRAFO_REVOCACION_ESTIMADA);
   });
 
   it('sin saber cómo se compró, pide el canal antes de correr', () => {

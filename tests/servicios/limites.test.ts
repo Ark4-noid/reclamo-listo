@@ -28,7 +28,7 @@ describe('límites por acción', () => {
 
   it('procesar y aprobar: 40 por hora, cada acción con su propio contador', async () => {
     const { limites } = preparar();
-    expect(LIMITE_POR_HORA).toEqual({ crear: 20, procesar: 40, aprobar: 40 });
+    expect(LIMITE_POR_HORA).toEqual({ crear: 20, procesar: 40, aprobar: 40, avisos: 5 });
     expect((await veces(41, () => limites.permitir('201.0.0.1', 'procesar'))).filter(Boolean)).toHaveLength(40);
     expect((await veces(41, () => limites.permitir('201.0.0.1', 'aprobar'))).filter(Boolean)).toHaveLength(40);
     expect(await limites.permitir('201.0.0.1', 'procesar')).toBe(false);

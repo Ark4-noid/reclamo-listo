@@ -206,6 +206,23 @@ const CANAL_NO_ENCONTRADO: CanalReclamo = {
 
 export const ASUNTO_RETRACTO = 'Revocación de compra a distancia';
 export const PARRAFO_REVOCACION = 'Hice esta compra a distancia y, dentro del plazo que señala la ley, revoco mi consentimiento.';
+export const PARRAFO_REVOCACION_ESTIMADA =
+  'Hice esta compra a distancia y revoco mi consentimiento. Según mi cálculo, que no descuenta días feriados, '
+  + 'estoy dentro del plazo que señala la ley.';
+
+/**
+ * R10: la carta no afirma más de lo que respalda el cálculo. Vigente y confirmado: «dentro del plazo».
+ * Vigente pero estimado (los feriados solo alargan el plazo): lo dice como cálculo propio.
+ * Pudo terminar: no afirma vigencia; pide a la tienda confirmar si la revocación procede.
+ */
+export function parrafoRevocacionDe(p: Plazo | null | undefined): string {
+  if (p?.estado === 'pudo_terminar' && p.vence) {
+    return `Hice esta compra a distancia y revoco mi consentimiento. Según mi cálculo, que no descuenta días feriados, `
+      + `el plazo que señala la ley pudo terminar el ${fechaLarga(p.vence)}. Les pido confirmar si la revocación aún procede.`;
+  }
+  if (p && (p.certeza !== 'confirmada' || p.diasHabilesSinFeriados)) return PARRAFO_REVOCACION_ESTIMADA;
+  return PARRAFO_REVOCACION;
+}
 export const PARRAFO_PETICION_RETRACTO =
   'Solicito el reintegro del precio pagado y que me indiquen cómo devolver el producto. ' +
   'Entiendo que el envío de vuelta y su seguro corren por mi cuenta.';
@@ -259,6 +276,9 @@ export function validarCartaRetracto(caso: Caso, hoy: Fecha): ProblemaCarta[] {
 
   // El plazo citado es el calculado, y la acción sigue disponible.
   const p = plazoRetracto(caso);
+  if (carta.parrafoFalla !== parrafoRevocacionDe(p)) {
+    problemas.push(problema('dato_contradictorio', 'La carta afirma una vigencia que el cálculo no respalda.', carta.parrafoFalla));
+  }
   if (!retractoDisponible(p)) {
     problemas.push(problema('dato_incorrecto', 'El plazo de revocación no está disponible para esta compra.'));
   } else if (caso.derecho?.fechaLimite !== p?.vence) {
@@ -429,7 +449,7 @@ export function crearModuloPlazos(opciones: OpcionesModuloPlazos = {}): ModuloTi
         destinatario: (caso.canal?.nombreCanal ?? `Atención a clientes de ${tienda}`).slice(0, 160),
         bloqueCompra: bloqueCompraDe(hechos),
         bloqueLey: bloqueLeyDe(pais),
-        parrafoFalla: PARRAFO_REVOCACION,
+        parrafoFalla: parrafoRevocacionDe(plazoRetracto(caso)),
         parrafoPeticion: PARRAFO_PETICION_RETRACTO,
         plazoRespuestaDiasHabiles: 5,
         normasCitadas: [NORMA_RETRACTO[pais]],

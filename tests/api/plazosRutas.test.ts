@@ -92,6 +92,15 @@ describe('POST /api/casos/:id/avisos', () => {
     expect(cuerpo.avisos.map(a => a.plazoId)).toEqual(['reclamo_directo']);
   });
 
+  it('R3: la ruta usa el límite propio de avisos', async () => {
+    const acciones: string[] = [];
+    contenedor.servicios.limites = { permitir: async (_ip, accion) => { acciones.push(accion); return false; } };
+    const r = await avisos(postJson(`/api/casos/${ID}/avisos`, JSON.stringify({ correo: 'mariana@example.com' })), params(ID));
+    expect(r.status).toBe(429);
+    expect(acciones).toEqual(['avisos']);
+    expect(r.headers.get('x-robots-tag')).toBe('noindex, nofollow');
+  });
+
   it('cuerpo de más de 512 bytes o correo inválido: 400', async () => {
     const largo = JSON.stringify({ correo: `${'a'.repeat(600)}@example.com` });
     expect((await avisos(postJson(`/api/casos/${ID}/avisos`, largo), params(ID))).status).toBe(400);

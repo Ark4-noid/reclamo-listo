@@ -2,7 +2,8 @@ import { z } from 'zod';
 import { ErrorReclamo } from '@/contracts';
 import { obtenerContenedor } from '@/lib/container';
 import { avisosPlazosActivos, plazosActivos } from '@/lib/env';
-import { ipDe, json, manejar } from '@/lib/http';
+import { json, manejar } from '@/lib/http';
+import { ipDePlataforma } from '@/services/misEnlaces/ip';
 import { registrarCorreoAvisos } from '@/services/plazos/correoAvisos';
 import { conCabecerasPrivadas } from '@/services/plazos/lectura';
 import { vistaDeAgregado } from '@/services/plazos/vista';
@@ -23,7 +24,8 @@ export async function POST(peticion: Request, { params }: Parametros): Promise<R
     const { id } = await params;
     if (!ID.test(id)) throw new ErrorReclamo('CASO_NO_EXISTE');
     const { servicios } = obtenerContenedor();
-    if (!(await servicios.limites.permitir(ipDe(peticion), 'procesar'))) throw new ErrorReclamo('LIMITE_ALCANZADO');
+    // R3: 5 por IP por hora con la IP que pone la plataforma; los 3 cambios de destinatario los aplica el repositorio.
+    if (!(await servicios.limites.permitir(ipDePlataforma(peticion), 'avisos'))) throw new ErrorReclamo('LIMITE_ALCANZADO');
 
     const texto = await peticion.text();
     if (new TextEncoder().encode(texto).length > MAX_CUERPO) throw new ErrorReclamo('DATOS_INVALIDOS');
