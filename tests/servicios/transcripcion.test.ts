@@ -28,10 +28,10 @@ const codigo = async (p: Promise<unknown>): Promise<string> => {
 
 describe('transcripción con ElevenLabs', () => {
   it('conserva estado e identificador para diagnóstico, sin leer el cuerpo de error', async () => {
-    const respuesta = new Response('SECRETO_PERSONAL', { status: 503, headers: { 'request-id': 'req_transcripcion-123' } });
+    const respuesta = new Response('SECRETO_PERSONAL', { status: 503, headers: { 'request-id': 'a1b2c3d4-e5f6-47a8-9b0c-d1e2f3a4b5c6' } });
     const { servicio } = preparar(() => respuesta);
     const error = await servicio.transcribir(audio).catch((e: unknown) => e);
-    expect(diagnosticoError(error)).toBe('clase=ErrorReclamo causa=TranscripcionProveedorError http=503 peticion=req_transcripcion-123');
+    expect(diagnosticoError(error)).toBe('clase=ErrorReclamo causa=TranscripcionProveedorError http=503 peticion=a1b2c3d4-e5f6-47a8-9b0c-d1e2f3a4b5c6');
     expect(respuesta.bodyUsed).toBe(false);
     expect(JSON.stringify(error)).not.toContain('SECRETO');
   });

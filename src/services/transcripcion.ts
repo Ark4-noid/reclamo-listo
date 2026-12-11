@@ -57,7 +57,7 @@ export function crearTranscripcionElevenLabs(o: OpcionesTranscripcion): Servicio
       if (!respuesta.ok) {
         const causa = Object.assign(new Error('Transcription provider request failed'), {
           name: 'TranscripcionProveedorError', statusCode: respuesta.status,
-          requestId: respuesta.headers.get('request-id') ?? respuesta.headers.get('x-request-id'),
+          responseHeaders: { 'request-id': respuesta.headers.get('request-id') ?? respuesta.headers.get('x-request-id') },
         });
         throw new ErrorReclamo('TRANSCRIPCION_FALLO', { causa });
       }

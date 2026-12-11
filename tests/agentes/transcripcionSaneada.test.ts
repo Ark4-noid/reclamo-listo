@@ -78,8 +78,8 @@ describe.each(['memoria', 'redis'] as const)('transcripción en el límite comú
   });
 
   it.each(['transcriptor', 'gancho', 'llamar', 'flujo'] as const)('el error de %s nunca imprime contenido original', async origen => {
-    const proveedor = () => Object.assign(new Error(RAW), { name: 'ProviderError', statusCode: 502,
-      responseHeaders: { 'x-request-id': 'req_audio-123' }, responseBody: RAW });
+    const proveedor = () => Object.assign(new Error(RAW), { name: 'AI_APICallError', statusCode: 502,
+      responseHeaders: { 'x-request-id': 'req_011CZgRKP9aBcDeFgHiJkLmN' }, responseBody: RAW });
     let recuperada: string | null | undefined;
     registrarModuloTipo({ ...moduloDefecto, tipo: 'cobro', datosFaltantes: () => [],
       sanearTextoPersona: () => { if (origen === 'gancho') throw new Error(RAW); return SAFE; },
@@ -109,8 +109,8 @@ describe.each(['memoria', 'redis'] as const)('transcripción en el límite comú
     expect(info).toHaveBeenCalled();
     if (origen !== 'gancho') {
       const registros = JSON.stringify(info.mock.calls);
-      expect(registros).toContain('ProviderError');
-      expect(registros).toContain('http=502 peticion=req_audio-123');
+      expect(registros).toContain('AI_APICallError');
+      expect(registros).toContain('http=502 peticion=req_011CZgRKP9aBcDeFgHiJkLmN');
     }
     expect(modelo.doGenerateCalls).toHaveLength(0);
     if (origen !== 'flujo') expect(recuperada).toBeNull();
