@@ -8,18 +8,25 @@
 //   (con su copia del envío) y recién entonces se toma la reserva SET NX. Si la función muere en
 //   cualquier punto, queda un `pendiente` que se da por abandonado a los 10 minutos y se reintenta.
 // - Un rechazo definitivo del proveedor (4xx salvo 408, 409 y 429) cierra el aviso como `fallo`.
-//   Un resultado incierto se reintenta en la misma pasada y en las siguientes, hasta MAX_INTENTOS y
-//   solo dentro de la ventana de deduplicación del proveedor. Fuera de ella no se reenvía (podría
-//   duplicarse): se cierra como `fallo` y queda en el registro para conciliarlo.
-// - Presupuesto (R3): cada envío reserva uno del presupuesto global por hora antes de tocar el aviso, y
-//   cada pasada tiene su tope. Sin presupuesto, el aviso sigue en la agenda y no consume un intento.
+//   Un aviso que nunca tuvo un envío aceptado no se cierra por antigüedad: mientras su plazo siga
+//   vigente se reintenta en las pasadas siguientes (hasta MAX_INTENTOS_POR_DIA por día local), con la
+//   misma clave y el envío congelado. Solo se cierra como `fallo` ante un rechazo definitivo o cuando el
+//   plazo ya venció. Entre perder un aviso de plazo legal y un duplicado excepcional fuera de la
+//   ventana de deduplicación del proveedor, se prefiere el duplicado (decisión del director).
+// - Si un intento quedó `hecho`, o el proveedor responde que la clave ya se usó con otro contenido
+//   (409 invalid_idempotent_request), hubo una entrega aceptada: no se reenvía.
+// - Intentos de revisiones anteriores sin `envio`: se respeta su clave persistida y se congela el envío
+//   en ese momento, con el contenido del día del primer intento.
+// - Presupuesto (R3): la tarea tiene su propio cupo por hora (no lo comparte con ninguna ruta pública) y
+//   su tope por pasada. Sin cupo, el aviso sigue en la agenda y no consume un intento.
 // En modo demostración todo va al buzón de prueba; la persona va en copia solo si su correo está
 // en la lista permitida.
 import type { AgregadoPlazos, EfectoAviso, EnvioAviso, RepositorioCasos, ServicioCorreo } from '@/contracts';
 import { ErrorResend } from '@/services/correo';
 import { desdeAvisos } from './agregado';
+import { hoyEn } from '@/lib/fechas';
 import { avisosPendientes, contenidoAlDia, proximoAviso } from './avisos';
-import type { PresupuestoEnvios } from './presupuesto';
+import type { Presupuesto } from './presupuesto';
 
 export type DepsDespacho = {
   casos: Pick<RepositorioCasos, 'leerPlazos' | 'guardarPlazos' | 'plazosConAvisoHasta' | 'reservarAvisoPlazo'>;
@@ -33,18 +40,17 @@ export type DepsDespacho = {
   limite?: number;
   /** Tope de envíos por pasada. */
   maxEnvios?: number;
-  /** Presupuesto global por hora (R3). Sin él, solo rige el tope por pasada. */
-  presupuesto?: PresupuestoEnvios;
+  /** Cupo propio por hora de la tarea (R3). Sin él, solo rige el tope por pasada. */
+  presupuesto?: Presupuesto;
 };
 
 export type ResultadoDespacho = { revisados: number; enviados: number; fallidos: number; pospuestos: number };
 
-export const MAX_INTENTOS = 3;
+/** Intentos por aviso y por día local; al día siguiente se reintenta si el plazo sigue vigente. */
+export const MAX_INTENTOS_POR_DIA = 3;
 export const MAX_ENVIOS_POR_PASADA = 50;
 /** Un intento `pendiente` más viejo que esto se da por abandonado. */
 export const ABANDONO_MS = 10 * 60_000;
-/** Ventana de deduplicación del proveedor (24 h), con margen. */
-export const VENTANA_DEDUPLICACION_MS = 23 * 60 * 60_000;
 
 function copiaPermitida(correo: string | null, d: DepsDespacho): string | null {
   if (!correo) return null;
@@ -59,6 +65,11 @@ export function rechazoDefinitivo(e: unknown): boolean {
     && e.estado !== 408 && e.estado !== 409 && e.estado !== 429;
 }
 
+/** El proveedor ya aceptó un envío con esta clave (y otro contenido): hubo entrega. */
+function claveYaUsada(e: unknown): boolean {
+  return e instanceof ErrorResend && e.estado === 409 && e.tipo === 'invalid_idempotent_request';
+}
+
 /** Solo campos acotados: nunca el mensaje del transporte, que puede traer direcciones. */
 function codigoSeguro(e: unknown): string {
   if (e instanceof ErrorResend) return `${e.tipo.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40)}${e.estado ? ` ${e.estado}` : ''}`;
@@ -66,12 +77,11 @@ function codigoSeguro(e: unknown): string {
 }
 
 /** Intentos ya registrados de un aviso, en orden. */
-function intentosDe(a: AgregadoPlazos, clave: string): EfectoAviso[] {
+function intentosDe(a: AgregadoPlazos, clave: string): { n: number; k: string; e: EfectoAviso }[] {
   const patron = new RegExp(`^${clave.replace(/[^A-Za-z0-9]/g, c => `\\${c}`)}:i(\\d+)$`);
   return Object.entries(a.avisos)
-    .flatMap(([k, e]) => { const m = patron.exec(k); return m ? [{ n: Number(m[1]), e }] : []; })
-    .sort((x, y) => x.n - y.n)
-    .map(x => x.e);
+    .flatMap(([k, e]) => { const m = patron.exec(k); return m ? [{ n: Number(m[1]), k, e }] : []; })
+    .sort((x, y) => x.n - y.n);
 }
 
 class SinPresupuesto extends Error {}
@@ -87,8 +97,9 @@ export async function despacharAvisos(d: DepsDespacho): Promise<ResultadoDespach
 
   try {
     for (const id of ids) {
-      let agregado = await d.casos.leerPlazos(id);
-      if (!agregado?.correo) continue;
+      const leido = await d.casos.leerPlazos(id);
+      if (!leido?.correo) continue;
+      let agregado: AgregadoPlazos = leido;
       const opciones = { urlBase: d.urlBase, segundosDemo: d.segundosDemo, desde: desdeAvisos(agregado), ahora: d.ahora };
       // Guarda solo efectos: el repositorio conserva el correo y el contador más recientes (CAS).
       const guardar = async (a: AgregadoPlazos, efectos: Record<string, EfectoAviso>): Promise<AgregadoPlazos> => {
@@ -96,28 +107,38 @@ export async function despacharAvisos(d: DepsDespacho): Promise<ResultadoDespach
         return d.casos.guardarPlazos(siguiente, proximoAviso(siguiente, opciones));
       };
       for (const aviso of avisosPendientes(agregado, opciones)) {
-        const clave = aviso.claveIdempotencia;
         for (;;) {
           const previos = intentosDe(agregado, aviso.clave);
-          const ultimo = previos.at(-1);
-          if (ultimo?.estado === 'pendiente' && d.ahora.getTime() - Date.parse(ultimo.en ?? en) < ABANDONO_MS) break;
+          const ultimo = previos.at(-1)?.e;
           const primero = previos[0];
-          const fueraDeVentana = primero?.en ? d.ahora.getTime() - Date.parse(primero.en) > VENTANA_DEDUPLICACION_MS : false;
-          if (previos.length >= MAX_INTENTOS || fueraDeVentana) {
-            if (fueraDeVentana) console.error('[plazos] aviso incierto fuera de la ventana de deduplicación', aviso.clave);
-            agregado = await guardar(agregado, { [aviso.clave]: { estado: 'fallo', clave, idProveedor: null, en } });
-            resultado.fallidos += 1;
+          // Identidad: la clave persistida del primer intento (revisiones anteriores incluidas).
+          const clave = primero?.e.clave ?? aviso.claveIdempotencia;
+          const cerrar = async (estado: 'hecho' | 'fallo' | 'cancelado', idProveedor: string | null = null) => {
+            agregado = await guardar(agregado, { [aviso.clave]: { estado, clave, idProveedor, en } });
+          };
+          const aceptado = previos.find(x => x.e.estado === 'hecho');
+          if (aceptado) { await cerrar('hecho', aceptado.e.idProveedor); break; }
+          if (ultimo?.estado === 'pendiente' && d.ahora.getTime() - Date.parse(ultimo.en ?? en) < ABANDONO_MS) break;
+          // Vigencia hoy: si el plazo ya venció, no se reenvía (fallo si hubo intentos, cancelado si no).
+          const hoy = contenidoAlDia(agregado, aviso, d.ahora, opciones);
+          if (!hoy) {
+            if (previos.length > 0) {
+              console.error('[plazos] aviso sin entrega confirmada y con el plazo vencido', aviso.clave);
+              await cerrar('fallo');
+              resultado.fallidos += 1;
+            } else await cerrar('cancelado');
             break;
           }
-          // Contenido y destinatarios: los del primer intento; si no hay, los de hoy.
-          let envio: EnvioAviso | undefined = primero?.envio;
+          const dia = hoyEn(agregado.pais, d.ahora);
+          if (previos.filter(x => x.e.en && hoyEn(agregado.pais, new Date(x.e.en)) === dia).length >= MAX_INTENTOS_POR_DIA) break;
+          // Contenido y destinatarios: los congelados en el primer intento. Si el primer intento es de una
+          // revisión sin copia, se congela ahora con el contenido del día de ese intento.
+          let envio: EnvioAviso | undefined = primero?.e.envio;
           if (!envio) {
-            const contenido = contenidoAlDia(agregado, aviso, d.ahora, opciones);
-            if (!contenido) {
-              agregado = await guardar(agregado, { [aviso.clave]: { estado: 'cancelado', clave, idProveedor: null, en } });
-              break;
-            }
+            const momento = primero?.e.en && hoyEn(agregado.pais, new Date(primero.e.en)) === dia ? new Date(primero.e.en) : d.ahora;
+            const contenido = contenidoAlDia(agregado, aviso, momento, opciones) ?? hoy;
             envio = { para: d.buzonDemo, cc: copiaPermitida(agregado.correo, d), asunto: contenido.asunto, texto: contenido.texto, html: contenido.html ?? null };
+            if (primero) agregado = await guardar(agregado, { [primero.k]: { ...primero.e, envio } });
           }
           if (!(await hayPresupuesto())) throw new SinPresupuesto();
           const intento = `${aviso.clave}:i${previos.length + 1}`;
@@ -137,12 +158,17 @@ export async function despacharAvisos(d: DepsDespacho): Promise<ResultadoDespach
           } catch (e) {
             console.error('[plazos] aviso no enviado', aviso.clave, codigoSeguro(e));
             const fallo: EfectoAviso = { estado: 'fallo', clave, idProveedor: null, en };
+            if (claveYaUsada(e)) {
+              agregado = await guardar(agregado, { [intento]: { ...fallo, envio }, [aviso.clave]: { estado: 'hecho', clave, idProveedor: null, en } });
+              resultado.enviados += 1;
+              break;
+            }
             if (rechazoDefinitivo(e)) {
               agregado = await guardar(agregado, { [intento]: { ...fallo, envio }, [aviso.clave]: fallo });
               resultado.fallidos += 1;
               break;
             }
-            // Incierto: se reintenta enseguida (dentro de la ventana), con la misma clave y el mismo envío.
+            // Incierto: se reintenta con la misma clave y el mismo envío (en esta pasada, hasta el tope del día).
             agregado = await guardar(agregado, { [intento]: { ...fallo, envio } });
           }
         }

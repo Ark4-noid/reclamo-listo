@@ -6,6 +6,7 @@ import { json, manejar } from '@/lib/http';
 import { ipDePlataforma } from '@/services/misEnlaces/ip';
 import { registrarCorreoAvisos } from '@/services/plazos/correoAvisos';
 import { conCabecerasPrivadas } from '@/services/plazos/lectura';
+import { presupuestoRutaCompartido } from '@/services/plazos/presupuesto';
 import { vistaDeAgregado } from '@/services/plazos/vista';
 import { segundosDemoDesdeEntorno } from '@/services/tipos/plazos';
 
@@ -26,6 +27,8 @@ export async function POST(peticion: Request, { params }: Parametros): Promise<R
     const { servicios } = obtenerContenedor();
     // R3: 5 por IP por hora con la IP que pone la plataforma; los 3 cambios de destinatario los aplica el repositorio.
     if (!(await servicios.limites.permitir(ipDePlataforma(peticion), 'avisos'))) throw new ErrorReclamo('LIMITE_ALCANZADO');
+    // Tope global propio de la ruta (50 por hora): no comparte cupo con la tarea diaria ni con «mis enlaces».
+    if (!(await presupuestoRutaCompartido()(servicios.ahora()))) throw new ErrorReclamo('LIMITE_ALCANZADO');
 
     const texto = await peticion.text();
     if (new TextEncoder().encode(texto).length > MAX_CUERPO) throw new ErrorReclamo('DATOS_INVALIDOS');
