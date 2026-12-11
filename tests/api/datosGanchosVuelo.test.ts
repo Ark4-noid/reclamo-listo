@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('next/server', () => ({ after: vi.fn() }));
 import { POST } from '@/app/api/casos/[id]/datos/route';
-import { PrecioBoleto, RespuestaError, RespuestasDatos, SituacionVuelo, Vuelo } from '@/contracts';
+import { DatosProcesar, PrecioBoleto, RespuestaError, RespuestasDatos, SituacionVuelo, Vuelo } from '@/contracts';
 import { casoV2Ejemplo, crearContenedorFalso } from '@/fakes';
 import { reiniciarContenedor } from '@/lib/container';
 import { reiniciarEnv } from '@/lib/env';
@@ -25,6 +25,7 @@ describe('ganchos de datos para vuelos', () => {
     const vuelo = casoV2Ejemplo('vuelo').vuelo!;
     expect(PrecioBoleto.safeParse(precio).success).toBe(valido);
     expect(RespuestasDatos.safeParse({ precioBoleto: precio }).success).toBe(valido);
+    expect(DatosProcesar.safeParse({ precioBoleto: precio }).success).toBe(valido);
     expect(SituacionVuelo.safeParse({ ...vuelo.situacion, precioBoleto: precio }).success).toBe(valido);
     expect(Vuelo.safeParse({ ...vuelo, precioBoleto: precio }).success).toBe(valido);
   });

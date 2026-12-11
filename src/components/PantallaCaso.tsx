@@ -15,6 +15,7 @@ import { PantallaError } from './PantallaError';
 import { PantallaEscalado } from './PantallaEscalado';
 import { PantallaResuelto } from './PantallaResuelto';
 import { PantallaSeguimiento } from './PantallaSeguimiento';
+import { contenidoPlazos } from './plazos/contenidoPlazos';
 import { VistaPlazosCaso } from './plazos/VistaPlazosCaso';
 import { TableroEquipo } from './TableroEquipo';
 import { olvidarRelato } from './borrador';
@@ -23,13 +24,17 @@ import { preguntasVuelo } from '@/services/vuelos/datos';
 import { AprobacionVuelo } from './vuelo/AprobacionVuelo';
 import { PreguntasVuelo } from './vuelo/PreguntasVuelo';
 
-type Props = { id: string };
+type Props = {
+  id: string;
+  /** Bandera PLAZOS (corte C7), leída en el servidor. Apagada, la aprobación queda como siempre. */
+  plazos?: boolean;
+};
 
 // Contenido a lo ancho del marco: máximo 1120 px y margen de 16, 24 o 32 px (docs/spec/v2/02-ui-responsiva.md §1).
 const CONTENEDOR = 'mx-auto flex w-full max-w-[1120px] flex-col gap-5 px-4 pt-3 pb-12 md:px-6 lg:gap-8 lg:px-8 lg:pt-4 lg:pb-16';
 
 /** `/caso/[id]`: una sola página que cambia según el estado del caso. */
-export function PantallaCaso({ id }: Props) {
+export function PantallaCaso({ id, plazos = false }: Props) {
   const { caso, eventos, estadoConexion, seguimientoPrevisto, error, envio, aprobar, aplicarCaso, responder, reintentar } = useCaso(id);
   // «¿Ya te respondieron?»: pasa a la pregunta de seguimiento sin esperar la fecha.
   const [quiereResponder, setQuiereResponder] = useState(false);
@@ -116,6 +121,7 @@ export function PantallaCaso({ id }: Props) {
         envio={envio}
         onAprobar={persona => void aprobar(persona)}
         onCasoActualizado={aplicarCaso}
+        contenidoTipo={contenidoPlazos(caso, plazos)}
         // Apagada en producción hasta que PUT /carta esté en main; solo las pruebas e2e de edición la encienden.
         edicionCarta={edicionCartaEnPrueba()}
         borrador={borradorPersona}

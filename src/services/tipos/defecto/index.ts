@@ -3,7 +3,7 @@ import { normasPorId } from '@/legal';
 import { fechaLarga, instanteSeguimiento, montoConMoneda } from '@/lib/fechas';
 import { PAISES } from '@/lib/paises';
 import type { ModuloTipo } from '../contrato';
-import { cuerpoAviso } from './correos';
+import { cuerpoAviso, plazoRespuestaAviso } from './correos';
 import { armarEscalamiento } from './escalamiento';
 import { cartaDePlantilla } from './plantillas';
 import { procesarDefecto } from './procesar';
@@ -41,8 +41,10 @@ export const moduloDefecto: ModuloTipo = {
     };
   },
   avisos(caso, entrada) {
+    const plazo = plazoRespuestaAviso(caso);
+    const desde = plazo && !entrada.segundosSeguimiento ? new Date(entrada.enviadoEn) : entrada.ahora;
     return {
-      programadoPara: instanteSeguimiento(entrada.ahora, caso.pais ?? 'MX', entrada.segundosSeguimiento),
+      programadoPara: instanteSeguimiento(desde, caso.pais ?? 'MX', entrada.segundosSeguimiento, plazo),
       correo: caso.persona && caso.pais ? cuerpoAviso(caso, entrada.enviadoEn, entrada.urlBase) : null,
     };
   },

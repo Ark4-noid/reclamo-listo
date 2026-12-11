@@ -44,9 +44,10 @@ function preparar(inicio = '2026-12-11T18:00:00.000Z') {
     fechaCompra: '2026-12-08', fechaEntrega: '2026-12-11', plazos: plazosMx('2026-12-11'), correo: null, cambiosCorreo: 0,
     avisos: {}, venceEn: '2027-02-18T23:59:59.999Z', actualizadoEn: ahora().toISOString(),
   };
-  const despachar = (segundosDemo?: number) => despacharAvisos({
+  const despachar = (segundosDemo?: number | { maxEnvios: number }) => despacharAvisos({
     casos, correo, ahora: ahora(), urlBase: 'https://ejemplo.test', buzonDemo: 'buzon-demo@reclamolisto.test',
-    permitidos: ['persona@example.com'], segundosDemo,
+    permitidos: ['persona@example.com'],
+    ...(typeof segundosDemo === 'object' ? segundosDemo : { segundosDemo }),
   });
   return {
     casos, enviados, base, agregado, ahora, despachar,
@@ -449,6 +450,15 @@ describe('entrega al menos una vez (sin perder ni duplicar avisos)', () => {
     const prov = proveedorConDeduplicacion();
     expect(await despacharCon(p, prov.correo, { maxEnvios: 0 })).toMatchObject({ enviados: 0, pospuestos: 1 });
     expect(await despacharCon(p, prov.correo)).toMatchObject({ enviados: 1 });
+  });
+
+  it('maxEnvios 1 acota las llamadas al proveedor, también las inciertas: una sola por pasada', async () => {
+    const p = preparar();
+    await conCorreo(p);
+    p.ir('2026-12-16T15:00:00.000Z');
+    p.fallarCon(new Error('a'), new Error('b'), new Error('c'));
+    expect(await p.despachar({ maxEnvios: 1 })).toMatchObject({ enviados: 0, pospuestos: 1 });
+    expect(p.llamadas()).toBe(1);
   });
 
   it('un despacho atrasado no inventa días: si el plazo ya pudo terminar, el aviso se cancela', async () => {

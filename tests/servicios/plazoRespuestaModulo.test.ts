@@ -29,12 +29,16 @@ describe('cierre común de carta por módulo', () => {
     const ejemplo = casoV2Ejemplo(tipo);
     const plazo = { dias: 10, unidad: 'naturales' as const };
     let validada = '';
+    let plazoAgente: unknown;
     registrarModuloTipo({ ...moduloDefecto, tipo, plazoRespuesta: plazo, datosFaltantes: () => [],
       validarCarta: caso => { validada = textoCarta(caso.carta!); return []; },
-      procesar: async () => ({ estado: 'listo_para_aprobar', cambios: {
+      procesar: async (_caso, contexto) => {
+        const carta = await contexto.agentes.redactor({ hechos: ejemplo.hechos!, derecho: ejemplo.derecho!,
+          normas: [], nombre: 'Persona Demo', version: 1, correccion: null });
+        return { estado: 'listo_para_aprobar', cambios: {
         pais: ejemplo.pais, hechos: ejemplo.hechos, derecho: ejemplo.derecho, normas: ejemplo.normas,
-        canal: ejemplo.canal, carta: ejemplo.carta, escalamiento: ejemplo.escalamiento, vuelo: ejemplo.vuelo,
-      } }),
+        canal: ejemplo.canal, carta, escalamiento: ejemplo.escalamiento, vuelo: ejemplo.vuelo,
+      } }; },
     });
     const c = crearContenedorFalso({ ahora: () => new Date('2026-12-12T15:00:00Z'), correoSilencioso: true });
     const repo = c.servicios.casos;
@@ -42,10 +46,15 @@ describe('cierre común de carta por módulo', () => {
       relatoEscrito: 'Mi vuelo tuvo un retraso.', boleta: { mime: 'image/png', bytes: new Uint8Array([1]) }, audio: null });
     const inicio = await repo.iniciarCorrida(caso.id);
     if (inicio.resultado !== 'iniciada') throw new Error('No inició');
-    await crearOrquestador(crearAgentesFalsos(caso), { registrar: () => {} })(caso.id, inicio.runId, c.servicios);
+    await crearOrquestador({ ...crearAgentesFalsos(caso), redactor: async (_e, contexto) => {
+      plazoAgente = structuredClone(contexto.plazoRespuesta);
+      if (contexto.plazoRespuesta) contexto.plazoRespuesta.dias = 99;
+      return ejemplo.carta!;
+    } }, { registrar: () => {} })(caso.id, inicio.runId, c.servicios);
     const listo = (await repo.leer(caso.id))!;
     expect(listo.estado).toBe('listo_para_aprobar');
     expect(listo.carta?.plazoRespuesta).toEqual(plazo);
+    expect(plazoAgente).toEqual(plazo);
     plazo.dias = 30;
     const cierre = 'Agradeceré su respuesta por escrito dentro de 10 días naturales.';
     expect(validada).toContain(cierre);
