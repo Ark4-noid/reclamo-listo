@@ -4,8 +4,8 @@
 // El contenedor (src/lib/container.ts) importa de aquí exactamente estos dos nombres, con estas firmas.
 // N1 debe conservarlos para no tener que tocar el contenedor:
 //   - crearProcesarSuscripcion(opciones) → ProcesarSuscripcion
-//   - validarSolicitud: ValidarSolicitud
-import type { ProcesarSuscripcion, ValidarSolicitud } from '@/contracts';
+//   - validarSolicitud: ValidarSolicitud (ya es el real: ./validadores)
+import type { ProcesarSuscripcion } from '@/contracts';
 
 export type OpcionesProcesarSuscripcion = {
   /**
@@ -23,8 +23,5 @@ export function crearProcesarSuscripcion(opciones: OpcionesProcesarSuscripcion):
   };
 }
 
-/**
- * Validadores de la solicitud. Pendiente del paquete N1: mientras tanto no encuentra problemas,
- * porque la única solicitud que existe es la del orquestador falso.
- */
-export const validarSolicitud: ValidarSolicitud = () => [];
+// Validadores reales de la solicitud (paso 1 de N1). El contenedor se los pasa a `decidir`.
+export { validarSolicitud } from './validadores';

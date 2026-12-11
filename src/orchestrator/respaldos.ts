@@ -81,6 +81,12 @@ const SIN_CANAL: CanalReclamo = {
 
 type Descartado = CanalReclamo['descartados'][number];
 
+/**
+ * Nota que fija el código (nunca el modelo) cuando el correo se confirmó en el texto citado de un
+ * resultado de la búsqueda en el sitio oficial, y no al leer la página. El orquestador la usa para contarlo.
+ */
+export const NOTA_CITA_BUSQUEDA = 'Confirmado en un resultado de la búsqueda en el sitio oficial.';
+
 /** Una dirección web reducida a sitio y ruta, sin consulta, fragmento ni barra final. null si no es una dirección. */
 export function paginaDe(valor: string | null): string | null {
   if (!valor) return null;
