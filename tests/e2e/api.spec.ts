@@ -145,7 +145,11 @@ test.describe('API · caso de México con servicios falsos', () => {
     const repetido = await procesar(request, id);
     expect(repetido.status()).toBe(200);
     expect(await repetido.json()).toEqual({ runId });
-    expect((await leer(request, id)).caso).toMatchObject({ estado: 'procesando', runId, corridas: 1 });
+    // Misma corrida y una sola. Con el servidor cargado, la corrida puede haber terminado entre las
+    // peticiones anteriores y esta lectura: el estado final se exige más abajo, tras esperar a que termine.
+    const trasRepetir = (await leer(request, id)).caso;
+    expect(trasRepetir).toMatchObject({ runId, corridas: 1 });
+    expect(['procesando', 'listo_para_aprobar']).toContain(trasRepetir.estado);
 
     const { caso, eventos } = await hastaTerminar(request, id, [...despues.eventos]);
     expect(caso).toMatchObject({ estado: 'listo_para_aprobar', runId, corridas: 1 });

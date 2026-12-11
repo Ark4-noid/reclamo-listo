@@ -1,8 +1,10 @@
 import { MockLanguageModelV2 } from 'ai/test';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
 import { crearAgentes, modelosDeEntorno } from '@/agents';
 import { crearDerechos } from '@/agents/derechos';
-import { citasDeBusqueda, correosDe, crearDetective, verificarCanal } from '@/agents/detective';
+import { citasDeBusqueda, correosDe, crearDetective, verificarCanal, TOPE_BUSQUEDA_MS, senalConTope } from '@/agents/detective';
 import { crearEscucha } from '@/agents/escucha';
 import { crearLector } from '@/agents/lector';
 import { crearRedactor, topesDePalabras } from '@/agents/redactor';
@@ -524,7 +526,11 @@ describe('Detective', () => {
       const colgado = new MockLanguageModelV2({
         doGenerate: async (llamada) => {
           if (esBusqueda(llamada as never)) {
-            return new Promise<never>((_, reject) => llamada.abortSignal?.addEventListener('abort', () => reject(llamada.abortSignal!.reason)));
+            const senal = llamada.abortSignal!;
+            return new Promise<never>((_, reject) => {
+              if (senal.aborted) reject(senal.reason);
+              else senal.addEventListener('abort', () => reject(senal.reason), { once: true });
+            });
           }
           const turno = llamada.tools?.length ? fase2.shift()! : canal();
           const contenido = 'herramientas' in turno
@@ -533,13 +539,63 @@ describe('Detective', () => {
           return { content: contenido, finishReason: 'herramientas' in turno ? 'tool-calls' as const : 'stop' as const, usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 }, warnings: [] };
         },
       });
-      const encontrado = await crearDetective(colgado, { fetch: pedir, resolver: PUBLICO, topeBusquedaMs: 30 })(entrada, contexto().c);
-      expect(encontrado).toMatchObject({ origen: 'busqueda', correo: 'atencion@coppel.com', fuenteUrl: FUENTE });
+      // Reloj simulado y el tope de producción: la prueba no espera tiempo real ni depende de la carga.
+      vi.useFakeTimers();
+      try {
+        let listo = false;
+        const corriendo = crearDetective(colgado, { fetch: pedir, resolver: PUBLICO })(entrada, contexto().c).finally(() => { listo = true; });
+        await vi.advanceTimersByTimeAsync(TOPE_BUSQUEDA_MS - 1);
+        expect(listo).toBe(false); // sigue esperando a la búsqueda
+        await vi.advanceTimersByTimeAsync(1);
+        vi.useRealTimers();
+        expect(await corriendo).toMatchObject({ origen: 'busqueda', correo: 'atencion@coppel.com', fuenteUrl: FUENTE });
+      } finally {
+        vi.useRealTimers();
+      }
 
       // Si lo que venció fue la corrida entera, no sigue: lanza y el orquestador usa el directorio.
       const corrida = new AbortController();
       corrida.abort(new Error('tope de la corrida'));
       await expect(crearDetective(modeloQue(() => ({ texto: 'x' })), { resolver: PUBLICO })(entrada, contexto({ signal: corrida.signal }).c)).rejects.toThrow();
+    });
+
+    it('el tope de la búsqueda lleva su propio reloj: vence aunque pase el recolector de basura', async () => {
+      // Regresión: `AbortSignal.any([señal, AbortSignal.timeout(ms)])` deja de vencer en Node 22 si el
+      // recolector se lleva la señal del tope. Así colgaba la búsqueda, y con ella esta suite bajo carga.
+      setFlagsFromString('--expose-gc');
+      const recolectar = runInNewContext('gc') as () => void;
+      const corrida = new AbortController();
+      const vencidas = Array.from({ length: 50 }, () => {
+        const { signal } = senalConTope(corrida.signal, 20);
+        let vencio = false;
+        signal.addEventListener('abort', () => { vencio = true; });
+        return () => vencio;
+      });
+      recolectar();
+      await new Promise(resolve => setTimeout(resolve, 5));
+      recolectar();
+      await vi.waitFor(() => expect(vencidas.filter(v => v())).toHaveLength(50), { timeout: 4_000 });
+
+      // Sigue a la señal de la corrida, y `soltar` detiene el reloj.
+      const seguida = senalConTope(corrida.signal, 60_000);
+      vi.useFakeTimers();
+      try {
+        const suelta = senalConTope(new AbortController().signal, 100);
+        suelta.soltar();
+        await vi.advanceTimersByTimeAsync(1_000);
+        expect(suelta.signal.aborted).toBe(false);
+        const viva = senalConTope(new AbortController().signal, 100);
+        await vi.advanceTimersByTimeAsync(100);
+        expect(viva.signal.aborted).toBe(true);
+        expect((viva.signal.reason as Error).name).toBe('TimeoutError');
+      } finally {
+        vi.useRealTimers();
+      }
+      corrida.abort(new Error('tope de la corrida'));
+      expect(seguida.signal.aborted).toBe(true);
+      expect((seguida.signal.reason as Error).message).toBe('tope de la corrida');
+      seguida.soltar();
+      expect(senalConTope(corrida.signal, 60_000).signal.aborted).toBe(true); // ya abortada al crearla
     });
 
     it('un correo es el token completo: prefijos y sufijos no confirman, ni en citas ni en páginas leídas', () => {
