@@ -85,7 +85,14 @@ export function botonesAccion({ t, id, exp, urlBase, secreto }: Entrada): Bloque
     etiqueta: ETIQUETA[a],
     url: `${base}/a/${firmarAccion({ v: 1, t, id, a, exp, jti: jtiDe(llave, t, id, a, exp) }, llave)}`,
   });
-  const botones: [BotonAccion, BotonAccion] = [boton(PAR[t][0]), boton(PAR[t][1])];
+  let botones: [BotonAccion, BotonAccion];
+  try {
+    botones = [boton(PAR[t][0]), boton(PAR[t][1])];
+  } catch {
+    // La carga no se puede firmar (id con otro formato, vencimiento fuera de rango, enlace demasiado largo):
+    // el correo sale igual, sin botones, en vez de no salir.
+    return null;
+  }
   const nota = t === 'caso'
     ? 'Respondes desde el correo: al tocar un botón te pedimos confirmar.'
     : 'No cancelamos nada sin ti. Respondes desde el correo: al tocar un botón te pedimos confirmar.';

@@ -5,16 +5,20 @@
 //     con el `decidir` REAL;
 //   - registro `accion:{jti}`: almacén en memoria con contador de escrituras.
 import {
-  ErrorReclamo, type Caso, type Contenedor, type OpcionAccion, type RepositorioCasos, type ServicioCorreo,
+  ErrorReclamo, type Caso, type Contenedor, type OpcionAccion, type RepositorioCasos, type RepositorioSuscripciones,
+  type ServicioCorreo, type ServiciosSuscripcion, type Suscripcion,
 } from '@/contracts';
-import { casoEjemploEnviado } from '@/fakes';
+import { PERSONA_EJEMPLO, casoEjemploEnviado, resultadoSuscripcionEjemplo } from '@/fakes';
 import { firmarAccion } from '@/lib/accion';
-import { responderSeguimiento } from '@/services';
+import { hoyEn } from '@/lib/fechas';
+import { crearCorreoResend, responderSeguimiento } from '@/services';
 import type { DepsConfirmar } from '@/services/acciones/confirmar';
 import { crearPuertoDominio } from '@/services/acciones/dominio';
 import { crearRegistroAcciones } from '@/services/acciones/registro';
 import { crearAlmacenMemoria, type AlmacenMemoria } from '@/services/redis/almacenMemoria';
-import { conAviso, mensajero, preparar, type BancoMensajero } from '../suscripciones/bancoMensajero';
+import { crearRepositorioSuscripciones } from '@/services/suscripciones';
+import { crearResendSimulado, type ResendSimulado } from '../ayudas';
+import { BUZON, CAPTURA, T0, mensajero } from './suscripcionesBanco';
 
 export const SECRETO = 'secreto-de-prueba-de-acciones-0123456789';
 export const OTRO_SECRETO = 'otro-secreto-de-prueba-de-acciones-98765';
@@ -24,7 +28,7 @@ const DIA_S = 86_400;
 export type BancoAcciones = {
   ahora: () => Date;
   avanzar: (segundos: number) => void;
-  sus: BancoMensajero;
+  sus: BancoSus;
   almacen: AlmacenMemoria;
   casos: Map<string, Caso>;
   /** Escrituras en el repositorio de casos y en el almacén de acciones. */
@@ -39,6 +43,10 @@ export type BancoAcciones = {
   token: (t: 'caso' | 'suscripcion', id: string, a: OpcionAccion, o?: { exp?: number; jti?: string; secreto?: string }) => string;
 };
 
+/** Lectura directa del registro (sin transición perezosa). */
+export const leerSus = async (b: BancoAcciones, id: string): Promise<Suscripcion> => (await b.sus.repo.leerSinEfectos(id))!;
+export const solicitudesSus = (b: BancoAcciones) => b.sus.resend.enviados.filter(e => e.clave.startsWith('cancelacion:'));
+
 let contadorJti = 0;
 /** 22 caracteres base64url que terminan en A: un `jti` válido distinto en cada llamada. */
 export function jtiNuevo(): string {
@@ -46,9 +54,34 @@ export function jtiNuevo(): string {
   return `${String(contadorJti).padStart(21, 'j')}A`;
 }
 
+/** Suscripciones con ids de 21 caracteres, como los reales (el token los exige). */
+export type BancoSus = {
+  repo: RepositorioSuscripciones;
+  resend: ResendSimulado;
+  deps: ServiciosSuscripcion;
+  almacen: AlmacenMemoria;
+};
+
 export function crearBancoAcciones(): BancoAcciones {
-  const sus = preparar();
-  const { ahora } = sus;
+  let ms = T0;
+  const ahora = () => new Date(ms);
+  let n = 0;
+  const almacenSus = crearAlmacenMemoria(ahora);
+  const repoSus = crearRepositorioSuscripciones(almacenSus, {
+    ahora, nuevoId: () => `sus_acciones_${String(n += 1).padStart(9, '0')}`, nuevoRunId: () => `run_${String(n += 1).padStart(3, '0')}`,
+  });
+  const resend = crearResendSimulado(ahora);
+  const sus: BancoSus = {
+    repo: repoSus, resend, almacen: almacenSus,
+    deps: {
+      suscripciones: repoSus,
+      correo: crearCorreoResend({
+        modo: 'demo', remitente: 'Reclamo Listo <onboarding@resend.dev>', buzonDemo: BUZON, permitidos: [PERSONA_EJEMPLO.correo], cliente: resend,
+      }),
+      limites: { permitir: async () => true },
+      ahora,
+    },
+  };
   const escrituras = { casos: 0, acciones: 0 };
 
   const casos = new Map<string, Caso>();
@@ -117,7 +150,7 @@ export function crearBancoAcciones(): BancoAcciones {
 
   return {
     ahora,
-    avanzar: sus.avanzar,
+    avanzar(segundos) { ms += segundos * 1000; },
     sus,
     almacen,
     casos,
@@ -135,7 +168,17 @@ export function crearBancoAcciones(): BancoAcciones {
       casos.set(caso.id, caso);
       return caso;
     },
-    suscripcion: () => conAviso(sus),
+    async suscripcion() {
+      const { id, persona } = await repoSus.crear({ persona: PERSONA_EJEMPLO, captura: CAPTURA });
+      const corrida = await repoSus.iniciarCorrida(id);
+      if (corrida.resultado !== 'iniciada') throw new Error('no se pudo iniciar la corrida');
+      await repoSus.cerrarCorrida(id, corrida.runId, {
+        estado: 'vigilando',
+        cambios: resultadoSuscripcionEjemplo({ id, persona, hoy: hoyEn('MX', ahora()), cierre: ahora(), segundosAviso: 60 }),
+      });
+      await m.asegurarAviso(id, sus.deps);
+      return id;
+    },
     token(t, id, a, o = {}) {
       return firmarAccion({
         v: 1, t, id, a,

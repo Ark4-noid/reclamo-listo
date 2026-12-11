@@ -3,8 +3,7 @@ import { ErrorReclamo, type CargaAccion, type OpcionAccion } from '@/contracts';
 import { verificarAccion } from '@/lib/accion';
 import { confirmarAccion, type ResultadoConfirmar } from '@/services/acciones/confirmar';
 import { RESERVA_ABANDONADA_MS } from '@/services/acciones/registro';
-import { leer, solicitudes } from '../suscripciones/bancoMensajero';
-import { ID_CASO, SECRETO, crearBancoAcciones, jtiNuevo, type BancoAcciones } from './banco';
+import { ID_CASO, SECRETO, crearBancoAcciones, jtiNuevo, leerSus, solicitudesSus, type BancoAcciones } from './banco';
 
 const carga = (b: BancoAcciones, t: 'caso' | 'suscripcion', id: string, a: OpcionAccion, jti?: string): CargaAccion =>
   verificarAccion(b.token(t, id, a, { jti }), SECRETO, b.ahora());
@@ -143,8 +142,8 @@ describe('confirmarAccion — suscripción (R1)', () => {
     const c = carga(b, 'suscripcion', id, 'cancelar');
     expect(await confirmarAccion(c, undefined, b.deps)).toEqual({ resultado: 'hecho', opcion: 'cancelar', destino: `/suscripcion/${id}` });
     expect(await confirmarAccion(c, undefined, b.deps)).toMatchObject({ resultado: 'hecho' });
-    expect(solicitudes(b.sus)).toHaveLength(1);
-    expect((await leer(b.sus, id)).estado).toBe('solicitud_enviada');
+    expect(solicitudesSus(b)).toHaveLength(1);
+    expect((await leerSus(b, id)).estado).toBe('solicitud_enviada');
   });
 
   it('EV-54: confirmar «Cancelar» y después «Mantener» de otro token: 409 con la decisión; un solo correo', async () => {
@@ -153,7 +152,7 @@ describe('confirmarAccion — suscripción (R1)', () => {
     await confirmarAccion(carga(b, 'suscripcion', id, 'cancelar'), undefined, b.deps);
     expect(await confirmarAccion(carga(b, 'suscripcion', id, 'mantener'), undefined, b.deps))
       .toEqual({ resultado: 'ya_decidido', decision: 'cancelar', destino: `/suscripcion/${id}` });
-    expect(solicitudes(b.sus)).toHaveLength(1);
+    expect(solicitudesSus(b)).toHaveLength(1);
   });
 
   it('EV-102: cancelación congelada con el correo sin enviar: «cancelar» lo envía una sola vez; «mantener», 409', async () => {
@@ -161,15 +160,15 @@ describe('confirmarAccion — suscripción (R1)', () => {
     const id = await b.suscripcion();
     b.sus.resend.fallarProximo('application_error', 500);
     await expect(b.contenedor.suscripciones!.decidir(id, 'cancelar', b.sus.deps)).rejects.toThrow();
-    expect((await leer(b.sus, id)).decision).toMatchObject({ opcion: 'cancelar', correo: { estado: 'pendiente' } });
+    expect((await leerSus(b, id)).decision).toMatchObject({ opcion: 'cancelar', correo: { estado: 'pendiente' } });
 
     expect(await confirmarAccion(carga(b, 'suscripcion', id, 'mantener'), undefined, b.deps))
       .toMatchObject({ resultado: 'ya_decidido', decision: 'cancelar' });
     const c = carga(b, 'suscripcion', id, 'cancelar');
     expect(await confirmarAccion(c, undefined, b.deps)).toMatchObject({ resultado: 'hecho' });
     expect(await confirmarAccion(c, undefined, b.deps)).toMatchObject({ resultado: 'hecho' });
-    expect(solicitudes(b.sus)).toHaveLength(1);
-    expect((await leer(b.sus, id)).estado).toBe('solicitud_enviada');
+    expect(solicitudesSus(b)).toHaveLength(1);
+    expect((await leerSus(b, id)).estado).toBe('solicitud_enviada');
   });
 
   it('EV-103: dos tokens distintos, «cancelar» y «mantener», a la vez: gana uno, el otro recibe 409', async () => {
@@ -182,9 +181,9 @@ describe('confirmarAccion — suscripción (R1)', () => {
     const todos: ResultadoConfirmar[] = [x, y];
     expect(todos.map(r => r.resultado).sort()).toEqual(['hecho', 'ya_decidido']);
     const ganador = todos.find(r => r.resultado === 'hecho')!;
-    const s = await leer(b.sus, id);
+    const s = await leerSus(b, id);
     expect(s.decision?.opcion).toBe(ganador.resultado === 'hecho' ? ganador.opcion : null);
-    expect(solicitudes(b.sus).length).toBe(s.decision?.opcion === 'cancelar' ? 1 : 0);
+    expect(solicitudesSus(b).length).toBe(s.decision?.opcion === 'cancelar' ? 1 : 0);
   });
 
   it('EV-57: un token de reclamo no decide una suscripción (el tipo manda)', async () => {
@@ -193,7 +192,7 @@ describe('confirmarAccion — suscripción (R1)', () => {
     // Mismo id en un token de tipo `caso`: busca un caso con ese id, que no existe.
     expect(await codigo(confirmarAccion(carga(b, 'caso', id, 'resuelto'), undefined, b.deps))).toBe('CASO_NO_EXISTE');
     expect(await codigo(confirmarAccion(carga(b, 'caso', id, 'resuelto'), 'cancelar', b.deps))).toBe('DATOS_INVALIDOS');
-    expect((await leer(b.sus, id)).decision).toBeNull();
+    expect((await leerSus(b, id)).decision).toBeNull();
   });
 
   it('los jti de prueba son válidos para el contrato', () => {
