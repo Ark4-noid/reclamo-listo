@@ -38,7 +38,7 @@ export type DepsDespacho = {
   segundosDemo?: number;
   /** Agregados por tanda. El repositorio acepta de 1 a 100. */
   limite?: number;
-  /** Tope de envíos por pasada. */
+  /** Tope de llamadas al proveedor por pasada (los intentos inciertos también cuentan). */
   maxEnvios?: number;
   /** Cupo propio por hora de la tarea (R3). Sin él, solo rige el tope por pasada. */
   presupuesto?: Presupuesto;
@@ -91,9 +91,10 @@ export async function despacharAvisos(d: DepsDespacho): Promise<ResultadoDespach
   const resultado: ResultadoDespacho = { revisados: ids.length, enviados: 0, fallidos: 0, pospuestos: 0 };
   const en = d.ahora.toISOString();
   const maxEnvios = d.maxEnvios ?? MAX_ENVIOS_POR_PASADA;
+  let llamadas = 0;
   // Reserva del presupuesto: por pasada y global. Se pide antes de tocar el aviso.
   const hayPresupuesto = async (): Promise<boolean> =>
-    resultado.enviados + resultado.fallidos < maxEnvios && (!d.presupuesto || await d.presupuesto(d.ahora));
+    llamadas < maxEnvios && (!d.presupuesto || await d.presupuesto(d.ahora));
 
   try {
     for (const id of ids) {
@@ -147,6 +148,7 @@ export async function despacharAvisos(d: DepsDespacho): Promise<ResultadoDespach
           // 2) La exclusión: otra pasada simultánea con el mismo intento no envía.
           if (!(await d.casos.reservarAvisoPlazo(id, intento))) break;
           try {
+            llamadas += 1;
             const { id: idProveedor } = await d.correo.enviar({
               para: envio.para, cc: envio.cc ?? undefined, asunto: envio.asunto, texto: envio.texto,
               html: envio.html ?? undefined, claveIdempotencia: clave,

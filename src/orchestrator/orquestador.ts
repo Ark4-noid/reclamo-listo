@@ -1,7 +1,7 @@
 // R16: despacha por tipo; presupuesto, eventos y cierre atómico son comunes.
 import type { Agentes } from '@/agents/tipos';
 import { filtrarLecturaMovimientos } from '@/agents/lectorMovimientos';
-import { AgregadoPlazos, CorridaObsoleta, ErrorAgente, ErrorReclamo, mensajeError,
+import { AgregadoPlazos, conPlazoRespuesta, CorridaObsoleta, ErrorAgente, ErrorReclamo, mensajeError,
   type CierreCorrida, type CodigoError, type Contexto, type ErrorCaso,
   type EventoNuevo, type Pais, type ProcesarCaso } from '@/contracts';
 import { hoyEn } from '@/lib/fechas';
@@ -145,6 +145,7 @@ export function crearOrquestador(agentes: Agentes, opciones: OpcionesOrquestador
         guardarParcial(cambios) {
           seguir();
           const copia = cambiosDeModulo(cambios, caso.tipo);
+          if (copia.carta) copia.carta = conPlazoRespuesta(copia.carta, modulo.plazoRespuesta);
           Object.assign(parcial, copia);
           if (copia.pais) pais = copia.pais;
         },
@@ -154,6 +155,7 @@ export function crearOrquestador(agentes: Agentes, opciones: OpcionesOrquestador
       const resultado = structuredClone({ estado: recibido.estado, cambios: recibido.cambios, plazos: recibido.plazos });
       if (resultado.estado !== 'listo_para_aprobar' && resultado.estado !== 'plazos_guardados') throw new ErrorReclamo('DATOS_INVALIDOS');
       resultado.cambios = cambiosDeModulo(resultado.cambios, caso.tipo);
+      if (resultado.cambios.carta) resultado.cambios.carta = conPlazoRespuesta(resultado.cambios.carta, modulo.plazoRespuesta);
       if (resultado.plazos) {
         const agregado = AgregadoPlazos.parse(resultado.plazos.agregado);
         const aviso = resultado.plazos.proximoAviso;
