@@ -58,4 +58,6 @@ export function sinCambios(t: VistaDominio['t']): string {
 }
 
 export const NO_PUDIMOS = 'No pudimos completar el paso. Inténtalo de nuevo.';
+/** Sin JavaScript no se puede confirmar aquí: la salida es el caso, que funciona igual. */
+export const SIN_JAVASCRIPT = 'Para confirmar aquí necesitas activar JavaScript. También puedes responder desde tu caso.';
 export const EN_CURSO = 'Estamos terminando este paso. Espera un momento.';

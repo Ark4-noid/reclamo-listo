@@ -4,9 +4,10 @@
 // - Dos tokens distintos por correo: misma id, distinta acción, distinto `jti`.
 // - Cada botón es un ENLACE a la página de confirmación: ningún enlace cambia estado por GET.
 // - Sin ACTION_TOKEN_SECRET devuelve null y el correo sale como hoy, solo con «Abrir mi caso» (R9).
-// - Determinista: el `jti` sale de un HMAC del secreto sobre (tipo, id, acción, vencimiento). Un reintento del
-//   mismo correo genera los mismos enlaces, así el proveedor recibe el mismo contenido con la misma clave de
-//   idempotencia. Sigue siendo impredecible sin el secreto y distinto en cada botón.
+// - Determinista: el `jti` sale de un HMAC del secreto sobre (tipo, id, acción, vencimiento, efecto). `efecto` es
+//   la identidad PERSISTIDA del correo (clave de idempotencia e instante guardados antes de enviar): un reintento
+//   del mismo correo genera los mismos enlaces, así el proveedor recibe el mismo contenido con la misma clave, y
+//   un aviso posterior (otro instante) tiene otros `jti`. Impredecible sin el secreto y distinto en cada botón.
 import { createHmac } from 'node:crypto';
 import type { Caso, OpcionAccion, Suscripcion } from '@/contracts';
 import { firmarAccion } from '@/lib/accion';
@@ -36,8 +37,19 @@ const escapar = (t: string) => t
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
 /** 16 bytes derivados del secreto: 22 caracteres base64url, como pide `CargaAccion.jti`. */
-function jtiDe(secreto: string, t: TipoAccion, id: string, a: OpcionAccion, exp: number): string {
-  return createHmac('sha256', secreto).update(`jti|${t}|${id}|${a}|${exp}`).digest().subarray(0, 16).toString('base64url');
+function jtiDe(secreto: string, t: TipoAccion, id: string, a: OpcionAccion, exp: number, efecto: string): string {
+  return createHmac('sha256', secreto).update(`jti|${t}|${id}|${a}|${exp}|${efecto}`).digest().subarray(0, 16).toString('base64url');
+}
+
+/** Identidad persistida del recordatorio: su clave y su instante, guardados en el paso 9 antes del envío. */
+export function efectoSeguimiento(caso: Pick<Caso, 'seguimiento'>): string {
+  const s = caso.seguimiento;
+  return s ? `${s.aviso?.clave ?? ''}|${s.programadoPara}` : '';
+}
+
+/** Identidad persistida del aviso de suscripción: su clave y su instante. */
+export function efectoSuscripcion(s: Pick<Suscripcion, 'aviso'>): string {
+  return s.aviso ? `${s.aviso.correo?.clave ?? ''}|${s.aviso.instante}` : '';
 }
 
 /**
@@ -73,17 +85,17 @@ export function secretoDeEntorno(): string | null {
   }
 }
 
-type Entrada = { t: TipoAccion; id: string; exp: number; urlBase: string; secreto: string | null | undefined };
+type Entrada = { t: TipoAccion; id: string; exp: number; efecto?: string; urlBase: string; secreto: string | null | undefined };
 
 /** Los dos botones del correo, en el orden del par. null sin secreto (R9). */
-export function botonesAccion({ t, id, exp, urlBase, secreto }: Entrada): BloqueAccion | null {
+export function botonesAccion({ t, id, exp, efecto = '', urlBase, secreto }: Entrada): BloqueAccion | null {
   const llave = secreto?.trim();
   if (!llave || llave.length < 32) return null;
   const base = urlBase.replace(/\/+$/, '');
   const boton = (a: OpcionAccion): BotonAccion => ({
     opcion: a,
     etiqueta: ETIQUETA[a],
-    url: `${base}/a/${firmarAccion({ v: 1, t, id, a, exp, jti: jtiDe(llave, t, id, a, exp) }, llave)}`,
+    url: `${base}/a/${firmarAccion({ v: 1, t, id, a, exp, jti: jtiDe(llave, t, id, a, exp, efecto) }, llave)}`,
   });
   let botones: [BotonAccion, BotonAccion];
   try {
@@ -126,15 +138,15 @@ export function botonesSeguimiento(
   caso: Pick<Caso, 'id' | 'creadoEn' | 'seguimiento'>, urlBase: string, secreto: string | null | undefined,
 ): BloqueAccion | null {
   const exp = vencimientoSeguimiento(caso);
-  return exp === null ? null : botonesAccion({ t: 'caso', id: caso.id, exp, urlBase, secreto });
+  return exp === null ? null : botonesAccion({ t: 'caso', id: caso.id, exp, efecto: efectoSeguimiento(caso), urlBase, secreto });
 }
 
 /** Aviso de suscripción: «Cancelar» · «Mantener». */
 export function botonesSuscripcion(
-  s: Pick<Suscripcion, 'id' | 'venceEn' | 'datos'>, urlBase: string, secreto: string | null | undefined,
+  s: Pick<Suscripcion, 'id' | 'venceEn' | 'datos' | 'aviso'>, urlBase: string, secreto: string | null | undefined,
 ): BloqueAccion | null {
   const exp = vencimientoSuscripcion(s);
-  return exp === null ? null : botonesAccion({ t: 'suscripcion', id: s.id, exp, urlBase, secreto });
+  return exp === null ? null : botonesAccion({ t: 'suscripcion', id: s.id, exp, efecto: efectoSuscripcion(s), urlBase, secreto });
 }
 
 export type CuerpoCorreo = { asunto: string; texto: string; html?: string };
@@ -164,9 +176,29 @@ export function conBotonesSeguimiento<T extends CuerpoCorreo>(
   return insertarBotones(cuerpo, botonesSeguimiento(caso, urlBase, secreto));
 }
 
-/** Enganche del aviso de suscripción (solo texto hoy). */
+type SuscripcionConAviso = Pick<Suscripcion, 'id' | 'venceEn' | 'datos' | 'aviso'>;
+
+/** Enganche del texto del aviso de suscripción. */
 export function conBotonesSuscripcion(
-  texto: string, s: Pick<Suscripcion, 'id' | 'venceEn' | 'datos'>, urlBase: string, secreto: string | null = secretoDeEntorno(),
+  texto: string, s: SuscripcionConAviso, urlBase: string, secreto: string | null = secretoDeEntorno(),
 ): string {
   return insertarBotones({ asunto: '', texto }, botonesSuscripcion(s, urlBase, secreto)).texto;
+}
+
+const parrafos = (texto: string) => texto.split(/\n{2,}/).map(p => p.trim()).filter(Boolean)
+  .map(p => `<p style="margin:0 0 16px;font-family:Helvetica,Arial,sans-serif;font-size:16px;line-height:1.5;color:#17211F">${escapar(p).replace(/\n/g, '<br>')}</p>`)
+  .join('');
+
+/**
+ * Versión HTML del aviso de suscripción, con los botones con estilo, a partir del texto YA armado (con sus
+ * enlaces). Sin secreto devuelve `{}`: el envío queda byte a byte como antes, solo texto (R9).
+ */
+export function htmlAvisoSuscripcion(
+  texto: string, s: SuscripcionConAviso, urlBase: string, secreto: string | null = secretoDeEntorno(),
+): { html?: string } {
+  const bloque = botonesSuscripcion(s, urlBase, secreto);
+  const corte = bloque ? texto.indexOf(bloque.texto) : -1;
+  if (!bloque || corte === -1) return {};
+  const html = `${parrafos(texto.slice(0, corte))}${bloque.html}${parrafos(texto.slice(corte + bloque.texto.length))}`;
+  return { html: `<div style="max-width:560px">${html}</div>` };
 }

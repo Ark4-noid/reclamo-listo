@@ -2,7 +2,7 @@ import Link from 'next/link';
 import type { OpcionAccion } from '@/contracts';
 import { PAR, type VistaDominio } from '@/services/acciones/dominio';
 import { FormularioConfirmar, type OpcionFormulario } from './FormularioConfirmar';
-import { ETIQUETA, EN_CURSO, NO_PUDIMOS, abrir, pregunta, queVaAPasar, sinCambios, titulo } from './textosAccion';
+import { ETIQUETA, EN_CURSO, NO_PUDIMOS, SIN_JAVASCRIPT, abrir, pregunta, queVaAPasar, sinCambios, titulo } from './textosAccion';
 
 type Props = {
   token: string;
@@ -32,7 +32,7 @@ export function ConfirmarAccion({ token, vista, marcada, fija, destino, error }:
         marcada={marcada}
         fija={fija}
         leyenda={pregunta(vista)}
-        textos={{ enCurso: EN_CURSO, noPudimos: NO_PUDIMOS }}
+        textos={{ enCurso: EN_CURSO, noPudimos: NO_PUDIMOS, sinJavaScript: SIN_JAVASCRIPT }}
         errorInicial={error}
       />
       <p className="text-[15px] text-muted">{sinCambios(vista.t)}</p>

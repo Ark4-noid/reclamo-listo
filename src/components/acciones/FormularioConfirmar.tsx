@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { Check, LoaderCircle } from 'lucide-react';
 import type { OpcionAccion } from '@/contracts';
 import { Boton } from '@/components/ui/Boton';
@@ -15,7 +15,7 @@ type Props = {
   /** La decisión quedó a medias: solo «Terminar» con la misma opción. */
   fija: boolean;
   leyenda: string;
-  textos: { enCurso: string; noPudimos: string };
+  textos: { enCurso: string; noPudimos: string; sinJavaScript: string };
   /** La confirmación anterior falló (vuelta del formulario sin JavaScript). */
   errorInicial: boolean;
 };
@@ -25,13 +25,19 @@ const REINTENTOS = 5;
 const PAUSA_MS = 2_000;
 const esperar = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 
+/** true en el navegador ya hidratado; false en el servidor y sin JavaScript. */
+const sinSuscripcion = () => () => undefined;
+const useHidratado = () => useSyncExternalStore(sinSuscripcion, () => true, () => false);
+
 /**
- * La confirmación. Es un <form method="post"> de verdad: sin JavaScript el navegador lo envía y la ruta responde
- * 303 (EV-58). Con JavaScript se envía como JSON para mostrar «en curso» y reintentar sin recargar.
+ * La confirmación. Se envía solo como JSON desde esta página (la ruta rechaza formularios y otros orígenes:
+ * nadie puede confirmar por la persona desde otro sitio). Sin JavaScript, «Confirmar» queda deshabilitado y la
+ * página ofrece abrir el caso; abrir el enlace nunca cambia nada.
  */
 export function FormularioConfirmar({ token, opciones, marcada, fija, leyenda, textos, errorInicial }: Props) {
   const [estado, setEstado] = useState<'listo' | 'enviando' | 'en_curso' | 'error'>(errorInicial ? 'error' : 'listo');
   const enviando = useRef(false);
+  const hidratado = useHidratado();
 
   async function confirmar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -75,8 +81,7 @@ export function FormularioConfirmar({ token, opciones, marcada, fija, leyenda, t
 
   const ocupado = estado === 'enviando' || estado === 'en_curso';
   return (
-    <form method="post" action="/api/acciones" onSubmit={confirmar} className="grid gap-4" aria-busy={ocupado}>
-      <input type="hidden" name="token" value={token} />
+    <form onSubmit={confirmar} className="grid gap-4" aria-busy={ocupado}>
       {fija && <input type="hidden" name="opcion" value={marcada} />}
       <fieldset className="grid gap-3">
         <legend className="sr-only">{leyenda}</legend>
@@ -99,7 +104,10 @@ export function FormularioConfirmar({ token, opciones, marcada, fija, leyenda, t
       <p role="status" aria-live="polite" className={estado === 'en_curso' ? 'text-[15px] text-muted' : 'sr-only'}>
         {estado === 'en_curso' ? textos.enCurso : ''}
       </p>
-      <Boton type="submit" variante="primario" bloque disabled={ocupado}>
+      <noscript>
+        <p className="rounded-[10px] bg-surface-2 px-4 py-3 text-[15px] text-muted">{textos.sinJavaScript}</p>
+      </noscript>
+      <Boton type="submit" variante="primario" bloque disabled={ocupado || !hidratado}>
         {ocupado ? <LoaderCircle aria-hidden className="animate-spin" /> : <Check aria-hidden />}
         {fija ? 'Terminar' : 'Confirmar'}
       </Boton>

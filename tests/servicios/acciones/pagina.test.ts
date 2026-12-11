@@ -38,6 +38,13 @@ describe('estadoPagina — estados de /a/[token]', () => {
       .toEqual({ estado: 'inexistente', t: 'caso' });
   });
 
+  it('revisión #74 (8): token Y registro vencidos: «Este caso ya venció», no un enlace al caso', async () => {
+    const b = crearBancoAcciones();
+    const token = b.token('caso', 'caso_que_ya_vencio_00001', 'resuelto', { exp: Math.floor(b.ahora().getTime() / 1000) + 5 });
+    b.avanzar(6);
+    expect(await estadoPagina(token, SECRETO, b.deps)).toEqual({ estado: 'inexistente', t: 'caso' });
+  });
+
   it('ya decidido: muestra qué se decidió y no ofrece confirmar (EV-54)', async () => {
     const b = crearBancoAcciones();
     const id = await b.suscripcion();

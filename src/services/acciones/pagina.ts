@@ -31,10 +31,11 @@ export async function estadoPagina(token: string, secreto: string, deps: DepsCon
   if (inspeccion.estado === 'invalido') return { estado: 'invalido' };
   const { carga } = inspeccion;
   const destino = destinoDe(carga.t, carga.id);
-  if (inspeccion.estado === 'vencido') return { estado: 'vencido', t: carga.t, destino };
-
+  // Lectura pura también con el token vencido: si el registro ya no existe, la salida es «empezar uno nuevo»
+  // (R8), no un enlace a un caso que ya no está.
   const vista = await deps.dominio.leer(carga.t, carga.id);
   if (!vista) return { estado: 'inexistente', t: carga.t };
+  if (inspeccion.estado === 'vencido') return { estado: 'vencido', t: carga.t, destino };
   if (vista.decision?.completa) return { estado: 'decidido', vista, decision: vista.decision.opcion, destino };
   if (vista.decision) return { estado: 'listo', vista, marcada: vista.decision.opcion, fija: true, destino };
   if (!vista.decidible) return { estado: 'no_disponible', vista, destino };

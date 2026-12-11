@@ -16,11 +16,17 @@ function instalar() {
   g.__reclamoListoAcciones = b.almacen;
 }
 
+/** Lo que manda nuestra página: JSON, mismo origen. */
+const MISMO_SITIO = { origin: BASE, 'sec-fetch-site': 'same-origin' };
 const json = (cuerpo: unknown, ip = '203.0.113.7') => POST(new Request(`${BASE}/api/acciones`, {
-  method: 'POST', body: JSON.stringify(cuerpo), headers: { 'content-type': 'application/json', 'x-forwarded-for': ip },
+  method: 'POST', body: JSON.stringify(cuerpo), headers: { 'content-type': 'application/json', 'x-forwarded-for': ip, ...MISMO_SITIO },
 }));
-const formulario = (campos: Record<string, string>) => POST(new Request(`${BASE}/api/acciones`, {
-  method: 'POST', body: new URLSearchParams(campos).toString(), headers: { 'content-type': 'application/x-www-form-urlencoded' },
+const formulario = (campos: Record<string, string>, cabeceras: Record<string, string> = MISMO_SITIO) => POST(new Request(`${BASE}/api/acciones`, {
+  method: 'POST', body: new URLSearchParams(campos).toString(),
+  headers: { 'content-type': 'application/x-www-form-urlencoded', ...cabeceras },
+}));
+const conCabeceras = (cuerpo: string, cabeceras: Record<string, string>) => POST(new Request(`${BASE}/api/acciones`, {
+  method: 'POST', body: cuerpo, headers: cabeceras,
 }));
 const cuerpo = async (r: Response) => (await r.json()) as { destino?: string; decision?: string; error?: { codigo: string } };
 
@@ -128,15 +134,17 @@ describe('POST /api/acciones — códigos (R1)', () => {
   });
 
   it('cuerpo roto: 400 DATOS_INVALIDOS', async () => {
-    const r = await POST(new Request(`${BASE}/api/acciones`, { method: 'POST', body: '{', headers: { 'content-type': 'application/json' } }));
+    const r = await POST(new Request(`${BASE}/api/acciones`, { method: 'POST', body: '{', headers: { 'content-type': 'application/json', ...MISMO_SITIO } }));
     expect(r.status).toBe(400);
   });
 
   it('límite: la petición 31 de una IP en la hora recibe 429', async () => {
-    const malo = { token: 'x.y' };
-    for (let i = 0; i < 30; i += 1) expect((await json(malo, '198.51.100.4')).status).toBe(400);
-    expect((await json(malo, '198.51.100.4')).status).toBe(429);
-    expect((await json(malo, '198.51.100.5')).status).toBe(400);
+    // Cuenta solo peticiones con firma válida: un token inválido no consume la cuota (hallazgo 2).
+    b.sembrarCaso();
+    const valido = { token: b.token('caso', ID_CASO, 'resuelto') };
+    for (let i = 0; i < 30; i += 1) expect((await json(valido, '198.51.100.4')).status).toBe(200);
+    expect((await json(valido, '198.51.100.4')).status).toBe(429);
+    expect((await json(valido, '198.51.100.5')).status).toBe(200);
   });
 
   it('el token nunca aparece en el registro del servidor', async () => {
@@ -151,34 +159,83 @@ describe('POST /api/acciones — códigos (R1)', () => {
   });
 });
 
-describe('POST /api/acciones — formulario sin JavaScript (EV-58)', () => {
-  it('303 al caso al confirmar', async () => {
+describe('POST /api/acciones — solo nuestra página puede confirmar (revisión #74, hallazgo 1)', () => {
+  it('formulario simple desde otro sitio con un token válido sustraído: 403, el caso no cambia y el almacén no se toca', async () => {
     b.sembrarCaso();
-    const r = await formulario({ token: b.token('caso', ID_CASO, 'resuelto'), opcion: 'sin_respuesta' });
-    expect(r.status).toBe(303);
-    expect(new URL(r.headers.get('location')!).pathname).toBe(`/caso/${ID_CASO}`);
-    expect(b.casos.get(ID_CASO)!.estado).toBe('escalado');
-  });
-
-  it('303 de vuelta a la página cuando ya estaba decidido, vencido o inválido', async () => {
-    b.sembrarCaso();
-    await json({ token: b.token('caso', ID_CASO, 'resuelto') });
-    const token = b.token('caso', ID_CASO, 'sin_respuesta');
-    const r = await formulario({ token });
-    expect(r.status).toBe(303);
-    expect(new URL(r.headers.get('location')!).pathname).toBe(`/a/${token}`);
-    const malo = await formulario({ token: 'no-es-un-token' });
-    expect(new URL(malo.headers.get('location')!).pathname).toBe('/a/no-es-un-token');
-  });
-
-  it('si el dominio falla, 303 a la página con ?r=error', async () => {
-    b.sembrarCaso({ estado: 'listo_para_aprobar', seguimiento: null });
     const token = b.token('caso', ID_CASO, 'resuelto');
-    const r = await formulario({ token });
-    expect(r.status).toBe(303);
-    const destino = new URL(r.headers.get('location')!);
-    expect(destino.pathname).toBe(`/a/${token}`);
-    expect(destino.searchParams.get('r')).toBe('error');
+    const r = await formulario({ token }, { origin: 'https://attacker.example', 'sec-fetch-site': 'cross-site' });
+    expect(r.status).toBe(403);
+    expect(b.casos.get(ID_CASO)!.estado).toBe('enviado');
+    expect(b.escrituras).toEqual({ casos: 0, acciones: 0 });
+  });
+
+  it.each([
+    ['formulario del mismo origen', 'application/x-www-form-urlencoded', { ...MISMO_SITIO }],
+    ['text/plain del mismo origen', 'text/plain', { ...MISMO_SITIO }],
+    ['JSON con Origin ajeno', 'application/json', { origin: 'https://attacker.example' }],
+    ['JSON sin Origin', 'application/json', {}],
+    ['JSON con Sec-Fetch-Site cross-site', 'application/json', { origin: BASE, 'sec-fetch-site': 'cross-site' }],
+    ['JSON con Sec-Fetch-Site same-site', 'application/json', { origin: BASE, 'sec-fetch-site': 'same-site' }],
+    ['JSON con Origin "null"', 'application/json', { origin: 'null' }],
+  ])('%s: 403 sin tocar el almacén ni el dominio', async (_, tipo, cabeceras) => {
+    b.sembrarCaso();
+    const token = b.token('caso', ID_CASO, 'resuelto');
+    const r = await conCabeceras(tipo === 'application/json' ? JSON.stringify({ token }) : `token=${token}`, { 'content-type': tipo, ...cabeceras });
+    expect(r.status).toBe(403);
+    expect(b.casos.get(ID_CASO)!.estado).toBe('enviado');
+    expect(b.escrituras).toEqual({ casos: 0, acciones: 0 });
+  });
+
+  it('JSON del mismo origen sin Sec-Fetch-Site (navegador antiguo): se acepta por Origin', async () => {
+    b.sembrarCaso();
+    const r = await conCabeceras(JSON.stringify({ token: b.token('caso', ID_CASO, 'resuelto') }), { 'content-type': 'application/json; charset=utf-8', origin: BASE });
+    expect(r.status).toBe(200);
+  });
+});
+
+describe('POST /api/acciones — verificar antes de tocar el almacén (hallazgos 2 y 6)', () => {
+  it.each([
+    ['manipulado', (t: string) => `${t.slice(0, 10)}${t[10] === 'A' ? 'B' : 'A'}${t.slice(11)}`, 400],
+    ['truncado', (t: string) => t.slice(0, -4), 400],
+    ['con relleno', (t: string) => `${t}==`, 400],
+  ])('token %s: %i y ninguna escritura (tampoco el contador por IP)', async (_, cambiar, status) => {
+    b.sembrarCaso();
+    const r = await json({ token: cambiar(b.token('caso', ID_CASO, 'resuelto')) });
+    expect(r.status).toBe(status);
+    expect(b.escrituras).toEqual({ casos: 0, acciones: 0 });
+  });
+
+  it('token vencido: 410 y ninguna escritura', async () => {
+    b.sembrarCaso();
+    const token = b.token('caso', ID_CASO, 'resuelto', { exp: Math.floor(b.ahora().getTime() / 1000) + 60 });
+    b.avanzar(61);
+    expect((await json({ token })).status).toBe(410);
+    expect(b.escrituras).toEqual({ casos: 0, acciones: 0 });
+  });
+
+  it('opción fuera del par: 400 y ninguna escritura', async () => {
+    b.sembrarCaso();
+    const r = await json({ token: b.token('caso', ID_CASO, 'resuelto'), opcion: 'cancelar' });
+    expect(r.status).toBe(400);
+    expect(b.escrituras).toEqual({ casos: 0, acciones: 0 });
+  });
+
+  it('un cuerpo en stream sin Content-Length se corta al pasar 2048 bytes, sin leerlo entero', async () => {
+    let leidos = 0;
+    const bloque = new Uint8Array(65_536).fill(0x20);
+    const cuerpo = new ReadableStream<Uint8Array>({
+      pull(c) {
+        if (leidos >= 16) { c.close(); return; }
+        leidos += 1;
+        c.enqueue(bloque);
+      },
+    });
+    const r = await POST(new Request(`${BASE}/api/acciones`, {
+      method: 'POST', body: cuerpo, headers: { 'content-type': 'application/json', ...MISMO_SITIO }, duplex: 'half',
+    } as RequestInit));
+    expect(r.status).toBe(400);
+    expect(leidos).toBeLessThan(16);
+    expect(b.escrituras).toEqual({ casos: 0, acciones: 0 });
   });
 });
 

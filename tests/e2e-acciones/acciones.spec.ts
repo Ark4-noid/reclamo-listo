@@ -51,20 +51,39 @@ test.describe('correo de seguimiento → enlace → confirmar', () => {
       expect(r.status()).toBe(200);
     }
     expect((await request.head(ruta(correo.botones[0].url), { headers: filtro })).status()).toBe(200);
+    // Revisión #74: prefetch y después HEAD (aislado, sin renderizar); otros métodos, 405.
+    expect((await request.get(ruta(correo.botones[0].url), { headers: { purpose: 'prefetch' } })).status()).toBe(200);
+    const head = await request.head(ruta(correo.botones[0].url));
+    expect(head.status()).toBe(200);
+    expect(head.headers()['cache-control']).toContain('no-store');
+    expect((await request.fetch(ruta(correo.botones[0].url), { method: 'OPTIONS' })).status()).toBe(405);
+    expect((await request.post(ruta(correo.botones[0].url), { headers: { origin: baseURL! } })).status()).toBe(405);
     const despues = (await leer(request, caso.id)).caso;
     expect(despues).toEqual(antes);
   });
 
-  test('EV-58: sin JavaScript el formulario funciona (POST real y 303 al caso)', async ({ browser, request, baseURL }) => {
+  test('sin JavaScript no se puede confirmar: «Confirmar» deshabilitado, aviso y salida al caso; nada cambia', async ({ browser, request, baseURL }) => {
     const { caso, correo } = await casoEnviado(request, baseURL!);
     const contexto = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 375, height: 812 } });
     const page = await contexto.newPage();
     await page.goto(`${baseURL}${ruta(correo.botones[0].url)}`);
-    await page.getByRole('radio', { name: /No me han respondido/ }).check();
-    await page.getByRole('button', { name: 'Confirmar' }).click();
-    await page.waitForURL(`**/caso/${caso.id}`);
-    expect((await leer(request, caso.id)).caso.estado).toBe('escalado');
+    await expect(page.getByRole('button', { name: 'Confirmar' })).toBeDisabled();
+    await expect(page.getByText('Para confirmar aquí necesitas activar JavaScript.', { exact: false })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Abrir mi caso' })).toHaveAttribute('href', `/caso/${caso.id}`);
+    expect((await leer(request, caso.id)).caso.estado).toBe('enviado');
     await contexto.close();
+  });
+
+  test('revisión #74 (1): un POST desde otro sitio con un token válido no confirma nada (403)', async ({ request, baseURL }) => {
+    const { caso, correo } = await casoEnviado(request, baseURL!);
+    const token = ruta(correo.botones[0].url).slice(3);
+    const ataque = await request.post('/api/acciones', {
+      form: { token }, headers: { origin: 'https://attacker.example', 'sec-fetch-site': 'cross-site' },
+    });
+    expect(ataque.status()).toBe(403);
+    const ajeno = await request.post('/api/acciones', { data: { token }, headers: { origin: 'https://attacker.example' } });
+    expect(ajeno.status()).toBe(403);
+    expect((await leer(request, caso.id)).caso.estado).toBe('enviado');
   });
 
   test('EV-55 y EV-56: enlace manipulado y enlace con firma ajena', async ({ page, request, baseURL }) => {
@@ -75,7 +94,7 @@ test.describe('correo de seguimiento → enlace → confirmar', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Este enlace no es válido.' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Ir al inicio' })).toBeVisible();
     await expect(page.getByText('Tu reclamo a')).toHaveCount(0); // no revela el caso
-    const post = await request.post('/api/acciones', { data: { token: cambiado } });
+    const post = await request.post('/api/acciones', { data: { token: cambiado }, headers: { origin: baseURL! } });
     expect(post.status()).toBe(400);
   });
 });
@@ -101,7 +120,7 @@ test.describe('aviso de suscripción → enlace → cambiar de opción → confi
     await page.goto(ruta(cancelar.url));
     await expect(page.getByRole('heading', { name: 'Ya nos dijiste que la mantienes.' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Confirmar' })).toHaveCount(0);
-    const post = await request.post('/api/acciones', { data: { token: ruta(cancelar.url).slice(3) } });
+    const post = await request.post('/api/acciones', { data: { token: ruta(cancelar.url).slice(3) }, headers: { origin: baseURL! } });
     expect(post.status()).toBe(409);
     expect(await post.json()).toMatchObject({ error: { codigo: 'YA_DECIDIDO' }, decision: 'mantener' });
   });

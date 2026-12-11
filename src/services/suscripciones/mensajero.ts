@@ -21,7 +21,7 @@ import {
   type ValidarSolicitud,
 } from '@/contracts';
 import { fechaLarga, hoyEn } from '@/lib/fechas';
-import { conBotonesSuscripcion } from '@/services/acciones/botones';
+import { conBotonesSuscripcion, htmlAvisoSuscripcion } from '@/services/acciones/botones';
 import { ErrorResend, cancelacionRechazada } from '../correo';
 
 /** Pasada esta ventana la clave de idempotencia ya no protege de un duplicado: no se reenvía. */
@@ -147,6 +147,7 @@ export function crearMensajeroSuscripciones(o: OpcionesMensajeroSuscripciones): 
       para: aviso.para,
       asunto: aviso.asunto,
       texto: cuerpoAvisoSuscripcion(s, o.urlBase),
+      ...htmlAvisoSuscripcion(cuerpoAvisoSuscripcion(s, o.urlBase), s, o.urlBase), // C6: sin secreto, `{}`
       programarPara: aviso.programado ? new Date(aviso.instante) : undefined,
       claveIdempotencia: correo.clave,
     }));

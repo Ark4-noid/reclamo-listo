@@ -4,7 +4,8 @@ import { inspeccionarAccion } from '@/lib/accion';
 import { reiniciarEnv } from '@/lib/env';
 import { cuerpoAviso } from '@/services';
 import {
-  VIDA_CASO_MS, botonesAccion, botonesSeguimiento, botonesSuscripcion, conBotonesSeguimiento, insertarBotones,
+  VIDA_CASO_MS, botonesAccion, botonesSeguimiento, botonesSuscripcion, conBotonesSeguimiento,
+  htmlAvisoSuscripcion, insertarBotones,
   vencimientoSeguimiento, vencimientoSuscripcion,
 } from '@/services/acciones/botones';
 import { VENCE_CASO_S } from '@/services/repositorioRedis';
@@ -51,8 +52,36 @@ describe('botonesAccion', () => {
   it('determinista: un reintento produce exactamente el mismo contenido', () => {
     expect(botonesSeguimiento(caso, URL_BASE, SECRETO)).toEqual(botonesSeguimiento(caso, URL_BASE, SECRETO));
     expect(botonesSuscripcion(sus, URL_BASE, SECRETO)).toEqual(botonesSuscripcion(sus, URL_BASE, SECRETO));
-    // El plan de avisos se arma ANTES de guardar `seguimiento`: con o sin él, los mismos enlaces.
-    expect(botonesSeguimiento({ ...caso, seguimiento: null }, URL_BASE, SECRETO)).toEqual(botonesSeguimiento(caso, URL_BASE, SECRETO));
+  });
+
+  it('revisión #74 (4): el jti lleva la identidad persistida del recordatorio; otro aviso, otros jti', () => {
+    const jtis = (b: ReturnType<typeof botonesSeguimiento>) => b!.botones.map(x => {
+      const i = inspeccionarAccion(new URL(x.url).pathname.slice(3), SECRETO, new Date(Date.parse(caso.creadoEn) + 1000));
+      return i.estado === 'invalido' ? null : i.carga.jti;
+    });
+    const seg = caso.seguimiento!;
+    const otroDia = { ...caso, seguimiento: { ...seg, programadoPara: new Date(Date.parse(seg.programadoPara) + 86_400_000).toISOString() } };
+    const mismo = jtis(botonesSeguimiento(caso, URL_BASE, SECRETO));
+    const otro = jtis(botonesSeguimiento(otroDia, URL_BASE, SECRETO));
+    expect(mismo.every(Boolean) && otro.every(Boolean)).toBe(true);
+    expect(otro[0]).not.toBe(mismo[0]);
+    expect(otro[1]).not.toBe(mismo[1]);
+    // El reintento del mismo recordatorio (mismo `seguimiento` guardado) conserva sus jti.
+    expect(jtis(botonesSeguimiento(structuredClone(caso), URL_BASE, SECRETO))).toEqual(mismo);
+  });
+
+  it('aviso de suscripción: con secreto lleva html con los dos botones; sin secreto, `{}` (envío igual que antes)', () => {
+    const texto = cuerpoAvisoSuscripcion(sus, URL_BASE);
+    expect(htmlAvisoSuscripcion(texto, sus, URL_BASE, null)).toEqual({});
+    process.env.ACTION_TOKEN_SECRET = SECRETO;
+    reiniciarEnv();
+    const conSecreto = cuerpoAvisoSuscripcion(sus, URL_BASE);
+    const { html } = htmlAvisoSuscripcion(conSecreto, sus, URL_BASE, SECRETO);
+    expect(html).toBeDefined();
+    expect(html).toContain('>Cancelar</a>');
+    expect(html).toContain('>Mantener</a>');
+    expect(html).toContain('buzón de prueba');
+    expect(htmlAvisoSuscripcion(conSecreto, sus, URL_BASE, SECRETO)).toEqual({ html }); // reintento idéntico
   });
 
   it('una carga que no se puede firmar deja el correo sin botones, nunca lo rompe', () => {

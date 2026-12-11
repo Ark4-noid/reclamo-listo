@@ -95,6 +95,39 @@ describe('confirmarAccion — reclamo (R1)', () => {
     expect(b.casos.get(ID_CASO)!.estado).toBe('resuelto');
   });
 
+  it('revisión #74 (3): una reserva abandonada con OTRA opción es 409 y el registro se conserva', async () => {
+    const b = crearBancoAcciones();
+    b.sembrarCaso();
+    const c = carga(b, 'caso', ID_CASO, 'resuelto');
+    const vieja = { estado: 'pendiente' as const, opcion: 'resuelto' as const, desde: b.ahora().getTime() };
+    await b.deps.registro.reservar(c.jti, vieja, c.exp * 1000);
+    b.avanzar(31);
+    expect(await confirmarAccion(c, 'sin_respuesta', b.deps)).toEqual({ resultado: 'ya_decidido', decision: 'resuelto', destino: `/caso/${ID_CASO}` });
+    expect(b.casos.get(ID_CASO)!.estado).toBe('enviado');
+    expect(await b.deps.registro.leer(c.jti)).toEqual(vieja);
+    // Con la MISMA opción sí se retoma.
+    expect(await confirmarAccion(c, 'resuelto', b.deps)).toMatchObject({ resultado: 'hecho' });
+    expect(b.casos.get(ID_CASO)!.estado).toBe('resuelto');
+  });
+
+  it('revisión #74 (5): decisión a medias con el candado del dominio ocupado: 202 EN_CURSO, sin `hecho` ni repetir el efecto', async () => {
+    const b = crearBancoAcciones();
+    b.sembrarCaso();
+    const c = carga(b, 'caso', ID_CASO, 'resuelto');
+    const vista = (await b.deps.dominio.leer('caso', ID_CASO))!;
+    let llamadas = 0;
+    const deps = {
+      ...b.deps,
+      dominio: {
+        leer: async () => ({ ...vista, decision: { opcion: 'resuelto' as const, completa: false } }),
+        ejecutar: async () => { llamadas += 1; throw new ErrorReclamo('ENVIO_EN_CURSO'); },
+      },
+    };
+    expect(await confirmarAccion(c, undefined, deps)).toEqual({ resultado: 'en_curso', destino: `/caso/${ID_CASO}` });
+    expect(llamadas).toBe(1);
+    expect(await b.deps.registro.leer(c.jti)).toBeNull();
+  });
+
   it('una reserva abandonada la toma una sola petición', async () => {
     const b = crearBancoAcciones();
     b.sembrarCaso();

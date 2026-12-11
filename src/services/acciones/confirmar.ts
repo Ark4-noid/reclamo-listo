@@ -8,7 +8,7 @@
 //   3. Sin decisión: `SET accion:{jti} NX` con `pendiente`.
 //        `pendiente` con la misma opción, < 30 s     → 202 EN_CURSO
 //        `pendiente` con la misma opción, ≥ 30 s     → reserva abandonada: se toma y se vuelve a llamar al dominio
-//        con otra opción                             → 409 YA_DECIDIDO
+//        con otra opción (viva o abandonada)         → 409 YA_DECIDIDO, el registro se conserva
 //   4. Llamar al dominio. Solo si confirma: `hecho` y 200. Si falla, el registro queda `pendiente` y caduca solo.
 import { ErrorReclamo, type CargaAccion, type OpcionAccion } from '@/contracts';
 import { destinoDe, enPar, type PuertoDominio, type VistaDominio } from './dominio';
@@ -58,7 +58,16 @@ export async function confirmarAccion(
     if (vista.decision.completa) return hecho();
     // Misma decisión con el efecto a medias. Si otro proceso la está terminando, se espera su resultado.
     if (alCambiar) return { resultado: 'en_curso', destino };
-    await deps.dominio.ejecutar(carga.t, carga.id, opcion);
+    try {
+      await deps.dominio.ejecutar(carga.t, carga.id, opcion);
+    } catch (e) {
+      // Otro proceso tiene el candado del dominio (o lo terminó): se reconcilia otra vez, sin marcar `hecho`
+      // ni repetir el efecto. Ocupado → 202 EN_CURSO y el cliente reintenta.
+      if (e instanceof ErrorReclamo && CAMBIO_DE_ESTADO.has(e.codigo)) {
+        return await reconciliar(await deps.dominio.leer(carga.t, carga.id), true) ?? { resultado: 'en_curso', destino };
+      }
+      throw e;
+    }
     return hecho();
   };
 
@@ -72,18 +81,13 @@ export async function confirmarAccion(
     if (actual === null) {
       // Venció entre el SET y la lectura: un segundo intento, y si tampoco, que el cliente reintente.
       if (!await deps.registro.reservar(carga.jti, reserva, venceEn)) return { resultado: 'en_curso', destino };
-    } else if (actual.estado === 'pendiente') {
-      const abandonada = reserva.desde - actual.desde >= RESERVA_ABANDONADA_MS;
-      if (!abandonada) {
-        return actual.opcion === opcion
-          ? { resultado: 'en_curso', destino }
-          : { resultado: 'ya_decidido', decision: actual.opcion, destino };
-      }
-      // Reserva abandonada (el proceso murió): se toma. Con otra opción también, porque el dominio no tiene
-      // ninguna decisión y la reserva vieja ya no representa a nadie.
-      if (!await deps.registro.tomarAbandonada(carga.jti, actual, reserva, venceEn)) return { resultado: 'en_curso', destino };
     } else if (actual.opcion !== opcion) {
+      // R1: un registro con otra opción es 409, viva o abandonada la reserva. El registro se conserva.
       return { resultado: 'ya_decidido', decision: actual.opcion, destino };
+    } else if (actual.estado === 'pendiente') {
+      if (reserva.desde - actual.desde < RESERVA_ABANDONADA_MS) return { resultado: 'en_curso', destino };
+      // Reserva abandonada con la misma opción (el proceso murió): se toma y se vuelve a llamar al dominio.
+      if (!await deps.registro.tomarAbandonada(carga.jti, actual, reserva, venceEn)) return { resultado: 'en_curso', destino };
     }
     // `hecho` con la misma opción y el dominio sin decisión: el dominio manda; se llama otra vez (es idempotente).
   }
