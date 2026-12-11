@@ -1,16 +1,18 @@
 // Núcleo puro de plazos (docs/spec/v2/06-garantia-retracto.md §3 y §8, con R10 y R11).
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  NORMAS_REQUERIDAS, PREGUNTA_ENTREGA, PREGUNTA_MODALIDAD, SUPUESTO_DESDE_COMPRA, SUPUESTO_SIN_FERIADOS,
+  NORMAS_REQUERIDAS, PREGUNTA_ENTREGA, SUPUESTO_FECHA_DESCARTADA, PREGUNTA_MODALIDAD, SUPUESTO_DESDE_COMPRA, SUPUESTO_SIN_FERIADOS,
   TEXTO_YA_PASO, calcularPlazos, type EntradaPlazos, type Plazo, type PlazoId, type ResultadoPlazos,
 } from '@/services/plazos/calcular';
-import { NORMAS_EJEMPLO } from './normas-ejemplo';
+import { NORMAS_TABLA } from '@/services/plazos/normas';
 
-const ctx = { normas: NORMAS_EJEMPLO };
+const ctx = { normas: NORMAS_TABLA };
 
+/** Fixture coherente: sin compra explícita, la compra es el mismo día de la entrega (o hoy). */
 function mx(e: Partial<EntradaPlazos>, hoy = '2026-12-11'): ResultadoPlazos {
+  const fechaCompra = e.fechaCompra ?? e.fechaEntrega ?? hoy;
   return calcularPlazos(
-    { pais: 'MX', fechaCompra: '2026-12-11', modalidad: 'a_distancia', tipo: 'producto', ...e }, hoy, ctx,
+    { pais: 'MX', modalidad: 'a_distancia', tipo: 'producto', ...e, fechaCompra }, hoy, ctx,
   );
 }
 
@@ -218,14 +220,14 @@ describe('fuentes y normas (EV-70)', () => {
   });
 
   it('rechaza una norma de otro país en la tabla', () => {
-    const tabla = NORMAS_EJEMPLO.map(n => (n.id === 'mx-art56' ? { ...n, pais: 'CL' as const } : n));
+    const tabla = NORMAS_TABLA.map(n => (n.id === 'mx-art56' ? { ...n, pais: 'CL' as const } : n));
     expect(() => calcularPlazos(
       { pais: 'MX', fechaCompra: '2026-12-11', modalidad: 'a_distancia', tipo: 'producto' }, '2026-12-11', { normas: tabla },
     )).toThrow(/otro país/);
   });
 
   it('no inventa normas: si falta una en la tabla, falla', () => {
-    const tabla = NORMAS_EJEMPLO.filter(n => n.id !== 'mx-art93');
+    const tabla = NORMAS_TABLA.filter(n => n.id !== 'mx-art93');
     expect(() => calcularPlazos(
       { pais: 'MX', fechaCompra: '2026-12-11', modalidad: 'presencial', tipo: 'producto' }, '2026-12-11', { normas: tabla },
     )).toThrow(/mx-art93/);
@@ -244,7 +246,7 @@ describe('fuentes y normas (EV-70)', () => {
 describe('Chile y países sin fechas (R11)', () => {
   const cl = (paisesConFechas?: readonly ('MX' | 'CL')[]) => calcularPlazos(
     { pais: 'CL', fechaCompra: '2026-12-09', fechaEntrega: '2026-12-09', modalidad: 'a_distancia', tipo: 'producto' },
-    '2026-12-11', { normas: NORMAS_EJEMPLO, paisesConFechas },
+    '2026-12-11', { normas: NORMAS_TABLA, paisesConFechas },
   );
 
   it('por defecto Chile no calcula fechas: pasos generales con su fuente', () => {
@@ -266,17 +268,23 @@ describe('Chile y países sin fechas (R11)', () => {
   it('México apagado en la lista: tampoco calcula', () => {
     const r = calcularPlazos(
       { pais: 'MX', fechaCompra: '2026-12-11', modalidad: 'a_distancia', tipo: 'producto' }, '2026-12-11',
-      { normas: NORMAS_EJEMPLO, paisesConFechas: [] },
+      { normas: NORMAS_TABLA, paisesConFechas: [] },
     );
     expect(r.fechasCalculadas).toBe(false);
     expect(r.plazos).toEqual([]);
   });
 
-  it('país desconocido: error explícito', () => {
-    expect(() => calcularPlazos(
-      { pais: 'AR' as 'MX', fechaCompra: '2026-12-11', modalidad: 'a_distancia', tipo: 'producto' }, '2026-12-11', ctx,
-    )).toThrow(/país desconocido/);
-  });
+  it.each(['AR', 'toString', 'constructor', '__proto__', 'hasOwnProperty', '', 'mx'])(
+    'país %s fuera de la lista cerrada → error recuperable con pasos como arreglo vacío (revisión #55, hallazgo 2)', pais => {
+      const r = calcularPlazos(
+        { pais: pais as 'MX', fechaCompra: '2026-12-11', modalidad: 'a_distancia', tipo: 'producto' }, '2026-12-11', ctx,
+      );
+      expect(r.error).toMatchObject({ codigo: 'PAIS_NO_VALIDO', campo: 'pais' });
+      expect(r.pais).toBeNull();
+      expect(Array.isArray(r.pasos)).toBe(true);
+      expect(r.pasos).toEqual([]);
+      expect(r.plazos).toEqual([]);
+    });
 });
 
 describe('pureza y validación', () => {
@@ -293,17 +301,78 @@ describe('pureza y validación', () => {
   it('no muta la entrada ni la tabla', () => {
     const e: EntradaPlazos = { pais: 'MX', fechaCompra: '2026-12-11', modalidad: 'a_distancia', tipo: 'producto', garantiaMeses: 12 };
     const copia = structuredClone(e);
-    const tabla = structuredClone(NORMAS_EJEMPLO);
+    const tabla = structuredClone(NORMAS_TABLA);
     calcularPlazos(e, '2026-12-11', { normas: tabla });
     expect(e).toEqual(copia);
-    expect(tabla).toEqual(NORMAS_EJEMPLO);
+    expect(tabla).toEqual(NORMAS_TABLA);
   });
 
-  it.each(['2026-02-30', '2026-13-01', '11-12-2026', ''])('rechaza la fecha inválida %s', f => {
-    expect(() => mx({ fechaCompra: f })).toThrow(/inválida/);
+  it.each(['2026-02-30', '2026-13-01', '11-12-2026', ''])('fecha inválida %s → error recuperable, sin plazos', f => {
+    const r = mx({ fechaCompra: f });
+    expect(r.error).toMatchObject({ codigo: 'FECHA_INVALIDA', campo: 'fechaCompra' });
+    expect(r.plazos).toEqual([]);
+    expect(r.fechasCalculadas).toBe(false);
   });
 
-  it.each([-1, 1.5, 241])('rechaza garantiaMeses = %s', m => {
-    expect(() => mx({ garantiaMeses: m })).toThrow(/garantiaMeses/);
+  it.each([-1, 1.5, 241])('garantiaMeses = %s → error recuperable', m => {
+    expect(mx({ garantiaMeses: m }).error).toMatchObject({ codigo: 'DATO_INVALIDO', campo: 'garantiaMeses' });
+  });
+
+  it('un `hoy` inválido es un error de programación: lanza', () => {
+    expect(() => mx({}, '2026-02-30')).toThrow(/hoy inválido/);
+  });
+});
+
+describe('cronología incoherente (revisión #55, hallazgo 1)', () => {
+  it('entrega anterior a la compra: se descarta, el plazo queda estimado y la acción visible', () => {
+    const r = calcularPlazos(
+      { pais: 'MX', fechaCompra: '2026-12-10', fechaEntrega: '2026-01-01', modalidad: 'a_distancia', tipo: 'producto' },
+      '2026-12-11', ctx,
+    );
+    expect(r.error).toBeNull();
+    expect(r.fechasDescartadas).toEqual(['fechaEntrega']);
+    const p = plazo(r, 'reclamo_directo');
+    expect(p.certeza).toBe('estimada');
+    expect(p.base).toBe('compra');
+    expect(p.vence).toBe('2027-02-10');
+    expect(p.estado).not.toBe('vencido');
+    expect(p.accionDisponible).toBe(true);
+    expect(p.supuestos).toContain(SUPUESTO_FECHA_DESCARTADA);
+    expect(p.pregunta).toBe(PREGUNTA_ENTREGA);
+    for (const x of r.plazos) expect(x.estado).not.toBe('vencido');
+  });
+
+  it('compra futura: error recuperable, sin plazos ni acciones cerradas', () => {
+    const r = calcularPlazos(
+      { pais: 'MX', fechaCompra: '2027-01-01', fechaEntrega: '2027-01-01', modalidad: 'a_distancia', tipo: 'producto' },
+      '2026-12-11', ctx,
+    );
+    expect(r.error).toMatchObject({ codigo: 'FECHA_FUTURA', campo: 'fechaCompra' });
+    expect(r.pais).toBe('MX');
+    expect(r.plazos).toEqual([]);
+  });
+
+  it('entrega futura: se descarta y no confirma nada', () => {
+    const r = calcularPlazos(
+      { pais: 'MX', fechaCompra: '2026-12-10', fechaEntrega: '2027-01-01', modalidad: 'a_distancia', tipo: 'producto' },
+      '2026-12-11', ctx,
+    );
+    expect(r.fechasDescartadas).toEqual(['fechaEntrega']);
+    for (const p of r.plazos) if (p.vence) expect(p.certeza).toBe('estimada');
+  });
+
+  it('firma futura: no extiende la revocación', () => {
+    const r = calcularPlazos(
+      { pais: 'MX', fechaCompra: '2026-12-01', fechaEntrega: '2026-12-02', fechaFirma: '2027-12-01', modalidad: 'a_distancia', tipo: 'producto' },
+      '2026-12-11', ctx,
+    );
+    expect(r.fechasDescartadas).toEqual(['fechaFirma']);
+    const p = plazo(r, 'retracto');
+    expect(p.base).toBe('entrega');
+    expect(p.vence).toBe('2026-12-09');
+  });
+
+  it('fechas coherentes: nada se descarta', () => {
+    expect(mx({ fechaCompra: '2026-12-01', fechaEntrega: '2026-12-03', fechaFirma: '2026-12-02' }).fechasDescartadas).toEqual([]);
   });
 });
