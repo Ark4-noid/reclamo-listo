@@ -68,12 +68,16 @@ export type CausaVuelo = z.infer<typeof CausaVuelo>;
 export const EleccionVuelo = z.enum(['reembolso', 'vuelo_sustituto', 'fecha_posterior', 'no_eligio']);
 export type EleccionVuelo = z.infer<typeof EleccionVuelo>;
 
+export const PRECIO_BOLETO_MINIMO = 1;
+export const PRECIO_BOLETO_MAXIMO = 1_000_000;
+export const PrecioBoleto = z.number().min(PRECIO_BOLETO_MINIMO).max(PRECIO_BOLETO_MAXIMO);
+
 export const SituacionVuelo = z.object({
   tipo: z.enum(['retraso', 'cancelacion']),
   minutosRetraso: z.number().int().nonnegative().nullable(),
   causa: CausaVuelo,
   eleccion: EleccionVuelo,
-  precioBoleto: z.number().positive(),
+  precioBoleto: PrecioBoleto,
   parteNoRealizada: z.number().positive().nullable(),
 });
 export type SituacionVuelo = z.infer<typeof SituacionVuelo>;
@@ -103,7 +107,7 @@ export const Vuelo = z.object({
   fecha: z.iso.date(),
   origen: z.string().max(60),
   destino: z.string().max(60),
-  precioBoleto: z.number().positive().nullable(),
+  precioBoleto: PrecioBoleto.nullable(),
   precioOrigen: z.enum(['documento', 'persona']).nullable(),
   situacion: SituacionVuelo.nullable(),
   compensacion: CompensacionVuelo.nullable(),

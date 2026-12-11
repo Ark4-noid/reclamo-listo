@@ -1,5 +1,5 @@
 // Textos fijos compartidos por la pantalla, el correo, el PDF y los validadores.
-import type { Carta } from './agentes';
+import { PlazoRespuestaCarta, type Carta } from './agentes';
 
 /** Aviso obligatorio (04-base-legal.md, sección 1): pantalla de aprobación y pie del PDF. */
 export const AVISO_LEGAL =
@@ -11,8 +11,15 @@ export const AVISO_LEGAL =
 export const AVISO_DEMO = 'Caso de demostración. El correo se envía a un buzón de prueba.';
 
 /** Cierre fijo de la carta. El plazo es una solicitud de la persona, no un plazo legal. */
-export function cierreCarta(diasHabiles: number): string {
-  return `Agradeceré su respuesta por escrito dentro de ${diasHabiles} días hábiles.`;
+export function cierreCarta(dias: number, unidad: PlazoRespuestaCarta['unidad'] = 'habiles'): string {
+  return `Agradeceré su respuesta por escrito dentro de ${dias} días ${unidad === 'naturales' ? 'naturales' : 'hábiles'}.`;
+}
+
+/** The integrator freezes the module's policy in the letter; models cannot change the default. */
+export function conPlazoRespuesta(carta: Carta, plazo?: PlazoRespuestaCarta): Carta {
+  const { plazoRespuesta: _plazo, ...base } = carta;
+  void _plazo;
+  return plazo ? { ...base, plazoRespuesta: PlazoRespuestaCarta.parse(plazo) } : base;
 }
 
 /**
@@ -25,7 +32,7 @@ export function parrafosCarta(carta: Carta): string[] {
     carta.parrafoFalla,
     carta.bloqueLey,
     carta.parrafoPeticion,
-    cierreCarta(carta.plazoRespuestaDiasHabiles),
+    cierreCarta(carta.plazoRespuesta?.dias ?? carta.plazoRespuestaDiasHabiles, carta.plazoRespuesta?.unidad),
   ]
     .filter((p): p is string => p !== null)
     .map(p => p.trim())

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { Pais } from './comunes';
-import { CausaVuelo, EleccionVuelo } from './documentos';
+import { CausaVuelo, EleccionVuelo, PrecioBoleto } from './documentos';
 
 /** Respuestas JSON acumulables de R17. Los archivos se reciben por las rutas multipart. */
 export const RespuestasDatos = z.strictObject({
@@ -13,7 +13,8 @@ export const RespuestasDatos = z.strictObject({
   sinConfirmacionEscrita: z.boolean().optional(),
   relato: z.string().trim().min(15).max(4000).optional(),
   tipoVuelo: z.enum(['retraso', 'cancelacion']).optional(),
-  precioBoleto: z.number().positive().optional(),
+  fechaVuelo: z.iso.date().optional(),
+  precioBoleto: PrecioBoleto.optional(),
   minutosRetraso: z.number().int().nonnegative().optional(),
   causa: CausaVuelo.optional(),
   eleccion: EleccionVuelo.optional(),
