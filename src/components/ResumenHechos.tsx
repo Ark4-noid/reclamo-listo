@@ -1,32 +1,33 @@
 import Link from 'next/link';
-import { ClipboardList } from 'lucide-react';
 import type { Hechos } from '@/contracts';
 import { fechaLarga, monto } from '@/lib/fechas';
-import { TituloBloque } from './TituloBloque';
 
 type Props = { hechos: Hechos };
 
+/** Contenido de «Lo que entendimos» para el caso `defecto`. El título lo pone la pantalla. */
 export function ResumenHechos({ hechos }: Props) {
   const filas: [string, string][] = [
     ['Tienda', hechos.tienda],
     ['Producto', hechos.producto],
     ['Fecha de compra', fechaLarga(hechos.fechaCompra)],
     ...(hechos.precio !== null ? [['Monto', monto(hechos.precio, hechos.moneda)] as [string, string]] : []),
-    ['Problema', hechos.problemaDetalle],
   ];
 
   return (
-    <section className="bloque flex flex-col gap-3" aria-labelledby="titulo-hechos">
-      <TituloBloque id="titulo-hechos" icono={ClipboardList}>Lo que entendimos</TituloBloque>
-      <dl className="flex flex-col divide-y divide-borde/70">
+    <>
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5">
         {filas.map(([etiqueta, valor]) => (
-          <div key={etiqueta} className="py-2 first:pt-0 last:pb-0">
-            <dt className="text-[15px] text-tinta-suave">{etiqueta}</dt>
-            <dd className="break-words font-medium">{valor}</dd>
+          <div key={etiqueta} className="min-w-0">
+            <dt className="text-[14px] text-muted">{etiqueta}</dt>
+            <dd className="break-words font-bold">{valor}</dd>
           </div>
         ))}
+        <div className="col-span-2 min-w-0">
+          <dt className="text-[14px] text-muted">Problema</dt>
+          <dd className="break-words">{hechos.problemaDetalle}</dd>
+        </div>
       </dl>
-      <Link href="/" className="enlace self-start">¿Algo está mal? Empieza de nuevo</Link>
-    </section>
+      <Link href="/" className="enlace min-h-12 self-start text-[15px] font-normal">¿Algo está mal? Empieza de nuevo</Link>
+    </>
   );
 }

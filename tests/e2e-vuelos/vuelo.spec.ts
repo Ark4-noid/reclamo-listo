@@ -10,19 +10,14 @@ async function leerCaso(page: Page, id: string) {
   return (await r.json()) as { caso: { estado: string; corridas: number; enviosDatos: number; carta: { version: number } | null; vuelo: { precioOrigen: string } | null } };
 }
 
-/** Aprueba desde la pantalla; si la aprobación aún no pide nombre y correo (C3, R5), envía la persona por la API. */
-async function aprobar(page: Page, id: string): Promise<void> {
-  const nombre = page.getByRole('textbox', { name: /Tu nombre/ });
-  if (await nombre.count() > 0) {
-    await nombre.fill(PERSONA.nombre);
-    await page.getByRole('textbox', { name: /Tu correo/ }).fill(PERSONA.correo);
-    await page.getByRole('button', { name: 'Aprobar y enviar' }).first().click();
-  } else {
-    const { caso } = await leerCaso(page, id);
-    const r = await page.request.post(`/api/casos/${id}/aprobar`, { data: { cartaVersion: caso.carta!.version, persona: PERSONA } });
-    expect(r.status(), await r.text()).toBe(200);
-    await page.reload();
-  }
+/** Aprueba solo por la pantalla (C3, R5): nombre y correo en «Tus datos» y «Aprobar y enviar». Nada por la API. */
+async function aprobar(page: Page): Promise<void> {
+  const aprobaciones: string[] = [];
+  page.on('request', r => { if (r.method() === 'POST' && /\/aprobar$/.test(r.url())) aprobaciones.push(r.url()); });
+  await page.getByRole('textbox', { name: /Tu nombre/ }).fill(PERSONA.nombre);
+  await page.getByRole('textbox', { name: /Tu correo/ }).fill(PERSONA.correo);
+  await page.getByRole('button', { name: 'Aprobar y enviar' }).first().click();
+  await expect.poll(() => aprobaciones.length).toBe(1);
 }
 
 test.describe('Vuelo retrasado · celular', () => {
@@ -56,7 +51,14 @@ test.describe('Vuelo retrasado · celular', () => {
     await sinDesbordeHorizontal(page);
     await capturar(page, { path: 'docs/capturas/v2-c8/aprobacion-375-claro.png', fullPage: true });
 
-    await aprobar(page, id);
+    // Un solo «Lo que entendimos» (el del vuelo) y el pase de abordar, no «tu ticket».
+    await expect(page.getByText('Lo que entendimos', { exact: true })).toHaveCount(1);
+    await expect(page.locator('[data-datos-vuelo]')).toHaveCount(1);
+    await expect(page.getByText(/tu ticket/)).toHaveCount(0);
+    await expect(page.getByText(/datos iguales a tu pase de abordar/).first()).toBeVisible();
+    expect(await controlesChicos(page)).toEqual([]);
+
+    await aprobar(page);
     await expect.poll(async () => (await leerCaso(page, id)).caso.estado, { timeout: 60_000 }).toBe('enviado');
     await expect(page.getByText(/buzón de prueba/i).first()).toBeVisible({ timeout: 30_000 });
   });

@@ -6,6 +6,7 @@ import { casoV2Ejemplo, crearContenedorFalso } from '@/fakes';
 import { crearAgentesFalsos } from '@/fakes/agentesFalsos';
 import { crearOrquestador } from '@/orchestrator/orquestador';
 import { resumenDeCaso } from '@/services/resumen';
+import { resumenDefecto } from '@/services/tipos/defecto/resumen';
 import { moduloMinimo } from '../fixtures/moduloMinimo';
 import { resultadoEjemplo } from '@/fakes/casoEjemplo';
 
@@ -133,11 +134,12 @@ describe('límites de autoridad del módulo', () => {
   });
 
   it('los tipos pendientes tienen resumen público pero no pueden adquirir trabajo', () => {
-    // vuelo ya está registrado (C8); cobro sigue pendiente hasta que entre C9.
+    // vuelo (C8) y plazos (C7) ya tienen módulo; cobro sigue pendiente hasta C9 y usa el resumen por defecto.
     expect(moduloDisponible('vuelo')).toBe(true);
     expect(moduloDisponible('cobro')).toBe(false);
     expect(() => exigirModuloDisponible('cobro')).toThrow(expect.objectContaining({ codigo: 'CAMINO_NO_DISPONIBLE' }));
-    expect(resumenDeCaso(casoV2Ejemplo('plazos'), 'https://ejemplo.test')).toMatchObject({ estado: 'plazos_guardados', estadoTexto: 'Plazos guardados' });
+    const cobro = casoV2Ejemplo('cobro');
+    expect(resumenDeCaso(cobro, 'https://ejemplo.test')).toEqual(resumenDefecto(cobro, 'https://ejemplo.test'));
   });
 
   it.each(['bien', 'reintento', 'fallo', 'sin_tiempo'] as const)('persistencia posterior al cierre: %s no revierte la corrida', async escenario => {

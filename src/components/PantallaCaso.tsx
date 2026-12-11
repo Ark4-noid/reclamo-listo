@@ -7,12 +7,15 @@ import { CHIP_DE_VISTA, pasoDeVista, vistaDelCaso } from './caso/vistaCaso';
 import { Kicker } from './caso/Kicker';
 import { EncabezadoCaso } from './EncabezadoCaso';
 import { PantallaAprobacion } from './PantallaAprobacion';
+import { edicionCartaEnPrueba } from './aprobacion/edicionCarta';
+import { useBorradorPersona } from './aprobacion/useBorradorPersona';
 import { PantallaEnviado } from './PantallaEnviado';
 import { PantallaEquipo } from './PantallaEquipo';
 import { PantallaError } from './PantallaError';
 import { PantallaEscalado } from './PantallaEscalado';
 import { PantallaResuelto } from './PantallaResuelto';
 import { PantallaSeguimiento } from './PantallaSeguimiento';
+import { VistaPlazosCaso } from './plazos/VistaPlazosCaso';
 import { TableroEquipo } from './TableroEquipo';
 import { olvidarRelato } from './borrador';
 import { useCaso } from './useCaso';
@@ -27,9 +30,11 @@ const CONTENEDOR = 'mx-auto flex w-full max-w-[1120px] flex-col gap-5 px-4 pt-3 
 
 /** `/caso/[id]`: una sola página que cambia según el estado del caso. */
 export function PantallaCaso({ id }: Props) {
-  const { caso, eventos, estadoConexion, seguimientoPrevisto, error, envio, aprobar, responder, reintentar } = useCaso(id);
+  const { caso, eventos, estadoConexion, seguimientoPrevisto, error, envio, aprobar, aplicarCaso, responder, reintentar } = useCaso(id);
   // «¿Ya te respondieron?»: pasa a la pregunta de seguimiento sin esperar la fecha.
   const [quiereResponder, setQuiereResponder] = useState(false);
+  // «Tus datos» sobrevive si la aprobación se desmonta (el caso pasa por procesando y vuelve, R17).
+  const [borradorPersona, setBorradorPersona] = useBorradorPersona();
 
   // El reclamo ya salió: el relato guardado para volver al inicio deja de hacer falta.
   const yaEnviado = caso !== null && ESTADOS_ENVIADOS.includes(caso.estado);
@@ -73,6 +78,11 @@ export function PantallaCaso({ id }: Props) {
     );
   }
 
+  // Corte C7: «Solo guardar mis plazos» termina aquí, sin carta ni pasos de reclamo.
+  if (caso.estado === 'plazos_guardados') {
+    return <main className={CONTENEDOR}><VistaPlazosCaso caso={caso} /></main>;
+  }
+
   let contenido;
   // C8 · Vuelos: datos que faltan antes de la corrida (el motor ve FALTAN_DATOS mientras tanto).
   if (faltanDatosVuelo) {
@@ -96,15 +106,21 @@ export function PantallaCaso({ id }: Props) {
     contenido = <PantallaSeguimiento caso={caso} onResponder={responder} />;
   } else if (vista === 'enviado') {
     contenido = <PantallaEnviado caso={caso} onYaRespondieron={() => setQuiereResponder(true)} />;
-  } else if (vista === 'aprobacion' && caso.tipo === 'vuelo') {
-    // C8 · Vuelos: la cifra y la carta; compone PantallaAprobacion sin copiarla.
-    contenido = <AprobacionVuelo caso={caso} seguimientoPrevisto={seguimientoPrevisto} envio={envio} onAprobar={() => void aprobar()} />;
   } else if (vista === 'aprobacion') {
-    // La aprobación es del corte C3: mientras no rehaga su layout de dos columnas, conserva su columna de 640 px.
+    // C8 · Vuelos: la misma aprobación, con la cifra y los datos del vuelo en los huecos de C3.
+    const Aprobacion = caso.tipo === 'vuelo' ? AprobacionVuelo : PantallaAprobacion;
     contenido = (
-      <div className="mx-auto w-full max-w-[640px]">
-        <PantallaAprobacion caso={caso} seguimientoPrevisto={seguimientoPrevisto} envio={envio} onAprobar={() => void aprobar()} />
-      </div>
+      <Aprobacion
+        caso={caso}
+        seguimientoPrevisto={seguimientoPrevisto}
+        envio={envio}
+        onAprobar={persona => void aprobar(persona)}
+        onCasoActualizado={aplicarCaso}
+        // Apagada en producción hasta que PUT /carta esté en main; solo las pruebas e2e de edición la encienden.
+        edicionCarta={edicionCartaEnPrueba()}
+        borrador={borradorPersona}
+        onBorrador={setBorradorPersona}
+      />
     );
   } else {
     contenido = (

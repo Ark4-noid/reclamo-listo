@@ -25,3 +25,9 @@ playwright-report/
 
 # Next
 next-env.d.ts
+
+# Video: renders, cuadros, voz y tomas van fuera de git (scripts/video/README.md)
+video-salida/
+scripts/video/**/__pycache__/
+scripts/video/**/*.mp3
+scripts/video/**/*.png

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>B · Promesa</title>
+<link rel="stylesheet" href="comun.css">
+<style>
+  #simbolo { left: 250px; top: 205px; width: 400px; height: 450px; }
+  #simbolo svg { width: 100%; height: 100%; overflow: visible; }
+  #marca { left: 150px; top: 690px; width: 600px; text-align: center; font-size: 64px; line-height: 1; }
+  #marca .listo { color: var(--primary); }
+  .frase { left: 860px; font-size: 92px; line-height: 1; white-space: nowrap; }
+  #f1 { top: 250px; }
+  #f2 { top: 400px; }
+  #f3 { top: 550px; }
+  #subrayado { left: 860px; top: 664px; height: 14px; border-radius: 7px; background: var(--accent); }
+  #regla { left: 790px; top: 250px; width: 4px; height: 430px; background: var(--line); }
+</style>
+</head>
+<body>
+<div id="escena">
+  <div id="simbolo" class="abs">
+    <svg viewBox="4 2 40 45">
+      <path id="ticket" fill="#0e6b63" stroke="#0e6b63" stroke-width="1.2" stroke-linejoin="round"/>
+      <path id="visto" fill="none" stroke="#f4c04e" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  </div>
+  <div id="marca" class="abs display" data-qa="marca"><span>reclamo</span> <span class="listo">listo</span></div>
+  <div id="regla" class="abs" data-qa="regla" data-qa-forma></div>
+  <div id="f1" class="abs frase display" data-qa="f1">Una foto.</div>
+  <div id="f2" class="abs frase display" data-qa="f2">Un equipo de agentes.</div>
+  <div id="f3" class="abs frase display" data-qa="f3">Un botón tuyo.</div>
+  <div id="subrayado" class="abs"></div>
+</div>
+<script src="iconos.js"></script>
+<script src="comun.js"></script>
+<script>
+  // B · Promesa (5 s). Voz: «Reclamo Listo no te explica cómo reclamar. Lo hace por ti.»
+  // El ticket se arma, entra el visto y la frase llega en tres golpes. Tiempos en segundos.
+  const T = RL.tiempos({ ticket: 0.1, visto: 0.95, marca: 1.25, f1: 1.75, f2: 2.45, f3: 3.15 });
+  const { prog, E } = RL;
+  const $ = (id) => document.getElementById(id);
+  const ticket = $('ticket');
+  const visto = $('visto');
+  ticket.setAttribute('d', RL.TICKET);
+  visto.setAttribute('d', RL.VISTO);
+  const LARGO_TICKET = ticket.getTotalLength();
+  const LARGO_VISTO = visto.getTotalLength();
+
+  function golpe(el, t, a) {
+    const p = prog(t, a, 0.45, E.out);
+    el.style.opacity = prog(t, a, 0.2, E.lineal);
+    el.style.transform = 'translateY(' + (1 - p) * 40 + 'px)';
+  }
+
+  function render(t) {
+    // el contorno del ticket se dibuja y después se rellena
+    const trazo = prog(t, T.ticket, 0.7, E.inOut);
+    ticket.style.strokeDasharray = LARGO_TICKET;
+    ticket.style.strokeDashoffset = LARGO_TICKET * (1 - trazo);
+    ticket.style.fillOpacity = prog(t, T.ticket + 0.5, 0.35, E.lineal);
+    const s = 0.9 + 0.1 * prog(t, T.ticket, 0.9, E.outBack);
+    $('simbolo').style.transform = 'scale(' + s + ')';
+    visto.style.strokeDasharray = LARGO_VISTO;
+    visto.style.strokeDashoffset = LARGO_VISTO * (1 - prog(t, T.visto, 0.4, E.out));
+    visto.style.opacity = t >= T.visto ? 1 : 0;
+    golpe($('marca'), t, T.marca);
+    $('regla').style.opacity = prog(t, T.f1 - 0.2, 0.3, E.lineal);
+    golpe($('f1'), t, T.f1);
+    golpe($('f2'), t, T.f2);
+    golpe($('f3'), t, T.f3);
+    const ancho = $('f3').offsetWidth;
+    $('subrayado').style.width = ancho * prog(t, T.f3 + 0.35, 0.45, E.inOut) + 'px';
+  }
+
+  RL.registrar({ id: 'B', dur: 5, render });
+</script>
+</body>
+</html>
