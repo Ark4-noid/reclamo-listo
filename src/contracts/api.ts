@@ -5,6 +5,7 @@ import { Caso, MIMES_AUDIO, MIMES_BOLETA, Persona, TipoCaso } from './caso';
 import { CausaVuelo, Clasificacion, EleccionVuelo, TipoDocumento } from './documentos';
 import { CodigoError } from './errores';
 import { EventoCaso } from './eventos';
+export { RespuestasDatos, CompletarDatosPeticion } from './datos';
 
 // Forma única de error
 export const RespuestaError = z.object({
@@ -130,19 +131,6 @@ export type DatosProcesar = z.infer<typeof DatosProcesar>;
 export const ProcesarPeticion = z.object({ datos: DatosProcesar.optional() });
 export type ProcesarPeticion = z.infer<typeof ProcesarPeticion>;
 
-export const RespuestasDatos = DatosProcesar.extend({
-  pais: Pais.optional(),
-  fechaFirma: z.iso.date().optional(),
-  duracionGarantiaMeses: z.number().int().positive().optional(),
-  reconoceComercio: z.enum(['si', 'no', 'no_seguro']).optional(),
-  senalados: z.array(z.number().int()).min(1).max(5).optional(),
-});
-export type RespuestasDatos = z.infer<typeof RespuestasDatos>;
-export const CompletarDatosPeticion = z.object({
-  respuestas: RespuestasDatos,
-  versionEsperada: z.number().int().nonnegative(),
-});
-export type CompletarDatosPeticion = z.infer<typeof CompletarDatosPeticion>;
 export const CompletarDatosRespuesta = z.object({ caso: Caso });
 export type CompletarDatosRespuesta = z.infer<typeof CompletarDatosRespuesta>;
 export const EditarCartaPeticion = z.object({

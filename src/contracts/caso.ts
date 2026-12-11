@@ -6,6 +6,7 @@ import {
 } from './agentes';
 import { CodigoError } from './errores';
 import { Clasificacion, Cobro, Plazo, Vuelo } from './documentos';
+import { MAX_ENVIOS_DATOS, RespuestasDatos } from './datos';
 
 export const TipoCaso = z.enum(['defecto', 'retracto', 'plazos', 'vuelo', 'cobro']);
 export type TipoCaso = z.infer<typeof TipoCaso>;
@@ -100,6 +101,10 @@ export const CasoBase = z.object({
   corridas: z.number().int(),              // máximo 3 por caso
   tipo: TipoCaso.default('defecto'),
   pais: Pais.nullable().default(null),
+  respuestas: RespuestasDatos.default({}),
+  versionDatos: z.number().int().nonnegative().default(0),
+  enviosDatos: z.number().int().min(0).max(MAX_ENVIOS_DATOS).default(0),
+  versionDatosProcesada: z.number().int().nonnegative().default(0),
   persona: Persona.nullable().default(null),
   clasificacion: Clasificacion.nullable().default(null),
   plazos: z.array(Plazo).max(4).default([]),

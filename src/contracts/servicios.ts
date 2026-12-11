@@ -5,6 +5,8 @@ import type { EventoCaso, EventoNuevo } from './eventos';
 import type { Fecha, ProblemaCarta } from './agentes';
 import type { Imagen } from './agentes';
 import type { Clasificacion } from './documentos';
+import type { CompletarDatosPeticion } from './datos';
+import type { RepositorioIndiceCorreo } from './indiceCorreo';
 
 export type ClasificarDocumento = (entrada: {
   imagen: Imagen;
@@ -33,6 +35,9 @@ export interface RepositorioCasos {
   // Aplica la transición perezosa `enviado` → `toca_seguimiento` cuando ya pasó
   // `seguimiento.programadoPara` (una sola vez) y devuelve el caso ya actualizado.
   leer(id: string): Promise<Caso | null>;
+
+  /** R17: CAS de versión, tope 8 y acumulación; no toca corridas ni envíos ya iniciados. */
+  guardarDatos(id: string, peticion: CompletarDatosPeticion): Promise<Caso>;
 
   // Adquisición atómica de la corrida (SET NX con vencimiento de 150 s).
   // 'iniciada': generó runId, borró eventos previos, sumó 1 a corridas, estado → procesando.
@@ -114,6 +119,7 @@ export interface ServicioLimites {
 }
 
 export interface Servicios {
+  indiceCorreo?: RepositorioIndiceCorreo;
   casos: RepositorioCasos;
   transcripcion: ServicioTranscripcion;
   correo: ServicioCorreo;
@@ -217,6 +223,7 @@ export interface RepositorioSuscripciones {
 }
 
 export type ServiciosSuscripcion = {
+  indiceCorreo?: RepositorioIndiceCorreo;
   suscripciones: RepositorioSuscripciones;
   correo: ServicioCorreo;                                 // el mismo de reclamos: única salida de correo
   limites: ServicioLimites;                               // INSTANCIA PROPIA, con prefijo `sus:`

@@ -170,6 +170,7 @@ export function casoEjemplo(cambios: Partial<Caso> = {}): Caso {
     corridas: 1,
     tipo: 'defecto',
     plazos: [], vuelo: null, cobro: null, clasificacion: null,
+    respuestas: {}, versionDatos: 0, enviosDatos: 0, versionDatosProcesada: 0,
     pais: 'MX',
     persona: PERSONA_EJEMPLO,
     relatoEscrito: RELATO_EJEMPLO,

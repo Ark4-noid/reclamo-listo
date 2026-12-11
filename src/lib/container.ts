@@ -5,7 +5,7 @@
 //   sin ninguna               → todo real.
 //   SUSCRIPCIONES=1           → además arma `suscripciones` (módulo «Cancela a tiempo»). Apagada: `undefined`.
 import type {
-  Contenedor, ModuloSuscripciones, ObtenerContenedor, RepositorioSuscripciones, ServicioCorreo, ServicioLimites,
+  Contenedor, ModuloSuscripciones, ObtenerContenedor, RepositorioSuscripciones, ServicioCorreo, ServicioLimites, RepositorioIndiceCorreo,
 } from '@/contracts';
 import {
   crearContenedorFalso, crearOrquestadorFalso, crearOrquestadorSuscripcionFalso, crearRepositorioSuscripcionesMemoria,
@@ -37,6 +37,7 @@ export function crearLimitesSuscripciones(almacen: AlmacenRedis, o: { limiteDiar
 }
 
 type PiezasSuscripciones = {
+  indiceCorreo?: RepositorioIndiceCorreo;
   repositorio: RepositorioSuscripciones;
   limites: ServicioLimites;
   /** El mismo servicio de correo de reclamos: única salida de correo. */
@@ -50,7 +51,7 @@ function armarSuscripciones(env: Env | EnvFalso, p: PiezasSuscripciones): Modulo
   const lista = new Set([env.DEMO_INBOX, ...env.ALLOWED_RECIPIENTS].map(c => c.trim().toLowerCase()));
   const puedeRecibirAviso = (correo: string) => lista.has(correo.trim().toLowerCase());
   return {
-    servicios: { suscripciones: p.repositorio, correo: p.correo, limites: p.limites, ahora: p.ahora },
+    servicios: { suscripciones: p.repositorio, correo: p.correo, limites: p.limites, ahora: p.ahora, indiceCorreo: p.indiceCorreo },
     procesar: p.orquestadorFalso
       ? crearOrquestadorSuscripcionFalso({ pausaMs: p.pausaMs, puedeRecibirAviso })
       : crearProcesarSuscripcion({ puedeRecibirAviso }),
@@ -76,12 +77,14 @@ function crear(): Contenedor {
       urlBase: env.NEXT_PUBLIC_BASE_URL,
       pausaMs,
       correoSilencioso: rapido,
+      correoPepper: env.CORREO_PEPPER,
     });
     if (!env.SUSCRIPCIONES) return falso;
     const ahora = falso.servicios.ahora;
     return {
       ...falso,
       suscripciones: armarSuscripciones(env, {
+        indiceCorreo: falso.servicios.indiceCorreo,
         repositorio: crearRepositorioSuscripcionesMemoria({ ahora }),
         limites: crearLimitesSuscripciones(crearAlmacenMemoria(ahora), { limiteDiario: env.SUBS_DAILY_LIMIT, ahora }),
         correo: falso.servicios.correo,
@@ -109,6 +112,7 @@ function crear(): Contenedor {
   return {
     ...contenedor,
     suscripciones: armarSuscripciones(env, {
+      indiceCorreo: servicios.indiceCorreo,
       repositorio: crearRepositorioSuscripciones(almacen, { ahora: servicios.ahora }),
       limites: crearLimitesSuscripciones(almacen, { limiteDiario: env.SUBS_DAILY_LIMIT, ahora: servicios.ahora }),
       correo: servicios.correo,
