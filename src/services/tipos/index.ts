@@ -1,15 +1,11 @@
-import { ErrorReclamo, type Caso, type RespuestasDatos, type TipoCaso } from '@/contracts';
+import { ErrorReclamo, type Caso, type TipoCaso } from '@/contracts';
+import type { DatosTipo, DatoFaltante, ModuloTipo } from './contrato';
+import { moduloDefecto } from './defecto';
+export type { DatosTipo, DatoFaltante, ModuloTipo, ContextoTipo, ResultadoTipo, DocumentoTipo,
+  EntradaPlantillaTipo, EntradaAvisosTipo, PlanAvisosTipo, ContenidoAvisoTipo, TiemposEtapa } from './contrato';
 
-export type DatoFaltante = { campo: keyof RespuestasDatos; pregunta: string };
-
-/** Punto estable de R17. Los módulos de C7/C8/C9 declaran sus propios datos faltantes. */
-export interface ModuloTipo {
-  tipo: TipoCaso;
-  datosFaltantes(caso: Caso): DatoFaltante[];
-}
-
-export function crearRegistroTipos(modulos: readonly ModuloTipo[]): ReadonlyMap<TipoCaso, ModuloTipo> {
-  const registro = new Map<TipoCaso, ModuloTipo>();
+export function crearRegistroTipos<T extends DatosTipo>(modulos: readonly T[]): ReadonlyMap<TipoCaso, T> {
+  const registro = new Map<TipoCaso, T>();
   for (const modulo of modulos) {
     if (registro.has(modulo.tipo)) throw new Error(`El tipo ${modulo.tipo} ya está registrado`);
     registro.set(modulo.tipo, modulo);
@@ -18,12 +14,12 @@ export function crearRegistroTipos(modulos: readonly ModuloTipo[]): ReadonlyMap<
 }
 
 /** La ruta puede mostrar las preguntas antes de adquirir la corrida o gastar su presupuesto. */
-export function datosFaltantes(caso: Caso, modulo: ModuloTipo): DatoFaltante[] {
+export function datosFaltantes(caso: Caso, modulo: DatosTipo): DatoFaltante[] {
   if (caso.tipo !== modulo.tipo) throw new ErrorReclamo('CAMINO_NO_DISPONIBLE');
   return modulo.datosFaltantes(caso);
 }
 
-export function exigirDatosCompletos(caso: Caso, modulo: ModuloTipo): void {
+export function exigirDatosCompletos(caso: Caso, modulo: DatosTipo): void {
   if (datosFaltantes(caso, modulo).length > 0) throw new ErrorReclamo('FALTAN_DATOS');
 }
 
@@ -43,15 +39,23 @@ function datosDeVuelo(c: Caso): DatoFaltante[] {
   return faltan;
 }
 
-// Metadatos iniciales para C2a. C7/C8/C9 reemplazan su módulo al conectar la implementación.
-const REGISTRO = new Map(crearRegistroTipos([
+/** Los metadatos no habilitan una función cuya implementación aún no se registró. */
+function pendiente(datos: DatosTipo): ModuloTipo {
+  const noDisponible = (): never => { throw new ErrorReclamo('CAMINO_NO_DISPONIBLE'); };
+  return { ...datos, procesar: async () => noDisponible(), validarCarta: noDisponible,
+    cartaDePlantilla: noDisponible, documento: noDisponible, avisos: noDisponible,
+    resumen: noDisponible, escalamiento: noDisponible };
+}
+
+// C7/C8/C9 entregan su archivo y una línea registrarModuloTipo(modulo).
+const REGISTRO = new Map([...crearRegistroTipos<DatosTipo>([
   ...(['defecto', 'retracto'] as const).map(tipo => ({ tipo, datosFaltantes: (c: Caso): DatoFaltante[] =>
     c.relatoEscrito || c.tieneAudio || c.relato ? [] : [{ campo: 'relato', pregunta: '¿Qué pasó con tu compra?' }] })),
   { tipo: 'plazos', datosFaltantes: () => [] },
   { tipo: 'vuelo', datosFaltantes: datosDeVuelo },
   { tipo: 'cobro', datosFaltantes: (c): DatoFaltante[] => c.respuestas.reconoceComercio || c.cobro
     ? [] : [{ campo: 'reconoceComercio', pregunta: '¿Le compraste algo a este comercio?' }] },
-]));
+]).entries()].map(([tipo, datos]) => [tipo, pendiente(datos)] as const));
 
 export function obtenerModuloTipo(tipo: TipoCaso): ModuloTipo {
   const modulo = REGISTRO.get(tipo);
@@ -63,3 +67,5 @@ export function obtenerModuloTipo(tipo: TipoCaso): ModuloTipo {
 export function registrarModuloTipo(modulo: ModuloTipo): void {
   REGISTRO.set(modulo.tipo, modulo);
 }
+
+registrarModuloTipo(moduloDefecto);

@@ -1,3 +1,4 @@
+import { registrarCorreoSuscripcion } from '@/services/registrarCorreo';
 // Orquestador falso de suscripciones: reproduce la secuencia de ejemplo con pausas y deja el registro
 // en `vigilando`, con el aviso ya `pendiente` en el mismo cierre. No lee la captura: siempre «ve» Cine Demo,
 // con la prueba empezando hoy (fecha de México) y el cobro en 7 días, salvo que la persona haya escrito la fecha.
@@ -67,7 +68,8 @@ export function crearOrquestadorSuscripcionFalso(opciones: OpcionesOrquestadorSu
         await deps.suscripciones.agregarEvento(id, runId, evento);
       }
       await esperar(pausaMs());
-      await deps.suscripciones.cerrarCorrida(id, runId, { estado: 'vigilando', cambios: resultado(deps.ahora()) });
+      const guardada = await deps.suscripciones.cerrarCorrida(id, runId, { estado: 'vigilando', cambios: resultado(deps.ahora()) });
+      await registrarCorreoSuscripcion(guardada, deps);
     } catch (e) {
       // Corrida obsoleta: otra tomó el registro. Cualquier otro error sube a la ruta, que cierra en error.
       if (!(e instanceof CorridaObsoleta)) throw e;
