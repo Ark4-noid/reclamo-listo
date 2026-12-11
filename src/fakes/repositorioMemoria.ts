@@ -20,6 +20,7 @@ export const VENCE_CANDADO_ENVIO_MS = 60_000;
 type Registro = {
   caso: Caso;
   boleta: Archivo | null;
+  boletaVence: number | null;
   audio: Archivo | null;
   eventos: EventoCaso[];
   candadoCorrida: { runId: string; vence: number } | null;
@@ -97,6 +98,7 @@ export function crearRepositorioMemoria(opciones: OpcionesRepositorioMemoria = {
       registros.set(caso.id, {
         caso,
         boleta: { mime: d.boleta.mime, bytes: d.boleta.bytes.slice() },
+        boletaVence: obtenerModuloTipo(d.tipo).conservaImagen === false ? Date.parse(marca) + 3600_000 : null,
         audio: d.audio ? { mime: d.audio.mime, bytes: d.audio.bytes.slice() } : null,
         eventos: [],
         candadoCorrida: null,
@@ -223,7 +225,9 @@ export function crearRepositorioMemoria(opciones: OpcionesRepositorioMemoria = {
     },
 
     async leerBoleta(id) {
-      const b = registros.get(id)?.boleta;
+      const r = registros.get(id);
+      if (r && r.boletaVence !== null && r.boletaVence <= ahora().getTime()) r.boleta = null;
+      const b = r?.boleta;
       return b ? { mime: b.mime, bytes: b.bytes.slice() } : null;
     },
 
