@@ -14,3 +14,9 @@ export function plazosEnAprobacion(caso: Pick<Caso, 'plazos'>, activa: boolean):
   const visibles = plazosVisibles(caso.plazos);
   return visibles.length > 0 ? visibles : null;
 }
+
+/** El plazo que conviene mirar primero: el que sigue vigente y vence antes; si ninguno sigue, el primero. */
+export function plazoMasProximo(plazos: readonly Plazo[]): Plazo | null {
+  const visibles = plazosVisibles(plazos).sort((a, b) => (a.vence ?? '').localeCompare(b.vence ?? ''));
+  return visibles.find(p => p.estado === 'vigente' || p.estado === 'por_vencer') ?? visibles[0] ?? null;
+}

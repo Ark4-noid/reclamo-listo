@@ -1,7 +1,7 @@
 // Corte C7 · «Tus plazos» en la aprobación, por la ranura `contenidoTipo` de PantallaAprobacion.
 import { describe, expect, it } from 'vitest';
 import type { Plazo } from '@/contracts';
-import { plazosEnAprobacion } from '@/components/plazos/plazosAprobacion';
+import { plazoMasProximo, plazosEnAprobacion } from '@/components/plazos/plazosAprobacion';
 import { calcularPlazos } from '@/services/plazos/calcular';
 import { NORMAS_TABLA } from '@/services/plazos/normas';
 
@@ -23,5 +23,14 @@ describe('«Tus plazos» en la aprobación', () => {
   it('con la bandera encendida pero sin plazos con fecha, tampoco cambia la aprobación', () => {
     expect(plazosEnAprobacion({ plazos: [] }, true)).toBeNull();
     expect(plazosEnAprobacion({ plazos: plazos.map(p => ({ ...p, estado: 'falta_dato' as const, vence: null })) }, true)).toBeNull();
+  });
+
+  it('el compacto muestra primero el plazo vigente que vence antes', () => {
+    const p = plazoMasProximo(plazos);
+    expect(p).not.toBeNull();
+    expect(['vigente', 'por_vencer']).toContain(p!.estado);
+    const vigentes = plazos.filter(x => x.vence && (x.estado === 'vigente' || x.estado === 'por_vencer'));
+    expect(vigentes.every(x => (x.vence ?? '') >= (p!.vence ?? ''))).toBe(true);
+    expect(plazoMasProximo([])).toBeNull();
   });
 });
