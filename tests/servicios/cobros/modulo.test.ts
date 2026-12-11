@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Caso, ErrorReclamo, textoCarta, type Movimiento } from '@/contracts';
 import { casoEjemplo } from '@/fakes/casoEjemplo';
+import { crearClasificadorFalso } from '@/fakes/clasificadorFalso';
 import { sumarDias } from '@/lib/fechas';
 import { obtenerModuloTipo, moduloDisponible, type ContextoTipo, type CambiosCorrida } from '@/services/tipos';
 import { moduloCobro } from '@/services/tipos/cobro';
@@ -214,5 +215,15 @@ describe('módulo de cobro: documento, avisos y resumen', () => {
     expect(planBanco.programadoPara.getTime() - ahora.getTime()).toBe(45 * 86_400_000);
     expect(planBanco.correo?.texto).toContain('Condusef');
     expect(planBanco.correo?.texto).not.toMatch(/profeco/i);
+  });
+});
+
+describe('EV-95: con COBROS apagada el camino no se ofrece', () => {
+  it('el estado de cuenta se clasifica como «otro» y, con la bandera encendida, como estado_cuenta', async () => {
+    const imagen = { mime: 'image/png' as const, bytes: new Uint8Array([137, 80, 78, 71]) };
+    const apagado = await crearClasificadorFalso({ cobros: false })({ imagen, nombreArchivo: 'estado-cuenta-banco-demo.png', zonaHoraria: 'America/Mexico_City' });
+    expect(apagado.tipo).toBe('otro');
+    const encendido = await crearClasificadorFalso({ cobros: true })({ imagen, nombreArchivo: 'estado-cuenta-banco-demo.png', zonaHoraria: 'America/Mexico_City' });
+    expect(encendido).toMatchObject({ tipo: 'estado_cuenta', pais: 'MX' });
   });
 });
