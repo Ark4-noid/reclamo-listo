@@ -495,3 +495,44 @@ describe('vuelo sobre la lectura de un ticket de tienda', () => {
   });
 });
 
+// Revisión del PR #89: un código de producto con forma de número de vuelo no prueba que la foto sea un pase.
+describe('ticket de tienda con código de producto (TV55, LG55, HP214…)', () => {
+  const PRODUCTOS = ['TV 55 pulgadas', 'LG 55 pulgadas', 'HP 214 impresora', 'TV55 SMART', 'XB 360 consola', 'SM 1234 celular'];
+  const RELATO = 'Mi vuelo AD 214 de Ciudad de México a Guadalajara del 5 de diciembre se retrasó más de cuatro horas.';
+  const DATOS = { precioBoleto: 1749, minutosRetraso: 300, causa: 'tecnica', eleccion: 'reembolso' } as const;
+  const ticket = (descripcion: string) => Boleta.parse({
+    ...paseLeido, tienda: 'Tienda Centro', razonSocial: null, folio: null, observaciones: null,
+    fechaCompra: '2026-11-21', total: 8999, items: [{ ...paseLeido.items[0], descripcion }],
+  });
+  const CLASIFICACIONES: [string, Clasificacion][] = [
+    ['elección manual de vuelo (clasificado como ticket)', { ...clasificacion, tipo: 'boleta', resumen: 'Ticket de Tienda Centro por $8,999.00', senales: [] }],
+    ['clasificación automática equivocada (pase_abordar)', { ...clasificacion, tipo: 'pase_abordar', resumen: 'Pase de abordar de Tienda Centro, vuelo TV 55', senales: [] }],
+  ];
+
+  it.each(PRODUCTOS)('datosDelPase con «%s»: ni aerolínea, ni precio, ni fecha del ticket', producto => {
+    const d = datosDelPase({ boleta: ticket(producto), clasificacion: CLASIFICACIONES[0]![1], relato: RELATO, hoy: HOY });
+    expect(d.aerolinea).toBe('La aerolínea');
+    expect(d.precioBoleto).toBeNull();
+    expect(d.fecha).toBe('2026-12-05');
+    expect(d.numero).toBe('AD 214');
+  });
+
+  for (const [nombre, c] of CLASIFICACIONES) {
+    it.each(PRODUCTOS)(`${nombre} con «%s»: se detiene pidiendo el pase, sin carta, canal, cifra ni tienda`, async producto => {
+      const r = await corrida(RELATO, DATOS, { clasificacion: c, lector: ticket(producto) });
+      expect(r.caso.estado).toBe('error');
+      expect(r.caso.error!.codigo).toBe('BOLETA_ILEGIBLE');
+      expect(r.caso.carta).toBeNull();
+      expect(r.caso.canal).toBeNull();
+      expect(r.caso.vuelo).toBeNull();
+      expect(JSON.stringify(await r.repo.leer(r.caso.id)) + JSON.stringify(r.eventos)).not.toMatch(/Tienda Centro|437\.25/);
+    });
+  }
+
+  it('el pase real sigue funcionando: Aero Demo, AD 214, MEX → GDL', async () => {
+    const r = await corrida(RELATO, DATOS, { clasificacion: CLASIFICACIONES[0]![1], lector: paseLeido });
+    expect(r.caso.estado).toBe('listo_para_aprobar');
+    expect(r.caso.carta!.destinatario).toBe('Aero Demo');
+  });
+});
+

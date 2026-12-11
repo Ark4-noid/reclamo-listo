@@ -117,6 +117,7 @@ test.describe('Vuelo por la interfaz real · elección manual', () => {
     await expect(page.getByText(/No reconocimos un pase de abordar en tu foto/)).toBeVisible({ timeout: 120_000 });
     await expect(page.getByText(/Coppel/)).toHaveCount(0);
     await expect(page.locator('[data-compensacion]')).toHaveCount(0);
+    await expect(page.getByRole('link', { name: /Subir otra foto/ }).or(page.getByRole('button', { name: /Subir otra foto/ })).first()).toBeVisible();
     await sinInfraccionesSerias(page, 'vuelo sin pase reconocido');
   });
 });
