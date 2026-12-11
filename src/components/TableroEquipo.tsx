@@ -13,11 +13,12 @@ type Props = {
   pais: Pais;
 };
 
+/** El equipo en una columna: etapas apiladas y el historial. Celular, y lo alcanzado en la pantalla de error. */
 export function TableroEquipo({ eventos, runId, pais }: Props) {
   const tablero = useMemo(() => reducirEventos(eventos, runId), [eventos, runId]);
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="@container flex flex-col gap-4">
       <div className="flex flex-col gap-3" aria-live="polite">
         {ETAPAS.map((etapa, i) => (
           <EtapaEquipo

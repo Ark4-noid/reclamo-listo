@@ -1,14 +1,19 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { ChevronDown, Download, FlaskConical } from 'lucide-react';
 import type { Caso } from '@/contracts';
 import { fechaSinAnio, hoyEn } from '@/lib/fechas';
-import { BotonCopiar } from './BotonCopiar';
+import { clasesBoton } from '@/components/ui/clasesBoton';
+import { EnlaceCaso } from './caso/EnlaceCaso';
+import { Kicker } from './caso/Kicker';
+import { TituloPantalla } from './caso/TituloPantalla';
+import { TusPlazos } from './caso/TusPlazos';
+import { plazosVisibles } from './caso/plazosVisibles';
 import { LineaTiempo } from './LineaTiempo';
 import { TextoEscalamiento } from './TextoEscalamiento';
+import { TRAMITE } from './escalamiento/tramite';
 import { urlPdf } from './clienteApi';
 import { cuandoSeEnvio } from './cuandoSeEnvio';
-import { ORGANISMO } from './textos';
 
 type Props = {
   caso: Caso;
@@ -16,61 +21,66 @@ type Props = {
   onYaRespondieron: () => void;
 };
 
+/**
+ * Enviado (boceto, pantalla 6). Escritorio: dos columnas 7/5; a la izquierda el título, la línea de tiempo y
+ * «Tus plazos»; a la derecha, fija, el correo que salió, el PDF, el trámite ante la autoridad y el enlace del caso.
+ * Celular: lo mismo en una columna, en ese orden.
+ */
 export function PantallaEnviado({ caso, onYaRespondieron }: Props) {
-  const [url, setUrl] = useState('');
-  useEffect(() => setUrl(window.location.href), []);
-
   const { envio, seguimiento, escalamiento, hechos } = caso;
   if (!envio || !seguimiento || !escalamiento || !hechos) return null;
 
-  const organismo = ORGANISMO[escalamiento.organismo];
+  const tramite = TRAMITE[escalamiento.organismo];
   const fechaRecordatorio = fechaSinAnio(hoyEn(caso.pais, new Date(seguimiento.programadoPara)));
+  const plazos = plazosVisibles(caso);
 
   return (
-    <div className="flex animate-aparecer flex-col gap-4">
-      <h1 className="text-2xl font-bold leading-tight">Listo. Tu reclamo fue enviado.</h1>
+    <div className="grid animate-aparecer items-start gap-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-8">
+      <div className="flex min-w-0 flex-col gap-5 lg:gap-7">
+        <TituloPantalla>Listo. Tu reclamo fue enviado.</TituloPantalla>
+        <LineaTiempo
+          hitos={[
+            { estado: 'hecho', cuando: cuandoSeEnvio(envio.enviadoEn ?? caso.actualizadoEn, caso.pais, new Date()), texto: `Carta enviada a ${envio.para}` },
+            { estado: 'pendiente', cuando: fechaRecordatorio, texto: 'Te recordamos revisar si te respondieron. Respondes desde el correo.' },
+            { estado: 'eventual', cuando: 'Si no responden', texto: tramite.yaEscrito },
+          ]}
+        />
+        <TusPlazos plazos={plazos} normas={caso.normas} />
+      </div>
 
-      <LineaTiempo
-        hitos={[
-          { estado: 'hecho', cuando: cuandoSeEnvio(envio.enviadoEn ?? caso.actualizadoEn, caso.pais, new Date()), texto: `Carta enviada a ${envio.para}` },
-          { estado: 'pendiente', cuando: fechaRecordatorio, texto: 'Te recordamos revisar si te respondieron' },
-          { estado: 'eventual', cuando: 'Si no responden', texto: `Reclamo ${organismo.ante}, ya preparado` },
-        ]}
-      />
+      <div className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-6 lg:self-start">
+        <section aria-labelledby="titulo-correo" className="rl-card flex flex-col gap-1.5 p-4 text-[15px] break-words lg:p-5">
+          <Kicker id="titulo-correo" className="mb-1">El correo que salió</Kicker>
+          <p><b>Para:</b> {envio.para} (buzón de prueba)</p>
+          <p><b>Asunto:</b> {envio.asunto}</p>
+          <p><b>Adjuntos:</b> reclamo.pdf, ticket.jpg</p>
+          <p><b>Te responden a:</b> {caso.persona.correo}</p>
+          <p className="mt-2 flex items-start gap-2 rounded-sm bg-primary-soft p-3">
+            <FlaskConical aria-hidden className="mt-0.5 size-4 shrink-0" />
+            <span><b>Modo demostración:</b> el correo se envía a un buzón de prueba, no a la tienda.</span>
+          </p>
+        </section>
 
-      <section className="bloque flex flex-col gap-1.5 break-words" aria-label="El correo que enviamos">
-        <p><span className="font-semibold">Para:</span> {envio.para}</p>
-        <p><span className="font-semibold">Asunto:</span> {envio.asunto}</p>
-        <p><span className="font-semibold">Adjuntos:</span> reclamo.pdf, ticket.jpg</p>
-        <p><span className="font-semibold">Te responden a:</span> {caso.persona.correo}</p>
-        <p className="mt-1.5 rounded-xl bg-acento-suave p-3">
-          <span aria-hidden>🧪 </span>
-          <span className="font-semibold">Modo demostración:</span> el correo se envía a un buzón de prueba, no a la tienda.
-        </p>
-      </section>
+        <a href={urlPdf(caso.id)} download="reclamo.pdf" className={clasesBoton({ variante: 'secundario', bloque: true })}>
+          <Download aria-hidden />
+          Descargar PDF
+        </a>
+        <p className="text-[15px] text-muted">La tienda te responderá a tu correo. Nosotros no vemos tu buzón: por eso te recordamos revisarlo.</p>
 
-      <p>La tienda te responderá a tu correo. Nosotros no vemos tu buzón: por eso te recordamos revisarlo.</p>
+        <details className="group rl-card shadow-none">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2.5 rounded-lg px-3.5 py-3 font-bold [&::-webkit-details-marker]:hidden">
+            Si no te responden: {tramite.tuTramite}
+            <ChevronDown aria-hidden className="ml-auto size-[18px] shrink-0 text-muted transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="px-3.5 pb-3.5">
+            <TextoEscalamiento casoId={caso.id} escalamiento={escalamiento} tienda={hechos.tienda} />
+          </div>
+        </details>
 
-      <a href={urlPdf(caso.id)} download="reclamo.pdf" className="boton">Descargar PDF</a>
+        <button type="button" className="enlace self-start text-left" onClick={onYaRespondieron}>¿Ya te respondieron?</button>
 
-      <details className="rounded-2xl border border-borde bg-papel">
-        <summary className="flex min-h-13 cursor-pointer items-center px-4 py-3 font-semibold text-acento-fuerte">
-          Si no te responden: tu reclamo {organismo.ante}, ya escrito
-        </summary>
-        <div className="px-4 pb-4">
-          <TextoEscalamiento casoId={caso.id} escalamiento={escalamiento} tienda={hechos.tienda} />
-        </div>
-      </details>
-
-      <button type="button" className="enlace self-start text-left" onClick={onYaRespondieron}>¿Ya te respondieron?</button>
-
-      <footer className="flex flex-col gap-2 border-t border-borde pt-4">
-        <p className="text-tinta-suave">
-          Guarda este enlace para volver a tu reclamo:
-          <span className="block break-all">{url}</span>
-        </p>
-        <BotonCopiar texto={url} etiqueta="Copiar enlace" />
-      </footer>
+        <EnlaceCaso />
+      </div>
     </div>
   );
 }
