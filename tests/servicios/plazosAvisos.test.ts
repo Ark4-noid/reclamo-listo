@@ -5,7 +5,8 @@ import { casoV2Ejemplo } from '@/fakes/casosV2Ejemplo';
 import { crearRepositorioMemoria } from '@/fakes/repositorioMemoria';
 import { avisosDePlazos, instanteLocal, NOTA_BUZON, ROTULO_DEMO } from '@/services/plazos/avisos';
 import { registrarCorreoAvisos } from '@/services/plazos/correoAvisos';
-import { despacharAvisos } from '@/services/plazos/despacho';
+import { ABANDONO_MS, despacharAvisos } from '@/services/plazos/despacho';
+import { ErrorResend } from '@/services/correo';
 import { plazoAlDia } from '@/services/plazos/vigencia';
 import { vistaDeAgregado } from '@/services/plazos/vista';
 import { calcularPlazos } from '@/services/plazos/calcular';
@@ -24,8 +25,14 @@ function preparar(inicio = '2026-12-11T18:00:00.000Z') {
   const ahora = () => new Date(reloj);
   const casos = crearRepositorioMemoria({ ahora });
   const enviados: MensajeCorreo[] = [];
+  const fallas: unknown[] = [];
+  let llamadas = 0;
   const correo: ServicioCorreo = {
-    async enviar(m) { enviados.push(m); return { id: `c${enviados.length}` }; },
+    async enviar(m) {
+      llamadas += 1;
+      if (fallas.length > 0) throw fallas.shift();
+      enviados.push(m); return { id: `c${enviados.length}` };
+    },
     async cancelar() { /* sin programados */ },
   };
   const base = casoV2Ejemplo('plazos');
@@ -40,6 +47,8 @@ function preparar(inicio = '2026-12-11T18:00:00.000Z') {
   });
   return {
     casos, enviados, base, agregado, ahora, despachar,
+    fallarCon(...e: unknown[]) { fallas.push(...e); },
+    llamadas: () => llamadas,
     avanzar(ms: number) { reloj += ms; },
     ir(iso: string) { reloj = Date.parse(iso); },
   };
@@ -53,9 +62,9 @@ describe('programación de avisos', () => {
     const reclamo = avisos.find(a => a.plazoId === 'reclamo_directo');
     expect(instanteLocal('2026-12-16', 9, 'MX').toISOString()).toBe('2026-12-16T15:00:00.000Z');
     expect(retracto?.programadoPara.toISOString()).toBe('2026-12-16T15:00:00.000Z');
-    expect(retracto?.correo.asunto).toBe('Te quedan 2 días para arrepentirte de tu compra en Casa Norte');
+    expect(retracto?.correo.asunto).toBe('Te quedan 2 días para arrepentirte de tu compra en Casa Norte (estimación)');
     expect(reclamo?.programadoPara.toISOString()).toBe('2027-01-27T15:00:00.000Z');
-    expect(reclamo?.correo.asunto).toBe('La garantía de tu Cafetera Aroma 12 vence el 11 de febrero de 2027');
+    expect(reclamo?.correo.asunto).toBe('Tu plazo para reclamar a la tienda por tu Cafetera Aroma 12 termina el 11 de febrero de 2027');
     for (const a of avisos) {
       expect(a.correo.texto).toContain(NOTA_BUZON);
       expect(a.correo.texto).toContain('https://');
@@ -70,7 +79,7 @@ describe('programación de avisos', () => {
     const [retracto] = avisosDePlazos({ ...agregado, correo: 'persona@example.com' },
       { urlBase: '', desde: new Date('2026-12-16T18:00:00Z') }).filter(a => a.plazoId === 'retracto');
     expect(retracto?.programadoPara.toISOString()).toBe('2026-12-17T15:00:00.000Z');
-    expect(retracto?.correo.asunto).toBe('Te queda 1 día para arrepentirte de tu compra en Casa Norte');
+    expect(retracto?.correo.asunto).toBe('Te queda 1 día para arrepentirte de tu compra en Casa Norte (estimación)');
   });
 
   it('PLAZOS_DEMO_SECONDS adelanta el de retracto, con su rótulo', () => {
@@ -125,13 +134,13 @@ describe('tarea diaria', () => {
     expect(await p.despachar()).toMatchObject({ enviados: 0 });
     expect(p.enviados).toHaveLength(1);
     expect(p.enviados[0]).toMatchObject({
-      para: 'buzon-demo@reclamolisto.test', cc: 'persona@example.com', claveIdempotencia: `aviso:${ID}:retracto:antes`,
+      para: 'buzon-demo@reclamolisto.test', cc: 'persona@example.com', claveIdempotencia: `aviso:${ID}:retracto:antes:2026-12-16`,
     });
     // El siguiente aviso queda en la agenda y sale una vez en su día.
     p.ir('2027-01-27T15:00:00.000Z');
     await p.despachar();
     await p.despachar();
-    expect(p.enviados.map(m => m.claveIdempotencia)).toEqual([`aviso:${ID}:retracto:antes`, `aviso:${ID}:reclamo_directo:antes`]);
+    expect(p.enviados.map(m => m.claveIdempotencia)).toEqual([`aviso:${ID}:retracto:antes:2026-12-16`, `aviso:${ID}:reclamo_directo:antes:2027-01-27`]);
     expect((await p.casos.leerPlazos(ID))?.avisos['reclamo_directo:antes']?.estado).toBe('hecho');
     expect(await p.casos.plazosConAvisoHasta(new Date('2027-02-18T00:00:00Z'), 10)).toEqual([]);
   });
@@ -164,7 +173,7 @@ describe('tarea diaria', () => {
     p.avanzar(21_000);
     expect(await p.despachar(20)).toMatchObject({ enviados: 1 });
     expect(p.enviados[0]?.texto).toContain(ROTULO_DEMO);
-    expect(p.enviados[0]?.claveIdempotencia).toBe(`aviso:${ID}:retracto:demo`);
+    expect(p.enviados[0]?.claveIdempotencia).toBe(`aviso:${ID}:retracto:demo:2026-12-11`);
   });
 });
 
@@ -189,5 +198,80 @@ describe('R8: los plazos duran más que el caso', () => {
     const [retracto] = plazosMx('2026-12-11');
     expect(plazoAlDia(retracto!, '2026-12-11')).toEqual(retracto);
     expect(plazoAlDia(retracto!, '2026-12-16').estado).toBe('por_vencer');
+  });
+});
+
+describe('entrega al menos una vez (sin perder avisos)', () => {
+  async function conCorreo(p: ReturnType<typeof preparar>) {
+    await p.casos.guardarPlazos(p.agregado, null);
+    await registrarCorreoAvisos(ID, 'persona@example.com', { casos: p.casos, ahora: p.ahora() });
+  }
+
+  it('un fallo transitorio del proveedor se reintenta en la pasada siguiente, con la misma clave y una sola entrega', async () => {
+    const p = preparar();
+    await conCorreo(p);
+    p.ir('2026-12-16T15:00:00.000Z');
+    p.fallarCon(new Error('provider timeout person@example.com'));
+    expect(await p.despachar()).toMatchObject({ enviados: 0, fallidos: 1 });
+    expect((await p.casos.leerPlazos(ID))?.avisos['retracto:antes']).toBeUndefined();
+    p.avanzar(60 * 60_000);
+    expect(await p.despachar()).toMatchObject({ enviados: 1, fallidos: 0 });
+    expect(p.llamadas()).toBe(2);
+    expect(p.enviados.map(m => m.claveIdempotencia)).toEqual([`aviso:${ID}:retracto:antes:2026-12-16`]);
+    expect((await p.casos.leerPlazos(ID))?.avisos['retracto:antes']?.estado).toBe('hecho');
+    expect(await p.despachar()).toMatchObject({ enviados: 0 });
+  });
+
+  it('un rechazo definitivo cierra el aviso sin reintentos', async () => {
+    const p = preparar();
+    await conCorreo(p);
+    p.ir('2026-12-16T15:00:00.000Z');
+    p.fallarCon(new ErrorResend('enviar', { name: 'validation_error', message: 'x', statusCode: 422 }));
+    expect(await p.despachar()).toMatchObject({ fallidos: 1 });
+    p.avanzar(60 * 60_000);
+    expect(await p.despachar()).toMatchObject({ enviados: 0, fallidos: 0 });
+    expect((await p.casos.leerPlazos(ID))?.avisos['retracto:antes']?.estado).toBe('fallo');
+    expect(p.llamadas()).toBe(1);
+  });
+
+  it('los reintentos están acotados: tras tres fallos inciertos el aviso queda en fallo', async () => {
+    const p = preparar();
+    await conCorreo(p);
+    p.ir('2026-12-16T15:00:00.000Z');
+    p.fallarCon(new Error('a'), new Error('b'), new Error('c'));
+    for (let i = 0; i < 4; i++) { await p.despachar(); p.avanzar(60 * 60_000); }
+    expect(p.llamadas()).toBe(3);
+    expect((await p.casos.leerPlazos(ID))?.avisos['retracto:antes']?.estado).toBe('fallo');
+  });
+
+  it('una reserva abandonada (la función murió antes de enviar) se recupera pasado el plazo de abandono', async () => {
+    const p = preparar();
+    await conCorreo(p);
+    p.ir('2026-12-16T15:00:00.000Z');
+    // Simula una pasada que reservó, dejó el efecto pendiente y murió antes de llamar al proveedor.
+    expect(await p.casos.reservarAvisoPlazo(ID, 'retracto:antes:i1')).toBe(true);
+    const previo = await p.casos.leerPlazos(ID) as AgregadoPlazos;
+    const pendiente = { estado: 'pendiente' as const, clave: `aviso:${ID}:retracto:antes:2026-12-16`, idProveedor: null, en: p.ahora().toISOString() };
+    await p.casos.guardarPlazos({ ...previo, avisos: { ...previo.avisos, 'retracto:antes:i1': pendiente } }, p.ahora());
+    expect(await p.despachar()).toMatchObject({ enviados: 0 });
+    p.avanzar(ABANDONO_MS + 1);
+    expect(await p.despachar()).toMatchObject({ enviados: 1 });
+    expect(p.enviados[0]?.claveIdempotencia).toBe(`aviso:${ID}:retracto:antes:2026-12-16`);
+  });
+
+  it('un despacho atrasado no inventa días: si el plazo ya pudo terminar, el aviso se cancela', async () => {
+    const p = preparar();
+    await conCorreo(p);
+    p.ir('2026-12-25T15:00:00.000Z');
+    expect(await p.despachar()).toMatchObject({ enviados: 0 });
+    expect((await p.casos.leerPlazos(ID))?.avisos['retracto:antes']?.estado).toBe('cancelado');
+  });
+
+  it('un despacho atrasado con el plazo aún vigente cuenta los días desde el día del envío', async () => {
+    const p = preparar();
+    await conCorreo(p);
+    p.ir('2026-12-17T15:00:00.000Z');
+    await p.despachar();
+    expect(p.enviados[0]?.asunto).toBe('Te queda 1 día para arrepentirte de tu compra en Casa Norte (estimación)');
   });
 });

@@ -3,7 +3,7 @@
 // deduplicación. Los correos no llevan acciones con token: arrepentirse o reclamar exige abrir
 // la página y aprobar la carta.
 import type { ContenidoAvisoTipo } from '@/services/tipos/contrato';
-import type { Fecha, Pais, Plazo, PlazoId } from '@/contracts';
+import type { Efecto, Fecha, Pais, Plazo, PlazoId } from '@/contracts';
 import { diasEntre, fechaLarga, hoyEn, sumarDias } from '@/lib/fechas';
 import { PAISES } from '@/lib/paises';
 import type { AgregadoPlazos } from './agregado';
@@ -56,18 +56,29 @@ function escapar(texto: string): string {
   return texto.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);
 }
 
+/** Una fecha calculada sin feriados o desde una base supuesta no se presenta como cierta (R10). */
+function esEstimacion(p: Plazo): boolean {
+  return p.certeza === 'estimada' || p.diasHabilesSinFeriados;
+}
+
+/** El asunto depende del plazo: reclamar a la tienda (art. 93) no es la garantía ofrecida ni el mínimo legal. */
 function asuntoDe(a: AgregadoPlazos, p: Plazo & { vence: Fecha }, quedan: number): string {
   const tienda = a.tienda ? ` en ${a.tienda}` : '';
-  if (p.id === 'retracto') {
-    return quedan === 1
-      ? `Te queda 1 día para arrepentirte de tu compra${tienda}`
-      : `Te quedan ${quedan} días para arrepentirte de tu compra${tienda}`;
-  }
+  const estimacion = esEstimacion(p) ? ' (estimación)' : '';
   const producto = a.producto ?? 'compra';
   const fecha = fechaLarga(p.vence);
-  if (p.certeza === 'minimo_legal') return `La garantía de tu ${producto} dura al menos hasta el ${fecha}`;
-  const estimacion = p.certeza === 'estimada' || p.diasHabilesSinFeriados ? ' (estimación)' : '';
-  return `La garantía de tu ${producto} vence el ${fecha}${estimacion}`;
+  switch (p.id) {
+    case 'retracto':
+      if (quedan <= 0) return `Hoy es el último día para arrepentirte de tu compra${tienda}${estimacion}`;
+      return quedan === 1
+        ? `Te queda 1 día para arrepentirte de tu compra${tienda}${estimacion}`
+        : `Te quedan ${quedan} días para arrepentirte de tu compra${tienda}${estimacion}`;
+    case 'reclamo_directo':
+      return `Tu plazo para reclamar a la tienda por tu ${producto} termina el ${fecha}${estimacion}`;
+    default:
+      if (p.certeza === 'minimo_legal') return `La garantía de tu ${producto} dura al menos hasta el ${fecha}`;
+      return `La garantía de tu ${producto} vence el ${fecha}${estimacion}`;
+  }
 }
 
 function contenido(a: AgregadoPlazos, p: Plazo & { vence: Fecha }, quedan: number, o: OpcionesAvisos, demo: boolean): ContenidoAvisoTipo {
@@ -130,15 +141,35 @@ export function avisosDePlazos(a: AgregadoPlazos, o: OpcionesAvisos): AvisoPlazo
   return avisos;
 }
 
-/** Avisos que ya tocan y no han salido. */
+/**
+ * El contenido del aviso evaluado el día en que sale, no el día en que se programó: un despacho
+ * atrasado no inventa días restantes. Si el plazo ya no está por delante (o pudo terminar), no hay aviso.
+ */
+export function contenidoAlDia(
+  a: AgregadoPlazos, aviso: Pick<AvisoPlazo, 'plazoId' | 'tipoAviso'>, en: Date, o: Pick<OpcionesAvisos, 'urlBase'>,
+): ContenidoAvisoTipo | null {
+  const hoy = hoyEn(a.pais, en);
+  const original = a.plazos.find(p => p.id === aviso.plazoId);
+  if (!original) return null;
+  const p = plazoAlDia(original, hoy);
+  if (!avisable(p) || p.vence < hoy) return null;
+  return contenido(a, p, diasEntre(hoy, p.vence), { urlBase: o.urlBase, desde: en }, aviso.tipoAviso === 'demo');
+}
+
+/** Un aviso resuelto ya no se agenda: salió, se canceló o se rindió tras un rechazo definitivo. */
+export function avisoResuelto(e: Efecto | undefined): boolean {
+  return e?.estado === 'hecho' || e?.estado === 'cancelado' || e?.estado === 'fallo';
+}
+
+/** Avisos que ya tocan y no están resueltos (incluye los que esperan reintento). */
 export function avisosPendientes(a: AgregadoPlazos, o: OpcionesAvisos & { ahora: Date }): AvisoPlazo[] {
-  return avisosDePlazos(a, o).filter(x => x.programadoPara.getTime() <= o.ahora.getTime() && a.avisos[x.clave]?.estado !== 'hecho');
+  return avisosDePlazos(a, o).filter(x => x.programadoPara.getTime() <= o.ahora.getTime() && !avisoResuelto(a.avisos[x.clave]));
 }
 
 /** El siguiente aviso por salir, o null: es la puntuación del índice `plazos:avisos`. */
 export function proximoAviso(a: AgregadoPlazos, o: OpcionesAvisos): Date | null {
   const fechas = avisosDePlazos(a, o)
-    .filter(x => a.avisos[x.clave]?.estado !== 'hecho')
+    .filter(x => !avisoResuelto(a.avisos[x.clave]))
     .map(x => x.programadoPara.getTime());
   return fechas.length > 0 ? new Date(Math.min(...fechas)) : null;
 }
