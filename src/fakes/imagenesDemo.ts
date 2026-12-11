@@ -26,6 +26,7 @@ const DEMOS: { ancho: number; alto: number; tipo: TipoDocumento }[] = [
   { ancho: 764, alto: 314, tipo: 'pase_abordar' }, // demo/vuelo/pase-abordar-aero-demo.png
   { ancho: 780, alto: 1120, tipo: 'suscripcion' }, // demo/suscripcion/bienvenida-cine-demo.png
   { ancho: 900, alto: 640, tipo: 'boleta' }, // demo/mx/ticket-*.png
+  { ancho: 560, alto: 420, tipo: 'estado_cuenta' }, // demo/mx/estado-cuenta-banco-demo.png
 ];
 
 export function documentoDemo(bytes: Uint8Array): TipoDocumento | null {
