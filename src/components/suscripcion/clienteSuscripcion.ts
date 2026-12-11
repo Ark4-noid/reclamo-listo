@@ -6,6 +6,7 @@ import {
   type ProcesarRespuesta, type SuscripcionConEventos,
 } from '@/contracts';
 import { ErrorApi, ErrorRed } from '../clienteApi';
+import type { ContactoPeticion, ContactoRespuesta, SuscripcionConEventosVista } from './vistaSuscripcion';
 
 async function pedir<T>(ruta: string, opciones: RequestInit = {}): Promise<T> {
   let respuesta: Response;
@@ -43,8 +44,13 @@ export function crearSuscripcion(formulario: FormData): Promise<CrearSuscripcion
   return pedir<CrearSuscripcionRespuesta>('/api/suscripciones', { method: 'POST', body: formulario });
 }
 
-export function leerSuscripcion(id: string, desde: number, signal?: AbortSignal): Promise<SuscripcionConEventos> {
-  return pedir<SuscripcionConEventos>(`${ruta(id)}?desde=${desde}`, { signal });
+export function leerSuscripcion(id: string, desde: number, signal?: AbortSignal): Promise<SuscripcionConEventosVista> {
+  return pedir<SuscripcionConEventos | SuscripcionConEventosVista>(`${ruta(id)}?desde=${desde}`, { signal });
+}
+
+/** R7: guarda a quién avisar, programa el aviso y pasa la suscripción `preparada` a `vigilando`. */
+export function enviarContacto(id: string, contacto: ContactoPeticion): Promise<ContactoRespuesta> {
+  return pedir<ContactoRespuesta>(`${ruta(id)}/contacto`, { ...JSON_POST, body: JSON.stringify(contacto) });
 }
 
 /** Con `fechaCobroManual`, la corrida se repite con la fecha que escribió la persona. */

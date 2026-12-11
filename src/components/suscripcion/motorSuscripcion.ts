@@ -3,11 +3,13 @@
 // - `recibido`: llama una vez a `procesar` y sondea.
 // - `recibido` y `procesando`: lee cada 1 s con `desde=<último seq>`.
 // - `vigilando`: siempre hay un despertar armado (despertarAviso.ts) y además lee al recuperar el foco.
+// - `preparada` (R7): sin aviso ni sondeo; lee al recuperar el foco, por si se dio el contacto en otra pestaña.
 // - Otros estados: sin sondeo.
-import { mensajeError, type CodigoError, type EventoCaso, type Suscripcion, type SuscripcionConEventos } from '@/contracts';
+import { mensajeError, type CodigoError, type EventoCaso } from '@/contracts';
 import { ErrorApi, ErrorRed } from '../clienteApi';
 import { ENTRE_EVENTOS_MS, esperaTras, instanteBase, type EventoEnCola } from '../ritmoEventos';
 import { crearDespertarAviso } from './despertarAviso';
+import type { SuscripcionConEventosVista as SuscripcionConEventos, SuscripcionVista as Suscripcion } from './vistaSuscripcion';
 
 export type ConexionSuscripcion = 'cargando' | 'conectado' | 'reconectando' | 'no_existe';
 export type ErrorVisibleSuscripcion = { codigo: CodigoError; mensaje: string };
@@ -177,7 +179,7 @@ export function crearMotorSuscripcion(id: string, api: ApiSuscripcion, alCambiar
         if (pendiente !== final) return;
         pendiente = null;
         mostrar(final, null);
-      }, final.estado === 'vigilando' ? PAUSA_FINAL_SUSCRIPCION_MS : ENTRE_EVENTOS_MS);
+      }, final.estado === 'vigilando' || final.estado === 'preparada' ? PAUSA_FINAL_SUSCRIPCION_MS : ENTRE_EVENTOS_MS);
     };
     paso();
   }
@@ -328,7 +330,8 @@ export function crearMotorSuscripcion(id: string, api: ApiSuscripcion, alCambiar
       publicar({ conexion: 'no_existe' });
     },
     alVolver() {
-      if (estado.suscripcion?.estado === 'vigilando') void leer();
+      const actual = estado.suscripcion?.estado;
+      if (actual === 'vigilando' || actual === 'preparada') void leer();
     },
   };
 }

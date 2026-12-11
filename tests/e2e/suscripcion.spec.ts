@@ -300,9 +300,11 @@ test.describe('Suscripciones · «Cancela a tiempo» con servicios falsos', () =
 
       // --- El equipo trabaja ---
       await expect(page.getByRole('heading', { name: 'Tu equipo está trabajando' })).toBeVisible();
+      // En celular la barra dice solo el paso actual; los cuatro nombres siguen en la lista accesible.
       for (const paso of ['Registrar', 'El equipo trabaja', 'Te avisamos', 'Tú decides']) {
-        await expect(page.getByRole('listitem').filter({ hasText: paso }).first()).toBeVisible();
+        await expect(page.getByRole('list', { name: 'Pasos de tu registro' })).toContainText(paso);
       }
+      await expect(page.getByText('Paso 2 de 4 · El equipo trabaja')).toBeVisible();
       for (const agente of ['Lector', 'Detective', 'Redactor', 'Revisor']) {
         await expect(page.getByText(agente).first()).toBeVisible({ timeout: 30_000 });
       }

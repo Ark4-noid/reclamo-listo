@@ -1,21 +1,33 @@
 'use client';
 
-import { Check, LoaderCircle, RotateCw, X } from 'lucide-react';
-import type { Fecha, OpcionDecision, Suscripcion } from '@/contracts';
+import { Check, Hand, LoaderCircle, RotateCw, X } from 'lucide-react';
+import type { Fecha, OpcionDecision } from '@/contracts';
+import { dominioDe } from '../textos';
+import { fechaLarga, montoConMoneda } from '@/lib/fechas';
+import { Boton } from '../ui/Boton';
+import { ChipEstado } from '../ui/ChipEstado';
+import { Tarjeta } from '../ui/Tarjeta';
 import { DondeSeCancela } from './DondeSeCancela';
 import { HojaSolicitud } from './HojaSolicitud';
+import { NotaDemo } from './NotaDemo';
+import { Plegable } from './Plegable';
 import { RotuloAdelanto } from './RotuloAdelanto';
 import { bajadaDecision, tituloDecision } from './textosSuscripcion';
 import type { EstadoDecision } from './useSuscripcion';
+import type { SuscripcionVista } from './vistaSuscripcion';
 
 type Props = {
-  suscripcion: Suscripcion;
+  suscripcion: SuscripcionVista;
   /** Hoy en México, según la hora del servidor. */
   hoy: Fecha;
   decision: EstadoDecision;
   onDecidir: (opcion: OpcionDecision) => void;
 };
 
+/**
+ * «Tú decides». Los dos botones tienen el mismo peso visual (misma variante, alto y ancho):
+ * cancelar no se esconde ni se empuja. Escritorio: decisión a la izquierda, la suscripción a la derecha.
+ */
 export function PantallaDecision({ suscripcion, hoy, decision, onDecidir }: Props) {
   const { datos, canal, solicitud, aviso } = suscripcion;
   if (!datos || !canal || !solicitud) return null;
@@ -28,24 +40,26 @@ export function PantallaDecision({ suscripcion, hoy, decision, onDecidir }: Prop
   const fallo = decision.fase === 'fallo' && !enCurso ? decision : null;
   const comprobando = decision.fase === 'comprobando';
   const apagados = enviando !== null || enCurso || comprobando;
+  const pagina = canal.tipo === 'pagina' && canal.urlCancelacion ? canal.urlCancelacion : null;
 
   return (
-    <div className="flex animate-aparecer flex-col gap-4">
-      <div className="flex flex-col gap-1.5">
-        <h1 className="text-2xl font-bold leading-tight">{tituloDecision(datos, hoy)}</h1>
-        <p className="text-lg text-tinta-suave">{bajadaDecision(datos, hoy)}</p>
-      </div>
+    <div className="grid animate-aparecer items-start gap-5 lg:grid-cols-[7fr_5fr] lg:gap-8">
+      <Tarjeta como="section" turno className="grid gap-4" aria-labelledby="titulo-decision">
+        <ChipEstado estado="te-toca" icono={Hand} className="justify-self-start" />
+        <div className="grid gap-2">
+          <h1 id="titulo-decision" className="text-[28px] leading-[1.2] font-bold tracking-[-0.02em] text-balance lg:text-[34px] lg:leading-[1.15]">
+            {tituloDecision(datos, hoy)}
+          </h1>
+          <p className="max-w-[60ch] text-lg text-muted">{bajadaDecision(datos, hoy)}</p>
+        </div>
 
-      <RotuloAdelanto aviso={aviso} />
+        <RotuloAdelanto aviso={aviso} />
 
-      <div className="flex flex-col gap-3">
         {enviando === 'cancelar' && (
-          <ol className="flex flex-col gap-2.5 rounded-2xl border border-borde bg-papel p-4" aria-live="polite">
+          <ol className="grid gap-2.5 rounded-md border border-line bg-surface-2 p-4" aria-live="polite">
             {['Enviando tu solicitud', 'Preparando los pasos'].map(texto => (
-              <li key={texto} className="flex items-center gap-3 font-semibold">
-                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-fondo text-acento">
-                  <LoaderCircle aria-hidden className="size-4 animate-spin" />
-                </span>
+              <li key={texto} className="flex items-center gap-3 font-bold">
+                <LoaderCircle aria-hidden className="size-5 shrink-0 animate-spin text-primary" />
                 {texto}
               </li>
             ))}
@@ -58,39 +72,52 @@ export function PantallaDecision({ suscripcion, hoy, decision, onDecidir }: Prop
         {aMedias && !fallo && !apagados && <p role="status" className="aviso-ambar">Estamos terminando de enviar tu solicitud.</p>}
 
         {aMedias ? (
-          <button type="button" className="boton" disabled={apagados} onClick={() => onDecidir('cancelar')}>
-            <RotateCw aria-hidden className="size-5" /> Terminar envío
-          </button>
+          <Boton bloque disabled={apagados} onClick={() => onDecidir('cancelar')}>
+            <RotateCw aria-hidden /> Terminar envío
+          </Boton>
         ) : fallo ? (
-          <button type="button" className="boton" disabled={apagados} onClick={() => onDecidir(fallo.opcion)}>
-            <RotateCw aria-hidden className="size-5" /> Intentar de nuevo
-          </button>
+          <Boton bloque disabled={apagados} onClick={() => onDecidir(fallo.opcion)}>
+            <RotateCw aria-hidden /> Intentar de nuevo
+          </Boton>
         ) : (
-          <div className="grid grid-cols-2 gap-3">
-            <button type="button" className="boton px-3" disabled={apagados} onClick={() => onDecidir('cancelar')}>
-              <X aria-hidden className="size-5" strokeWidth={3} /> Cancelar
-            </button>
-            <button type="button" className="boton-secundario min-h-13 px-3 text-lg" disabled={apagados} onClick={() => onDecidir('mantener')}>
-              <Check aria-hidden className="size-5" strokeWidth={3} /> Mantener
-            </button>
+          <div className="grid grid-cols-2 gap-2.5" data-botones="decision">
+            <Boton variante="secundario" className="px-3" disabled={apagados} onClick={() => onDecidir('cancelar')}>
+              <X aria-hidden strokeWidth={2.5} /> Cancelar
+            </Boton>
+            <Boton variante="secundario" className="px-3" disabled={apagados} onClick={() => onDecidir('mantener')}>
+              <Check aria-hidden strokeWidth={2.5} /> Mantener
+            </Boton>
           </div>
         )}
 
-        <p className="text-tinta-suave">Si cancelas, enviamos tu solicitud y te mostramos dónde terminar la cancelación en tu cuenta.</p>
-        <p className="rounded-xl bg-acento-suave p-3">
-          <span aria-hidden>🧪 </span>
-          <span className="font-semibold">Modo demostración:</span> la solicitud se envía a un buzón de prueba, no al servicio.
+        <p className="text-[15px] text-muted">
+          Si cancelas, enviamos tu solicitud y te mostramos dónde terminar la cancelación en tu cuenta. Nosotros no entramos a tu cuenta.
         </p>
-      </div>
+      </Tarjeta>
 
-      <details className="rounded-2xl border border-borde bg-papel">
-        <summary className="flex min-h-13 cursor-pointer items-center px-4 py-3 font-semibold text-acento-fuerte">Ver la solicitud</summary>
-        <div className="px-3 pb-4"><HojaSolicitud solicitud={solicitud} persona={suscripcion.persona} /></div>
-      </details>
-      <details className="rounded-2xl border border-borde bg-papel">
-        <summary className="flex min-h-13 cursor-pointer items-center px-4 py-3 font-semibold text-acento-fuerte">Dónde se cancela</summary>
-        <div className="px-1 pb-1 [&>section]:border-0"><DondeSeCancela canal={canal} servicio={datos.servicio} /></div>
-      </details>
+      <div className="grid gap-4 lg:sticky lg:top-6">
+        <Tarjeta como="section" className="grid gap-1.5 text-[15px]" aria-labelledby="titulo-tu-suscripcion">
+          <h2 id="titulo-tu-suscripcion" className="mb-1 font-sans text-[13px] leading-tight font-bold tracking-[0.06em] text-muted uppercase">
+            Tu suscripción
+          </h2>
+          {(datos.plan || datos.monto !== null) && (
+            <p>
+              <b>Plan:</b> {[datos.plan, datos.monto !== null ? montoConMoneda(datos.monto, 'MXN') : null].filter(Boolean).join(' · ')}
+            </p>
+          )}
+          <p><b>Cobro:</b> {fechaLarga(datos.fechaCobro)}</p>
+          {pagina && <p className="break-words"><b>Dónde se cancela:</b> {dominioDe(pagina)}</p>}
+        </Tarjeta>
+        <Plegable titulo="Ver la solicitud">
+          <HojaSolicitud solicitud={solicitud} persona={suscripcion.persona} />
+        </Plegable>
+        <Plegable titulo="Dónde se cancela">
+          <DondeSeCancela canal={canal} servicio={datos.servicio} sinMarco />
+        </Plegable>
+        <NotaDemo>
+          <b className="text-text">Modo demostración:</b> la solicitud se envía a un buzón de prueba, no al servicio.
+        </NotaDemo>
+      </div>
     </div>
   );
 }

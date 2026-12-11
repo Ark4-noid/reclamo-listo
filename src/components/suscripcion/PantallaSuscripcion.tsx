@@ -1,13 +1,15 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
 import { BellRing } from 'lucide-react';
+import { EnlaceBoton } from '../ui/EnlaceBoton';
+import { Tarjeta } from '../ui/Tarjeta';
 import { EncabezadoSuscripcion } from './EncabezadoSuscripcion';
 import { PantallaDecision } from './PantallaDecision';
 import { PantallaErrorSuscripcion } from './PantallaErrorSuscripcion';
 import { PantallaFecha } from './PantallaFecha';
 import { PantallaMantenida } from './PantallaMantenida';
+import { PantallaPreparada } from './PantallaPreparada';
 import { PantallaSolicitudEnviada } from './PantallaSolicitudEnviada';
 import { PantallaVigilando } from './PantallaVigilando';
 import { TableroSuscripcion } from './TableroSuscripcion';
@@ -16,9 +18,12 @@ import { useSuscripcion } from './useSuscripcion';
 
 type Props = { id: string };
 
+/** Contenedor de cada pantalla: hasta 1120 px, con el margen lateral de la marca. */
+const PRINCIPAL = 'mx-auto w-full max-w-[1120px] px-4 pt-5 pb-12 md:px-6 lg:px-8 lg:pt-8 lg:pb-16';
+
 /** `/suscripcion/[id]`: una sola página que cambia según el estado del registro. */
 export function PantallaSuscripcion({ id }: Props) {
-  const { suscripcion, eventos, conexion, ahora, error, decision, decidir, procesar } = useSuscripcion(id);
+  const { suscripcion, eventos, conexion, ahora, error, decision, decidir, procesar, darContacto } = useSuscripcion(id);
   // «Decidir ahora»: pasa a la decisión sin esperar el aviso.
   const [quiereDecidir, setQuiereDecidir] = useState(false);
 
@@ -30,9 +35,11 @@ export function PantallaSuscripcion({ id }: Props) {
 
   if (conexion === 'no_existe') {
     return (
-      <main className="mx-auto flex min-h-dvh w-full max-w-[640px] flex-col justify-center gap-4 px-4 py-8">
-        <h1 className="text-2xl font-bold leading-tight">No encontramos esta suscripción.</h1>
-        <Link href="/suscripcion" className="boton"><BellRing aria-hidden className="size-5" /> Registrar una</Link>
+      <main className={PRINCIPAL}>
+        <Tarjeta como="section" className="mx-auto grid w-full max-w-[560px] gap-4">
+          <h1 className="text-[28px] leading-[1.2] font-bold tracking-[-0.02em]">No encontramos esta suscripción.</h1>
+          <EnlaceBoton href="/suscripcion" bloque><BellRing aria-hidden /> Registrar una</EnlaceBoton>
+        </Tarjeta>
       </main>
     );
   }
@@ -40,9 +47,9 @@ export function PantallaSuscripcion({ id }: Props) {
   if (!suscripcion) {
     return (
       <>
-        <EncabezadoSuscripcion servicio={null} actual={1} />
-        <main className="mx-auto w-full max-w-[640px] px-4 py-6">
-          <p role="status" className="text-tinta-suave">{conexion === 'reconectando' ? 'Reconectando…' : 'Abriendo tu registro…'}</p>
+        <EncabezadoSuscripcion servicio={null} actual={1} estado={null} />
+        <main className={PRINCIPAL}>
+          <p role="status" className="text-muted">{conexion === 'reconectando' ? 'Reconectando…' : 'Abriendo tu registro…'}</p>
         </main>
       </>
     );
@@ -63,18 +70,20 @@ export function PantallaSuscripcion({ id }: Props) {
     contenido = <PantallaMantenida suscripcion={suscripcion} />;
   } else if (estado === 'solicitud_enviada') {
     contenido = <PantallaSolicitudEnviada suscripcion={suscripcion} />;
+  } else if (estado === 'preparada') {
+    contenido = <PantallaPreparada suscripcion={suscripcion} onContacto={darContacto} />;
   } else if (decidiendo) {
     contenido = <PantallaDecision suscripcion={suscripcion} hoy={hoy} decision={decision} onDecidir={opcion => void decidir(opcion)} />;
   } else if (estado === 'vigilando') {
     contenido = <PantallaVigilando suscripcion={suscripcion} onDecidirAhora={() => setQuiereDecidir(true)} />;
   } else {
     contenido = (
-      <div className="flex flex-col gap-4">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-bold leading-tight">Tu equipo está trabajando</h1>
-          <p className="text-tinta-suave">Toma menos de un minuto.</p>
+      <div className="grid items-start gap-5 lg:grid-cols-[4fr_8fr] lg:gap-8">
+        <div className="grid gap-2 lg:sticky lg:top-6">
+          <h1 className="text-[28px] leading-[1.2] font-bold tracking-[-0.02em] lg:text-[34px] lg:leading-[1.15]">Tu equipo está trabajando</h1>
+          <p className="text-lg text-muted">Toma menos de un minuto.</p>
+          {conexion === 'reconectando' && <p role="status" className="aviso-ambar justify-self-start">Reconectando…</p>}
         </div>
-        {conexion === 'reconectando' && <p role="status" className="self-start rounded-full bg-ambar-suave px-3 py-1 text-ambar">Reconectando…</p>}
         <TableroSuscripcion eventos={eventos} runId={suscripcion.runId} />
       </div>
     );
@@ -82,8 +91,15 @@ export function PantallaSuscripcion({ id }: Props) {
 
   return (
     <>
-      <EncabezadoSuscripcion servicio={servicio} actual={error ? 1 : barra.actual} completo={!error && barra.completo} />
-      <main className="mx-auto w-full max-w-[640px] px-4 pb-12 pt-5">{contenido}</main>
+      <EncabezadoSuscripcion
+        servicio={servicio}
+        actual={error ? 1 : barra.actual}
+        completo={!error && barra.completo}
+        estado={estado}
+        conError={error !== null}
+        decidiendo={decidiendo}
+      />
+      <main className={PRINCIPAL}>{contenido}</main>
     </>
   );
 }

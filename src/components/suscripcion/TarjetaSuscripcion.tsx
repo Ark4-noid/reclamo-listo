@@ -73,7 +73,7 @@ export function TarjetaSuscripcion({ tarjeta }: Props) {
                       )}
                       <p className="break-words leading-snug">{paso.texto}</p>
                       {paso.enlace && (
-                        <a href={paso.enlace} target="_blank" rel="noopener noreferrer" className="enlace min-h-0 break-all py-1 text-[15px]">
+                        <a href={paso.enlace} target="_blank" rel="noopener noreferrer" className="enlace break-all text-[15px]">
                           {dominioDe(paso.enlace)}
                         </a>
                       )}
