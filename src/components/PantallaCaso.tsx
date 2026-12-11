@@ -1,8 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
 import { ESTADOS_ENVIADOS } from '@/contracts';
+import { EnlaceBoton } from '@/components/ui/EnlaceBoton';
+import { CHIP_DE_VISTA, pasoDeVista, vistaDelCaso } from './caso/vistaCaso';
+import { Kicker } from './caso/Kicker';
 import { EncabezadoCaso } from './EncabezadoCaso';
 import { PantallaAprobacion } from './PantallaAprobacion';
 import { PantallaEnviado } from './PantallaEnviado';
@@ -17,6 +19,9 @@ import { useCaso } from './useCaso';
 
 type Props = { id: string };
 
+// Contenido a lo ancho del marco: máximo 1120 px y margen de 16, 24 o 32 px (docs/spec/v2/02-ui-responsiva.md §1).
+const CONTENEDOR = 'mx-auto flex w-full max-w-[1120px] flex-col gap-5 px-4 pt-3 pb-12 md:px-6 lg:gap-8 lg:px-8 lg:pt-4 lg:pb-16';
+
 /** `/caso/[id]`: una sola página que cambia según el estado del caso. */
 export function PantallaCaso({ id }: Props) {
   const { caso, eventos, estadoConexion, seguimientoPrevisto, error, envio, aprobar, aplicarCaso, responder, reintentar } = useCaso(id);
@@ -29,6 +34,8 @@ export function PantallaCaso({ id }: Props) {
     if (yaEnviado) olvidarRelato();
   }, [yaEnviado]);
 
+  const vista = vistaDelCaso({ caso, hayError: error !== null, quiereResponder });
+
   // Cada pantalla nueva empieza arriba.
   const pantalla = error ? 'error' : caso === null ? 'cargando' : caso.estado === 'recibido' ? 'procesando' : caso.estado;
   useEffect(() => {
@@ -37,51 +44,51 @@ export function PantallaCaso({ id }: Props) {
 
   if (estadoConexion === 'no_existe') {
     return (
-      <main className="mx-auto flex min-h-dvh w-full max-w-[640px] flex-col justify-center gap-4 px-4 py-8">
-        <h1 className="text-2xl font-bold leading-tight">No encontramos este reclamo.</h1>
-        <Link href="/" className="boton">Hacer un reclamo</Link>
+      <main className={CONTENEDOR}>
+        <div className="mx-auto flex w-full max-w-[560px] flex-col gap-4 py-8">
+          <h1 className="text-3xl font-bold lg:text-4xl">No encontramos este reclamo.</h1>
+          <EnlaceBoton href="/" bloque>Hacer un reclamo</EnlaceBoton>
+        </div>
       </main>
     );
   }
 
+  const tienda = caso ? (caso.hechos?.tienda ?? caso.boleta?.tienda ?? null) : null;
+  const { actual, completo } = pasoDeVista(vista);
+  const encabezado = <EncabezadoCaso tienda={tienda} chip={CHIP_DE_VISTA[vista]} paso={actual} completo={completo} />;
+
   if (!caso) {
     return (
-      <>
-        <EncabezadoCaso tienda={null} paso={1} />
-        <main className="mx-auto w-full max-w-[640px] px-4 py-6">
-          <p role="status" className="text-tinta-suave">
-            {estadoConexion === 'reconectando' ? 'Reconectando…' : 'Abriendo tu reclamo…'}
-          </p>
-        </main>
-      </>
+      <main className={CONTENEDOR}>
+        {encabezado}
+        <p role="status" className="text-muted">
+          {estadoConexion === 'reconectando' ? 'Reconectando…' : 'Abriendo tu reclamo…'}
+        </p>
+      </main>
     );
   }
-
-  const tienda = caso.hechos?.tienda ?? caso.boleta?.tienda ?? null;
-  const enviado = ESTADOS_ENVIADOS.includes(caso.estado);
-  const paso = enviado ? 3 : caso.estado === 'listo_para_aprobar' && !error ? 2 : 1;
 
   let contenido;
   if (error) {
     contenido = (
       <PantallaError error={error} onReintentar={reintentar}>
         {eventos.length > 0 && (
-          <section className="flex flex-col gap-3 border-t border-borde pt-4" aria-labelledby="titulo-alcanzado">
-            <h2 id="titulo-alcanzado" className="bloque-titulo px-1">Lo que alcanzamos a hacer</h2>
-            <TableroEquipo eventos={eventos} runId={caso.runId} pais={(caso.pais ?? 'MX')} />
+          <section className="flex flex-col gap-3 border-t border-line pt-4" aria-labelledby="titulo-alcanzado">
+            <Kicker id="titulo-alcanzado">Lo que alcanzamos a hacer</Kicker>
+            <TableroEquipo eventos={eventos} runId={caso.runId} pais={caso.pais ?? 'MX'} nivel={3} />
           </section>
         )}
       </PantallaError>
     );
-  } else if (caso.estado === 'resuelto') {
+  } else if (vista === 'resuelto') {
     contenido = <PantallaResuelto caso={caso} />;
-  } else if (caso.estado === 'escalado') {
+  } else if (vista === 'escalado') {
     contenido = <PantallaEscalado caso={caso} />;
-  } else if (caso.estado === 'toca_seguimiento' || (caso.estado === 'enviado' && quiereResponder)) {
+  } else if (vista === 'seguimiento') {
     contenido = <PantallaSeguimiento caso={caso} onResponder={responder} />;
-  } else if (caso.estado === 'enviado') {
+  } else if (vista === 'enviado') {
     contenido = <PantallaEnviado caso={caso} onYaRespondieron={() => setQuiereResponder(true)} />;
-  } else if (caso.estado === 'listo_para_aprobar') {
+  } else if (vista === 'aprobacion') {
     contenido = (
       <PantallaAprobacion
         caso={caso}
@@ -93,20 +100,20 @@ export function PantallaCaso({ id }: Props) {
     );
   } else {
     contenido = (
-      <PantallaEquipo eventos={eventos} runId={caso.runId} pais={(caso.pais ?? 'MX')} reconectando={estadoConexion === 'reconectando'} />
+      <PantallaEquipo
+        eventos={eventos}
+        runId={caso.runId}
+        pais={caso.pais ?? 'MX'}
+        reconectando={estadoConexion === 'reconectando'}
+        relato={caso.relatoEscrito ?? caso.relato?.transcripcion ?? null}
+      />
     );
   }
 
   return (
-    <>
-      <EncabezadoCaso tienda={tienda} paso={paso} completo={enviado} />
-      {/* La aprobación usa dos columnas en escritorio (02-ui-responsiva.md §3): ancho de 1120 px. */}
-      <main className={pantalla === 'listo_para_aprobar'
-        ? 'mx-auto w-full max-w-[1120px] px-4 pb-12 pt-5 md:px-6 lg:px-8 lg:pt-8'
-        : 'mx-auto w-full max-w-[640px] px-4 pb-12 pt-5'}
-      >
-        {contenido}
-      </main>
-    </>
+    <main className={CONTENEDOR}>
+      {encabezado}
+      {contenido}
+    </main>
   );
 }

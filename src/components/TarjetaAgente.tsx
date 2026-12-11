@@ -1,57 +1,72 @@
-import { Check, LoaderCircle, TriangleAlert } from 'lucide-react';
+import { Check, CircleAlert, LoaderCircle, TriangleAlert } from 'lucide-react';
 import type { Pais } from '@/contracts';
+import { ChipEstado, type EstadoChip } from '@/components/ui/ChipEstado';
+import { IconoAgente } from './caso/IconoAgente';
 import { IconoHerramienta } from './IconoHerramienta';
 import type { EstadoTarjeta, Tarjeta } from './reductorEventos';
 import { AGENTES, ESTADO_TARJETA, HERRAMIENTA_NOMBRE, dominioDe, oficioDe } from './textos';
 
-const MARCO: Readonly<Record<EstadoTarjeta, string>> = {
-  espera: 'border-borde',
-  trabajando: 'border-acento shadow-[0_6px_20px_rgb(15_118_110/0.14)]',
-  listo: 'border-acento/60',
-  problema: 'border-rojo-borde',
+// Estado de la tarjeta → chip de marca: siempre ícono y palabra.
+const CHIP: Readonly<Record<EstadoTarjeta, EstadoChip>> = {
+  espera: 'inactivo',
+  trabajando: 'preparacion',
+  listo: 'resuelto',
+  problema: 'problema',
 };
 
-const ETIQUETA: Readonly<Record<EstadoTarjeta, string>> = {
-  espera: 'bg-fondo text-tinta-suave',
-  trabajando: 'bg-acento-suave text-acento-fuerte',
-  listo: 'bg-acento text-on-primary',
-  problema: 'bg-rojo-suave text-rojo',
+const ANILLO: Readonly<Record<EstadoTarjeta, string>> = {
+  espera: '',
+  trabajando: 'is-working',
+  listo: 'is-done',
+  problema: '',
 };
 
-type Props = { tarjeta: Tarjeta; pais: Pais };
+type Props = {
+  tarjeta: Tarjeta;
+  pais: Pais;
+  /** Nivel del nombre: un nivel bajo el título de su etapa (h3 bajo un h2, h4 bajo un h3). */
+  titulo?: 'h3' | 'h4';
+};
 
-export function TarjetaAgente({ tarjeta, pais }: Props) {
+/** Tarjeta de un integrante del equipo (.rl-agent del boceto) con sus pasos, avisos y resultado. */
+export function TarjetaAgente({ tarjeta, pais, titulo: Titulo = 'h3' }: Props) {
   const agente = AGENTES[tarjeta.agente];
   const { estado } = tarjeta;
   const trabajando = estado === 'trabajando';
-  // Un aviso sin estado de problema es un respaldo: la tarjeta queda en ámbar y el flujo sigue.
+  // Un aviso sin estado de problema es un respaldo: la tarjeta queda marcada en maíz y el flujo sigue.
   const respaldo = tarjeta.aviso !== null && estado !== 'problema';
+  const conDetalle = tarjeta.pasos.length > 0 || tarjeta.aviso || tarjeta.resultado || (trabajando && tarjeta.actividad);
 
   return (
-    <article className={`flex flex-col overflow-hidden rounded-2xl border-2 bg-papel transition-shadow ${respaldo ? 'border-ambar-borde' : MARCO[estado]}`}>
-      <header className={`flex items-center gap-3 px-3.5 py-3 ${trabajando ? 'bg-acento-suave/60' : ''}`}>
-        <span
-          aria-hidden
-          className={`grid size-12 shrink-0 place-items-center rounded-full bg-papel text-2xl ring-2 ${trabajando ? 'animate-latir ring-acento' : estado === 'listo' ? 'ring-acento/50' : 'ring-borde'}`}
-        >
-          {agente.icono}
+    <article
+      data-estado={estado}
+      className={[
+        'rl-card rl-agent min-w-0',
+        ANILLO[estado],
+        respaldo && 'rl-card--turn',
+        estado === 'problema' && 'border-error-fg',
+      ].filter(Boolean).join(' ')}
+    >
+      {/* Avatar, nombre y chip en una fila que se parte: si el texto crece (200 %) o la tarjeta es angosta,
+          el chip baja a su propia línea y el nombre y el oficio conservan su ancho de lectura. */}
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <span className="rl-av shrink-0">
+          <IconoAgente agente={tarjeta.agente} />
         </span>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-            <h4 className="text-lg font-bold leading-tight">{agente.nombre}</h4>
-            <p className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-sm font-semibold ${ETIQUETA[estado]}`}>
-              {trabajando && <LoaderCircle aria-hidden className="size-3.5 animate-spin" />}
-              {estado === 'listo' && <Check aria-hidden className="size-3.5" strokeWidth={3} />}
-              {estado === 'problema' && <TriangleAlert aria-hidden className="size-3.5" />}
-              {ESTADO_TARJETA[estado]}
-            </p>
-          </div>
-          <p className="leading-snug text-tinta-suave">{oficioDe(tarjeta.agente, pais)}</p>
+        <div className="min-w-0 flex-1 basis-[11ch]">
+          <Titulo className="rl-agent-n break-words">{agente.nombre}</Titulo>
+          <p className="rl-agent-o">{oficioDe(tarjeta.agente, pais)}</p>
         </div>
+        <ChipEstado
+          estado={CHIP[estado]}
+          texto={ESTADO_TARJETA[estado]}
+          icono={estado === 'listo' ? Check : estado === 'problema' ? CircleAlert : undefined}
+          className="shrink-0"
+        />
       </header>
 
-      {(tarjeta.pasos.length > 0 || tarjeta.aviso || tarjeta.resultado || (trabajando && tarjeta.actividad)) && (
-        <div className="flex flex-col gap-3 border-t border-borde/70 px-3.5 py-3">
+      {conDetalle && (
+        <div className="flex flex-col gap-3 border-t border-line pt-3">
           {trabajando && tarjeta.actividad && tarjeta.pasos.length === 0 && (
             <p className="animate-aparecer">{tarjeta.actividad}</p>
           )}
@@ -62,25 +77,27 @@ export function TarjetaAgente({ tarjeta, pais }: Props) {
                 const enCurso = trabajando && i === tarjeta.pasos.length - 1;
                 return (
                   <li key={paso.seq} className="flex animate-aparecer items-start gap-2.5">
-                    <span className={`mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg ${enCurso ? 'bg-acento text-on-primary' : 'bg-acento-suave text-acento-fuerte'}`}>
+                    <span
+                      className={`mt-0.5 grid size-8 shrink-0 place-items-center rounded-sm ${enCurso ? 'bg-primary text-on-primary' : 'bg-primary-soft text-primary'}`}
+                    >
                       {paso.herramienta
                         ? <IconoHerramienta herramienta={paso.herramienta} />
                         : <span aria-hidden className="size-1.5 rounded-full bg-current" />}
                     </span>
                     <div className="min-w-0 flex-1">
                       {paso.herramienta && (
-                        <p className="text-[13px] font-bold uppercase tracking-wide text-acento-fuerte">{HERRAMIENTA_NOMBRE[paso.herramienta]}</p>
+                        <p className="text-[13px] font-bold tracking-wide text-primary uppercase">{HERRAMIENTA_NOMBRE[paso.herramienta]}</p>
                       )}
-                      <p className="break-words leading-snug">{paso.texto}</p>
+                      <p className="leading-snug break-words">{paso.texto}</p>
                       {paso.enlace && (
-                        <a href={paso.enlace} target="_blank" rel="noopener noreferrer" className="enlace min-h-0 break-all py-1 text-[15px]">
+                        <a href={paso.enlace} target="_blank" rel="noopener noreferrer" className="enlace break-all text-[15px]">
                           {dominioDe(paso.enlace)}
                         </a>
                       )}
                     </div>
                     {enCurso
-                      ? <LoaderCircle aria-hidden className="mt-1.5 size-4 shrink-0 animate-spin text-acento" />
-                      : <Check aria-hidden className="mt-1.5 size-4 shrink-0 text-acento/70" strokeWidth={3} />}
+                      ? <LoaderCircle aria-hidden className="mt-1.5 size-4 shrink-0 animate-spin text-primary motion-reduce:animate-none" />
+                      : <Check aria-hidden className="mt-1.5 size-4 shrink-0 text-done-fg" strokeWidth={3} />}
                   </li>
                 );
               })}
@@ -88,18 +105,21 @@ export function TarjetaAgente({ tarjeta, pais }: Props) {
           )}
 
           {tarjeta.aviso && (
-            <p className={`animate-aparecer ${estado === 'problema' ? 'aviso-rojo' : 'aviso-ambar'}`}>{tarjeta.aviso}</p>
+            <p className={`flex animate-aparecer items-start gap-2 ${estado === 'problema' ? 'aviso-rojo' : 'aviso-ambar'}`}>
+              <TriangleAlert aria-hidden className="mt-0.5 size-[18px] shrink-0" />
+              <span>{tarjeta.aviso}</span>
+            </p>
           )}
 
           {tarjeta.resultado && (
-            <div className="animate-aparecer rounded-xl bg-acento-suave p-3">
-              <p className="font-bold text-acento-fuerte">{tarjeta.resultado.texto}</p>
+            <div className="animate-aparecer rounded-md bg-primary-soft p-3">
+              <p className="font-bold text-text">{tarjeta.resultado.texto}</p>
               {tarjeta.resultado.datos.length > 0 && (
                 <dl className="mt-1.5 grid grid-cols-[auto_1fr] gap-x-2.5 gap-y-0.5">
                   {tarjeta.resultado.datos.map(dato => (
                     <div key={dato.etiqueta} className="contents">
-                      <dt className="text-tinta-suave">{dato.etiqueta}</dt>
-                      <dd className="min-w-0 break-words font-semibold">{dato.valor}</dd>
+                      <dt className="text-muted">{dato.etiqueta}</dt>
+                      <dd className="min-w-0 font-bold break-words">{dato.valor}</dd>
                     </div>
                   ))}
                 </dl>

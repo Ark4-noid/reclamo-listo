@@ -13,7 +13,7 @@ import {
   textoFalta, versionEsperadaDatos, type BorradorPersona,
 } from './aprobacion/reglasAprobacion';
 import { TarjetaTuTurno } from './aprobacion/TarjetaTuTurno';
-import { useEsEscritorio } from './aprobacion/useEsEscritorio';
+import { useEsEscritorio } from './caso/useEsEscritorio';
 import { BloqueCanal } from './BloqueCanal';
 import { BloqueLey } from './BloqueLey';
 import { guardarPersona, leerPersona } from './borrador';

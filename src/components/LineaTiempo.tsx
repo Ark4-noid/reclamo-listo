@@ -1,4 +1,4 @@
-import { Check, Circle, Hourglass } from 'lucide-react';
+import { Bell, Check, FileText } from 'lucide-react';
 
 export type HitoLinea = {
   estado: 'hecho' | 'pendiente' | 'eventual';
@@ -6,27 +6,36 @@ export type HitoLinea = {
   texto: string;
 };
 
-type Props = { hitos: readonly HitoLinea[] };
+type Props = { hitos: readonly HitoLinea[]; etiqueta?: string };
 
-export function LineaTiempo({ hitos }: Props) {
+const PUNTO: Readonly<Record<HitoLinea['estado'], string>> = {
+  hecho: 'bg-done-bg text-done-fg',
+  pendiente: 'bg-accent text-on-accent',
+  eventual: 'bg-surface-2 text-muted',
+};
+
+const ICONO = { hecho: Check, pendiente: Bell, eventual: FileText } as const;
+
+/** Línea de tiempo del boceto (.tl): lo hecho en verde, lo próximo en maíz, lo eventual en gris. */
+export function LineaTiempo({ hitos, etiqueta = 'Qué pasa ahora' }: Props) {
   return (
-    <ol className="bloque flex flex-col gap-4">
-      {hitos.map(hito => (
-        <li key={hito.cuando} className="flex items-start gap-3">
-          <span
-            aria-hidden
-            className={`mt-0.5 grid size-8 shrink-0 place-items-center rounded-full ${hito.estado === 'hecho' ? 'bg-acento text-on-primary' : hito.estado === 'pendiente' ? 'bg-ambar-suave text-ambar' : 'bg-fondo text-tinta-suave'}`}
-          >
-            {hito.estado === 'hecho' && <Check className="size-4.5" strokeWidth={3} />}
-            {hito.estado === 'pendiente' && <Hourglass className="size-4" />}
-            {hito.estado === 'eventual' && <Circle className="size-4" />}
-          </span>
-          <p className="min-w-0 break-words">
-            <span className="block font-semibold">{hito.cuando}</span>
-            <span className={hito.estado === 'eventual' ? 'text-tinta-suave' : ''}>{hito.texto}</span>
-          </p>
-        </li>
-      ))}
+    <ol aria-label={etiqueta} className="rl-card flex flex-col p-4 lg:p-5">
+      {hitos.map((hito, i) => {
+        const Icono = ICONO[hito.estado];
+        const ultimo = i === hitos.length - 1;
+        return (
+          <li key={hito.cuando} className={`relative grid grid-cols-[28px_minmax(0,1fr)] gap-3 ${ultimo ? '' : 'pb-4'}`}>
+            {!ultimo && <span aria-hidden className="absolute top-7 bottom-0 left-[13px] w-0.5 bg-line" />}
+            <span aria-hidden className={`grid size-7 place-items-center rounded-full ${PUNTO[hito.estado]}`}>
+              <Icono className="size-4" strokeWidth={2.5} />
+            </span>
+            <p className="min-w-0 break-words">
+              <b className="block">{hito.cuando}</b>
+              <span className="text-[15px] text-muted">{hito.texto}</span>
+            </p>
+          </li>
+        );
+      })}
     </ol>
   );
 }

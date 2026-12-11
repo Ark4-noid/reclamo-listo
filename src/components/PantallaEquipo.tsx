@@ -1,22 +1,40 @@
+'use client';
+
 import type { EventoCaso, Pais } from '@/contracts';
+import { LoQueNosDiste } from './caso/LoQueNosDiste';
+import { TableroEquipoAncho } from './caso/TableroEquipoAncho';
+import { TituloPantalla } from './caso/TituloPantalla';
+import { useEsEscritorio } from './caso/useEsEscritorio';
 import { TableroEquipo } from './TableroEquipo';
+import { comprobante } from './textos';
 
 type Props = {
   eventos: readonly EventoCaso[];
   runId: string | null;
   pais: Pais;
   reconectando: boolean;
+  /** Lo que la persona contó, para «Lo que nos diste» en escritorio. */
+  relato: string | null;
 };
 
-export function PantallaEquipo({ eventos, runId, pais, reconectando }: Props) {
+export function PantallaEquipo({ eventos, runId, pais, reconectando, relato }: Props) {
+  const escritorio = useEsEscritorio();
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-bold leading-tight">Tu equipo está trabajando</h1>
-        <p className="text-tinta-suave">Toma cerca de un minuto. Puedes cerrar la página y volver: seguimos trabajando.</p>
-      </div>
-      {reconectando && <p role="status" className="self-start rounded-full bg-ambar-suave px-3 py-1 text-ambar">Reconectando…</p>}
-      <TableroEquipo eventos={eventos} runId={runId} pais={pais} />
+    <div className="flex flex-col gap-5 lg:gap-7">
+      <TituloPantalla bajada="Toma cerca de un minuto. Puedes cerrar la página y volver: seguimos trabajando.">
+        Tu equipo está trabajando
+      </TituloPantalla>
+      {reconectando && <p role="status" className="rl-chip rl-chip--turn self-start">Reconectando…</p>}
+      {escritorio
+        ? (
+          <TableroEquipoAncho
+            eventos={eventos}
+            runId={runId}
+            pais={pais}
+            arriba={<LoQueNosDiste relato={relato} comprobante={comprobante(pais)} />}
+          />
+        )
+        : <TableroEquipo eventos={eventos} runId={runId} pais={pais} />}
     </div>
   );
 }
