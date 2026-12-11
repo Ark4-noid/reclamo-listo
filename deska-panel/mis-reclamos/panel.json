@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "id": "reclamo-listo",
+  "name": "Mis reclamos",
+  "version": "0.1.0",
+  "description": "Sigue el estado de tus reclamos de consumo hechos con Reclamo Listo.",
+  "author": "Shinsekai",
+  "icon": "icon.svg",
+  "category": "other",
+  "permissions": [],
+  "network": ["reclamo-listo-omega.vercel.app"],
+  "sdk": 1,
+  "contributes": {
+    "panel": { "entry": "index.html", "scope": "workspace", "size": { "width": 360, "height": 420 } }
+  }
+}

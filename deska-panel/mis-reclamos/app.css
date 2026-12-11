@@ -1,0 +1,176 @@
+/* Panel «Mis reclamos». Los colores vienen de las variables de Deska, que el SDK escribe en :root. */
+
+:root {
+  color-scheme: dark light;
+  /* Deska no trae un color de aviso: este ámbar solo se usa en el punto de estado. */
+  --mr-aviso: #d99a00;
+}
+
+* { box-sizing: border-box; }
+
+html, body { height: 100%; }
+
+body {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--deska-bg);
+  color: var(--deska-text);
+  font: 13px/1.45 var(--deska-font-ui, system-ui, sans-serif);
+}
+
+[hidden] { display: none !important; }
+
+main {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 12px 4px;
+  gap: 8px;
+}
+
+.centro {
+  margin: auto;
+  padding: 0 16px;
+  text-align: center;
+  color: var(--deska-text-secondary);
+}
+
+.aviso {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--deska-border);
+  border-left: 3px solid var(--deska-danger);
+  border-radius: var(--deska-radius-small, 6px);
+  background: var(--deska-surface);
+}
+
+.lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.fila {
+  display: grid;
+  grid-template-columns: 10px 1fr auto;
+  column-gap: 10px;
+  align-items: start;
+  padding: 10px;
+  border: 1px solid var(--deska-border);
+  border-radius: var(--deska-radius, 10px);
+  background: var(--deska-surface);
+}
+
+.punto {
+  width: 10px;
+  height: 10px;
+  margin-top: 4px;
+  border-radius: 50%;
+  background: var(--deska-text-tertiary);
+}
+.punto.curso { background: var(--deska-accent); }
+.punto.accion { background: var(--mr-aviso); box-shadow: 0 0 0 3px color-mix(in srgb, var(--mr-aviso) 30%, transparent); }
+.punto.ok { background: var(--deska-success); }
+.punto.error { background: var(--deska-danger); }
+.punto.espera { animation: latido 1.2s ease-in-out infinite; }
+
+@keyframes latido {
+  50% { opacity: 0.35; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .punto.espera { animation: none; }
+}
+
+.texto { min-width: 0; }
+
+.titulo {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.estado {
+  margin: 2px 0 0;
+  color: var(--deska-text-secondary);
+  overflow-wrap: anywhere;
+}
+.fila.accion .estado { color: var(--deska-text); font-weight: 600; }
+
+button, input {
+  font: inherit;
+  color: inherit;
+  border-radius: var(--deska-radius-small, 6px);
+}
+
+button { cursor: pointer; }
+button:disabled { cursor: default; opacity: 0.6; }
+
+:focus-visible {
+  outline: 2px solid var(--deska-focus);
+  outline-offset: 1px;
+}
+
+.quitar {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--deska-text-secondary);
+}
+.quitar:hover { border-color: var(--deska-border); color: var(--deska-text); }
+.quitar.destacado {
+  padding: 0 10px;
+  border-color: var(--deska-border);
+  background: var(--deska-bg);
+  color: var(--deska-text);
+}
+
+.agregar {
+  padding: 8px 12px 12px;
+  border-top: 1px solid var(--deska-border);
+}
+
+.agregar label {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--deska-text-secondary);
+}
+
+.campo {
+  display: flex;
+  gap: 6px;
+}
+
+.campo input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--deska-border);
+  background: var(--deska-surface);
+}
+.campo input::placeholder { color: var(--deska-text-tertiary); }
+
+.campo button {
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  background: var(--deska-accent);
+  color: var(--deska-on-accent);
+  font-weight: 600;
+}
+
+.mensaje {
+  min-height: 1.45em;
+  margin: 4px 0 0;
+  color: var(--deska-text-secondary);
+}
+.mensaje.error { color: var(--deska-text); }
+.mensaje.error::before { content: '● '; color: var(--deska-danger); }
