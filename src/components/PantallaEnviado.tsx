@@ -7,6 +7,7 @@ import { BotonCopiar } from './BotonCopiar';
 import { LineaTiempo } from './LineaTiempo';
 import { TextoEscalamiento } from './TextoEscalamiento';
 import { urlPdf } from './clienteApi';
+import { cuandoSeEnvio } from './cuandoSeEnvio';
 import { ORGANISMO } from './textos';
 
 type Props = {
@@ -14,14 +15,6 @@ type Props = {
   /** Lleva a la pregunta de seguimiento sin esperar la fecha. */
   onYaRespondieron: () => void;
 };
-
-/** «Hoy, 15:02», o la fecha si el envío fue otro día. */
-function cuandoSeEnvio(iso: string, caso: Caso): string {
-  const fecha = new Date(iso);
-  const hora = fecha.toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });
-  const esHoy = fecha.toDateString() === new Date().toDateString();
-  return esHoy ? `Hoy, ${hora}` : `${fechaSinAnio(hoyEn(caso.pais, fecha))}, ${hora}`;
-}
 
 export function PantallaEnviado({ caso, onYaRespondieron }: Props) {
   const [url, setUrl] = useState('');
@@ -39,7 +32,7 @@ export function PantallaEnviado({ caso, onYaRespondieron }: Props) {
 
       <LineaTiempo
         hitos={[
-          { estado: 'hecho', cuando: cuandoSeEnvio(envio.enviadoEn ?? caso.actualizadoEn, caso), texto: `Carta enviada a ${envio.para}` },
+          { estado: 'hecho', cuando: cuandoSeEnvio(envio.enviadoEn ?? caso.actualizadoEn, caso.pais, new Date()), texto: `Carta enviada a ${envio.para}` },
           { estado: 'pendiente', cuando: fechaRecordatorio, texto: 'Te recordamos revisar si te respondieron' },
           { estado: 'eventual', cuando: 'Si no responden', texto: `Reclamo ${organismo.ante}, ya preparado` },
         ]}
