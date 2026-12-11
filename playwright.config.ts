@@ -25,6 +25,8 @@ export default defineConfig({
       DEMO_INBOX: 'tienda-demo@example.com',
       FOLLOWUP_SECONDS: '15',
       ALLOWED_RECIPIENTS: 'mariana@example.com',
+      // Valor de prueba, no es un secreto: enciende «Envíame mis enlaces» (C5, 10 R9).
+      CORREO_PEPPER: 'e2e-pepper-de-prueba-no-es-un-secreto-0123',
     },
   },
 });
