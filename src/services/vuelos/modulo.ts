@@ -18,7 +18,7 @@ import { aerolineaConocida } from './aerolineas';
 import { cartaVuelo, conCifra, hechosDePlantilla, validarCartaVuelo } from './carta';
 import { TEXTO_CAUSA, TEXTO_ELECCION, pideEleccion, preguntasVuelo, situacionParcial } from './datos';
 import { escalamientoVuelo } from './escalamiento';
-import { alcanceRuta, boletaSinDatosPersonales, clasificacionSinDatosPersonales, datosDelPase, rutaNacional, type DatosPase } from './pase';
+import { alcanceRuta, boletaSinDatosPersonales, paseDeOtraAerolinea, clasificacionSinDatosPersonales, datosDelPase, rutaNacional, type DatosPase } from './pase';
 import { aCentavos, pesos, vistaCompensacion } from './vista';
 
 const MS_DIA = 86_400_000;
@@ -162,7 +162,10 @@ export async function procesarVuelo(caso: Caso, contexto: ContextoTipo): Promise
   // Sin la fecha del vuelo en el pase ni en el relato no se inventa una (ni se usa la de hoy).
   // Sin un pase reconocido (p. ej., la foto es un ticket de tienda) no hay destinatario: se pide la foto del pase.
   // Cinturón: la aerolínea tiene que estar en la lista de canales, antes de guardar nada del vuelo.
-  if (!aerolineaConocida(leido.aerolinea)) throw new ErrorReclamo('BOLETA_ILEGIBLE');
+  if (!aerolineaConocida(leido.aerolinea)) {
+    // Un pase bien leído de otra aerolínea no es una foto ilegible: ese camino aún no está disponible.
+    throw new ErrorReclamo(paseDeOtraAerolinea(boleta) ? 'CAMINO_NO_DISPONIBLE' : 'BOLETA_ILEGIBLE');
+  }
   if (leido.fecha === null) throw new ErrorReclamo('FALTA_FECHA');
   const pase: PaseConFecha = { ...leido, fecha: leido.fecha };
   if (!boleta?.legible) await aviso('lector', 'No pude leer todo el pase. Sigo con lo que contaste.');

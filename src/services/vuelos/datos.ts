@@ -3,7 +3,7 @@
 import { PRECIO_BOLETO_MAXIMO, PRECIO_BOLETO_MINIMO, type CausaVuelo, type Caso, type EleccionVuelo, type RespuestasDatos, type SituacionVuelo } from '@/contracts';
 
 export type TipoVuelo = SituacionVuelo['tipo'];
-export type CampoVuelo = 'precioBoleto' | 'minutosRetraso' | 'causa' | 'eleccion';
+export type CampoVuelo = 'fechaVuelo' | 'precioBoleto' | 'minutosRetraso' | 'causa' | 'eleccion';
 export type PreguntaVuelo = { campo: CampoVuelo; pregunta: string };
 
 /** Lo que se sabe de la situación, juntando respuestas, lo ya guardado y el relato escrito. */
@@ -16,6 +16,7 @@ export type SituacionParcial = {
 };
 
 export const PREGUNTAS_VUELO: Readonly<Record<CampoVuelo, string>> = {
+  fechaVuelo: '¿Qué día era tu vuelo?',
   precioBoleto: '¿Cuánto pagaste por el boleto?',
   minutosRetraso: '¿Cuánto se retrasó tu vuelo?',
   causa: '¿Qué causa te dio la aerolínea?',
@@ -93,7 +94,12 @@ export function minutosDelRelato(texto: string | null | undefined): number | nul
   return null;
 }
 
-type CasoVuelo = Pick<Caso, 'respuestas' | 'vuelo' | 'relatoEscrito'> & { relato?: Caso['relato'] };
+type CasoVuelo = Pick<Caso, 'respuestas' | 'vuelo' | 'relatoEscrito'> & { relato?: Caso['relato']; estado?: Caso['estado']; error?: Caso['error'] };
+
+/** El pase leído no traía fecha y la corrida terminó en FALTA_FECHA: se pregunta, nunca se inventa. */
+export function pideFechaVuelo(caso: CasoVuelo): boolean {
+  return caso.estado === 'error' && caso.error?.codigo === 'FALTA_FECHA' && !caso.respuestas?.fechaVuelo;
+}
 
 export function situacionParcial(caso: CasoVuelo): SituacionParcial {
   const r: RespuestasDatos = caso.respuestas ?? {};
@@ -134,6 +140,7 @@ export function preguntasVuelo(caso: CasoVuelo): PreguntaVuelo[] {
   if (eleccionPendiente && (pideEleccion(s) || (aunNoSeSabe && s.causa !== 'clima' && s.causa !== 'autoridad'))) {
     faltan.push('eleccion');
   }
+  if (pideFechaVuelo(caso)) faltan.unshift('fechaVuelo');
   return faltan.map(campo => ({ campo, pregunta: PREGUNTAS_VUELO[campo] }));
 }
 

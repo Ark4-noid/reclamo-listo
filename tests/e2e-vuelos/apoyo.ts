@@ -3,6 +3,8 @@
 import { expect, type Page } from '@playwright/test';
 
 export const RUTA_PASE = 'demo/vuelo/pase-abordar-aero-demo.png';
+/** El mismo pase, sin la fecha impresa (y 2 px más alto, para que los dobles lo distingan por contenido). */
+export const RUTA_PASE_SIN_FECHA = 'demo/vuelo/pase-abordar-aero-demo-sin-fecha.png';
 export const RELATO_VUELO = 'Mi vuelo AD 214 de Ciudad de México a Guadalajara del 5 de diciembre se retrasó muchísimo y nadie nos explicó nada.';
 export const PERSONA = { nombre: 'Persona Demo', correo: 'persona.demo@example.com' };
 
@@ -11,9 +13,9 @@ export const PERSONA = { nombre: 'Persona Demo', correo: 'persona.demo@example.c
  * como «ticket.jpg» y los dobles la reconocen por contenido). Con `elegir`, el camino de QA: «No es eso» y la
  * elección manual. Termina en /caso/:id.
  */
-export async function iniciarVuelo(page: Page, o: { foto?: string; elegir?: boolean } = {}): Promise<string> {
+export async function iniciarVuelo(page: Page, o: { foto?: string; elegir?: boolean ; relato?: string } = {}): Promise<string> {
   await page.goto('/');
-  await page.getByRole('textbox', { name: 'Cuéntanos qué pasó' }).fill(RELATO_VUELO);
+  await page.getByRole('textbox', { name: 'Cuéntanos qué pasó' }).fill(o.relato ?? RELATO_VUELO);
   const selector = page.waitForEvent('filechooser');
   // En celular la puerta es «Tomar foto»; en escritorio, «Elegir archivo».
   await page.getByRole('button', { name: /^(Tomar foto|Elegir archivo)$/ }).first().click();
@@ -45,3 +47,50 @@ export async function responderCuatro(page: Page, o: { duracion?: string; causa?
     await page.getByRole('button', { name: new RegExp(o.eleccion ?? 'Mi dinero de vuelta') }).click();
   }
 }
+
+/** El relato sin fecha: el pase de prueba tampoco la trae, así que la corrida termina en FALTA_FECHA. */
+export const RELATO_SIN_FECHA = 'Mi vuelo AD 214 de Ciudad de México a Guadalajara se retrasó muchísimo y nadie nos explicó nada.';
+
+/**
+ * Pase sin fecha de punta a punta: cuatro respuestas, FALTA_FECHA, la pregunta de la fecha, un 400 simulado con
+ * `campo: 'fechaVuelo'` (se marca y se enfoca), la fecha real por POST /datos y la aprobación con esa fecha.
+ */
+export async function paseSinFecha(page: Page, revisar: (nombre: string) => Promise<void>): Promise<void> {
+  await iniciarVuelo(page, { relato: RELATO_SIN_FECHA, foto: RUTA_PASE_SIN_FECHA });
+  await responderCuatro(page);
+  const titulo = page.getByRole('heading', { level: 1, name: '¿Qué día era tu vuelo?' });
+  await expect(titulo).toBeVisible({ timeout: 90_000 });
+  const campo = page.getByLabel('Fecha del vuelo');
+  await expect(campo).toHaveAttribute('type', 'date');
+  await expect(page.getByText(/No la encontramos en tu pase de abordar/)).toBeVisible();
+  const alto = await campo.evaluate(el => el.getBoundingClientRect().height);
+  expect(alto).toBeGreaterThanOrEqual(44);
+  await revisar('fecha');
+
+  // Primer envío: el servidor rechaza la fecha (simulado) y el campo queda marcado y con el foco.
+  let simulado = false;
+  await page.route('**/api/casos/*/datos', async route => {
+    if (simulado) return route.continue();
+    simulado = true;
+    await route.fulfill({ status: 400, contentType: 'application/json',
+      body: JSON.stringify({ error: { codigo: 'DATOS_INVALIDOS', mensaje: 'Revisa el dato indicado.', campo: 'fechaVuelo' } }) });
+  });
+  await campo.fill('2026-12-05');
+  await page.getByRole('button', { name: 'Seguir' }).click();
+  await expect(campo).toHaveAttribute('aria-invalid', 'true');
+  await expect(campo).toBeFocused();
+  await expect(campo).toHaveValue('2026-12-05');
+  await expect(page.getByText('Pregunta 1 de 1')).toBeVisible();
+  await expect(page.getByText('Revisa la fecha: tiene que ser un día que ya pasó.')).toBeVisible();
+  await revisar('fecha-error');
+
+  // Segundo envío: llega a la API real con respuestas.fechaVuelo.
+  const peticion = page.waitForRequest(r => r.url().endsWith('/datos') && r.method() === 'POST');
+  await campo.fill('2026-12-05');
+  await page.getByRole('button', { name: 'Seguir' }).click();
+  expect((await peticion).postDataJSON()).toMatchObject({ respuestas: { fechaVuelo: '2026-12-05' } });
+  await expect(page.locator('[data-compensacion="con-cifra"]').first()).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByText(/5 de diciembre de 2026/).first()).toBeVisible();
+  await revisar('aprobacion');
+}
+

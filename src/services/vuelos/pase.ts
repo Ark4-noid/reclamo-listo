@@ -163,6 +163,17 @@ export function paseLeido(boleta: Boleta | null): { aerolinea: AerolineaConocida
   return { aerolinea, numero, origen: ruta.origen, destino: ruta.destino };
 }
 
+/**
+ * Un pase bien leído de una aerolínea que no está en la lista de canales: hay aerolínea escrita, número de vuelo
+ * y origen y destino reconocidos, pero la aerolínea no es conocida. No es una foto ilegible.
+ */
+export function paseDeOtraAerolinea(boleta: Boleta | null): boolean {
+  if (!boleta?.legible || !boleta.tienda?.trim() || aerolineaConocida(boleta.tienda)) return false;
+  const items = boleta.items.map(i => i.descripcion).join(' · ');
+  const ruta = rutaDeTexto(items);
+  return numeroDeVuelo(items) !== null && ruta !== null && ruta.origen !== ORIGEN_NO_INDICADO && ruta.destino !== DESTINO_NO_INDICADO;
+}
+
 /** Aerolínea de una clasificación pase_abordar, solo si está en la lista de canales. */
 function aerolineaClasificada(clasificacion: Clasificacion | null): AerolineaConocida | null {
   if (clasificacion?.tipo !== 'pase_abordar' || !/^Pase de abordar\b/i.test(clasificacion.resumen)) return null;
@@ -224,6 +235,9 @@ const SENAL_SEGURA = /^(?:Moneda [A-Z]{3}|Documento de demostración|Pase de abo
  */
 export function clasificacionSinDatosPersonales(c: Clasificacion, pase?: Pick<DatosPase, 'aerolinea' | 'numero'>): Clasificacion {
   const numero = pase?.numero ?? numeroDeVuelo(c.resumen);
-  const resumen = pase ? `Pase de abordar de ${pase.aerolinea}, vuelo ${pase.numero}` : numero ? `Pase de abordar, vuelo ${numero}` : 'Pase de abordar';
+  // Una aerolínea de la lista de canales no es un dato personal: se conserva para la corrida que sigue a FALTA_FECHA.
+  const aerolinea = pase?.aerolinea ?? aerolineaClasificada(c)?.nombre ?? null;
+  const resumen = aerolinea && numero ? `Pase de abordar de ${aerolinea}, vuelo ${numero}`
+    : numero ? `Pase de abordar, vuelo ${numero}` : 'Pase de abordar';
   return { ...c, resumen: corto(resumen, 120), senales: c.senales.filter(s => SENAL_SEGURA.test(s)) };
 }

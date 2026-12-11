@@ -462,7 +462,8 @@ describe('EV-80 · la clasificación no conserva nombre ni reservación en ning�
     expect(r.caso.estado).toBe('error');
     expect(r.caso.error!.codigo).toBe('FALTA_FECHA');
     const final = await revisar(r, false);
-    expect(final.clasificacion!.resumen).toBe('Pase de abordar, vuelo AD 214');
+    // La aerolínea de la lista se conserva (no es un dato personal); el nombre y la clave, no.
+    expect(final.clasificacion!.resumen).toBe('Pase de abordar de Aero Demo, vuelo AD 214');
   });
 
   it('error antes de leer el pase (bandera apagada) con el resumen contaminado', async () => {
@@ -533,6 +534,65 @@ describe('ticket de tienda con código de producto (TV55, LG55, HP214…)', () =
     const r = await corrida(RELATO, DATOS, { clasificacion: CLASIFICACIONES[0]![1], lector: paseLeido });
     expect(r.caso.estado).toBe('listo_para_aprobar');
     expect(r.caso.carta!.destinatario).toBe('Aero Demo');
+  });
+});
+
+// Pendiente del PR #78: el pase sin fecha ya no termina en FALTA_FECHA sin salida.
+describe('fecha del vuelo cuando el pase no la trae', () => {
+  const SIN_FECHA = 'Aero Demo canceló mi vuelo AD 214 de Ciudad de México a Guadalajara.';
+  const DATOS = { precioBoleto: 1749, causa: 'tecnica', eleccion: 'reembolso' } as const;
+
+  it('tras FALTA_FECHA se pregunta la fecha (primero) y nada más; con la respuesta, ya no', async () => {
+    const { caso } = await corrida(SIN_FECHA, DATOS);
+    expect(caso.error!.codigo).toBe('FALTA_FECHA');
+    expect(preguntasVuelo(caso).map(p => p.campo)).toEqual(['fechaVuelo']);
+    expect(datosFaltantes(caso, obtenerModuloTipo('vuelo')).map(d => d.campo)).toEqual(['fechaVuelo']);
+    expect(preguntasVuelo({ ...caso, respuestas: { ...caso.respuestas, fechaVuelo: '2026-12-05' } })).toEqual([]);
+    // Antes de la corrida, o con otro error, la fecha no se pregunta: el pase puede traerla.
+    expect(preguntasVuelo({ ...caso, estado: 'recibido', error: null }).map(p => p.campo)).not.toContain('fechaVuelo');
+  });
+
+  it('con la fecha respondida en /datos la corrida termina con carta y esa fecha (sin inventarla)', async () => {
+    const { caso, c, repo } = await corrida(SIN_FECHA, DATOS);
+    await repo.guardarDatos(caso.id, { versionEsperada: caso.versionDatos, respuestas: { fechaVuelo: '2026-12-05' } });
+    const conFecha = (await repo.leer(caso.id))!;
+    expect(conFecha.estado).toBe('recibido');
+    exigirDatosCompletos(conFecha, obtenerModuloTipo('vuelo'));
+    const inicio = await repo.iniciarCorrida(caso.id);
+    if (inicio.resultado !== 'iniciada') throw new Error('No inició');
+    await crearOrquestador(crearAgentesFalsos(conFecha), { registrar: () => {} })(caso.id, inicio.runId, c.servicios);
+    const final = (await repo.leer(caso.id))!;
+    expect(final.estado).toBe('listo_para_aprobar');
+    expect(final.vuelo!.fecha).toBe('2026-12-05');
+    expect(final.carta!.bloqueCompra).toContain('5 de diciembre de 2026');
+  });
+});
+
+// Seguimiento del revisor del PR #89: un pase bien leído de una aerolínea fuera de la lista no es una foto ilegible.
+describe('pase de una aerolínea que no está en la lista de canales', () => {
+  const RELATO = 'Mi vuelo AE 101 de Ciudad de México a Guadalajara del 5 de diciembre se retrasó más de cuatro horas.';
+  const DATOS = { precioBoleto: 1749, minutosRetraso: 300, causa: 'tecnica', eleccion: 'reembolso' } as const;
+  // Aerolínea ficticia de prueba: no existe y no está en la lista.
+  const otroPase = Boleta.parse({ ...paseLeido, tienda: 'Aerolínea Ejemplo', items: [{ ...paseLeido.items[0], descripcion: 'Vuelo AE 101 · MEX → GDL · Ciudad de México a Guadalajara' }] });
+  const CLASIFICACIONES: [string, Clasificacion][] = [
+    ['clasificado como pase', { ...clasificacion, resumen: 'Pase de abordar de Aerolínea Ejemplo, vuelo AE 101' }],
+    ['elegido a mano sobre otra clasificación', { ...clasificacion, tipo: 'boleta', resumen: 'Documento', senales: [] }],
+  ];
+
+  it.each(CLASIFICACIONES)('%s: CAMINO_NO_DISPONIBLE, sin carta, canal, vuelo ni cifra', async (_n, c) => {
+    const r = await corrida(RELATO, DATOS, { clasificacion: c, lector: otroPase });
+    expect(r.caso.estado).toBe('error');
+    expect(r.caso.error!.codigo).toBe('CAMINO_NO_DISPONIBLE');
+    expect(r.caso.carta).toBeNull();
+    expect(r.caso.canal).toBeNull();
+    expect(r.caso.vuelo).toBeNull();
+    expect(JSON.stringify(await r.repo.leer(r.caso.id)) + JSON.stringify(r.eventos)).not.toMatch(/437\.25|Estimado|Atentamente/);
+  });
+
+  it('un ticket de tienda sigue siendo BOLETA_ILEGIBLE (pide el pase), no «aerolínea no disponible»', async () => {
+    const ticket = Boleta.parse({ ...paseLeido, tienda: 'Tienda Centro', items: [{ ...paseLeido.items[0], descripcion: 'TV 55 pulgadas' }] });
+    const r = await corrida(RELATO, DATOS, { clasificacion: CLASIFICACIONES[1]![1], lector: ticket });
+    expect(r.caso.error!.codigo).toBe('BOLETA_ILEGIBLE');
   });
 });
 
