@@ -3,7 +3,7 @@ import { type NuevoCaso, type RepositorioCasos } from '@/contracts';
 import { crearRepositorioMemoria } from '@/fakes/repositorioMemoria';
 import { crearRepositorioRedis } from '@/services/repositorioRedis';
 import { crearAlmacenMemoria } from '@/services/redis/almacenMemoria';
-import { crearRegistroTipos, datosFaltantes, exigirDatosCompletos, type ModuloTipo } from '@/services/tipos';
+import { crearRegistroTipos, datosFaltantes, exigirDatosCompletos, type DatosTipo } from '@/services/tipos';
 
 const T0 = Date.parse('2026-12-12T15:00:00.000Z');
 const nuevo: NuevoCaso = { persona: null, pais: 'MX', relatoEscrito: 'Mi compra tiene un problema.',
@@ -72,7 +72,7 @@ describe.each(['memoria', 'redis'])('R17 atómico (%s)', tipo => {
     await expect(repo.guardarDatos(c.id, { versionEsperada: 0, respuestas: { pais: 'CL' } })).rejects.toMatchObject({ codigo: 'ENVIO_EN_CURSO' });
     await repo.soltarCandadoEnvio(c.id, token!);
     await repo.iniciarCorrida(c.id);
-    await expect(repo.guardarDatos(c.id, { versionEsperada: 0, respuestas: { pais: 'CL' } })).rejects.toMatchObject({ codigo: 'ESTADO_INVALIDO' });
+    await expect(repo.guardarDatos(c.id, { versionEsperada: 0, respuestas: { pais: 'CL' } })).rejects.toMatchObject({ codigo: 'CORRIDA_EN_CURSO' });
     expect((await repo.leer(c.id))!.versionDatos).toBe(0);
   });
 });
@@ -91,7 +91,7 @@ it('R17 conserva TTL y rechaza archivos y claves no declaradas en respuestas JSO
 it('ModuloTipo declara preguntas antes de iniciar trabajo caro', async () => {
   const repo = crear('memoria');
   const c = await repo.crear(nuevo);
-  const modulo: ModuloTipo = { tipo: 'defecto', datosFaltantes: caso => caso.respuestas.fechaEntrega ? []
+  const modulo: DatosTipo = { tipo: 'defecto', datosFaltantes: caso => caso.respuestas.fechaEntrega ? []
     : [{ campo: 'fechaEntrega', pregunta: '¿Cuándo lo recibiste?' }] };
   expect(crearRegistroTipos([modulo]).get('defecto')).toBe(modulo);
   expect(() => crearRegistroTipos([modulo, modulo])).toThrow();

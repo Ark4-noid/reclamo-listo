@@ -3,7 +3,8 @@ import { CorridaObsoleta, type ProcesarCaso } from '@/contracts';
 import { hoyEn } from '@/lib/fechas';
 import { resultadoEjemplo } from './casoEjemplo';
 import { eventosEjemplo } from './eventosEjemplo';
-import { casoV2Ejemplo } from './casosV2Ejemplo';
+import { crearOrquestador } from '@/orchestrator/orquestador';
+import { crearAgentesFalsos } from './agentesFalsos';
 
 export type OpcionesOrquestadorFalso = {
   /** Pausa entre eventos, en ms. Por defecto, entre 400 y 900. */
@@ -22,15 +23,7 @@ export function crearOrquestadorFalso(opciones: OpcionesOrquestadorFalso = {}): 
       const hoy = hoyEn(caso.pais ?? 'MX', deps.ahora());
 
       if (caso.tipo !== 'defecto') {
-        const ejemplo = casoV2Ejemplo(caso.tipo);
-        await deps.casos.borrarAudio(casoId);
-        const cambios = {
-          relato: ejemplo.relato, boleta: ejemplo.boleta, hechos: ejemplo.hechos,
-          derecho: ejemplo.derecho, normas: ejemplo.normas, canal: ejemplo.canal,
-          carta: ejemplo.carta, revision: ejemplo.revision, escalamiento: ejemplo.escalamiento,
-          plazos: ejemplo.plazos, vuelo: ejemplo.vuelo, cobro: ejemplo.cobro,
-        };
-        await deps.casos.cerrarCorrida(casoId, runId, { estado: caso.tipo === 'plazos' ? 'plazos_guardados' : 'listo_para_aprobar', cambios });
+        await crearOrquestador(crearAgentesFalsos(caso), { registrar: () => {} })(casoId, runId, deps);
         return;
       }
 

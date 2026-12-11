@@ -1,7 +1,7 @@
 import { ErrorReclamo, type CasoConEventos } from '@/contracts';
 import { obtenerContenedor } from '@/lib/container';
 import { obtenerEnv } from '@/lib/env';
-import { instanteSeguimiento } from '@/lib/fechas';
+import { obtenerModuloTipo } from '@/services/tipos';
 import { json, manejar } from '@/lib/http';
 
 export const runtime = 'nodejs';
@@ -24,8 +24,10 @@ export function GET(peticion: Request, { params }: Parametros): Promise<Response
     const eventos = await servicios.casos.leerEventos(id, desde);
     const ahora = servicios.ahora();
     // Lo que anuncia la pantalla de aprobación: la misma regla con la que aprobarYEnviar programa el aviso.
+    const env = obtenerEnv();
     const seguimientoPrevisto = caso.estado === 'listo_para_aprobar'
-      ? instanteSeguimiento(ahora, (caso.pais ?? 'MX'), obtenerEnv().FOLLOWUP_SECONDS).toISOString()
+      ? obtenerModuloTipo(caso.tipo).avisos(caso, { ahora, enviadoEn: ahora.toISOString(),
+        urlBase: env.NEXT_PUBLIC_BASE_URL, segundosSeguimiento: env.FOLLOWUP_SECONDS }).programadoPara.toISOString()
       : null;
     return json({ caso, eventos, ahora: ahora.toISOString(), seguimientoPrevisto } satisfies CasoConEventos);
   });
