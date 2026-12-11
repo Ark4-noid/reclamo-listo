@@ -242,6 +242,27 @@ export function verificarCanal(
   return canalDeRespaldo(tienda, pais, descartados, lecturaDeFuente(tienda, pais, paginas, fallidas));
 }
 
+/**
+ * Señal que se aborta cuando lo hace `externa` o al pasar `ms`. Lleva su propio reloj:
+ * `AbortSignal.any([externa, AbortSignal.timeout(ms)])` no sirve, porque en Node 22 el recolector de
+ * basura puede llevarse la señal del tope (nadie más la referencia) y entonces no vence nunca.
+ * Hay que llamar a `soltar()` al terminar.
+ */
+export function senalConTope(externa: AbortSignal, ms: number): { signal: AbortSignal; soltar: () => void } {
+  const propio = new AbortController();
+  const alAbortar = () => propio.abort(externa.reason);
+  if (externa.aborted) alAbortar();
+  else externa.addEventListener('abort', alAbortar, { once: true });
+  const reloj = setTimeout(() => propio.abort(new DOMException(`La búsqueda no respondió en ${ms} ms`, 'TimeoutError')), ms);
+  return {
+    signal: propio.signal,
+    soltar: () => {
+      clearTimeout(reloj);
+      externa.removeEventListener('abort', alAbortar);
+    },
+  };
+}
+
 export function crearDetective(modelo: LanguageModel, opciones: OpcionesDetective = {}): Detective {
   return async ({ tienda, pais }, c) => {
     const conocida = buscarTienda(tienda, pais);
@@ -312,7 +333,7 @@ export function crearDetective(modelo: LanguageModel, opciones: OpcionesDetectiv
     // FASE 1 — buscar. El orden lo fija el código: en esta llamada el modelo solo tiene web_search.
     // Si la búsqueda falla, tarda de más o el proveedor da error, la corrida sigue con la fase 2.
     if (opciones.busquedaWeb !== false) {
-      const tope = AbortSignal.any([c.signal, AbortSignal.timeout(opciones.topeBusquedaMs ?? TOPE_BUSQUEDA_MS)]);
+      const tope = senalConTope(c.signal, opciones.topeBusquedaMs ?? TOPE_BUSQUEDA_MS);
       try {
         const buscado = await generateText({
           model: modelo,
@@ -331,7 +352,7 @@ export function crearDetective(modelo: LanguageModel, opciones: OpcionesDetectiv
               });
             }
           },
-          ...deCorrida(tope),
+          ...deCorrida(tope.signal),
         });
         notasBusqueda = buscado.text;
         // Lo único que cuenta de la búsqueda es el texto literal que el proveedor cita, en dominios oficiales.
@@ -342,6 +363,8 @@ export function crearDetective(modelo: LanguageModel, opciones: OpcionesDetectiv
         // Si lo que venció fue la corrida entera, no se sigue; cualquier otra falla de la búsqueda no es fatal.
         c.signal.throwIfAborted();
         bitacora.push(`web_search → la búsqueda no respondió: ${e instanceof Error ? e.message : 'error'}`);
+      } finally {
+        tope.soltar();
       }
 
       // Si una cita oficial ya trae un correo, se intenta cerrar aquí: sin leer más ni consultar el directorio.
