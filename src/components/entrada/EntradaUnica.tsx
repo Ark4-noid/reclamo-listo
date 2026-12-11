@@ -1,0 +1,284 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Lock } from 'lucide-react';
+import { RELATO_MAX, RELATO_MIN } from '@/contracts';
+import { GrabadorVoz } from '../GrabadorVoz';
+import { guardarRelato, leerRelato } from '../borrador';
+import { ErrorApi } from '../clienteApi';
+import type { NotaDeVoz } from '../grabacion';
+import { ErrorFoto, TEXTO_ERROR_FOTO, reducirFoto } from '../reducirFoto';
+import { SIN_CONEXION } from '../textos';
+import { BarraDeshacer } from './BarraDeshacer';
+import { PreguntaTipo } from './PreguntaTipo';
+import { ZonaFoto } from './ZonaFoto';
+import { crearEntrada, iniciarEntrada } from './clienteEntrada';
+import {
+  ENTRADA_INICIAL, cuentaActiva, hayRelato, listoParaIniciar, ofrecePlazos, opcionesTipo, pideRelato,
+  reducirEntrada, tipoConfirmado, vista, type AccionEntrada, type ConfigEntrada, type EstadoEntrada, type TipoElegible,
+} from './motorEntrada';
+import {
+  AYUDA_ORDEN, BAJADA_INICIO, FORMATO_NO_LEGIBLE, FRASE_APROBACION, FRASE_CONFIANZA, NOMBRE_PAIS, POR_TIPO,
+  TIPOS, TITULO_INICIO,
+} from './textosEntrada';
+
+type Props = { config: ConfigEntrada };
+
+const esHeic = (a: File) => /^image\/hei[cf]/i.test(a.type) || /\.(heic|heif)$/i.test(a.name);
+
+function mensajeDe(e: unknown): string {
+  if (e instanceof ErrorFoto) return TEXTO_ERROR_FOTO[e.motivo];
+  if (e instanceof ErrorApi) return e.message;
+  return SIN_CONEXION;
+}
+
+/**
+ * Entrada única (01 §2, boceto pantallas 1 a 3): una sola puerta, foto más relato por voz o texto.
+ * No pide nombre, correo ni país. Con nota de voz parte sola tras 3 s para deshacer (R18).
+ */
+export function EntradaUnica({ config }: Props) {
+  const router = useRouter();
+  const reductor = useCallback((e: EstadoEntrada, a: AccionEntrada) => reducirEntrada(e, a, config), [config]);
+  const [estado, despachar] = useReducer(reductor, ENTRADA_INICIAL);
+  const [nota, setNota] = useState<NotaDeVoz | null>(null);
+  const [miniatura, setMiniatura] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [restaurado, setRestaurado] = useState(false);
+  const turno = useRef(0);
+  const modo = useRef<'plazos' | undefined>(undefined);
+
+  const tipo = tipoConfirmado(estado, config);
+  const pantalla = vista(estado, config);
+  const contando = cuentaActiva(estado, config);
+  const listo = listoParaIniciar(estado, config);
+  const opciones = useMemo(() => opcionesTipo(config), [config]);
+
+  // El relato puede darse antes que la foto: se conserva en la pestaña (como el formulario anterior).
+  useEffect(() => {
+    despachar({ tipo: 'relato', texto: leerRelato() });
+    setRestaurado(true);
+  }, []);
+
+  useEffect(() => () => {
+    if (miniatura) URL.revokeObjectURL(miniatura);
+  }, [miniatura]);
+
+  const recibirFoto = useCallback(async (archivo: File) => {
+    const mio = ++turno.current;
+    setError(null);
+    despachar({ tipo: 'foto_elegida', turno: mio });
+    setMiniatura(archivo.type.startsWith('image/') && !esHeic(archivo) ? URL.createObjectURL(archivo) : null);
+    if (esHeic(archivo)) {
+      despachar({ tipo: 'foto_fallo', turno: mio, mensaje: FORMATO_NO_LEGIBLE });
+      return;
+    }
+    try {
+      const reducida = await reducirFoto(archivo);
+      const { id, clasificacion } = await crearEntrada(reducida);
+      despachar({ tipo: 'foto_leida', turno: mio, entradaId: id, clasificacion });
+    } catch (e) {
+      despachar({ tipo: 'foto_fallo', turno: mio, mensaje: mensajeDe(e) });
+    }
+  }, []);
+
+  const cambiarNota = useCallback((n: NotaDeVoz | null) => {
+    setNota(n);
+    despachar({ tipo: 'nota', lista: n !== null });
+  }, []);
+
+  // Iniciar: una sola vez por cada paso a `iniciando`.
+  useEffect(() => {
+    if (!estado.iniciando || estado.foto.fase !== 'leida') return;
+    let vigente = true;
+    const texto = estado.relatoEscrito.trim();
+    const datos = {
+      // Con nota de voz, el texto solo acompaña si alcanza a ser un relato.
+      relato: texto.length >= RELATO_MIN ? texto : undefined,
+      audio: nota?.archivo,
+      tipoElegido: estado.tipoElegido ?? undefined,
+      modo: modo.current,
+      // «Compré en México»: la corrección viaja al servidor, que decide con PAISES_HABILITADOS.
+      pais: estado.paisCorregido ? ('MX' as const) : undefined,
+    };
+    guardarRelato(estado.relatoEscrito);
+    iniciarEntrada(estado.foto.entradaId, datos)
+      .then(({ url }) => {
+        if (vigente) router.push(url); // el botón sigue apagado mientras se abre la página
+      })
+      .catch((e: unknown) => {
+        if (!vigente) return;
+        modo.current = undefined;
+        if (e instanceof ErrorApi && e.codigo === 'ENTRADA_VENCIDA') {
+          setMiniatura(null);
+          despachar({ tipo: 'foto_vencida', mensaje: e.message });
+          return;
+        }
+        setError(mensajeDe(e));
+        despachar({ tipo: 'inicio_fallo' });
+      });
+    return () => {
+      vigente = false;
+    };
+    // Solo al pasar a `iniciando`: lo demás se lee en ese momento.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [estado.iniciando]);
+
+  const pedirInicio = (plazos = false) => {
+    modo.current = plazos ? 'plazos' : undefined;
+    setError(null);
+    despachar({ tipo: 'pedir_inicio', modo: modo.current });
+  };
+
+  const subirOtra = () => {
+    turno.current++;
+    setMiniatura(null);
+    despachar({ tipo: 'subir_otra' });
+  };
+
+  if (pantalla === 'pregunta') {
+    return (
+      <PreguntaTipo
+        motivo="pregunta"
+        opciones={opciones}
+        onElegir={(t: TipoElegible) => despachar({ tipo: 'elegir_tipo', elegido: t })}
+        onNinguno={() => despachar({ tipo: 'ninguno' })}
+        onSubirOtra={subirOtra}
+      />
+    );
+  }
+  if (pantalla === 'no_reconocido') return <PreguntaTipo motivo="no_reconocido" onSubirOtra={subirOtra} />;
+  if (pantalla === 'pais' && estado.foto.fase === 'leida' && estado.foto.clasificacion.pais) {
+    return (
+      <PreguntaTipo
+        motivo="pais"
+        pais={estado.foto.clasificacion.pais}
+        onCompreEnMexico={() => despachar({ tipo: 'compre_en_mexico' })}
+        onSubirOtra={subirOtra}
+      />
+    );
+  }
+
+  const leida = estado.foto.fase === 'leida' ? estado.foto.clasificacion : null;
+  const resumen = leida ? (estado.tipoElegido ? TIPOS[estado.tipoElegido].opcion : leida.resumen) : null;
+  const senales = leida
+    ? [...(leida.pais ? [NOMBRE_PAIS[estado.paisCorregido ? 'MX' : leida.pais]] : []), ...leida.senales].filter((s, i, a) => a.indexOf(s) === i)
+    : [];
+  const textos = tipo ? POR_TIPO[tipo] : null;
+  const falta = tipo && pideRelato(tipo) && !hayRelato(estado);
+  const mostrarBoton = tipo !== null && !contando && estado.disparo !== 'esperando';
+  const bloqueado = estado.iniciando || !restaurado;
+  const titulo = textos?.titulo ?? TITULO_INICIO;
+  const bajada = textos?.bajada ?? BAJADA_INICIO;
+
+  return (
+    <div className="grid items-start gap-5 lg:grid-cols-[5fr_7fr] lg:gap-8">
+      <div className="grid gap-4">
+        <h1 className={`font-bold text-balance ${textos ? 'text-3xl lg:text-4xl' : 'text-3xl leading-tight lg:text-5xl'}`}>{titulo}</h1>
+        <p className={`max-w-[60ch] text-lg text-pretty text-muted ${textos ? 'max-lg:hidden' : ''}`}>{bajada}</p>
+        <p className={`flex items-start gap-2.5 font-bold ${textos ? 'max-lg:hidden' : ''}`}>
+          <Lock aria-hidden className="mt-0.5 size-[22px] shrink-0 text-primary" />
+          <span>
+            {FRASE_CONFIANZA}
+            <span className="block font-normal text-muted">{FRASE_APROBACION}</span>
+          </span>
+        </p>
+        <QuePuedesTraer config={config} className="max-lg:hidden" />
+      </div>
+
+      <section aria-label="Tu foto y lo que pasó" className="rl-card grid gap-5 p-4 lg:p-5">
+        <ZonaFoto
+          foto={estado.foto}
+          miniatura={miniatura}
+          resumen={resumen}
+          senales={senales}
+          onArchivo={a => void recibirFoto(a)}
+          onNoEsEso={() => despachar({ tipo: 'no_es_eso' })}
+          deshabilitado={estado.iniciando}
+        />
+
+        {tipo !== 'suscripcion' && (
+          <div className="grid gap-2.5">
+            <p className="rl-label" id="titulo-relato">Cuéntanos qué pasó</p>
+            <div className="flex items-center gap-3.5">
+              <GrabadorVoz nota={nota} onCambio={cambiarNota} deshabilitado={estado.iniciando} />
+              {!nota && <p className="rl-help"><b className="text-text">Toca y cuéntalo en voz alta.</b><br />Qué compraste, qué falló y qué quieres.</p>}
+            </div>
+            <p className="flex items-center gap-2.5 text-sm text-muted before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">o escríbelo</p>
+            <textarea
+              className="rl-textarea"
+              aria-labelledby="titulo-relato"
+              value={estado.relatoEscrito}
+              onChange={e => despachar({ tipo: 'relato', texto: e.target.value })}
+              onBlur={() => guardarRelato(estado.relatoEscrito)}
+              maxLength={RELATO_MAX}
+              rows={4}
+              disabled={bloqueado}
+              placeholder="Ejemplo: El 21 de noviembre compré una pantalla. A las dos semanas dejó de encender. Quiero que me la cambien."
+            />
+          </div>
+        )}
+
+        {error && <p role="alert" className="rounded-md bg-error-bg px-3 py-2.5 font-bold text-error-fg">{error}</p>}
+
+        {(contando || estado.disparo === 'esperando') && (
+          <BarraDeshacer
+            modo={contando ? 'cuenta' : 'esperando'}
+            onTerminar={() => despachar({ tipo: 'cuenta_terminada' })}
+            onDeshacer={() => despachar({ tipo: 'deshacer' })}
+          />
+        )}
+
+        {mostrarBoton && (
+          <div className="grid gap-2">
+            <button type="button" className="rl-btn rl-btn--primary rl-btn--block" disabled={!listo || estado.iniciando} onClick={() => pedirInicio()}>
+              {estado.iniciando ? 'Empezando…' : textos?.boton}
+            </button>
+            {falta && !estado.iniciando && <p className="text-center text-muted">Te falta: contarnos qué pasó.</p>}
+          </div>
+        )}
+
+        {ofrecePlazos(estado, config) && !contando && (
+          <button
+            type="button"
+            className="inline-flex min-h-11 items-center justify-self-start font-bold text-primary underline-offset-4 hover:underline"
+            onClick={() => pedirInicio(true)}
+            disabled={estado.iniciando}
+          >
+            Solo guardar mis plazos
+          </button>
+        )}
+
+        {!tipo && <p className="rl-help text-center">{AYUDA_ORDEN}</p>}
+      </section>
+
+      <QuePuedesTraer config={config} className="lg:hidden" />
+      {/* En celular la barra fija tapa el final de la página: se deja su alto libre. */}
+      {(contando || estado.disparo === 'esperando') && <div aria-hidden className="h-24 lg:hidden" />}
+    </div>
+  );
+}
+
+function QuePuedesTraer({ config, className }: { config: ConfigEntrada; className?: string }) {
+  return (
+    <div className={['grid gap-2', className].filter(Boolean).join(' ')}>
+      <p className="text-[13px] font-bold tracking-[0.06em] text-muted uppercase">Qué puedes traer</p>
+      <ul className="grid gap-2 lg:grid-cols-2">
+        {opcionesTipo(config).map(t => {
+          const { traer, para, Icono } = TIPOS[t];
+          return (
+            <li key={t} className="grid grid-cols-[40px_minmax(0,1fr)] items-center gap-3 rounded-md border border-line bg-surface px-3 py-2.5">
+              <span aria-hidden className="grid size-10 place-items-center rounded-full bg-primary-soft text-primary">
+                <Icono className="size-5" />
+              </span>
+              <span>
+                <b className="block leading-tight">{traer}</b>
+                <span className="text-sm text-muted">{para}</span>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
