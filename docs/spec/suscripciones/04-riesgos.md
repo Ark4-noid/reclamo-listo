@@ -1,4 +1,4 @@
-# 04 · Riesgos y planes B
+# 04 · Riesgos y planes B (núcleo)
 
 Ordenados por impacto. Siguen valiendo los de `../08-riesgos.md`.
 
@@ -6,51 +6,55 @@ Ordenados por impacto. Siguen valiendo los de `../08-riesgos.md`.
 
 | # | Riesgo | Mitigación | Plan B |
 |---|---|---|---|
-| RS1 | **El módulo rompe el flujo de reclamos** a un día de la entrega | Agregado, claves, rutas, carpetas y pruebas propias; lista cerrada de archivos existentes que se tocan, solo con adiciones; bandera `SUSCRIPCIONES` | Apagar la bandera. Si el daño está en `contracts` o `lib`: revertir el pull request de S0 |
-| RS2 | **Le quita horas al flujo de reclamos** (H2, pulido, ensayos, video) | Los paquetes S se detienen si H2 de reclamos falla a las 16:00; decisión única a las 18:00 | El módulo no entra. Se menciona como «siguiente trámite» en la descripción |
-| RS3 | **Los contadores de límites se comparten** y un ensayo de suscripciones agota los de reclamos | Los límites por hora ya se subieron para los ensayos (PR #29) | Ensayar suscripciones en una vista previa, con otra red |
+| RS1 | **El módulo rompe el flujo de reclamos** | Agregado, claves, rutas, carpetas y pruebas propias; lista cerrada de archivos existentes, solo con adiciones; ningún componente de reclamos se edita; bandera | Retroceso de `03-plan-construccion.md`, sección 8 |
+| RS2 | **Le quita horas a reclamos** antes de estar estable | No empieza hasta acreditar H2; puntos de abandono A0, A1 y A2; ventana de integración protegida | Abandonar en A1 |
+| RS3 | **Consume el cupo de reclamos** (límites por IP y tope diario) o la cuota de correo | Límites propios con prefijo `sus:` y tope diario propio de 30 registros (máximo 60 correos y 60 llamadas a modelos al día); Redis separado en vistas previas si se puede | Bajar `SUBS_DAILY_LIMIT` |
+| RS4 | **Apagar la bandera deja correos programados vivos** que llevan a una página en 404 | Índice de avisos y `npm run retirar-avisos`, que se ejecuta antes de apagar | Cancelarlos a mano en el panel de Resend |
 
 ## 2. Riesgos del flujo
 
 | # | Riesgo | Mitigación | Plan B |
 |---|---|---|---|
-| RS4 | **El Lector lee mal la fecha del cobro** (día y mes invertidos, o toma la fecha del correo como la del cobro) | Reglas de formato en el prompt; el código calcula `inicio + días` y lo compara con la fecha escrita: si difieren, anota la discrepancia; la persona ve «Lo que entendimos» | «¿Algo está mal? Empieza de nuevo» y la fecha manual |
-| RS5 | **El aviso llega tarde o no llega** y a la persona le cobran | Cambio de estado en la página y correo programado; la pantalla de vigilando pide guardar el enlace; nunca se promete «evitamos el cobro» | Los textos dicen «te avisamos», no «cancelamos por ti» |
-| RS6 | **El proveedor no programa correos tan lejos** (prueba de 30 días) | `VENTANA_PROGRAMADO_DIAS` confirmada en la prueba de humo; fuera de la ventana no se programa y la página lo dice | El caso de demo usa 7 días |
-| RS7 | **El registro vence antes del cobro** | Vencimiento atado a la fecha del cobro (máximo 60 días) | — |
-| RS8 | **El Detective no puede leer la página de ayuda** (el despliegue no se lee a sí mismo, o la página aún no está en producción) | Dominio fijo de producción; página estática; S2 la publica primero; se prueba a las 11:00 | Respaldo del directorio, dicho en pantalla |
-| RS9 | **«Me cobraron igual» lleva a un reclamo débil**: reclamos trata los servicios como «fuera de alcance» y entrega una carta simple, sin artículos ni canal | Se dice aquí y en `PREGUNTAS.md`. No se toca la base legal de reclamos | Recorte 1: queda un enlace simple |
-| RS10 | **El Detective elige el enlace de pausa** o una oferta de retención | Regla en el prompt, verificación literal y prueba con la página de demo | Respaldo del directorio |
-| RS11 | **La solicitud pide algo que no corresponde** (reembolso antes del cobro, datos de pago) | Bloques por código, lista negra ampliada, plantilla | Solicitud estándar |
-| RS12 | **Doble «Cancelar»** o dos pestañas | Mismo patrón del Mensajero: candado con token, efecto `pendiente` antes de enviar, clave de idempotencia | — |
+| RS5 | **El correo y la página se desfasan** (el correo llega y la página sigue «vigilando», o al revés) | Un solo `aviso.instante` para Resend, el servidor y la página; pruebas que comparan los tres | — |
+| RS6 | **La página abierta nunca cambia** | Despertar siempre armado, calculado con la hora del servidor, más lectura al recuperar el foco | Recargar |
+| RS7 | **El aviso se pierde tras una interrupción** | El aviso nace `pendiente` en el mismo cierre; `asegurarAviso` se repite desde `procesar` y desde cada lectura | Límite aceptado: si el servidor cae y nadie abre la página antes del instante, el correo no sale. La pantalla pide guardar el enlace |
+| RS8 | **Reintento del aviso después del instante** con `scheduledAt` pasado | N3 lo comprueba en la prueba de humo | Queda `fallo` y la pantalla lo dice. No se cambia de clave: un aviso de menos antes que dos |
+| RS9 | **Llega «Tú decides» después de decidir** | `decidir` cancela el aviso `pendiente` y el `hecho` futuro, bajo el mismo candado que `asegurarAviso` | — |
+| RS10 | **La persona cambia de opción tras un «Cancelar» a medias** | La opción se congela antes del primer efecto; la contraria responde `DECISION_YA_TOMADA` | — |
+| RS11 | **El Lector lee mal la fecha** (día y mes invertidos) | Reglas en el prompt; el código compara con `inicio + días`; «Lo que entendimos»; corrección de fecha en `COBRO_YA_PASO` y `COBRO_MUY_LEJOS` | «Empieza de nuevo» |
+| RS12 | **Error de un día por la zona horaria** (servidor en UTC, navegador en Santiago, persona en México) | Toda comparación con `hoyEn('MX')`; límites del selector calculados con la hora del servidor; pruebas en la medianoche UTC | — |
+| RS13 | **Los datos vencen antes del cobro** | Cobros a 30 días o menos y vencimiento absoluto de 45 días fijado al crear | — |
+| RS14 | **El Detective no puede leer la página de ayuda** | Dominio fijo de producción; página estática; N2 la publica primero | Respaldo del directorio, dicho en pantalla |
+| RS15 | **El Detective elige el enlace de pausa** | Regla en el prompt, verificación literal y prueba | Respaldo del directorio |
+| RS16 | **Datos sensibles en la solicitud** (una tarjeta leída como «plan», el correo de otra cuenta) | Saneamiento de servicio y plan; validadores sobre el texto completo; el Lector no extrae correos; la solicitud solo dice a dónde responder | `SOLICITUD_NO_VALIDA`: no se envía nada |
 
-## 3. Riesgos legales y de confianza
+## 3. Riesgos de confianza
 
 | # | Riesgo | Mitigación |
 |---|---|---|
-| RS13 | **Citar mal la reforma del artículo 76 Bis** | Solo dos fracciones, verificadas contra el decreto oficial; S1 coteja las paráfrasis antes de programar; no se afirma «por el mismo medio de contratación»; la solicitud funciona sin artículos |
-| RS14 | **Que la persona crea que ya canceló** al tocar «Cancelar» | Título «Solicitud enviada. Falta un paso tuyo.» y botón «Ir a cancelar» |
-| RS15 | **Que el jurado crea que Butaca Play es real, o que simulamos una empresa** | Marca ficticia sin logotipos; la página de ayuda dice «Página de demostración… no existe»; la pantalla marca el servicio como de demostración |
-| RS16 | **El nombre ficticio coincide con una marca real** | `PREGUNTAS.md`, PS4: se busca antes de grabar; el nombre es una constante |
-| RS17 | **La captura muestra datos de pago** (últimos dígitos de la tarjeta) | Aviso en el registro; el Lector no los extrae; la captura no se adjunta a ningún correo; vence con el registro |
-| RS18 | **Alguien escribe su contraseña en el texto** | Aviso «No escribas contraseñas»; el texto de la persona no entra a la solicitud; el validador rechaza «contraseña» y «clave» |
-| RS19 | **Que parezca que solo sirve para un servicio inventado** | Se dice: el directorio de la demo trae un servicio; para los demás se entregan pasos generales y la solicitud. No se afirma cobertura que no existe |
+| RS17 | **Que la persona crea que ya canceló** | Título «Solicitud enviada. Falta cancelar en tu cuenta.» y botón «Ir a cancelar» |
+| RS18 | **Que se entienda que cubrimos servicios reales** | El directorio trae un servicio ficticio, rotulado en la tarjeta, en la pantalla y en la página de ayuda. La descripción no afirma cobertura |
+| RS19 | **Que el nombre ficticio parezca una marca** | «Cine Demo», dominio `.example`, encabezado «no existe» en sus tres páginas, captura sin logotipos revisada a la vista |
+| RS20 | **Que se lea como asesoría legal** | No hay artículos ni afirmaciones legales en esta entrega |
+| RS21 | **Alguien sube datos de pago en la captura** | Aviso en el registro; la captura no se adjunta a ningún correo; vence a los 45 días |
 
 ## 4. Riesgos del video
 
 | # | Riesgo | Mitigación | Plan B |
 |---|---|---|---|
-| RS20 | **El bloque nuevo hace pasar el video de 2:00** | Bloque de 12 s con recortes ya asignados (`05-video.md`) | Se quita el bloque completo; el guion actual queda intacto |
-| RS21 | **Diluye el mensaje**: dos trámites en 1:50 | Una sola frase de narración y una sola pantalla protagonista (la decisión) | Ídem |
-| RS22 | **El cambio a «Tú decides» no ocurre en cámara** | El registro se crea antes de grabar con `FOLLOWUP_SECONDS=60`; lectura programada en la página | Recargar; toma de respaldo |
+| RS22 | **El bloque opcional le quita evidencia al resultado principal** | El video principal queda intacto; el bloque solo se agrega si sobra tiempo, sin recortar nada | No se agrega |
+| RS23 | **La narración promete una cancelación** | Texto en pantalla y narración: «Solicitud enviada; falta cancelar en tu cuenta» | — |
+| RS24 | **El «un día antes» se ve falso** con el reloj real | Rótulo «Tiempo adelantado para demo: 60 segundos» en la aplicación y en el video | — |
 
-## 5. Comprobación antes de encender la bandera en producción
+## 5. Comprobación antes de encender la bandera en producción (A2)
 
-- [ ] Pruebas de Vitest de reclamos: mismas 392 en verde, sin cambios en sus archivos.
-- [ ] e2e de reclamos en verde con la bandera encendida y apagada.
-- [ ] Una corrida real de reclamos después de la fusión: llega a `listo_para_aprobar` y envía un correo.
-- [ ] Tres corridas reales de suscripciones seguidas terminan en `vigilando` con cobro el 19-12 y aviso el 18-12.
+- [ ] H2 de reclamos sigue acreditada: una corrida real completa después de la última fusión.
+- [ ] Pruebas de Vitest y e2e de reclamos en verde, sin cambios en sus archivos, con la bandera encendida y apagada.
+- [ ] Tres corridas reales seguidas del módulo terminan en `vigilando` con cobro el 19-12 e instante real el 18-12.
+- [ ] Con `FOLLOWUP_SECONDS=60`: el correo de aviso llega y la página cambia sola, a la vez, sin recargar.
 - [ ] El Detective muestra «Lo confirmamos en…» y descarta «Pausar membresía».
-- [ ] Con `FOLLOWUP_SECONDS=60`, la página cambia sola y llega el aviso.
-- [ ] «Cancelar» dos veces: un solo correo en el buzón.
+- [ ] «Cancelar» dos veces: un solo correo. Después, «Mantener» se rechaza.
+- [ ] Tras decidir, no llega ningún aviso.
+- [ ] Agotar los límites del módulo no bloquea un reclamo nuevo.
+- [ ] `npm run retirar-avisos` probado en la vista previa.
 - [ ] `npm run build` corrido una vez antes de la fusión a producción.

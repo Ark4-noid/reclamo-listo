@@ -1,165 +1,191 @@
-# 03 · Plan de construcción
+# 03 · Plan de construcción (núcleo)
 
-Un paquete S0 corto que va primero; después tres paquetes en paralelo que escriben solo en carpetas nuevas; un paquete S4 de demo y pruebas. Cabe en unas 12 horas de trabajo en paralelo y termina antes del congelamiento del viernes a las 19:30 (Santiago).
+**Regla principal: el flujo de reclamos no se rompe y no cede personas antes de estar estable.**
 
-**Regla principal: el flujo de reclamos no se rompe.** Todo paquete debe dejar en verde, sin modificarlas, las 392 pruebas de Vitest y el e2e de reclamos. Un pull request que edite una prueba existente se rechaza.
+## 1. Condición de inicio
 
-## 1. Reglas
+**No empieza ningún paquete hasta que la H2 de reclamos esté acreditada.** Acreditada significa: tres corridas reales seguidas del caso de México, de punta a punta y con correo, anotadas con hora y resultado en el estado de la construcción. No basta con «va bien».
+
+| Momento | Regla |
+|---|---|
+| H2 acreditada | Se abre N0. Las horas de la sección 9 son relativas a ese momento (T0) |
+| **H2 sin acreditar el viernes a las 10:30** | **El módulo no se construye.** No hay excepción: desde las 10:30 ya no cabe el plan con su ventana de integración |
+
+Mientras tanto no se desvía a nadie: ni contratos, ni falsos, ni «adelantar» la página de ayuda.
+
+## 2. Reglas
 
 1. Valen las reglas de `../07-plan-construccion.md`, sección 1: carpetas con dueño, commits convencionales sin atribución de IA, nunca `--no-verify`, sin secretos, nada fuera del alcance.
-2. **Carpetas nuevas, no archivos compartidos.** Los únicos archivos existentes que se editan están en la sección 7, con su dueño.
-3. El módulo vive detrás de `SUSCRIPCIONES=1`. En producción queda apagado hasta HS2.
-4. Ramas: `s0-contratos`, `s1-agentes`, `s2-interfaz`, `s3-servicios`, `s4-demo`. Pull requests chicos; el integrador fusiona.
-5. En local, todo funciona con `USE_FAKES=1`.
-6. No se compila después de cada cambio. Una sola corrida de `npm run build` antes de la fusión final que va a producción.
+2. **Carpetas nuevas.** Los únicos archivos existentes que se editan están en la sección 7.
+3. El módulo vive detrás de `SUSCRIPCIONES=1`. En producción queda apagado hasta HS.
+4. Ramas: `n0-contratos`, `n1-agentes`, `n2-interfaz`, `n3-servicios`, `n4-demo`. Pull requests chicos; el integrador fusiona.
+5. Ninguna prueba existente se modifica. Un pull request que edite una se rechaza.
+6. No se compila después de cada cambio. Una sola corrida de `npm run build` antes de la fusión que va a producción.
 
-## 2. Paquete S0 — Contratos, falsos y bandera (integrador)
+## 3. Paquete N0 — Contratos, falsos y bandera (integrador)
 
-**Va primero. Duración objetivo: 1 h 30 min.** Puede hacerse el jueves en la noche.
-
-| | |
-|---|---|
-| Archivos nuevos | `src/contracts/suscripcion.ts`; `src/fakes/suscripcionEjemplo.ts`, `src/fakes/eventosSuscripcion.ts`, `src/fakes/orquestadorSuscripcionFalso.ts`, `src/fakes/repositorioSuscripcionesMemoria.ts`; `demo/suscripcion/` (captura de ejemplo como PNG, `texto.txt`, `registro-esperado.json`); archivos de arranque que lanzan «no implementado» en `src/orchestrator/suscripcion/index.ts` y `src/services/suscripciones/index.ts` |
-| Archivos existentes (solo adiciones) | `src/contracts/index.ts` (reexporta), `src/contracts/errores.ts` (5 códigos), `src/contracts/servicios.ts` (interfaces nuevas y campo opcional `suscripciones` en `Contenedor`), `src/lib/env.ts` (`SUSCRIPCIONES`), `src/lib/container.ts` (arma `suscripciones` si la bandera está encendida), `.env.example` |
-
-**Listo cuando**: `npx tsc --noEmit` y `npm run lint` limpios; las pruebas existentes pasan sin cambios; con `USE_FAKES=1 SUSCRIPCIONES=1`, el contenedor entrega el orquestador falso y el repositorio en memoria.
-
-**Pruebas (Vitest)**: cada esquema acepta el registro de ejemplo; invariantes (un `solicitud_enviada` sin correo `hecho` falla; un canal `pagina` sin URL falla); tabla de transiciones; `textoSolicitud`; con la bandera apagada, `contenedor.suscripciones` es `undefined`.
-
-## 3. Paquete S1 — Agentes y orquestador
+**Va primero. 1 h 30 min.**
 
 | | |
 |---|---|
-| Archivos | `src/agents/suscripcion/**`, `src/orchestrator/suscripcion/**`, `src/legal/servicios.ts`, `src/legal/base.suscripciones.mx.ts`, `tests/agentes/suscripcion/**` |
-| Lee sin editar | `src/agents/comun.ts`, `src/agents/leerPagina.ts`, `src/orchestrator/filtros.ts`, `src/orchestrator/presupuesto.ts`, `src/lib/fechas.ts` |
-| No toca | Ningún archivo existente de `agents`, `orchestrator` ni `legal` |
+| Archivos nuevos | `src/contracts/suscripcion.ts`; `src/fakes/suscripcionEjemplo.ts`, `eventosSuscripcion.ts`, `orquestadorSuscripcionFalso.ts`, `repositorioSuscripcionesMemoria.ts`; `demo/suscripcion/` (captura de ejemplo y `registro-esperado.json`); `scripts/retirar-avisos.ts`; archivos de arranque en `src/orchestrator/suscripcion/index.ts` y `src/services/suscripciones/index.ts` |
+| Archivos existentes (solo adiciones) | `src/contracts/index.ts`, `errores.ts` (7 códigos), `servicios.ts`; `src/lib/env.ts` (`SUSCRIPCIONES`, `SUBS_DAILY_LIMIT`); `src/lib/container.ts` (arma `suscripciones`, con su instancia propia de límites); `src/fakes/index.ts`; `package.json` (script `retirar-avisos`); `.env.example` |
 
-Orden:
+**Listo cuando**: `tsc` y lint limpios; las pruebas existentes pasan sin cambios; con `USE_FAKES=1 SUSCRIPCIONES=1` el contenedor entrega el orquestador falso y el repositorio en memoria; con la bandera apagada, `contenedor.suscripciones` es `undefined`.
 
-1. Directorio de servicios y base legal (cotejando la fuente: `02-agentes-y-contratos.md`, sección 6).
-2. Cruce, `PlanAviso`, `validarSolicitud` y `solicitudDePlantilla` (código puro). Con esto ya existe una solicitud válida sin ningún modelo.
-3. Orquestador con agentes simulados.
-4. Lector.
-5. Detective (depende de la página de ayuda de S2 en producción; mientras tanto, con una copia local del HTML).
-6. Redactor y Revisor.
-7. Escucha (texto pegado).
+**Pruebas (Vitest)**: esquemas con el registro de ejemplo; invariantes; tabla de transiciones; `textoSolicitud`; el contenedor crea los límites con prefijo `sus:`.
 
-**Listo cuando**: `npm run caso` (o un script hermano del integrador) ejecuta `procesarSuscripcion` sobre `demo/suscripcion/` con servicios en memoria y termina en `vigilando` con cobro el 19-12-2026 y aviso el 18-12-2026, en 60 s o menos, tres veces seguidas.
+## 4. Paquete N1 — Agentes y orquestador (3 h 30 min)
+
+| | |
+|---|---|
+| Archivos | `src/agents/suscripcion/**`, `src/orchestrator/suscripcion/**`, `src/legal/servicios.ts`, `tests/agentes/suscripcion/**` |
+| Lee sin editar | `agents/comun.ts`, `agents/leerPagina.ts`, `orchestrator/filtros.ts`, `orchestrator/presupuesto.ts`, `lib/fechas.ts` |
+
+Orden: (1) cruce, reglas de fecha, instante del aviso, saneamiento, plantilla y validadores: código puro; (2) orquestador con agentes simulados; (3) Lector; (4) Detective.
+
+**Listo cuando**: `procesarSuscripcion` sobre `demo/suscripcion/` termina en `vigilando` con cobro el 19-12-2026 e instante real el 18-12-2026 a las 09:00 de México, tres veces seguidas, en 40 s o menos.
 
 **Pruebas (Vitest)**:
 
-- Cruce: fecha explícita; fecha calculada (inicio + 7 y + 30 días, cruzando fin de mes); la fecha de la persona manda; sin fecha → `FALTA_FECHA_COBRO`; fecha pasada → `COBRO_YA_PASO`.
-- `PlanAviso`: un día antes a las 09:00 de Ciudad de México; cobro mañana → aviso inmediato.
-- Detective, validación: URL literal en la página → `pagina`; URL que no aparece → respaldo o `no_encontrado`; un paso inventado → pasos generales; enlace de pausa elegido como cancelación → rechazado por la prueba del prompt con la página de demo.
-- `validarSolicitud`: una buena pasa; fallan una con otro monto, una con otra fecha, una con «estafa», una con un número de tarjeta y una con «contraseña».
-- Plantilla: pasa los validadores con y sin monto, con y sin base legal.
-- Orquestador simulado: orden de eventos; devolución única; caída a plantilla; `CAPTURA_ILEGIBLE`; nunca más de 100 s; escritura tardía rechazada.
+- **Fechas en `America/Mexico_City`**: a las 00:30 UTC (todavía «ayer» en México) el día se calcula con la fecha de México; cobro hoy y mañana → instante = cierre, también antes de las 09:00; cobro en 2 días → 09:00 del día anterior; en 30 días → admitido; en 31 → `COBRO_MUY_LEJOS`; ayer → `COBRO_YA_PASO`; inicio + 7 y + 30 días cruzando fin de mes; la fecha manual manda.
+- **Instante único**: con `segundosAviso = 60`, `instante = cierre + 60 s`, `adelantado = true` e `instanteReal` intacto; sin él, `instante = instanteReal`.
+- Saneamiento: un plan con 16 dígitos queda `null`; un servicio con URL → `CAPTURA_ILEGIBLE`.
+- Detective, validación: URL literal → `pagina`; URL ausente → respaldo o `no_encontrado`; un paso inventado → pasos generales; el enlace de pausa nunca queda como cancelación.
+- `validarSolicitud`: una buena pasa; fallan con otro monto, otra fecha, un número de tarjeta, «contraseña» y un segundo correo.
+- La plantilla pasa los validadores con y sin monto, con y sin plan, y con la fecha del cobro ya pasada.
+- Orquestador simulado: orden de eventos; el aviso queda en `pendiente` en el mismo cierre; nunca más de 100 s; escritura tardía rechazada.
 
-## 4. Paquete S2 — Interfaz
+## 5. Paquete N2 — Interfaz (4 h)
 
 | | |
 |---|---|
-| Archivos | `src/app/(sitio)/suscripcion/**`, `src/app/(demo)/demo/butaca-play/**`, `src/components/suscripcion/**`, `tests/componentes/suscripcion/**` |
-| Ediciones mínimas en existentes | `src/app/(sitio)/page.tsx` (la tarjeta enlace, tras la bandera); propiedades opcionales en `TableroEquipo`, `EtapaEquipo`, `TarjetaAgente` y `BarraPasos` (`01-flujo-y-pantallas.md`, sección 5) |
+| Archivos | `src/app/(sitio)/suscripcion/**`, `src/app/(demo)/demo/cine-demo/**`, `src/components/suscripcion/**`, `tests/componentes/suscripcion/**` |
+| Único archivo existente | `src/app/(sitio)/page.tsx` (la tarjeta enlace, tras la bandera) |
 
-Trabaja con `USE_FAKES=1 SUSCRIPCIONES=1`.
+Orden: (1) página de ayuda de Cine Demo, que se fusiona sola y primero; (2) `useSuscripcion`, `despertarAviso` y el tablero; (3) decisión y solicitud enviada; (4) registro, vigilando y fecha; (5) mantenida, error y enlace del inicio.
 
-Orden:
+**Listo cuando**: con falsos, en 390 px, se recorre todo `01-flujo-y-pantallas.md`; con la bandera apagada el inicio se ve idéntico al de hoy.
 
-1. **Página de ayuda de Butaca Play** (`/demo/butaca-play/ayuda`, `/cancelar`, `/pausar`). Va primero y se fusiona sola: S1 la necesita en producción.
-2. `useSuscripcion` y el tablero con los oficios de este trámite.
-3. Pantalla de decisión (la del video) y solicitud enviada.
-4. Registro (`/suscripcion`) y vigilando.
-5. Falta la fecha, mantenida, error, enlace del inicio.
-6. Conversión a reclamo (borrador precargado).
+**Pruebas (Vitest)**:
 
-**Listo cuando**: con falsos, en 390 px, se recorre todo `01-flujo-y-pantallas.md` sin tocar la consola; el cambio a «Tú decides» aparece sin recargar; con la bandera apagada, el inicio se ve idéntico al de hoy.
+- **`despertarAviso`**, con temporizadores simulados: sin recargar ni cambiar el foco, la lectura ocurre al llegar el instante; con el reloj del navegador desviado 3 horas hacia adelante y hacia atrás, ocurre igual (usa la hora del servidor); con una espera de 2 días, se rearma en tramos de 30 minutos.
+- Título de la decisión: hoy, mañana, «El {fecha}», ya pasó; con y sin monto.
+- El reductor con la secuencia de eventos de este trámite deja las cuatro tarjetas en `listo`.
+- El rótulo «Tiempo adelantado para demo» aparece solo con `aviso.adelantado`.
 
-**Pruebas (Vitest)**: el reductor existente con la secuencia de eventos de suscripción (todas las tarjetas terminan en `listo`); textos de la pantalla de decisión según el día (mañana, hoy, ya pasó); el borrador del reclamo.
+## 6. Paquete N3 — Servicios y rutas (5 h)
 
-## 5. Paquete S3 — Servicios y rutas
+Es el camino crítico.
 
 | | |
 |---|---|
 | Archivos | `src/services/suscripciones/**`, `src/app/api/suscripciones/**`, `tests/servicios/suscripciones/**` |
-| Lee sin editar | `src/services/redis/almacen.ts`, `src/services/correo.ts`, `src/services/limites.ts`, `src/lib/http.ts` |
+| Lee sin editar | `services/redis/almacen.ts` y sus guiones, `services/correo.ts`, `services/limites.ts`, `lib/http.ts` |
 | No toca | `repositorioRedis.ts`, `mensajero.ts`, `seguimiento.ts`, `/api/casos/**` |
 
-Orden:
+Orden: (1) repositorio con claves `sus:` y vencimiento absoluto de 45 días; (2) rutas `crear`, `procesar` y `GET` con la transición perezosa; (3) `asegurarAviso`; (4) `decidirSuscripcion`; (5) índice de avisos y `retirarAvisos`; (6) bandera.
 
-1. Repositorio en Redis (claves `sus:`), con los mismos candados y `cerrarCorrida`. Se parte copiando la estructura de `repositorioRedis.ts`; no se refactoriza el original.
-2. Rutas `crear`, `procesar` y `GET`.
-3. `programarAviso` y la transición perezosa.
-4. `decidirSuscripcion` (envío idempotente y cancelación del aviso).
-5. Bandera: rutas en 404 con `SUSCRIPCIONES` apagada.
-
-**Listo cuando**: en una vista previa de Vercel, con servicios reales y el orquestador falso, «Cancelar» hace llegar **un** correo a `DEMO_INBOX`; con `FOLLOWUP_SECONDS=60` llega el aviso y el registro pasa a `toca_decidir`.
+**Listo cuando**: en una vista previa, con servicios reales y el orquestador falso, con `FOLLOWUP_SECONDS=60`: a los 60 s llega el aviso y el registro pasa a `toca_decidir`; «Cancelar» hace llegar **un** correo a `DEMO_INBOX`.
 
 **Pruebas (Vitest, Redis y Resend simulados)**:
 
-- `iniciarCorrida` concurrente → una sola corrida; con `fechaCobroManual`, queda guardada.
-- Transición perezosa una sola vez.
-- Doble «Cancelar» simultáneo → un solo envío; falla tras enviar → reintento con la misma clave.
-- «Mantener» no llama al correo y cancela el aviso pendiente.
-- Decisión contraria en estado final → 409.
-- `programarAviso` dos veces → un solo correo programado; correo no permitido → `correo: null`.
-- Vencimiento de las claves según la fecha del cobro.
-- Con la bandera apagada, las cuatro rutas responden 404.
+- **Instante único**: el `programarPara` enviado a Resend, la transición en `leer` y el valor que devuelve el `GET` son el mismo instante.
+- **Recuperación**: caída entre el cierre y `asegurarAviso` → el siguiente `GET` programa el aviso, una sola vez; caída tras guardar `correo.en` y antes de Resend → el reintento usa la misma clave y el mismo contenido; el registro ya en `toca_decidir` con aviso `pendiente` → igual se envía; pasadas 23 horas → `fallo`, sin envío; dos `asegurarAviso` a la vez → una llamada.
+- **Exclusión**: «Cancelar» → falla al guardar tras enviar → «Mantener» responde `409 DECISION_YA_TOMADA` → repetir «Cancelar» termina sin segundo envío; doble «Cancelar» simultáneo → un envío; `asegurarAviso` y `decidir` a la vez → o sale el aviso y luego se cancela, o no sale; nunca queda un aviso vivo tras decidir.
+- **Aviso `hecho` futuro**: «Mantener» y «Cancelar» lo cancelan en Resend; un aviso ya pasado no se toca; falla transitoria al cancelar → `502` y nada guardado.
+- **Vencimiento**: registro, captura y eventos comparten el vencimiento fijado al crear; ninguna escritura lo cambia.
+- **Límites**: agotar `crear` de suscripciones (por IP y el tope diario) no impide `crear` de reclamos, y al revés.
+- `fechaCobroManual` fuera de rango → 400. Con la bandera apagada, las cuatro rutas responden 404.
+- `retirarAvisos` cancela los `hecho` futuros del índice y los marca `cancelado`.
 
-## 6. Paquete S4 — Demo y prueba de punta a punta
+## 7. Paquete N4 — Demo y prueba de punta a punta (2 h)
 
 | | |
 |---|---|
 | Archivos | `demo/suscripcion/**` (captura final), `tests/e2e/suscripcion.spec.ts`, `docs/entrega/**` |
-| No toca | `src/**` |
 
-1. Captura del correo de bienvenida de Butaca Play (`05-video.md`, sección 2): imagen sin logotipos.
-2. **Un e2e de Playwright** con `USE_FAKES=1 SUSCRIPCIONES=1 FOLLOWUP_SECONDS=3`, a 390 px: registrar con la captura → tablero → vigilando → la página cambia sola a «Tú decides» → **Cancelar** (doble toque) → solicitud enviada con enlace y pasos. Un segundo caso corto: **Mantener**.
-3. El e2e de reclamos existente se corre igual, con la bandera encendida y apagada.
-4. Desde HS1: tres corridas reales y lista de errores por paquete.
-5. Toma de respaldo del bloque del video junto con la del viernes en la noche.
+1. Captura del correo de bienvenida de Cine Demo (`05-video.md`), sin logotipos, revisada a la vista.
+2. **Un e2e de Playwright** con `USE_FAKES=1 SUSCRIPCIONES=1 FOLLOWUP_SECONDS=3`, a 390 px: registrar → tablero → vigilando con el rótulo de tiempo adelantado → **la página cambia sola, sin recargar ni tocar nada** → **Cancelar** con doble toque → «Solicitud enviada. Falta cancelar en tu cuenta.» Segundo caso corto: **Mantener**.
+3. El e2e de reclamos se corre con la bandera encendida y apagada.
+4. En la ventana de integración: tres corridas reales y la regresión real de reclamos.
 
-## 7. Archivos existentes que se tocan
-
-Lista cerrada. Cualquier otro requiere permiso del integrador.
+### Archivos existentes que se tocan (lista cerrada)
 
 | Archivo | Cambio | Dueño |
 |---|---|---|
-| `src/contracts/index.ts`, `errores.ts`, `servicios.ts` | Solo adiciones | S0 |
-| `src/lib/env.ts`, `src/lib/container.ts`, `.env.example` | Bandera y campo opcional | S0 |
-| `src/fakes/index.ts` | Reexporta los falsos nuevos | S0 |
-| `src/app/(sitio)/page.tsx` | Tarjeta enlace tras la bandera | S2 |
-| `TableroEquipo.tsx`, `EtapaEquipo.tsx`, `TarjetaAgente.tsx`, `BarraPasos.tsx` | Propiedades opcionales con el valor actual por defecto | S2 |
-| `docs/spec/01-guion-demo.md` | Solo si se aprueba `05-video.md` | S4 |
+| `src/contracts/index.ts`, `errores.ts`, `servicios.ts` | Solo adiciones | N0 |
+| `src/lib/env.ts`, `src/lib/container.ts`, `src/fakes/index.ts`, `package.json`, `.env.example` | Bandera, campo opcional, script | N0 |
+| `src/app/(sitio)/page.tsx` | Tarjeta enlace tras la bandera | N2 |
 
-## 8. Calendario (viernes 11, hora de Santiago)
+## 8. Puntos de abandono y retroceso
+
+### Puntos de abandono
+
+| Punto | Cuándo | Condición para seguir | Si no se cumple |
+|---|---|---|---|
+| **A0** | Viernes 10:30 | H2 de reclamos acreditada | No se construye |
+| **A1** | T0 + 4 h 30, y nunca después de las 15:00 | **Recorrido integrado con falsos**: el e2e pasa de registrar a «Solicitud enviada» en `main`, y N1 corre Lector y Detective reales sobre el fixture | **Se abandona.** Bandera apagada; las personas vuelven a reclamos, video y ensayos |
+| **A2 (HS)** | Fin de la ventana de integración, y nunca después de las 19:00 | Tres corridas reales seguidas del módulo, **y** regresión real de reclamos (una corrida completa con correo), **y** pruebas de reclamos sin cambios | Bandera apagada en producción; el módulo no entra al video |
+| En cualquier momento | — | Reclamos pierde estabilidad (una corrida real falla) | Todos los paquetes N se detienen |
+
+No se descubren recortes a última hora: el núcleo ya es el recorte. Lo único que puede soltarse sin abandonar está en la sección 10.
+
+### Ventana de integración protegida
+
+**Las dos horas anteriores a A2 (como máximo, de 17:00 a 19:00).** En esa ventana:
+
+- No se fusiona nada nuevo del módulo: solo correcciones de integración.
+- No se fusiona nada en `main` que toque reclamos, salvo errores que bloqueen el video.
+- El integrador y N4 solo ensayan y miden. Nadie más pide revisiones.
+- Los ensayos del video y la toma de respaldo (19:30) no se mueven por el módulo.
+
+### Retroceso
+
+En este orden:
+
+1. **Retirar los correos programados**: `npm run retirar-avisos` contra el entorno afectado. Cancela en Resend todo aviso `hecho` con instante futuro y lo marca `cancelado`. **Se ejecuta antes de apagar la bandera**: con las rutas en 404, un aviso que llegara después llevaría a una página que no existe.
+2. Comprobar en el panel de Resend que no quedan correos programados con asunto «… te cobra …».
+3. **Apagar `SUSCRIPCIONES`** y redesplegar. El inicio vuelve a ser el de hoy; las rutas responden 404.
+4. Si el daño está en código compartido: revertir en orden inverso de dependencia. Primero N3, N2 y N1 (dependen de N0); después N0. **Nunca N0 solo**: dejaría `main` sin compilar.
+5. Correr las pruebas de reclamos y una corrida real.
+
+Los registros en Redis no se borran: vencen solos a los 45 días y nadie los lee con la bandera apagada.
+
+## 9. Calendario
+
+Relativo a T0 (H2 acreditada). Entre paréntesis, el caso más tardío admitido (T0 = viernes 10:30).
 
 | Hora | Qué |
 |---|---|
-| Jueves 23:30–01:00 o viernes 08:00–09:30 | **S0** en `main` |
-| 09:30 | S1, S2 y S3 parten. S2 entrega primero la página de ayuda de Butaca Play |
-| 11:00 | Página de ayuda en producción. S1: solicitud válida sin modelos. S3: repositorio y rutas de lectura |
-| 13:30 | S1: orquestador con Lector y Detective reales. S2: decisión y solicitud enviada. S3: `decidir` |
-| **15:30** | **HS1 — integración real** en una vista previa con `SUSCRIPCIONES=1` y `FOLLOWUP_SECONDS=60`: captura → `vigilando` → aviso → «Cancelar» → correo en el buzón |
-| 15:30–18:00 | Correcciones. e2e en verde |
-| **18:00** | **HS2 — decisión**: tres corridas reales seguidas sin fallas **y** el flujo de reclamos intacto (pruebas y una corrida real). Si se cumple: `npm run build` una vez, fusión y `SUSCRIPCIONES=1` en producción. **Si no se cumple: la bandera queda apagada, el módulo no entra al video y no se discute** |
-| 18:00–19:30 | Solo errores |
-| 19:30 | Congelamiento. Ensayos y toma de respaldo (calendario general) |
+| T0 (10:30) | Parte **N0** |
+| T0 + 1 h 30 (12:00) | N0 en `main`. Parten N1, N2, N3 y N4. N2 entrega primero la página de ayuda |
+| T0 + 3 h (13:30) | Página de ayuda en producción. N1: solicitud válida por código. N3: repositorio y rutas de lectura |
+| **T0 + 4 h 30 (15:00)** | **A1**: recorrido integrado con falsos, o se abandona |
+| T0 + 6 h 30 (17:00) | N1, N2 y N3 cerrados. Empieza la **ventana de integración protegida** |
+| **T0 + 8 h 30 (19:00)** | **A2 (HS)**: decisión. Si pasa: `npm run build` una vez, fusión y bandera en producción |
+| 19:30 | Congelamiento general. Ensayos y toma de respaldo |
 
-Reclamos tiene su propio hito H2 a las 16:00. Si H2 de reclamos falla, **todos los paquetes S se detienen** y sus personas pasan a corregir reclamos.
+Si H2 se acredita antes, todo se adelanta y el margen crece; los topes de las 15:00 y las 19:00 no se mueven.
 
-## 9. Orden de recorte
+### Estimación
 
-Si hay atraso, se suelta en este orden:
+| Paquete | Horas |
+|---|---|
+| N0 contratos, falsos, bandera | 1,5 |
+| N1 agentes y orquestador | 3,5 |
+| N2 interfaz | 4 |
+| N3 servicios y rutas | 5 |
+| N4 demo y e2e | 2 |
+| **Suma de trabajo** | **16** |
 
-1. Conversión a reclamo con borrador precargado (queda un enlace simple a `/`).
-2. Entrada por texto y Escucha con modelo (queda solo la captura; Escucha emite su línea fija).
-3. Base legal en la solicitud (`bloqueLey = null`; la solicitud funciona sin artículos).
-4. Revisor con modelo (deciden solo los validadores de código).
-5. Redactor con modelo (queda la solicitud de plantilla, con su sello).
-6. Aviso por correo (queda el cambio de estado en la página).
-7. Detective con modelo (queda la lectura de la página con verificación por código, dicha como «De nuestro directorio»).
+En reloj: **8 h 30 min** (1,5 de N0 + 5 en paralelo + 2 de integración protegida). Es una estimación, no una medición: N3 concentra la concurrencia (aviso, decisión, límites) y es donde puede fallar.
 
-**No se recorta nunca**: captura → fecha del cobro leída o escrita → aviso un día antes (cambio visible en la página) → «Cancelar» o «Mantener» → al cancelar, un correo real al buzón de demostración con la solicitud, más el enlace y los pasos.
+## 10. Qué se puede soltar sin abandonar
 
-Si lo que no se recorta no está estable a las 18:00, el módulo completo queda fuera (bandera apagada).
+Solo dos cosas, en este orden:
+
+1. El enlace «¿Te cobraron igual? Haz un reclamo».
+2. El Detective con modelo: queda la lectura de la página con verificación por código, dicha como «De nuestro directorio».
+
+**No se suelta**: el Lector real, la fecha manual, el instante único, el **correo de aviso**, la exclusión entre decisiones, el **correo de solicitud** y los límites propios. Sin el correo de aviso la promesa «te avisamos antes de que te cobren» no se sostiene para quien cerró la pestaña: en ese caso el módulo se retira, no se rebautiza.

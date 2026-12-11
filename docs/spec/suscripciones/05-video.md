@@ -1,38 +1,48 @@
-# 05 · Propuesta para el video
+# 05 · El módulo en el video
 
-Un bloque de **12 segundos** dentro del guion de 1:50 (`../01-guion-demo.md`). El total no cambia. Entra solo si el hito HS2 se cumple; si no, el guion actual queda como está.
+**El video principal queda intacto.** El guion de `../01-guion-demo.md` no pierde ni un plano: aprobación, correo con PDF, recordatorio, Profeco y el panel de Deska se conservan completos. Son la evidencia del resultado obligatorio.
 
-## 1. Qué se recorta
+El módulo entra de dos formas:
 
-| Plano actual | Hoy | Queda | Se gana | Qué se pierde |
-|---|---|---|---|---|
-| 1:42–1:46 · Panel de Deska o tablero en verde | 4 s | 0 s | 4 s | El plano de cierre (ver la variante con Deska) |
-| 1:35–1:42 · Texto para Concilianet | 7 s | 4 s | 3 s | Se ve copiar el texto; no se muestra «Ir a Concilianet» |
-| 0:56–1:08 · Pantalla de aprobación | 12 s | 9 s | 3 s | Un recorrido más rápido por los bloques |
-| 1:20–1:28 · Correo abierto y PDF | 8 s | 6 s | 2 s | El PDF se ve un instante menos |
-| **Total** | | | **12 s** | |
+1. **Siempre que cumpla A2**: una frase en la descripción y el enlace de prueba. «También avisa un día antes de que termine una prueba gratis y deja lista la solicitud de cancelación.»
+2. **Solo si sobra tiempo**: un bloque de **6 a 9 segundos**, agregado sin recortar nada.
 
-No se toca: la apertura, la corrida de agentes (0:20–0:56), el toque de «Aprobar y enviar» ni el recordatorio.
+## 1. El bloque opcional
 
-**Variante si existe el panel de Deska** (vale 10 puntos y debe verse): el plano de Deska se conserva en 3 s y el bloque de suscripciones baja a 9 s, sin el plano del tablero.
+El guion dura 1:50 y el máximo es 2:00. El bloque se inserta antes del cierre (después de 1:46) y deja el total en 1:59 como mucho. Si el montaje final del video principal ya pasa de 1:51, **el bloque no entra**.
+
+Tener dos trámites no da puntos por sí solo. El bloque se justifica únicamente por lo que muestra: prevención (originalidad) y una decisión de dos botones (consumidor).
+
+| Tiempo | Imagen | Narración |
+|---|---|---|
+| 0–4 s | La pantalla de decisión: **«El 19 de diciembre Cine Demo te cobra $149.00»** (el título usa la fecha real: con el tiempo adelantado no dice «mañana»), botones **✕ Cancelar** y **✓ Mantener**. Rótulo visible: **«Tiempo adelantado para demo: 60 segundos»**. Toque en **Cancelar** | «También te avisa antes de que te cobren una prueba gratis…» |
+| 4–8 s | **«Solicitud enviada. Falta cancelar en tu cuenta.»**, botón **«Ir a cancelar»** y los tres pasos. Rótulo: **«Servicio de demostración»** | «…y deja lista la solicitud. Tú terminas la cancelación en tu cuenta.» |
+
+Reglas:
+
+- Se muestran solo la decisión y el resultado. El registro y el tablero no entran: se graban antes y quedan para la demo en vivo.
+- La narración nunca dice «cancela por ti» ni «suscripción cancelada». El resultado es una solicitud enviada al buzón de demostración y los pasos para terminar.
+- Los dos rótulos («Tiempo adelantado para demo» y «Servicio de demostración») los pinta la aplicación; no se agregan en edición.
+- No se presenta la página de ayuda como un sitio real: es una página pública escrita por nosotros para que el Detective use sus herramientas.
+- Si el día de la grabación falla cualquier paso, el bloque no entra. No se improvisa.
 
 ## 2. Caso de demo
 
 | Dato | Valor |
 |---|---|
 | Persona | Mariana Torres, el mismo correo del caso de reclamos |
-| Servicio | **Butaca Play** (streaming, marca ficticia, sin logotipos) |
+| Servicio | **Cine Demo** (ficticio, sin logotipos) |
 | Plan | Estándar |
 | Prueba gratis | 7 días, desde el 12 de diciembre de 2026 |
 | Primer cobro | 19 de diciembre de 2026, $149.00 MXN al mes |
-| Resultado esperado del Lector | Servicio, plan, monto, inicio y 7 días de prueba; fecha del cobro calculada o leída: 19-12-2026 |
-| Resultado esperado de Derechos | Aviso el 18-12-2026. En la grabación: 60 segundos |
-| Resultado esperado del Detective | Enlace «Cancelar membresía», 3 pasos confirmados en la página de ayuda; descarta «Pausar membresía» |
+| Lector | Servicio, plan, monto, inicio y 7 días de prueba; cobro leído: 19-12-2026 |
+| Aviso | Real: 18-12-2026 a las 09:00 de México. En la grabación: 60 segundos, con su rótulo |
+| Detective | Enlace «Cancelar membresía» y 3 pasos confirmados en la página de ayuda; descarta «Pausar membresía» |
 
-**Captura** (`demo/suscripcion/bienvenida-butaca-play.png`): un correo en formato de teléfono, texto simple, sin logotipos.
+**Captura** (`demo/suscripcion/bienvenida-cine-demo.png`): un correo en formato de teléfono, texto simple, sin logotipos.
 
 ```
-De: Butaca Play <hola@butacaplay.example>
+De: Cine Demo <hola@cinedemo.example>
 Asunto: ¡Bienvenida a tu prueba gratis!
 
 Hola, Mariana:
@@ -43,32 +53,8 @@ a tu método de pago, a partir del 19/12/2026.
 Puedes cancelar cuando quieras desde tu cuenta.
 ```
 
-El registro se crea **antes de grabar** el bloque, con `FOLLOWUP_SECONDS=60`, para que el cambio a «Tú decides» ocurra en cámara.
+El registro se crea antes de grabar, con `FOLLOWUP_SECONDS=60`.
 
-## 3. Guion del bloque (1:34–1:46)
+## 3. Corrección sobre el panel de Deska
 
-| Tiempo | Imagen | Narración |
-|---|---|---|
-| 1:34–1:37 | Inicio: toque en **«¿Prueba gratis?»**. Sube la captura del correo de Butaca Play. Toque en **«Avísame antes del cobro»** | «Y no solo reclamos: registra tu prueba gratis…» |
-| 1:37–1:40 | Tablero acelerado (rótulo «×2»): Lector «Cobro: $149.00 · 19 dic»; Detective «Abriendo la página de ayuda de Butaca Play», descarta «Pausar membresía»; «Te aviso el 18 de diciembre» | «…y, un día antes del cobro…» |
-| 1:40–1:44 | Rótulo «Un día antes del cobro». La página cambia sola: **«Mañana Butaca Play te cobra $149.00»**, con los botones **✕ Cancelar** y **✓ Mantener**. Dedo sobre **Cancelar**. Toque | «…el equipo te avisa con la cancelación lista. Tú decides.» |
-| 1:44–1:46 | **«Solicitud enviada»**, botón **«Ir a cancelar»** y los tres pasos | (sin narración; sigue el cierre) |
-
-El cierre (1:46–1:50) no cambia. Narración del bloque: 24 palabras, al mismo ritmo del resto del guion (unas dos palabras por segundo). El tablero se explica solo con la imagen.
-
-Aviso en pantalla durante el bloque: **«Servicio de demostración. Butaca Play no existe.»**
-
-## 4. Cómo queda la tabla de puntos
-
-| Puntos | Qué suma el bloque |
-|---|---|
-| 30 · punta a punta | Un segundo resultado terminado: del correo de bienvenida a la solicitud enviada |
-| 25 · agentes | El Detective confirma un dato en la página que abrió y descarta un candidato con motivo: es el momento que con Coppel no se logra |
-| 15 · originalidad | El agente actúa **antes** del problema, no después |
-| 20 · consumidor | Una pantalla con dos botones |
-
-## 5. Reglas de grabación
-
-- Se graba aparte y se monta en 1:34. La toma de respaldo del viernes incluye una versión con el bloque y otra sin él.
-- Si el día de la grabación falla cualquier paso del bloque, **se entrega la versión sin el bloque**. No se improvisa.
-- En la descripción de la entrega se agrega una frase: «También avisa un día antes de que termine una prueba gratis y deja lista la cancelación.» Solo si el bloque entra.
+La versión anterior de este documento decía que el panel de Deska vale 10 puntos. No es así: según `../09-panel-deska.md`, son **7 puntos por el panel** y **3 más por las acciones** que otros agentes usan, que no se construyen. El MVP apunta a los 7. El plano de Deska del video principal no se toca.
