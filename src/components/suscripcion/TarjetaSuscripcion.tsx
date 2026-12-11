@@ -2,7 +2,7 @@ import { Check, LoaderCircle, TriangleAlert } from 'lucide-react';
 import { IconoHerramienta } from '../IconoHerramienta';
 import type { EstadoTarjeta, Tarjeta } from '../reductorEventos';
 import { AGENTES, ESTADO_TARJETA, HERRAMIENTA_NOMBRE, dominioDe } from '../textos';
-import { OFICIO_SUSCRIPCION, datosDe, rotuloDe, type AgenteSuscripcion } from './tableroSuscripcion';
+import { OFICIO_SUSCRIPCION, datosDe, rotuloDe, type AgenteSuscripcion } from './etapasSuscripcion';
 
 const MARCO: Readonly<Record<EstadoTarjeta, string>> = {
   espera: 'border-borde',
