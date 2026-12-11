@@ -4,7 +4,7 @@ import {
   ErrorReclamo, textoCarta, type Carta, type Caso, type Cobro, type Fecha, type Movimiento, type ProblemaCarta,
 } from '@/contracts';
 import { LFPC } from '@/legal';
-import { fechaLarga, monto, montoConMoneda } from '@/lib/fechas';
+import { fechaLarga, fechaSinAnio, monto, montoConMoneda } from '@/lib/fechas';
 import type { EntradaPlantillaTipo } from '../contrato';
 import {
   problema, revisarDatosPersonales, revisarEnlaces, revisarInstrucciones, revisarListaNegra,
@@ -35,8 +35,9 @@ const MAX_COMERCIO = 40;
 const nombreCorto = (c: string) => (c.length <= MAX_COMERCIO ? c : `${c.slice(0, MAX_COMERCIO - 1).trimEnd()}…`);
 
 /** Una carta va a un solo comercio (procesar lo garantiza): el nombre va una vez y cada fila lleva fecha y monto. */
-function listaFilas(filas: readonly Movimiento[]): string {
-  return filas.map(m => `${fechaLarga(m.fecha)}, ${montoConMoneda(m.monto, m.moneda)}`).join('; ');
+function listaFilas(filas: readonly Movimiento[], sinAnio: boolean): string {
+  // Without the year written in the statement, the letter states only day and month: it never asserts a guessed year.
+  return filas.map(m => `${sinAnio ? fechaSinAnio(m.fecha) : fechaLarga(m.fecha)}, ${montoConMoneda(m.monto, m.moneda)}`).join('; ');
 }
 
 /**
@@ -52,9 +53,9 @@ export function bloqueFilas(cobro: Cobro): string {
   const intro = cobro.via === 'banco'
     ? `En mi estado de cuenta ${uno ? 'aparece este cargo' : 'aparecen estos cargos'} de ${comercio} que no reconozco`
     : `En mi estado de cuenta aparecen estos cargos de ${comercio}`;
-  const conContexto = `${intro}: ${listaFilas(cobro.via === 'banco' ? reclamadas : filasDeContexto(cobro))}.${corte}`;
+  const conContexto = `${intro}: ${listaFilas(cobro.via === 'banco' ? reclamadas : filasDeContexto(cobro), cobro.anioSupuesto === true)}.${corte}`;
   if (conContexto.length <= 400) return conContexto;
-  const soloReclamadas = `${intro}: ${listaFilas(reclamadas)}.${corte}`;
+  const soloReclamadas = `${intro}: ${listaFilas(reclamadas, cobro.anioSupuesto === true)}.${corte}`;
   if (soloReclamadas.length <= 400) return soloReclamadas;
   throw new ErrorReclamo('ESTADO_INVALIDO');
 }

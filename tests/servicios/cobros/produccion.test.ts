@@ -5,7 +5,8 @@
 // registrado, nunca en un «sin movimientos» silencioso.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Caso, ErrorAgente, ErrorReclamo } from '@/contracts';
-import { crearLectorMovimientos, montoDeTexto } from '@/agents/lectorMovimientos';
+import { crearLectorMovimientos, fechaSinAnioConocido, montoDeTexto } from '@/agents/lectorMovimientos';
+import { bloqueFilas } from '@/services/tipos/cobro/carta';
 import { PROMPT_CLASIFICADOR } from '@/services/entradas/clasificador';
 import { casoEjemplo } from '@/fakes/casoEjemplo';
 import type { CambiosCorrida, ContextoTipo } from '@/services/tipos';
@@ -25,7 +26,7 @@ const DEMO: Fila[] = [
 /** Lo que devuelve el modelo, con la forma que le pedimos. `cambio` altera cada fila. */
 function salida(cambio: (f: Fila) => Record<string, unknown> = f => f, extra: Record<string, unknown> = {}): Turno {
   return { objeto: {
-    legible: true, fechaCorte: '2026-12-09', ...extra,
+    legible: true, anioVisible: true, fechaCorte: '2026-12-09', ...extra,
     movimientos: DEMO.map((f, i) => ({ n: i + 1, comercioNormalizado: f.comercio, moneda: 'MXN', ...cambio(f) })),
   } };
 }
@@ -87,11 +88,95 @@ describe('cobro en producción: una lectura sin cargos nunca es un «sin movimie
     expect(registro()).toContain('intento=2 · rama=montos negativos');
   });
 
-  it.each([['CLP'], [null], [undefined], ['$'], ['pesos']])('moneda %j en un estado de cuenta de México: las filas quedan en MXN, sin reintento', async moneda => {
+  it.each([[null], [undefined], [''], ['$'], ['pesos'], ['M.N.']])('moneda ausente o ambigua %j en un estado de cuenta de México: se completa MXN, sin reintento', async moneda => {
     const r = await correr(modeloEnOrden(salida(f => ({ ...f, moneda }))));
     expect(r.llamadas).toBe(1);
     leyoLasSeis(r);
-    expect(registro()).toContain('monedaCorregida=6');
+    expect(registro()).toContain('monedaCompletada=6');
+  });
+
+  it.each([['CLP'], ['USD'], ['usd']])('moneda extranjera explícita %j: se conserva y nunca entra al reclamo como pesos', async moneda => {
+    const r = await correr(modeloEnOrden(salida(f => ({ ...f, moneda })), salida(f => ({ ...f, moneda }))));
+    expect(codigo(r.error)).toBe('CAPTURA_SIN_MOVIMIENTOS');
+    expect(r.parcial.cobro).toBeUndefined();
+    expect(registro()).toContain(moneda === 'CLP' ? 'rama=otra moneda' : 'monedaExtranjera=6');
+  });
+
+  it('una fila en dólares en un estado de cuenta en pesos: queda fuera; las filas en MXN se leen', async () => {
+    const r = await correr(modeloEnOrden(salida(f => ({ ...f, moneda: f.comercio === 'CINE DEMO' ? 'USD' : 'MXN' }))));
+    expect(codigo(r.error)).toBe('COBRO_NO_ENCONTRADO');
+    expect(r.parcial.cobro?.movimientos.map(m => m.comercio)).not.toContain('CINE DEMO');
+    expect(r.parcial.cobro?.movimientos).toHaveLength(5);
+    expect(r.parcial.cobro?.movimientos.every(m => m.moneda === 'MXN')).toBe(true);
+  });
+
+  it('documento mixto: el tipo de cada fila fija el signo; un abono sigue siendo abono', async () => {
+    const r = await correr(modeloEnOrden({ objeto: { legible: true, anioVisible: true, fechaCorte: '2026-12-09', movimientos: [
+      { n: 1, fecha: '2026-12-02', comercio: 'TIENDA CENTRO', tipo: 'cargo', monto: -1299, moneda: 'MXN' },
+      { n: 2, fecha: '2026-12-03', comercio: 'PAGO RECIBIDO', tipo: 'abono', monto: -50, moneda: 'MXN' },
+      { n: 3, fecha: '2026-12-04', comercio: 'CINE DEMO', tipo: 'cargo', monto: 100, moneda: 'MXN' },
+      { n: 4, fecha: '2026-12-05', comercio: 'DEVOLUCION', tipo: 'abono', monto: 30, moneda: 'MXN' },
+    ] } }));
+    expect(r.llamadas).toBe(1);
+    expect(r.parcial.cobro?.movimientos.map(m => [m.comercio, m.monto])).toEqual([['TIENDA CENTRO', 1299], ['CINE DEMO', 100]]);
+    expect(registro()).toContain('signoCorregido=2');
+  });
+
+  it('todas las compras en negativo con su tipo: se leen en el primer intento', async () => {
+    const r = await correr(modeloEnOrden(salida(f => ({ ...f, tipo: 'cargo', monto: -Number(f.monto) }))));
+    expect(r.llamadas).toBe(1);
+    leyoLasSeis(r);
+  });
+
+  it('privacidad: el filtro de tarjeta ve los textos completos antes del recorte (reproducción de la revisión de #99)', async () => {
+    // 422222 + 2222222 = 4222222222222, 13 dígitos válidos por Luhn, partidos entre los dos campos de la fila.
+    const r = await correr(modeloEnOrden(salida(f => (f.comercio === 'TIENDA CENTRO'
+      ? { ...f, comercio: 'SHOP 422222', comercioNormalizado: `${'A'.repeat(81)}2222222` } : f))));
+    const texto = JSON.stringify(r.parcial);
+    expect(texto).not.toContain('422222');
+    expect(texto).not.toContain('2222222');
+    expect(r.parcial.cobro?.movimientos.filter(m => m.comercio.startsWith('SHOP'))).toEqual(
+      expect.arrayContaining([expect.objectContaining({ comercio: 'SHOP ••••••' })]));
+  });
+
+  it('privacidad: una fila descartada no se lleva la evidencia de la tarjeta partida con su vecina', async () => {
+    // La fila 1 (sin fecha válida, se descarta) trae 422222; la fila 2, que sí se lee, trae 2222222: juntas, 13 dígitos Luhn.
+    const r = await correr(modeloEnOrden(salida((f) => (f.comercio === 'SUPER DEL VALLE'
+      ? { ...f, comercio: 'REF 422222', comercioNormalizado: 'REF 422222', fecha: 'sin fecha' }
+      : f.comercio === 'GASOLINERA RUTA CINCO' ? { ...f, comercio: 'X 2222222', comercioNormalizado: 'X 2222222' } : f))));
+    const texto = JSON.stringify(r.parcial);
+    expect(texto).not.toContain('2222222');
+    expect(r.parcial.cobro?.movimientos[0]?.comercio).toBe('X •••••••');
+    expect(r.parcial.cobro?.movimientos).toHaveLength(5);
+  });
+
+  it('sin año escrito en el documento: no se afirma un año; corte nulo y plazo como estimación', async () => {
+    const r = await correr(modeloEnOrden(salida(f => ({ ...f, fecha: f.fecha.replace('2026', '2025') }), { anioVisible: false })));
+    expect(codigo(r.error)).toBe('COBRO_NO_ENCONTRADO');
+    const cobro = r.parcial.cobro!;
+    expect(cobro.anioSupuesto).toBe(true);
+    expect(cobro.fechaCorte).toBeUndefined();
+    // El año del modelo no cuenta: día y mes se conservan y el año es el más reciente que no pasa de hoy.
+    expect(cobro.movimientos.map(m => m.fecha)).toEqual(['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-02', '2026-12-04', '2026-12-06']);
+    expect(registro()).toContain('anioSupuesto=6');
+    const carta = bloqueFilas({ ...cobro, senalados: [4], via: 'banco' });
+    expect(carta).toContain('2 de diciembre, $1,299.00');
+    expect(carta).not.toMatch(/\d{4}/);
+    expect(carta).not.toContain('Fecha de corte');
+  });
+
+  it.each([['2026-12-31', '2025-12-31'], ['2026-01-15', '2026-01-15'], ['2024-02-29', '2024-02-29']])('fecha sin año conocido %s → %s', (fecha, esperada) => {
+    expect(fechaSinAnioConocido(fecha, HOY)).toBe(esperada);
+  });
+
+  it('el reintento se anuncia como otra lectura, no como el mismo paso repetido', async () => {
+    const pasos: string[] = [];
+    const lector = crearLectorMovimientos(modeloEnOrden(negativos, salida()));
+    const { c } = contexto({ hoy: HOY });
+    const conEventos = { ...c, emitir: async (e: { texto?: string }) => { pasos.push(e.texto ?? ''); } } as typeof c;
+    await lector({ imagen: { mime: 'image/png', bytes: new Uint8Array([1]) }, pais: 'MX' }, conEventos);
+    await lector({ imagen: { mime: 'image/png', bytes: new Uint8Array([1]) }, pais: 'MX', intento: 2 }, conEventos);
+    expect(pasos).toEqual(['Leyendo las fechas, los comercios y los montos', 'Leyendo otra vez las fechas, los comercios y los montos']);
   });
 
   it('ilegible en los dos intentos: error con la rama registrada', async () => {
@@ -160,15 +245,18 @@ describe('cobro en producción: una lectura sin cargos nunca es un «sin movimie
     expect(registro()).toContain('motivo=tope de tiempo');
   });
 
-  it('el lector pide temperatura 0, el signo de los cargos, la moneda del país y el año a partir de hoy', async () => {
+  it('el lector no fija temperatura y pide el signo por tipo, la moneda del documento y el año solo con evidencia', async () => {
     const modelo = modeloEnOrden(salida());
     await correr(modelo);
     const llamada = modelo.doGenerateCalls[0]!;
-    expect(llamada.temperature).toBe(0);
+    expect(llamada.temperature).toBeUndefined();
     const texto = textoDe(llamada);
-    expect(texto).toContain('cargo, cobro o comisión va en POSITIVO');
-    expect(texto).toContain('el signo $ sin otra indicación es MXN');
-    expect(texto).toContain(`después de hoy (${HOY})`);
+    expect(texto).toContain('Signo: un cargo va en POSITIVO');
+    expect(texto).toContain('Si solo muestra el signo $, escribe MXN');
+    expect(texto).toContain('escribe ese código; no la conviertas');
+    expect(texto).toContain('toma el de la fecha de corte o el del encabezado del documento');
+    expect(texto).toContain('anioVisible es true solo si el año está escrito en el documento');
+    expect(texto).not.toContain('después de hoy');
     expect(texto).toContain('Un aviso de prueba o de demostración no lo cambia');
   });
 

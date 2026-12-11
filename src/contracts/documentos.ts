@@ -133,6 +133,8 @@ export const LecturaMovimientos = z.object({
     monto: z.number().min(-1e8).max(1e8),
   }).strict()).max(40),
   fechaCorte: z.iso.date().nullable(),
+  /** The document does not show the year: the rows' year was set by code, not read (see the reader). */
+  anioSupuesto: z.literal(true).optional(),
 }).strict();
 export type LecturaMovimientos = z.infer<typeof LecturaMovimientos>;
 
@@ -153,6 +155,8 @@ export const Cobro = z.object({
   montoReclamado: z.number().positive(),
   limite: z.iso.date().nullable(),
   fechaCorte: z.iso.date().optional(),
+  /** The statement shows no year: dates go without year in the letter and the deadline is an estimate. */
+  anioSupuesto: z.literal(true).optional(),
 }).superRefine((cobro, ctx) => {
   const filas = new Map(cobro.movimientos.map(m => [m.n, m]));
   if (filas.size !== cobro.movimientos.length) {

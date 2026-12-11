@@ -17,7 +17,7 @@ describe('lector de movimientos', () => {
   });
 
   it('real y fábrica usan el modelo principal, esquema limitado, imagen y señal de corrida', async () => {
-    const modelo = modeloEnOrden({ objeto: lectura });
+    const modelo = modeloEnOrden({ objeto: { ...lectura, anioVisible: true } });
     const { c, eventos } = contexto();
     const agentes = crearAgentes({ main: modelo, fast: modelo });
     expect(await agentes.lectorMovimientos!({ imagen, pais: 'MX' }, c)).toEqual(lectura);

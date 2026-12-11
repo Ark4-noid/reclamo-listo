@@ -45,12 +45,11 @@ function sanearCampo(texto: string, completo: boolean): string {
  * (b) Only a 13–19 digit Luhn-valid concatenation across the two fields of a row or fields
  * of contiguous rows triggers full masking. Mark text values before changing any row, so
  * equal fragments are masked equally everywhere, never by their position in a global stream.
+ * Works on texts of any length: the reader runs it on the model's FULL texts, before any cut
+ * or dropped row, so no evidence of a split card number is lost (review of PR #99).
  */
-export function filtrarLecturaMovimientos(valor: unknown): LecturaMovimientos {
-  const resultado = LecturaMovimientos.safeParse(structuredClone(valor));
-  if (!resultado.success) throw new ErrorReclamo('DATOS_INVALIDOS');
-  const lectura = resultado.data;
-  const filas = lectura.movimientos.map(m => [normalizarDigitos(m.comercio), normalizarDigitos(m.comercioNormalizado)] as const);
+export function enmascararTextos(textos: readonly (readonly [string, string])[]): [string, string][] {
+  const filas = textos.map(([a, b]) => [normalizarDigitos(a), normalizarDigitos(b)] as const);
   const completos = new Set<string>();
   const comprobar = (a: string, b: string) => {
     if (tarjetaPartida(a, b)) { completos.add(a); completos.add(b); }
@@ -64,38 +63,58 @@ export function filtrarLecturaMovimientos(valor: unknown): LecturaMovimientos {
     const siguiente = filas[i + 1];
     if (siguiente) for (const a of fila) for (const b of siguiente) comprobar(a, b);
   }
-  for (let i = 0; i < filas.length; i++) {
-    const [comercio, normalizado] = filas[i]!;
-    const m = lectura.movimientos[i]!;
-    m.comercio = sanearCampo(comercio, completos.has(comercio));
-    m.comercioNormalizado = sanearCampo(normalizado, completos.has(normalizado));
+  return filas.map(([a, b]) => {
+    const comercio = sanearCampo(a, completos.has(a));
+    const normalizado = sanearCampo(b, completos.has(b));
     // The normalized label may not introduce or retain different digits from the merchant.
-    if (digitosDe(m.comercioNormalizado) !== digitosDe(m.comercio)) {
-      m.comercioNormalizado = normalizarComercio(m.comercio);
-    }
-  }
+    return [comercio, digitosDe(normalizado) !== digitosDe(comercio) ? normalizarComercio(comercio) : normalizado];
+  });
+}
+
+export function filtrarLecturaMovimientos(valor: unknown): LecturaMovimientos {
+  const resultado = LecturaMovimientos.safeParse(structuredClone(valor));
+  if (!resultado.success) throw new ErrorReclamo('DATOS_INVALIDOS');
+  const lectura = resultado.data;
+  const textos = enmascararTextos(lectura.movimientos.map(m => [m.comercio, m.comercioNormalizado] as const));
+  lectura.movimientos.forEach((m, i) => { [m.comercio, m.comercioNormalizado] = textos[i]!; });
   const saneada = LecturaMovimientos.safeParse(lectura);
   if (!saneada.success) throw new ErrorReclamo('DATOS_INVALIDOS');
   return saneada.data;
 }
 
-/** The currency of a statement from each country: a bare "$" in a Mexican statement is MXN. */
+/** The currency of a statement from each country. */
 const MONEDA_PAIS: Readonly<Record<Pais, 'MXN' | 'CLP'>> = { MX: 'MXN', CL: 'CLP' };
+/** What the model may write when the statement shows no currency code: only these take the country's currency. */
+const MONEDA_AMBIGUA = new Set(['', '$', 'PESO', 'PESOS', 'MN', 'M.N.', 'M.N', 'MXP', 'PESOS MEXICANOS', 'PESO MEXICANO']);
 
-export function promptLectorMovimientos(pais: Pais, hoy?: string): string {
+/**
+ * Currency of a row: the country's when it is missing or ambiguous ("$", "pesos", "M.N."); an explicit currency
+ * is kept as written (CLP) and never relabeled as pesos. A currency the contract does not know (USD) yields null.
+ */
+export function monedaDeFila(valor: string | null | undefined, pais: Pais): 'MXN' | 'CLP' | null {
+  const t = (valor ?? '').trim().toUpperCase();
+  if (pais === 'MX' && MONEDA_AMBIGUA.has(t)) return 'MXN';
+  if (pais === 'CL' && ['', '$', 'PESO', 'PESOS', 'PESOS CHILENOS'].includes(t)) return 'CLP';
+  return t === 'MXN' || t === 'CLP' ? t : null;
+}
+
+export function promptLectorMovimientos(pais: Pais): string {
   const moneda = MONEDA_PAIS[pais];
   return [
     'Tarea: lee únicamente las filas de movimientos de este estado de cuenta.',
     `País indicado: ${NOMBRE_PAIS[pais]}.`,
-    'Devuelve legible, movimientos (máximo 40) y fechaCorte (AAAA-MM-DD o null).',
-    'Cada fila lleva n, fecha (AAAA-MM-DD), comercio, comercioNormalizado, monto y moneda.',
+    'Devuelve legible, anioVisible, movimientos (máximo 40) y fechaCorte (AAAA-MM-DD o null).',
+    'Cada fila lleva n, fecha (AAAA-MM-DD), comercio, comercioNormalizado, tipo, monto y moneda.',
     'n es la posición de la fila; comercioNormalizado es el comercio en mayúsculas y sin tildes.',
+    'tipo: cargo (compra, cobro, comisión, retiro) o abono (pago a la tarjeta, depósito, devolución, bonificación).',
     'monto es un número, sin símbolo de moneda ni separador de miles: $1,299.00 es 1299.',
-    'Signo: cada compra, cargo, cobro o comisión va en POSITIVO, aunque el documento lo muestre con signo menos,',
-    'entre paréntesis o en una columna de cargos. Solo un pago, abono, depósito o devolución va en negativo.',
-    `moneda: ${moneda}. En un estado de cuenta de ${NOMBRE_PAIS[pais]}, el signo $ sin otra indicación es ${moneda}.`,
-    'Si una fecha no muestra el año, toma el de la fecha de corte o el del encabezado.',
-    ...(hoy ? [`Si ninguno lo muestra, usa el año más reciente que no deje la fecha después de hoy (${hoy}).`] : []),
+    'Signo: un cargo va en POSITIVO, aunque el documento lo muestre con signo menos, entre paréntesis o en una',
+    'columna de cargos. Solo un abono va en negativo.',
+    `moneda: el código que muestre el documento. Si solo muestra el signo $, escribe ${moneda}.`,
+    'Si una fila está en otra moneda (por ejemplo USD), escribe ese código; no la conviertas.',
+    'Si una fecha no muestra el año, toma el de la fecha de corte o el del encabezado del documento.',
+    'anioVisible es true solo si el año está escrito en el documento (en las filas, la fecha de corte o el encabezado);',
+    'si no lo está, es false.',
     'legible es false solo si no se distinguen las filas. Un aviso de prueba o de demostración no lo cambia.',
     'No inventes movimientos. Si no puedes leerlos, devuelve legible false y movimientos vacíos.',
     'No extraigas ni incluyas número de cuenta, número de tarjeta, saldo, límite de crédito ni nombre del titular.',
@@ -113,11 +132,13 @@ export function promptLectorMovimientos(pais: Pais, hoy?: string): string {
  */
 const SalidaLectorMovimientos = z.object({
   legible: z.boolean(),
+  anioVisible: z.boolean().nullish(),
   movimientos: z.array(z.object({
     n: z.number().nullish(),
     fecha: z.string(),
     comercio: z.string(),
     comercioNormalizado: z.string().nullish(),
+    tipo: z.string().nullish(),
     monto: z.union([z.number(), z.string()]),
     moneda: z.string().nullish(),
     fechaCorte: z.string().nullish(),
@@ -128,8 +149,8 @@ type SalidaLectorMovimientos = z.infer<typeof SalidaLectorMovimientos>;
 
 /** Counts of what the normalization changed. Numbers only: never document content. */
 export type AjustesLectura = {
-  filasModelo: number; recortadas: number; descartadas: number; montosTexto: number; monedaCorregida: number;
-  textosLargos: number;
+  filasModelo: number; recortadas: number; descartadas: number; montosTexto: number; monedaCompletada: number;
+  monedaExtranjera: number; signoCorregido: number; textosLargos: number; anioSupuesto: number;
 };
 
 const FECHA = z.iso.date();
@@ -148,39 +169,75 @@ export function montoDeTexto(valor: number | string): number | null {
   return Number.isFinite(n) ? (negativo ? -n : n) : null;
 }
 
-/** A field over 80 characters is cut; if it carries 8+ digits, they are masked before the cut, so no partial number survives it. */
-function acotarTexto(texto: string): string {
-  const limpio = normalizarDigitos(texto).trim();
-  if (limpio.length <= 80) return limpio;
-  return (digitosDe(limpio).length >= 8 ? limpio.replace(/\d/g, '•') : limpio).slice(0, 80).trim();
+/** The sign comes from the row's kind when the model states it: a charge is positive, a credit negative. */
+function conSigno(monto: number, tipo: string | null | undefined): number {
+  const t = (tipo ?? '').trim().toLowerCase();
+  if (t === 'cargo') return Math.abs(monto);
+  if (t === 'abono') return -Math.abs(monto);
+  return monto;
 }
 
 /**
- * Brings the model's answer into the contract: at most 40 rows, numbered by position, texts of up to 80
- * characters, amounts as numbers and the currency of the statement's country. A row without a valid date or
- * amount is dropped (it cannot be claimed); everything else is kept. The privacy filter runs afterwards.
+ * Without the year written in the document, the model's year is not evidence. The row keeps its day and month;
+ * the year becomes the latest one that does not put the date after today, and the reading is marked
+ * `anioSupuesto`, so the letter shows no year and the deadline is presented as an estimate.
  */
-export function acotarLectura(salida: SalidaLectorMovimientos, pais: Pais): { lectura: unknown; ajustes: AjustesLectura } {
-  const moneda = MONEDA_PAIS[pais];
-  const ajustes: AjustesLectura = { filasModelo: salida.movimientos.length, recortadas: 0, descartadas: 0, montosTexto: 0, monedaCorregida: 0, textosLargos: 0 };
+export function fechaSinAnioConocido(fecha: string, hoy: string): string {
+  const mesDia = fecha.slice(5);
+  const anio = Number(hoy.slice(0, 4));
+  const candidata = `${anio}-${mesDia}`;
+  if (mesDia === '02-29') {
+    for (let a = anio; a > anio - 8; a--) if (FECHA.safeParse(`${a}-02-29`).success && `${a}-02-29` <= hoy) return `${a}-02-29`;
+  }
+  return candidata <= hoy ? candidata : `${anio - 1}-${mesDia}`;
+}
+
+/**
+ * Brings the model's answer into the contract. Privacy first: the card filter masks the FULL texts of every row
+ * the model returned, in their original order. Only then: at most 40 rows, numbered by position, texts of up to
+ * 80 characters, amounts as numbers with the sign of their kind, and the currency rule of `monedaDeFila`. A row
+ * without a valid date or amount, or in a currency the contract does not know, is dropped: it cannot be claimed.
+ */
+export function acotarLectura(salida: SalidaLectorMovimientos, pais: Pais, hoy: string): { lectura: unknown; ajustes: AjustesLectura } {
+  const ajustes: AjustesLectura = {
+    filasModelo: salida.movimientos.length, recortadas: 0, descartadas: 0, montosTexto: 0, monedaCompletada: 0,
+    monedaExtranjera: 0, signoCorregido: 0, textosLargos: 0, anioSupuesto: 0,
+  };
+  const anioSupuesto = salida.anioVisible !== true;
+  const textos = enmascararTextos(salida.movimientos.map(f => [f.comercio, f.comercioNormalizado || f.comercio] as const));
   const movimientos = [];
-  for (const fila of salida.movimientos) {
+  for (const [i, fila] of salida.movimientos.entries()) {
     if (movimientos.length >= 40) { ajustes.recortadas++; continue; }
-    const monto = montoDeTexto(fila.monto);
+    const [comercioCompleto, normalizadoCompleto] = textos[i]!;
+    const leido = montoDeTexto(fila.monto);
     if (typeof fila.monto === 'string') ajustes.montosTexto++;
-    const comercio = acotarTexto(fila.comercio);
-    if (!fechaValida(fila.fecha) || monto === null || Math.abs(monto) > 1e8 || !comercio) { ajustes.descartadas++; continue; }
-    if (fila.comercio.trim().length > 80 || (fila.comercioNormalizado?.trim().length ?? 0) > 80) ajustes.textosLargos++;
-    if (fila.moneda !== moneda) ajustes.monedaCorregida++;
+    const comercio = comercioCompleto.trim().slice(0, 80).trim();
+    const moneda = monedaDeFila(fila.moneda, pais);
+    if (moneda === null) { ajustes.monedaExtranjera++; ajustes.descartadas++; continue; }
+    if (!fechaValida(fila.fecha) || leido === null || Math.abs(leido) > 1e8 || !comercio) { ajustes.descartadas++; continue; }
+    if (comercioCompleto.trim().length > 80 || normalizadoCompleto.trim().length > 80) ajustes.textosLargos++;
+    if ((fila.moneda ?? '').trim().toUpperCase() !== moneda) ajustes.monedaCompletada++;
+    const monto = conSigno(leido, fila.tipo);
+    if (monto !== leido) ajustes.signoCorregido++;
+    const fecha = anioSupuesto ? fechaSinAnioConocido(fila.fecha.trim(), hoy) : fila.fecha.trim();
+    if (fecha !== fila.fecha.trim()) ajustes.anioSupuesto++;
     const corte = fila.fechaCorte?.trim();
     movimientos.push({
-      n: movimientos.length + 1, fecha: fila.fecha.trim(), comercio,
-      comercioNormalizado: acotarTexto(fila.comercioNormalizado || fila.comercio), monto, moneda,
-      ...(corte && fechaValida(corte) ? { fechaCorte: corte } : {}),
+      n: movimientos.length + 1, fecha, comercio,
+      comercioNormalizado: normalizadoCompleto.trim().slice(0, 80).trim() || comercio, monto, moneda,
+      ...(!anioSupuesto && corte && fechaValida(corte) ? { fechaCorte: corte } : {}),
     });
   }
   const corte = salida.fechaCorte?.trim();
-  return { lectura: { legible: salida.legible, movimientos, fechaCorte: corte && fechaValida(corte) ? corte : null }, ajustes };
+  return {
+    lectura: {
+      legible: salida.legible, movimientos,
+      // A cut-off date whose year is not written is not evidence either: the deadline becomes an estimate.
+      fechaCorte: !anioSupuesto && corte && fechaValida(corte) ? corte : null,
+      ...(anioSupuesto && movimientos.length ? { anioSupuesto: true } : {}),
+    },
+    ajustes,
+  };
 }
 
 /** Failure class without content: cancellation, schema, filter or provider. */
@@ -191,25 +248,31 @@ export function motivoFallaLector(e: unknown): string {
   return 'proveedor';
 }
 
-const hayAjustes = (a: AjustesLectura) => a.recortadas + a.descartadas + a.montosTexto + a.monedaCorregida + a.textosLargos > 0;
+const AJUSTES_CONTENIDO: readonly (keyof AjustesLectura)[] = [
+  'recortadas', 'descartadas', 'montosTexto', 'monedaCompletada', 'monedaExtranjera', 'signoCorregido', 'textosLargos', 'anioSupuesto',
+];
+const hayAjustes = (a: AjustesLectura) => AJUSTES_CONTENIDO.some(k => a[k] > 0);
 
 export function crearLectorMovimientos(modelo: LanguageModel) {
-  return async ({ imagen, pais }: { imagen: Imagen; pais: Pais }, c: Contexto): Promise<LecturaMovimientos> => {
+  return async ({ imagen, pais, intento = 1 }: { imagen: Imagen; pais: Pais; intento?: number }, c: Contexto): Promise<LecturaMovimientos> => {
     c.signal.throwIfAborted();
-    await c.emitir({ tipo: 'agente.paso', agente: 'lector', texto: 'Leyendo las fechas, los comercios y los montos', herramienta: 'ver_imagen', enlace: null });
+    await c.emitir({
+      tipo: 'agente.paso', agente: 'lector', herramienta: 'ver_imagen', enlace: null,
+      texto: intento > 1 ? 'Leyendo otra vez las fechas, los comercios y los montos' : 'Leyendo las fechas, los comercios y los montos',
+    });
     const desde = Date.now();
     try {
       const { object } = await generateObject({
-        // Extraction, not writing: temperature 0 so the same statement reads the same way every time.
-        model: modelo, schema: SalidaLectorMovimientos, system: ENCABEZADO, maxOutputTokens: 4000, temperature: 0,
+        // No temperature: nothing shows the configured model accepts it, and a rejection would fail every reading.
+        model: modelo, schema: SalidaLectorMovimientos, system: ENCABEZADO, maxOutputTokens: 4000,
         messages: [{ role: 'user', content: [
-          { type: 'text', text: promptLectorMovimientos(pais, c.hoy) },
+          { type: 'text', text: promptLectorMovimientos(pais) },
           { type: 'image', image: imagen.bytes, mediaType: imagen.mime },
         ] }],
         ...deCorrida(c.signal),
       });
       c.signal.throwIfAborted();
-      const { lectura, ajustes } = acotarLectura(object, pais);
+      const { lectura, ajustes } = acotarLectura(object, pais, c.hoy);
       if (hayAjustes(ajustes)) {
         console.warn(`[lector movimientos] salida ajustada · ${Object.entries(ajustes).map(([k, v]) => `${k}=${v}`).join(' · ')}`);
       }
