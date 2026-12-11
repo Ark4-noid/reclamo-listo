@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { crearAgentes } from '@/agents';
-import { crearLectorMovimientos, filtrarLecturaMovimientos } from '@/agents/lectorMovimientos';
+import { crearLectorMovimientos, filtrarLecturaMovimientos, normalizarDigitos } from '@/agents/lectorMovimientos';
 import { LecturaMovimientos } from '@/contracts';
 import { crearAgentesFalsos } from '@/fakes/agentesFalsos';
 import { casoV2Ejemplo } from '@/fakes/casosV2Ejemplo';
@@ -11,6 +11,10 @@ const imagen = { mime: 'image/png', bytes: new Uint8Array([137, 80, 78, 71]) };
 const lectura = estadoCuentaDemo('2026-12-11');
 
 describe('lector de movimientos', () => {
+  it('exporta la normalización Unicode para los módulos consumidores', () => {
+    expect(normalizarDigitos('１２٣४𝟝⑥')).toBe('123456');
+  });
+
   it('real y fábrica usan el modelo principal, esquema limitado, imagen y señal de corrida', async () => {
     const modelo = modeloEnOrden({ objeto: lectura });
     const { c, eventos } = contexto();

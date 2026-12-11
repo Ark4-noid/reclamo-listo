@@ -3,7 +3,7 @@ import { ErrorAgente, ErrorReclamo, LecturaMovimientos, type Contexto, type Imag
 import { ENCABEZADO, NOMBRE_PAIS, deCorrida } from './comun';
 
 /** Normalize compatibility characters and decimal digits from every Unicode block. */
-function normalizarDigitos(texto: string): string {
+export function normalizarDigitos(texto: string): string {
   return texto.normalize('NFKC').replace(/\p{Nd}/gu, digito => {
     const punto = digito.normalize('NFKC').codePointAt(0)!;
     let cero = punto;

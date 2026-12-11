@@ -18,7 +18,7 @@ import type { RepositorioIndiceCorreo } from '@/contracts';
 // Los eventos se guardan sin `seq`: es su posición en la lista (la lista solo crece y se borra
 // al iniciar otra corrida). Así el cierre agrega los eventos terminales sin saber cuántos hay.
 import {
-  Caso, decodificarCaso, CorridaObsoleta, ESTADOS_CON_CARTA, ErrorReclamo, EventoCaso, MAX_CORRIDAS, NuevoCaso,
+  Caso, decodificarCaso, CorridaObsoleta, ESTADOS_CON_CARTA, ErrorReclamo, EventoCaso, MAX_CORRIDAS,
   TransicionInvalida, puedeTransicionar,
   type Archivo, type CierreCorrida, type EventoNuevo, type RepositorioCasos, type ResultadoIniciarCorrida,
 } from '@/contracts';
@@ -27,6 +27,7 @@ import type { AlmacenRedis } from './redis/almacen';
 import { aplicarDatos, esRecalculoPorDatos } from './datosCaso';
 import { huellaEntrada } from './entradaIdempotente';
 import { obtenerModuloTipo } from './tipos';
+import { datosDeCasoSaneados, sanearRelatosDelCaso } from './tipos/textoPersona';
 
 export const VENCE_CASO_S = 14 * 24 * 3600;
 export const VENCE_AUDIO_S = 3600;
@@ -84,7 +85,8 @@ export function crearRepositorioRedis(almacen: AlmacenRedis, opciones: OpcionesR
   function fusionar(caso: Caso, cambios: Partial<Caso>, fijos: Partial<Caso> = {}): Caso {
     const { id: _id, runId: _runId, corridas: _corridas, creadoEn: _creadoEn, ...resto } = cambios;
     void _id; void _runId; void _corridas; void _creadoEn;
-    return Caso.parse({ ...caso, ...resto, ...fijos, actualizadoEn: iso() });
+    const nuevo = { ...caso, ...resto, ...fijos, actualizadoEn: iso() };
+    return Caso.parse(nuevo.tipo !== caso.tipo ? sanearRelatosDelCaso(nuevo) : nuevo);
   }
 
   /** Evento listo para guardar: validado, con `ts` y `runId`, sin `seq`. */
@@ -137,7 +139,7 @@ export function crearRepositorioRedis(almacen: AlmacenRedis, opciones: OpcionesR
   return {
     ...crearRepositorioPlazos(almacen, { ahora, prefijo, indiceCorreo: opciones.indiceCorreo }),
     async crear(datos, opcionesCrear) {
-      const d = NuevoCaso.parse(datos);
+      const d = datosDeCasoSaneados(datos);
       const marca = iso();
       const venceImagenS = obtenerModuloTipo(d.tipo).conservaImagen === false ? VENCE_AUDIO_S : VENCE_CASO_S;
       const caso = Caso.parse({
