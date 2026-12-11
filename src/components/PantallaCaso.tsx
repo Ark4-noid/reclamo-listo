@@ -20,7 +20,7 @@ import { VistaPlazosCaso } from './plazos/VistaPlazosCaso';
 import { TableroEquipo } from './TableroEquipo';
 import { olvidarRelato } from './borrador';
 import { useCaso } from './useCaso';
-import { preguntasVuelo } from '@/services/vuelos/datos';
+import { pideFechaVuelo, preguntasVuelo } from '@/services/vuelos/datos';
 import { AprobacionVuelo } from './vuelo/AprobacionVuelo';
 import { PreguntasVuelo } from './vuelo/PreguntasVuelo';
 
@@ -48,7 +48,8 @@ export function PantallaCaso({ id, plazos = false }: Props) {
   }, [yaEnviado]);
 
   // C8 · Vuelos: mientras faltan datos, el FALTAN_DATOS del motor no es un problema para la persona.
-  const faltanDatosVuelo = caso?.tipo === 'vuelo' && caso.estado === 'recibido' && preguntasVuelo(caso).length > 0;
+  // También cuando la corrida terminó en FALTA_FECHA: el pase no traía fecha y se le pregunta a la persona.
+  const faltanDatosVuelo = caso?.tipo === 'vuelo' && (caso.estado === 'recibido' || pideFechaVuelo(caso)) && preguntasVuelo(caso).length > 0;
   const vista = vistaDelCaso({ caso, hayError: error !== null && !faltanDatosVuelo, quiereResponder });
 
   // Cada pantalla nueva empieza arriba.
@@ -91,7 +92,8 @@ export function PantallaCaso({ id, plazos = false }: Props) {
   let contenido;
   // C8 · Vuelos: datos que faltan antes de la corrida (el motor ve FALTAN_DATOS mientras tanto).
   if (faltanDatosVuelo) {
-    contenido = <PreguntasVuelo caso={caso} onRespondido={() => void reintentar()} />;
+    // Una ronda por versión de datos: tras FALTA_FECHA la pregunta de la fecha empieza limpia (sin el candado del envío anterior).
+    contenido = <PreguntasVuelo key={caso.versionDatos} caso={caso} onRespondido={() => void reintentar()} />;
   } else if (error) {
     contenido = (
       <PantallaError error={error} onReintentar={reintentar}>

@@ -472,3 +472,34 @@ describe('EV-80 · la clasificación no conserva nombre ni reservación en ning�
   });
 });
 
+// Pendiente del PR #78: el pase sin fecha ya no termina en FALTA_FECHA sin salida.
+describe('fecha del vuelo cuando el pase no la trae', () => {
+  const SIN_FECHA = 'Aero Demo canceló mi vuelo AD 214 de Ciudad de México a Guadalajara.';
+  const DATOS = { precioBoleto: 1749, causa: 'tecnica', eleccion: 'reembolso' } as const;
+
+  it('tras FALTA_FECHA se pregunta la fecha (primero) y nada más; con la respuesta, ya no', async () => {
+    const { caso } = await corrida(SIN_FECHA, DATOS);
+    expect(caso.error!.codigo).toBe('FALTA_FECHA');
+    expect(preguntasVuelo(caso).map(p => p.campo)).toEqual(['fechaVuelo']);
+    expect(datosFaltantes(caso, obtenerModuloTipo('vuelo')).map(d => d.campo)).toEqual(['fechaVuelo']);
+    expect(preguntasVuelo({ ...caso, respuestas: { ...caso.respuestas, fechaVuelo: '2026-12-05' } })).toEqual([]);
+    // Antes de la corrida, o con otro error, la fecha no se pregunta: el pase puede traerla.
+    expect(preguntasVuelo({ ...caso, estado: 'recibido', error: null }).map(p => p.campo)).not.toContain('fechaVuelo');
+  });
+
+  it('con la fecha respondida en /datos la corrida termina con carta y esa fecha (sin inventarla)', async () => {
+    const { caso, c, repo } = await corrida(SIN_FECHA, DATOS);
+    await repo.guardarDatos(caso.id, { versionEsperada: caso.versionDatos, respuestas: { fechaVuelo: '2026-12-05' } });
+    const conFecha = (await repo.leer(caso.id))!;
+    expect(conFecha.estado).toBe('recibido');
+    exigirDatosCompletos(conFecha, obtenerModuloTipo('vuelo'));
+    const inicio = await repo.iniciarCorrida(caso.id);
+    if (inicio.resultado !== 'iniciada') throw new Error('No inició');
+    await crearOrquestador(crearAgentesFalsos(conFecha), { registrar: () => {} })(caso.id, inicio.runId, c.servicios);
+    const final = (await repo.leer(caso.id))!;
+    expect(final.estado).toBe('listo_para_aprobar');
+    expect(final.vuelo!.fecha).toBe('2026-12-05');
+    expect(final.carta!.bloqueCompra).toContain('5 de diciembre de 2026');
+  });
+});
+
