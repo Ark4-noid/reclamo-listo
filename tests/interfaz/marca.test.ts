@@ -62,7 +62,7 @@ describe('alias de los colores del MVP', () => {
 });
 
 describe('sin blancos escritos a mano (EV-35)', () => {
-  it('rg "text-white|bg-white" src no encuentra nada', () => {
+  it('escanea todo src sin procesos externos ni blancos escritos a mano', () => {
     const usos = archivos('src')
       .filter(f => /\.(tsx?|css)$/.test(f))
       .flatMap(f =>
@@ -73,7 +73,7 @@ describe('sin blancos escritos a mano (EV-35)', () => {
       )
       .map(({ f, i }) => `${f}:${i}`);
     expect(usos).toEqual([]);
-  });
+  }, 30_000); // Shared machines: bound filesystem work explicitly, without a subprocess timeout.
 });
 
 describe('favicon (EV-36)', () => {

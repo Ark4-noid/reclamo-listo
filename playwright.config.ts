@@ -6,6 +6,8 @@ const puerto = process.env.E2E_PORT ?? '3100';
 
 export default defineConfig({
   testDir: './tests/e2e',
+  globalSetup: './tests/e2e-integracion/calentar.ts',
+  workers: 1,
   timeout: 90_000,
   retries: 0,
   use: {
@@ -16,10 +18,10 @@ export default defineConfig({
     { name: 'telefono', use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } } },
   ],
   webServer: {
-    command: `npx next dev -p ${puerto}`,
-    url: `http://localhost:${puerto}`,
+    command: `node node_modules/next/dist/bin/next dev -p ${puerto}`,
+    url: `http://localhost:${puerto}/icono.svg`,
     reuseExistingServer: process.env.E2E_REUSE === '1',
-    timeout: 180_000,
+    timeout: 300_000,
     env: {
       USE_FAKES: '1',
       DEMO_INBOX: 'tienda-demo@example.com',

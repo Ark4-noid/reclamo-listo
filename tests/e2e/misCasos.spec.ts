@@ -26,6 +26,10 @@ async function sembrarVencido(page: Page): Promise<void> {
 }
 
 async function abrirCaso(page: Page, id: string): Promise<void> {
+  // Compile the mutation and summary immediately before this journey so shared-machine
+  // dev compilation stays outside the UI assertions.
+  expect((await page.request.get('/api/casos/qa-warm/procesar', { timeout: 120_000 })).status()).toBe(405);
+  expect((await page.request.get(`/api/publico/casos/${id}`, { timeout: 120_000 })).status()).toBe(200);
   await page.goto(`/caso/${id}`);
   await expect.poll(async () => (await guardados(page)) ?? '', { timeout: 20_000 }).toContain(id);
 }
