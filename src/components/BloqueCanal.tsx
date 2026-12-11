@@ -6,7 +6,7 @@ type Props = { canal: CanalReclamo; tienda: string };
 function Fuente({ canal }: { canal: CanalReclamo }) {
   if (!canal.fuenteUrl) return null;
   const enlace = (
-    <a href={canal.fuenteUrl} target="_blank" rel="noopener noreferrer" className="enlace break-all">
+    <a href={canal.fuenteUrl} target="_blank" rel="noopener noreferrer" className="enlace inline-flex min-h-11 items-center break-all">
       {dominioDe(canal.fuenteUrl)}
     </a>
   );
@@ -34,7 +34,7 @@ export function BloqueCanal({ canal, tienda }: Props) {
         <>
           <p className="break-words">
             <span className="font-semibold">{tienda} recibe reclamos por formulario:</span>{' '}
-            <a href={canal.urlFormulario} target="_blank" rel="noopener noreferrer" className="enlace break-all">
+            <a href={canal.urlFormulario} target="_blank" rel="noopener noreferrer" className="enlace inline-flex min-h-11 items-center break-all">
               {dominioDe(canal.urlFormulario)}
             </a>
           </p>

@@ -24,6 +24,9 @@ import { cobroPideAlgo } from './cobros/pideAlgo';
 import { VistaCobro } from './cobros/VistaCobro';
 import { EnviadoCobro } from './cobros/EnviadoCobro';
 import { hoyEn } from '@/lib/fechas';
+import { preguntasVuelo } from '@/services/vuelos/datos';
+import { AprobacionVuelo } from './vuelo/AprobacionVuelo';
+import { PreguntasVuelo } from './vuelo/PreguntasVuelo';
 
 type Props = {
   id: string;
@@ -48,10 +51,12 @@ export function PantallaCaso({ id, plazos = false }: Props) {
     if (yaEnviado) olvidarRelato();
   }, [yaEnviado]);
 
-  const vista = vistaDelCaso({ caso, hayError: error !== null, quiereResponder });
+  // C8 · Vuelos: mientras faltan datos, el FALTAN_DATOS del motor no es un problema para la persona.
+  const faltanDatosVuelo = caso?.tipo === 'vuelo' && caso.estado === 'recibido' && preguntasVuelo(caso).length > 0;
+  const vista = vistaDelCaso({ caso, hayError: error !== null && !faltanDatosVuelo, quiereResponder });
 
   // Cada pantalla nueva empieza arriba.
-  const pantalla = error ? 'error' : caso === null ? 'cargando' : caso.estado === 'recibido' ? 'procesando' : caso.estado;
+  const pantalla = error && !faltanDatosVuelo ? 'error' : caso === null ? 'cargando' : caso.estado === 'recibido' ? 'procesando' : caso.estado;
   useEffect(() => {
     window.scrollTo({ top: 0 });
   }, [pantalla, quiereResponder]);
@@ -106,7 +111,10 @@ export function PantallaCaso({ id, plazos = false }: Props) {
   }
 
   let contenido;
-  if (error) {
+  // C8 · Vuelos: datos que faltan antes de la corrida (el motor ve FALTAN_DATOS mientras tanto).
+  if (faltanDatosVuelo) {
+    contenido = <PreguntasVuelo caso={caso} onRespondido={() => void reintentar()} />;
+  } else if (error) {
     contenido = (
       <PantallaError error={error} onReintentar={reintentar}>
         {eventos.length > 0 && (
@@ -126,14 +134,17 @@ export function PantallaCaso({ id, plazos = false }: Props) {
   } else if (vista === 'enviado') {
     contenido = <PantallaEnviado caso={caso} onYaRespondieron={() => setQuiereResponder(true)} />;
   } else if (vista === 'aprobacion') {
+    // C8 · Vuelos: la misma aprobación, con la cifra y los datos del vuelo en los huecos de C3.
+    const Aprobacion = caso.tipo === 'vuelo' ? AprobacionVuelo : PantallaAprobacion;
     contenido = (
-      <PantallaAprobacion
+      <Aprobacion
         caso={caso}
         seguimientoPrevisto={seguimientoPrevisto}
         envio={envio}
         onAprobar={persona => void aprobar(persona)}
         onCasoActualizado={aplicarCaso}
-        contenidoTipo={contenidoPlazos(caso, plazos)}
+        // Cada tipo con su hueco: plazos (C7) aquí; el vuelo (C8) arma el suyo dentro de AprobacionVuelo.
+        contenidoTipo={caso.tipo === 'vuelo' ? undefined : contenidoPlazos(caso, plazos)}
         // Apagada en producción hasta que PUT /carta esté en main; solo las pruebas e2e de edición la encienden.
         edicionCarta={edicionCartaEnPrueba()}
         borrador={borradorPersona}
