@@ -8,7 +8,7 @@ import {
   type Contenedor, type ModuloSuscripciones,
 } from '@/contracts';
 import {
-  crearContenedorFalso, crearOrquestadorSuscripcionFalso, RELATO_EJEMPLO, type ContenedorFalso,
+  casoV2Ejemplo, crearContenedorFalso, crearOrquestadorSuscripcionFalso, RELATO_EJEMPLO, type ContenedorFalso,
 } from '@/fakes';
 import { reiniciarContenedor } from '@/lib/container';
 import { reiniciarEnv } from '@/lib/env';
@@ -21,6 +21,25 @@ import { POST as contacto } from '@/app/api/suscripciones/[id]/contacto/route';
 import { POST as datos } from '@/app/api/casos/[id]/datos/route';
 import { POST as aprobar } from '@/app/api/casos/[id]/aprobar/route';
 import { POST as procesarAnterior } from '@/app/api/casos/[id]/procesar/route';
+import { obtenerModuloTipo, registrarModuloTipo } from '@/services/tipos';
+import { moduloDefecto } from '@/services/tipos/defecto';
+import { moduloMinimo } from '../fixtures/moduloMinimo';
+
+const modulosOriginales = ['plazos', 'retracto', 'vuelo', 'cobro'].map(tipo => obtenerModuloTipo(tipo as 'plazos' | 'retracto' | 'vuelo' | 'cobro'));
+
+function registrarModulosPrueba() {
+  for (const original of modulosOriginales) registrarModuloTipo({
+    ...moduloDefecto, tipo: original.tipo, datosFaltantes: original.datosFaltantes, validarCarta: () => [],
+    procesar: async () => {
+      const e = casoV2Ejemplo(original.tipo);
+      return { estado: original.tipo === 'plazos' ? 'plazos_guardados' : 'listo_para_aprobar', cambios: {
+        relato: e.relato, boleta: e.boleta, hechos: e.hechos, derecho: e.derecho, normas: e.normas,
+        canal: e.canal, carta: e.carta, revision: e.revision, escalamiento: e.escalamiento,
+        plazos: e.plazos, vuelo: e.vuelo, cobro: e.cobro,
+      } };
+    },
+  });
+}
 
 const BASE = 'http://localhost:3000';
 const BUZON = 'buzon-demo@reclamolisto.test';
@@ -76,10 +95,10 @@ beforeEach(() => {
   vi.stubEnv('SUSCRIPCIONES', '0'); vi.stubEnv('PLAZOS', '0'); vi.stubEnv('VUELOS', '0'); vi.stubEnv('COBROS', '0');
   vi.stubEnv('VERCEL', ''); vi.stubEnv('CORREO_PEPPER', ''); vi.stubEnv('PAISES_HABILITADOS', 'MX');
   vi.stubEnv('DEMO_INBOX', BUZON); vi.stubEnv('DAILY_CASE_LIMIT', '150');
-  reloj = new Date('2026-12-12T15:00:00.000Z'); tareas.length = 0; instalar();
+  reloj = new Date('2026-12-12T15:00:00.000Z'); tareas.length = 0; registrarModulosPrueba(); instalar();
 });
 afterEach(async () => {
-  await asentar(); reiniciarContenedor(); reiniciarEnv(); reiniciarEntradas(); vi.unstubAllEnvs(); vi.restoreAllMocks();
+  await asentar(); modulosOriginales.forEach(registrarModuloTipo); reiniciarContenedor(); reiniciarEnv(); reiniciarEntradas(); vi.unstubAllEnvs(); vi.restoreAllMocks();
 });
 
 describe('entrada única: rutas y clasificación', () => {
@@ -352,6 +371,15 @@ describe('R7: contacto de primera visita', () => {
     expect((await empezar(otro, {})).status).toBe(200); expect(permitir).toHaveBeenCalledTimes(cobros);
   });
 
+  it('libera su marca de cupo si el servicio de límites lanza y permite reintentar', async () => {
+    const id = await entrada('cine-demo.png');
+    const permitir = vi.spyOn(modulo.servicios.limites, 'permitir').mockRejectedValueOnce(new Error('Límite sin respuesta'));
+    expect((await empezar(id, {})).status).toBe(500);
+    expect(await obtenerEntradas().almacen.get(`entrada-cupo:${id}`)).toBeNull();
+    expect((await empezar(id, {})).status).toBe(200);
+    expect(permitir).toHaveBeenCalledTimes(2);
+  });
+
   it('valida contacto y rechaza el paso antes de que termine la lectura', async () => {
     const idEntrada = await entrada('cine-demo.png');
     const r = await empezar(idEntrada, {}); const destino = IniciarEntradaRespuesta.parse(await r.json());
@@ -440,6 +468,45 @@ describe('R17: acumulación de datos por ruta', () => {
     expect((await contenedor.servicios.casos.leer(caso.id))!.corridas).toBe(1);
   });
 
+  it('un módulo sin implementación responde 409 antes de adquirir una corrida', async () => {
+    vi.stubEnv('VUELOS', '1'); instalar();
+    registrarModuloTipo(modulosOriginales.find(m => m.tipo === 'vuelo')!);
+    const id = await entrada('pase-abordar.png');
+    const iniciarCorrida = vi.spyOn(contenedor.servicios.casos, 'iniciarCorrida');
+    const r = await empezar(id, { relato: 'Mi vuelo se retrasó y quiero solicitar una compensación.' });
+    expect(r.status).toBe(409); expect(await codigo(r)).toBe('CAMINO_NO_DISPONIBLE');
+    expect(iniciarCorrida).not.toHaveBeenCalled(); expect(tareas).toHaveLength(0);
+  });
+
+  it('una corrida viva rechaza los datos con 409 CORRIDA_EN_CURSO', async () => {
+    const caso = await recibido();
+    await contenedor.servicios.casos.iniciarCorrida(caso.id);
+    const r = await datos(json('/datos', { respuestas: { precioBoleto: 1000 }, versionEsperada: 0 }), params(caso.id));
+    expect(r.status).toBe(409); expect(await codigo(r)).toBe('CORRIDA_EN_CURSO');
+    expect((await contenedor.servicios.casos.leer(caso.id))!.enviosDatos).toBe(0);
+  });
+
+  it.each(['solo_guardar', 'arrepentirse'] as const)('desde plazos_guardados acepta intencion %s y relanza una sola vez', async intencion => {
+    vi.stubEnv('PLAZOS', '1'); instalar();
+    registrarModuloTipo(moduloMinimo('plazos', () => {}));
+    registrarModuloTipo(moduloMinimo('retracto', () => {}));
+    const idEntrada = await entrada();
+    const inicio = await empezar(idEntrada, { modo: 'plazos' });
+    expect(inicio.status).toBe(201);
+    const id = IniciarEntradaRespuesta.parse(await inicio.json()).id;
+    expect((await datos(json('/datos', { respuestas: { fechaEntrega: '2026-12-10' }, versionEsperada: 0 }), params(id))).status).toBe(200);
+    await asentar();
+    expect((await contenedor.servicios.casos.leer(id))!.estado).toBe('plazos_guardados');
+    const respuestas = await Promise.all([1, 2].map(() => datos(json('/datos', { respuestas: { intencion }, versionEsperada: 1 }), params(id))));
+    expect(respuestas.map(r => r.status).sort()).toEqual([200, 409]); expect(tareas).toHaveLength(1);
+    await asentar();
+    expect(await contenedor.servicios.casos.leer(id)).toMatchObject({
+      estado: intencion === 'arrepentirse' ? 'listo_para_aprobar' : 'plazos_guardados',
+      tipo: intencion === 'arrepentirse' ? 'retracto' : 'plazos', corridas: 1,
+      respuestas: { fechaEntrega: '2026-12-10', intencion }, versionDatos: 2, enviosDatos: 2,
+    });
+  });
+
   it('EV-128: cambiar el país vuelve a despachar con las respuestas acumuladas y sin gastar otro reintento', async () => {
     vi.stubEnv('PAISES_HABILITADOS', 'MX,CL'); instalar();
     const paises: string[] = [];
@@ -507,7 +574,7 @@ describe('R5: aprobación compatible y captura congelada por ruta', () => {
     expect(r.status).toBe(200);
     const respuesta = AprobarRespuesta.parse(await r.json());
     expect(respuesta.caso).toMatchObject({ estado: 'enviado', persona: PERSONA, pais: 'MX', envio: { persona: PERSONA, cartaVersion: 1 } });
-    expect(respuesta.caso.envio?.pdfBase64).not.toBeNull();
+    expect((await contenedor.servicios.casos.leer(id))!.envio?.pdfBase64).not.toBeNull();
   });
 
   it('EV-114: un reintento con otro nombre envía los mismos bytes del primer intento', async () => {
@@ -518,7 +585,7 @@ describe('R5: aprobación compatible y captura congelada por ruta', () => {
     const r = await aprobar(json('/aprobar', { cartaVersion: 1, persona: { nombre: 'Otro Nombre', correo: 'otra@example.com' } }), params(id));
     expect(r.status).toBe(200);
     const caso = AprobarRespuesta.parse(await r.json()).caso;
-    expect(caso.envio?.persona).toEqual(PERSONA); expect(caso.envio?.pdfBase64).toBe(congelado.pdfBase64);
+    expect(caso.envio?.persona).toEqual(PERSONA); expect((await contenedor.servicios.casos.leer(id))!.envio?.pdfBase64).toBe(congelado.pdfBase64);
     const adjunto = falso.correo.enviados[0]?.adjuntos?.[0];
     expect(Buffer.from(adjunto!.bytes).toString('base64')).toBe(congelado.pdfBase64);
   });

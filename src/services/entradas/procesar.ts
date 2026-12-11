@@ -1,6 +1,6 @@
 import { mensajeError, type Contenedor, type IniciarEntradaRespuesta } from '@/contracts';
 import { obtenerEnv } from '@/lib/env';
-import { datosFaltantes, obtenerModuloTipo } from '@/services/tipos';
+import { datosFaltantes, exigirModuloDisponible } from '@/services/tipos';
 
 /** Claim synchronously; the route schedules only the holder of a newly acquired run. */
 export async function prepararProcesamiento(contenedor: Contenedor, destino: IniciarEntradaRespuesta): Promise<(() => Promise<void>) | null> {
@@ -30,7 +30,7 @@ export async function prepararProcesamiento(contenedor: Contenedor, destino: Ini
   if ((caso.tipo === 'vuelo' && (!env.VUELOS || caso.pais !== 'MX'))
     || (caso.tipo === 'cobro' && (!env.COBROS || !env.COBROS_PAISES.includes(caso.pais)))
     || ((caso.tipo === 'plazos' || caso.tipo === 'retracto') && (!env.PLAZOS || !env.PLAZOS_PAISES.includes(caso.pais)))) return null;
-  if (datosFaltantes(caso, obtenerModuloTipo(caso.tipo)).length > 0) return null;
+  if (datosFaltantes(caso, exigirModuloDisponible(caso.tipo)).length > 0) return null;
   const corrida = await servicios.casos.iniciarCorrida(destino.id);
   if (corrida.resultado !== 'iniciada') return null;
   return async () => {

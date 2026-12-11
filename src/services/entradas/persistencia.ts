@@ -48,8 +48,15 @@ export function crearRepositorioEntradas(almacen: AlmacenRedis, ahora: () => Dat
     },
     async cobrarSuscripcionUnaVez(id: string, permitir: () => Promise<boolean>): Promise<void> {
       const cupo = `entrada-cupo:${id}`;
-      if (await almacen.set(cupo, 'pendiente', { nx: true, px: VIDA_ENTRADA_MS })) {
-        const admitida = await permitir();
+      const marca = `pendiente:${nuevoCasoId()}`;
+      if (await almacen.set(cupo, marca, { nx: true, px: VIDA_ENTRADA_MS })) {
+        let admitida: boolean;
+        try {
+          admitida = await permitir();
+        } catch (e) {
+          await almacen.ejecutar('soltar', [cupo], [marca]);
+          throw e;
+        }
         await almacen.set(cupo, admitida ? 'si' : 'no', { px: VIDA_ENTRADA_MS });
         if (!admitida) throw new ErrorReclamo('LIMITE_ALCANZADO');
         return;

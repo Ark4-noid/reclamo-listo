@@ -1,3 +1,4 @@
+import { registrarCorreoSuscripcion } from '@/services/registrarCorreo';
 // Orquestador de «Cancela a tiempo»: Lector → cruce → Detective → plantilla → validadores → cierre.
 // Fuente: docs/spec/suscripciones/02-agentes-y-contratos.md, secciones 2 y 10.
 //
@@ -298,7 +299,9 @@ export function crearOrquestadorSuscripcion(agentes: () => AgentesSuscripcion, o
       const escritura = deps.suscripciones.cerrarCorrida(id, runId, c);
       escritura.catch(() => {}); // si vence la espera, su resultado tardío no queda sin manejar
       try {
-        await conTope(escritura, espera);
+        const guardada = await conTope(escritura, espera);
+        const restanteIndice = Math.min(1000, presupuesto.restante());
+        if (guardada.persona && restanteIndice > 0) await conTope(registrarCorreoSuscripcion(guardada, deps), restanteIndice).catch(() => {});
         return 'cerrada';
       } catch (e) {
         if (e instanceof CorridaObsoleta) return 'obsoleta';

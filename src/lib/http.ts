@@ -14,7 +14,9 @@ export function respuestaError(codigo: CodigoError, problemas?: ProblemaCarta[])
 }
 
 export function json(datos: unknown, status = 200): Response {
-  return Response.json(datos, { status, headers: { 'Cache-Control': 'no-store' } });
+  // El snapshot binario es privado del envío y del descargador PDF, no del sondeo público.
+  const cuerpo = JSON.stringify(datos, (clave, valor: unknown) => clave === 'pdfBase64' ? undefined : valor);
+  return new Response(cuerpo, { status, headers: { 'Cache-Control': 'no-store', 'Content-Type': 'application/json' } });
 }
 
 export function ipDe(peticion: Request): string {
