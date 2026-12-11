@@ -1,5 +1,7 @@
 # 01 · Flujo: entrada única y menos toques
 
+> **Modificado por la revisión:** conteo de toques (R19), suscripción en la primera visita (R7), lectura tolerante y aprobación (R5), completar datos y editar (R17), «parte solo» (R18). Ver [10-cambios-de-revision.md](10-cambios-de-revision.md), que manda sobre este documento.
+
 ## 1. Conteo de toques
 
 Caso medido: reclamo por producto defectuoso, en celular, relato con nota de voz, primera visita. Un **toque** es una pulsación en un control de la app o en un diálogo del sistema. Escribir no cuenta; enfocar un campo sí.

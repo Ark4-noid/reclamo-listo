@@ -1,5 +1,7 @@
 # 04 · Mis casos, sin cuenta
 
+> **Modificado por la revisión:** límites de abuso (R3), índice por correo (R4), resumen público (R6), secretos (R9). Ver [10-cambios-de-revision.md](10-cambios-de-revision.md), que manda sobre este documento.
+
 No hay cuenta ni inicio de sesión. Quien tiene el enlace de un caso puede verlo (enlace con identificador largo y aleatorio, como hoy). «Mis casos» solo ayuda a no perder esos enlaces.
 
 ## 1. Lista en el navegador
