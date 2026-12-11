@@ -1,45 +1,48 @@
-# Real-route v2 integration QA
+# Real-route v2 approval and R19
 
-The real routes compose, but the current claim UI stops at **422 FALTA_PERSONA** instead of sent. Subscription contact and the accessibility matrix pass. R19 runs with `test.fail` linked to PR #68, keeping the integration run green while recording the known failure. An unexpected pass requires removing the marker when C3 is integrated.
+Both R19 journeys now reach saved `enviado` through the real UI: 6 automated actions with remembered identity and 8 on first visit, including two modeled camera actions in each. Both run without expected-failure or fixme annotations.
 
-Recorded application revision: `ee72a60` (includes PR #65), 2026-12-11. The branch was rebased onto `79b8c58`; only video files were added to main in between. No product files are changed.
+Initial baseline/approval revision: `6cdbd43`, including PRs #68, #71, #74, #77 and #81. The branch was then rebased onto `7c6ad20` (also PRs #83 and #84) and the real-route suite repeated. Claim journeys and the sent-screen accessibility checks approve through the actual UI, with no approval API shortcut or intercepted application route.
 
-Run `npx playwright test -c playwright.integracion.config.ts --workers=1`. This starts a local dev server with `USE_FAKES`, `ENTRADA_UNICA` and `SUSCRIPCIONES`; the other module flags stay off. No application route is intercepted. The default e2e config continues to cover the legacy entry form.
+Run `npx playwright test -c playwright.integracion.config.ts --workers=1`. Only this local server enables `ENTRADA_UNICA` and `SUSCRIPCIONES`, with `USE_FAKES` for agents. The other module flags remain off. No production build or production flag change is needed.
 
-Both configs probe the existing static icon for readiness and warm dev routes before timing tests. “Mis casos” also warms its mutation and summary routes immediately before the journey. They use one worker and start Next directly through Node. Integration failures get one retry; no production build is needed.
+## Verified runs
 
-## Recorded runs
+| Run | Passed | Skipped | Failed | Flaky | Duration |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Full main e2e, five module flags off (`6cdbd43`) | 84 | 50 | 0 | 0 | 20.2 min |
+| Full real-route integration (`6cdbd43`) | 19 | 0 | 0 | 0 | 6.6 min |
+| Separate complete approval file (`6cdbd43`) | 22 | 0 | 0 | 0 | 9.6 min |
+| Real-route before fade stabilization (`7c6ad20`) | 18 | 0 | 0 | 1 | 7.3 min |
+| Final real-route integration (`7c6ad20`) | 19 | 0 | 0 | 0 | 6.5 min |
 
-| Run | Passed | Skipped | Failed | Flaky |
-| --- | ---: | ---: | ---: | ---: |
-| Full main e2e, five module flags off | 61 | 50 | 0 | 1 |
-| Real-route functional journeys, initial six tests | 4 | 1 | 1 | 0 |
-| Real subscription classification, original filename | 1 | 0 | 0 | 0 |
-| Axe matrix: 375/1280 px, light/dark | 12 | 0 | 0 | 0 |
-| Focused EV-40 before per-journey warm-up | 0 | 0 | 0 | 1 |
-| Full Mis casos file after per-journey warm-up | 10 | 0 | 0 | 0 |
-| EV-35 focused unit file | 18 | 0 | 0 | 0 |
+The baseline includes all 22 approval tests, which passed without retries. Twelve integration tests perform 36 axe scans at 375/1280 px in light/dark. Both clean integration runs had zero serious or critical violations; no functional product defect was observed.
 
-Typecheck and lint passed for the changed tests/configuration. All Playwright runs used one worker. The final Mis casos run needed no retries; the R19 product failure reproduced on retry.
+One later axe attempt sampled the approval appearance fade and reported blended chip colors at 4.4 contrast; its retry passed. The unchanged palette tokens have 5.59 contrast. The scan helper now waits for screen fades to reach full opacity before measuring, preserving normal motion, the palette and all axe assertions. No product CSS was patched.
 
-The baseline's flaky EV-40/41/42 passed on retry. Its first trace shows the public summary request still pending at the five-second assertion, with the legacy mutation taking about ten seconds. The focused check was also flaky before both routes were warmed immediately before the journey. The first managed-server launch exceeded 180 seconds before tests started; the repeated startup succeeded. These are recorded separately from the product failure.
+## What the R19 evidence measures
 
-The axe matrix attaches 36 full scan results: entry, type question, countdown, undo, team, approval, sent, prepared subscription and registered reminder, in every viewport/theme combination. There were **zero serious or critical violations**. Sent screens are reached with an explicit identity through the real approval API while the UI gap below remains open.
+Each R19 test attaches `touches-and-approval` JSON with the observed browser event ledger, modeled camera actions, actual approval payload, HTTP status and saved `enviado` state.
 
-## Product gate: remembered R19 approval
+| Journey | Observed browser events | Modeled native camera actions | Verified automated total |
+| --- | --- | --- | ---: |
+| Remembered identity | Camera button, microphone, Stop, Approve: 4 pointer presses | Shutter and Use photo: 2 | 6 |
+| First visit | The same 4, name focus, keyboard Next: 5 pointer presses plus Enter | Shutter and Use photo: 2 | 8 |
 
-Reproduce with the integration config: store the fictitious `Mariana Torres / mariana@example.com` identity under `reclamo-listo:persona`, upload a ticket, record and stop a voice note, wait for approval, then press “Aprobar y enviar”. The real request is `{ "cartaVersion": 1 }`; it omits `persona` and returns **422 FALTA_PERSONA**. This reproduced on both attempts. The case is not sent.
+The first-visit test starts with empty local storage and empty name/email fields. It clicks the name, types it, sends Enter to the real `enterkeyhint="next"` handler, verifies email focus, types email, and approves. Enter is an observed browser keydown; the native mobile keyboard is simulated. Typing and automatic focus are not additional presses.
 
-Probable integration points: `src/services/entradas/servicio.ts:92` creates `persona: null`; `src/components/PantallaAprobacion.tsx:28` substitutes a display placeholder without collecting/reading identity; `src/components/clienteApi.ts:72` sends only the letter version. PR #68 supplies the missing approval UI. The remembered-identity regression continues executing with an expected-failure annotation until the real UI reaches sent; backend approval with explicit identity already passes. The historical run table above predates this annotation.
+`setFiles` supplies the image rather than operating a physical camera. The two camera actions are explicitly modeled, not measured on a device. These automated totals must not be presented as a physical-camera measurement.
 
-Four app pointer presses were observed. Adding the two modeled native-camera presses yields six, but this **does not establish a successful six-touch journey**. `setFiles` cannot measure native shutter/“Use photo” actions.
+Chromium supplies fake microphone audio and grants microphone permission before the test. Native first-use permission dialogs are not exercised or counted.
 
-The first-visit R19 test has a full executable body and remains `fixme` pending PR #68. It requires empty name/email fields, name focus, keyboard Next (Enter, matching PR #68), focused email, approval and sent, with eight total presses including the two modeled camera actions. It never preloads identity. Remove the fixme after merging C3 and run it against the real routes.
+Both journeys verify the case initially has no identity, require the real UI to send `{ cartaVersion: 1, persona }`, receive HTTP 200, display sent, and persist the matching name/email in the real case. The remembered journey also verifies the two fields were already filled before approving.
 
-## Coverage limits
+## Other coverage and execution
 
-`USE_FAKES` classifies by filename, while browser image reduction currently renames every image to `ticket.jpg`. The browser subscription journey therefore uses the real “No es eso” → subscription choice. A separate test submits the original subscription filename through the real API, starts without a relato and continues through the real contact form. Uncertain confidence and disabled paths are checked directly through the real API; the browser type question is exercised through “No es eso”. No fake application response is used to bypass these limits.
+The suite retains real classification/start/undo/manual-choice, subscription contact/idempotency, R17 data versioning and R18 disabled-path checks. The axe matrix scans entry, type question, countdown, undo, team, approval, sent, prepared subscription and registered reminder at 375/1280 px in light/dark.
 
-The R17 test verifies real answer persistence, version advancement, stale-version rejection and an unchanged run budget. The subscription test verifies `preparada` with no identity/reminder, real contact persistence to `vigilando`, the demo inbox and same-contact idempotency.
+Both configs use one worker, static readiness and no-write route warm-up. “Mis casos” warms mutation/summary routes immediately before its journey. These settings preserve test selection. Integration failures get one retry.
 
-EV-35 already used an in-process filesystem scan on this main revision. Its assertions are preserved; the test now has an accurate description and an explicit 30-second limit for shared-machine filesystem work.
+`USE_FAKES` classifies by filename, while browser image reduction names every image `ticket.jpg`. Browser subscription therefore uses the real manual type choice; the original-filename server classification is separately exercised through real HTTP. Uncertain classification is also tested through real HTTP. No fabricated application response bypasses these limits.
+
+EV-35 retains its in-process source scan and explicit 30-second limit. Previous pre-C3 results and the resolved identity gap are documented in PR #81; they are not certification results for this revision.
