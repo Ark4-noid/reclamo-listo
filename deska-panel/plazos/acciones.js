@@ -91,6 +91,7 @@ export function accionCalcularPlazos(input, hoy) {
   const error = revisarEntrada(input, hoy);
   if (error) return { ...base, error };
   const r = calcularPlazos(entradaNucleo(input), hoy, { normas: NORMAS_TABLA });
+  if (r.error) return { ...base, error: r.error.mensaje };
   return {
     ...base,
     fechasCalculadas: r.fechasCalculadas,

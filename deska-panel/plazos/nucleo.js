@@ -77,6 +77,7 @@ var SUPUESTO_DESDE_COMPRA = "Contamos desde la fecha de tu compra. Si lo recibis
 var TEXTO_YA_PASO = "Este plazo ya pasó. Puede que tu garantía te cubra por más tiempo.";
 var PREGUNTA_ENTREGA = "¿Qué día lo recibiste?";
 var PREGUNTA_MODALIDAD = "¿Lo compraste por internet o por teléfono?";
+var SUPUESTO_FECHA_DESCARTADA = "La fecha que nos diste no cuadra con la compra o con hoy: contamos desde la compra. Confírmala para afinar el plazo.";
 var DIAS_POR_VENCER = {
   retracto: 3,
   reclamo_directo: 15,
@@ -84,11 +85,10 @@ var DIAS_POR_VENCER = {
   garantia_ofrecida: 15
 };
 var FECHA = /^\d{4}-\d{2}-\d{2}$/;
-function validarFecha(nombre, f) {
-  if (f == null) return;
-  if (!FECHA.test(f) || Number.isNaN(Date.parse(`${f}T00:00:00Z`)) || (/* @__PURE__ */ new Date(`${f}T00:00:00Z`)).toISOString().slice(0, 10) !== f) {
-    throw new Error(`calcularPlazos: ${nombre} inválida (${f})`);
-  }
+function fechaValida(f) {
+  if (!FECHA.test(f)) return false;
+  const d = /* @__PURE__ */ new Date(`${f}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === f;
 }
 function baseRevocacion(e) {
   const { fechaEntrega: entrega, fechaFirma: firma } = e;
@@ -276,27 +276,69 @@ var PASOS_GENERALES = {
   CL: pasosChile
 };
 var PAISES_CON_FECHAS_POR_DEFECTO = ["MX"];
-function calcularPlazos(entrada, hoy, contexto) {
-  validarFecha("hoy", hoy);
-  validarFecha("fechaCompra", entrada.fechaCompra);
-  validarFecha("fechaEntrega", entrada.fechaEntrega);
-  validarFecha("fechaFirma", entrada.fechaFirma);
-  if (entrada.garantiaMeses != null && (!Number.isInteger(entrada.garantiaMeses) || entrada.garantiaMeses < 0 || entrada.garantiaMeses > 240)) {
-    throw new Error(`calcularPlazos: garantiaMeses inválida (${entrada.garantiaMeses})`);
+var PAISES_PLAZOS = ["MX", "CL"];
+function esPais(valor) {
+  return typeof valor === "string" && PAISES_PLAZOS.includes(valor) && Object.hasOwn(REGLAS, valor) && Object.hasOwn(PASOS_GENERALES, valor);
+}
+function conError(pais, error) {
+  return { pais, fechasCalculadas: false, plazos: [], pasos: [], error, fechasDescartadas: [] };
+}
+function revisar(e, hoy) {
+  if (!esPais(e.pais)) {
+    return { error: { codigo: "PAIS_NO_VALIDO", campo: "pais", mensaje: "El país debe ser MX o CL." } };
   }
-  if (!(entrada.pais in REGLAS)) throw new Error(`calcularPlazos: país desconocido (${String(entrada.pais)})`);
+  for (const campo of ["fechaCompra", "fechaEntrega", "fechaFirma"]) {
+    const f = e[campo];
+    if (campo !== "fechaCompra" && f == null) continue;
+    if (typeof f !== "string" || !fechaValida(f)) {
+      return { error: { codigo: "FECHA_INVALIDA", campo, mensaje: `${campo} debe ser una fecha AAAA-MM-DD válida.` } };
+    }
+  }
+  if (e.fechaCompra > hoy) {
+    return { error: { codigo: "FECHA_FUTURA", campo: "fechaCompra", mensaje: "La fecha de compra no puede ser posterior a hoy." } };
+  }
+  if (e.garantiaMeses != null && (!Number.isInteger(e.garantiaMeses) || e.garantiaMeses < 0 || e.garantiaMeses > 240)) {
+    return { error: { codigo: "DATO_INVALIDO", campo: "garantiaMeses", mensaje: "garantiaMeses debe ser un entero entre 0 y 240." } };
+  }
+  const descartadas = [];
+  const entrega = e.fechaEntrega && (e.fechaEntrega < e.fechaCompra || e.fechaEntrega > hoy) ? null : e.fechaEntrega;
+  if (e.fechaEntrega && !entrega) descartadas.push("fechaEntrega");
+  const firma = e.fechaFirma && e.fechaFirma > hoy ? null : e.fechaFirma;
+  if (e.fechaFirma && !firma) descartadas.push("fechaFirma");
+  return { error: null, limpia: { ...e, fechaEntrega: entrega ?? null, fechaFirma: firma ?? null }, descartadas };
+}
+function calcularPlazos(entrada, hoy, contexto) {
+  if (!fechaValida(hoy)) throw new Error(`calcularPlazos: hoy inválido (${hoy})`);
+  const revision = revisar(entrada, hoy);
+  if (revision.error) return conError(esPais(entrada.pais) ? entrada.pais : null, revision.error);
+  const { limpia: e, descartadas } = revision;
   const buscar = (id) => {
     const n = contexto.normas.find((x) => x.id === id);
     if (!n) throw new Error(`calcularPlazos: falta la norma ${id} en la tabla`);
-    if (n.pais !== entrada.pais) throw new Error(`calcularPlazos: la norma ${id} es de otro país`);
+    if (n.pais !== e.pais) throw new Error(`calcularPlazos: la norma ${id} es de otro país`);
     return n;
   };
   const encendidos = contexto.paisesConFechas ?? PAISES_CON_FECHAS_POR_DEFECTO;
-  const regla = REGLAS[entrada.pais];
-  if (!regla || !encendidos.includes(entrada.pais)) {
-    return { pais: entrada.pais, fechasCalculadas: false, plazos: [], pasos: PASOS_GENERALES[entrada.pais](buscar) };
+  const regla = REGLAS[e.pais];
+  if (!regla || !encendidos.includes(e.pais)) {
+    return {
+      pais: e.pais,
+      fechasCalculadas: false,
+      plazos: [],
+      pasos: PASOS_GENERALES[e.pais](buscar),
+      error: null,
+      fechasDescartadas: descartadas
+    };
   }
-  return { pais: entrada.pais, fechasCalculadas: true, plazos: regla(entrada, hoy, buscar), pasos: [] };
+  let plazos = regla(e, hoy, buscar);
+  if (descartadas.length > 0) {
+    plazos = plazos.map((p) => p.base !== "compra" ? p : {
+      ...p,
+      supuestos: [...p.supuestos.filter((x) => x !== SUPUESTO_DESDE_COMPRA), SUPUESTO_FECHA_DESCARTADA].slice(0, 3),
+      pregunta: p.pregunta ?? PREGUNTA_ENTREGA
+    });
+  }
+  return { pais: e.pais, fechasCalculadas: true, plazos, pasos: [], error: null, fechasDescartadas: descartadas };
 }
 var NORMAS_REQUERIDAS = {
   MX: ["mx-art56", "mx-art93", "mx-art77"],
@@ -400,10 +442,17 @@ var NORMAS_PLAZOS = [
     ley: LEY_19496,
     articulo: "artículo 3.º bis",
     cita: `artículo 3.º bis de la ${LEY_19496}`,
-    resumen: "En contratos celebrados por medios electrónicos o a distancia, y en compras presenciales sin acceso directo al bien, el consumidor puede poner término al contrato dentro de 10 días desde que recibe el producto o contrata el servicio. Si el proveedor no envió la confirmación escrita del contrato, el plazo se extiende a 90 días. El proveedor devuelve lo pagado antes de 45 días desde la comunicación del retracto.",
-    cuandoUsar: "Retracto de una compra a distancia. Excluidos: bienes que por su naturaleza no se pueden devolver, que se deterioran o caducan rápido, hechos a medida o de uso personal, y servicios que el proveedor excluyó de forma inequívoca antes de contratar.",
+    resumen: "En contratos celebrados por medios electrónicos o a distancia, y en compras presenciales sin acceso directo al bien, el consumidor puede poner término al contrato dentro de 10 días desde que recibe el producto o, en servicios, desde que los contrata y antes de que se presten. Si el proveedor no envió la confirmación escrita del contrato, el plazo se extiende a 90 días. El proveedor devuelve lo pagado antes de 45 días desde la comunicación del retracto; en servicios, solo lo que no corresponda a servicios ya prestados.",
+    cuandoUsar: "Retracto de una compra a distancia o presencial sin acceso directo al bien. No procede si el bien se deterioró por hecho imputable al consumidor, ni en los bienes y servicios excluidos (ver salvedades).",
     citaTextual: "De no ser así, el plazo se extenderá a noventa días.",
     version: "DFL 3 (2019), última versión desde 11-07-2025 (Ley 21.755); art. 3.º bis reformado por Ley 21.398, D.O. 24-12-2021",
+    salvedades: [
+      "Servicios: el retracto se ejerce antes de la prestación; la devolución excluye lo ya prestado.",
+      "Servicios: el proveedor puede excluir el retracto si lo informó de forma inequívoca, destacada y fácilmente accesible antes de contratar y pagar.",
+      "Bienes excluidos: los que por su naturaleza no se pueden devolver, se deterioran o caducan con rapidez, se confeccionaron según especificaciones del consumidor, o son de uso personal.",
+      "No procede si el bien se deterioró por hecho imputable al consumidor.",
+      "Se restituyen en buen estado los elementos originales del embalaje, o su valor informado."
+    ],
     fuenteUrl: leyChile(DFL3, 10239814),
     verificadoEl: VERIFICADO_L0
   },
@@ -426,10 +475,17 @@ var NORMAS_PLAZOS = [
     ley: LEY_19496,
     articulo: "artículo 21",
     cita: `artículo 21 de la ${LEY_19496}`,
-    resumen: "Los derechos del artículo 20 se ejercen ante el vendedor dentro de los seis meses siguientes a la recepción del producto. Si se vendió con una garantía mayor, prevalece esa. Para la devolución del dinero, el plazo se cuenta desde la fecha de la boleta o factura.",
-    cuandoUsar: "Plazo de la garantía legal en Chile; solo junto al artículo 20.",
+    resumen: "Los derechos del artículo 20 se ejercen ante el vendedor dentro de los seis meses siguientes a la recepción del producto, si no se deterioró por hecho imputable al consumidor. Si se vendió con una garantía mayor, prevalece esa. En perecibles, el plazo es el impreso en el producto o, a falta de él, siete días. Para la devolución del dinero, el plazo se cuenta desde la fecha de la boleta o factura y no se suspende nunca.",
+    cuandoUsar: "Plazo de la garantía legal en Chile; solo junto al artículo 20. Las bases cambian por remedio (ver salvedades).",
     citaTextual: "dentro de los seis meses siguientes a la fecha en que se haya recibido el producto",
     version: "DFL 3 (2019), última versión desde 11-07-2025; plazo de seis meses por Ley 21.398, D.O. 24-12-2021",
+    salvedades: [
+      "Reparación y cambio: seis meses desde la recepción del producto.",
+      "Devolución del dinero: desde la fecha de la boleta o factura, sin suspensión en caso alguno.",
+      "Perecibles o de uso en plazos breves: el plazo impreso en el producto o su envoltorio; si no hay, siete días.",
+      "El plazo legal y el de la póliza se suspenden mientras se ejerce cualquiera de las garantías (salvo devolución).",
+      "El consumidor elige libremente entre la garantía del proveedor y la garantía legal."
+    ],
     fuenteUrl: leyChile(DFL3, 10239858),
     verificadoEl: VERIFICADO_L0
   }
