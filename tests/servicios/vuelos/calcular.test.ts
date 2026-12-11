@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CompensacionVuelo, type SituacionVuelo } from '@/contracts';
 import { NORMAS_VUELOS_MX } from '@/legal/vuelos.mx';
 import {
-  calcularCompensacionVuelo, type CompensacionCalculada, type OpcionesCalculoVuelo,
+  calcularCompensacionVuelo, minimoEnCentavos, type CompensacionCalculada, type OpcionesCalculoVuelo,
 } from '@/services/vuelos/calcular';
 
 const ruta = { paisOrigen: 'MX', paisDestino: 'MX' };
@@ -88,6 +88,17 @@ describe('EV-76 / EV-123: bordes exactos cotejados por L0', () => {
     expect(r.bordeSinRegla).toBe(minutosRetraso === 240);
   });
 
+  it.each([61, 90, 120])('%i min: la naturaleza es la política de la aerolínea, no un servicio', minutosRetraso => {
+    const r = calcular({ tipo: 'retraso', minutosRetraso });
+    expect(r.conceptos).toMatchObject([{ tipo: 'asistencia', monto: null, naturaleza: 'politica_aerolinea' }]);
+  });
+
+  it.each(['tecnica', 'no_informada'] as const)('bajo 60 min no salen avisos sobre la causa (%s)', causa => {
+    const r = calcular({ tipo: 'retraso', minutosRetraso: 30, causa });
+    expect(r.avisos.join(' ')).not.toMatch(/causa/i);
+    expect(r.avisos).toHaveLength(1);
+  });
+
   it('240 minutos no exige elegir una opción de cancelación ni calcula cifra', () => {
     const r = calcular({ tipo: 'retraso', minutosRetraso: 240, eleccion: 'no_eligio' });
     expect(r.conceptos).toEqual([]);
@@ -117,19 +128,47 @@ describe('Causas: atribuible, ajena y no informada', () => {
     r.conceptos.forEach(c => expect(c.texto).toContain('Si la causa es de la aerolínea'));
   });
 
+  it.each([
+    [{}, 'Si la causa es de la aerolínea: 25 % × $1,749.00 = $437.25'],
+    [{ tipo: 'retraso', minutosRetraso: 180 }, 'Si la causa es de la aerolínea: 7,5 % × $1,749.00 = $131.18'],
+  ] as const)('R12: con causa no informada la fórmula también lleva la condición (%o)', (datos, formula) => {
+    const r = calcular({ causa: 'no_informada', ...datos });
+    expect(r.formula).toBe(formula);
+    expect(r.conceptos[0]?.formula).toBe(formula);
+    expect(r.formula.length).toBeLessThanOrEqual(120);
+    expect(calcular({ causa: 'no_informada', precioBoleto: 999999999.99 }).formula.length).toBeLessThanOrEqual(120);
+  });
+
   it.each(['vuelo_sustituto', 'fecha_posterior'] as const)('no informada condiciona también %s', eleccion => {
     const r = calcular({ causa: 'no_informada', eleccion });
     r.conceptos.forEach(c => expect(c.texto).toContain('Si la causa es de la aerolínea'));
   });
 });
 
-describe('Centavos enteros y redondeo de mitades hacia arriba', () => {
+describe('Centavos enteros: el mínimo legal es el techo («no inferior a»)', () => {
   it.each([
-    [1749, 43725, 13118], [0.01, 0, 0], [0.02, 1, 0], [0.06, 2, 0],
-    [0.2, 5, 2], [1.005, 25, 8], [1.015, 26, 8], [100.1, 2503, 751],
+    [1749, 43725, 13118], [0.01, 1, 1], [0.02, 1, 1], [0.06, 2, 1],
+    [0.2, 5, 2], [1.005, 26, 8], [1.015, 26, 8], [100.1, 2503, 751], [10.02, 251, 76],
   ])('boleto %s → 25 %%: %i centavos; 7,5 %%: %i centavos', (precioBoleto, indemnizacion, descuento) => {
     expect(calcular({ precioBoleto }).conceptos[0]?.montoCentavos).toBe(indemnizacion);
     expect(calcular({ precioBoleto, tipo: 'retraso', minutosRetraso: 180 }).conceptos[0]?.montoCentavos).toBe(descuento);
+  });
+
+  it('7,5 % × $10.02 = $0.7515: el mínimo pagable es $0.76, no $0.75', () => {
+    expect(minimoEnCentavos(1002n, 75n, 1000n)).toBe(76n);
+    expect(calcular({ precioBoleto: 10.02, tipo: 'retraso', minutosRetraso: 180 }).formula).toBe('7,5 % × $10.02 = $0.76');
+  });
+
+  it.each([0.01, 0.005, 0.06])('nunca muestra un mínimo de $0.00 (boleto %s)', precioBoleto => {
+    for (const datos of [{ precioBoleto }, { precioBoleto, tipo: 'retraso' as const, minutosRetraso: 180 }]) {
+      const r = calcularCompensacionVuelo({ ...boleto, ...datos }, ruta);
+      if (r.compensacion) {
+        r.compensacion.conceptos.forEach(c => expect(c.montoCentavos === null || c.montoCentavos > 0).toBe(true));
+        expect(JSON.stringify(r.compensacion)).not.toContain('$0.00');
+      } else {
+        expect(r.error.codigo).toBe('FALTA_PRECIO_BOLETO');
+      }
+    }
   });
 
   it('mantiene centavos exactos con importes grandes', () => {
@@ -156,11 +195,14 @@ describe('Datos inválidos: errores recuperables, sin excepciones', () => {
   it.each([0, -1, NaN, Infinity, 1750, '1000'])('parte no realizada %s', parteNoRealizada => {
     invalida({ parteNoRealizada }, 'FALTA_PRECIO_BOLETO', 'parteNoRealizada');
   });
-  it.each([null, undefined, 'toString', 'constructor', 'otro'])('tipo %s', tipo => {
-    invalida({ tipo }, 'DATOS_INVALIDOS', 'tipo');
+  it.each([null, undefined, 'toString', 'constructor', 'otro'])('tipo %s: se pregunta qué pasó, con texto propio', tipo => {
+    invalida({ tipo }, 'FALTA_DURACION_RETRASO', 'tipo');
+    const r = calcularCompensacionVuelo({ ...boleto, tipo } as Partial<SituacionVuelo>, ruta);
+    expect(r.error?.mensaje).toMatch(/retrasó o lo cancelaron/);
+    expect(r.error?.mensaje).not.toMatch(/nombre|correo|foto/);
   });
   it.each([null, undefined])('situación %s', entrada => {
-    expect(calcularCompensacionVuelo(entrada, ruta).error?.codigo).toBe('DATOS_INVALIDOS');
+    expect(calcularCompensacionVuelo(entrada, ruta).error?.codigo).toBe('FALTA_DURACION_RETRASO');
   });
   it.each([
     { paisOrigen: 'MX', paisDestino: 'US' }, { paisOrigen: 'CL', paisDestino: 'MX' },
