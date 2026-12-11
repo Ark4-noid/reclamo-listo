@@ -1,17 +1,22 @@
 import { z } from 'zod';
 import { ErrorReclamo, NuevoCaso, TipoCaso, type Caso } from '@/contracts';
 import { obtenerModuloTipo } from './index';
+import type { ModuloTipo } from './contrato';
+
+/** Sanitize at the transcription boundary, before any consumer or recovery cache sees it. */
+export function sanearTextoConModulo(modulo: Pick<ModuloTipo, 'sanearTextoPersona'>, texto: string): string {
+  try {
+    if (!modulo.sanearTextoPersona) return texto;
+    const limpio = modulo.sanearTextoPersona(texto);
+    if (typeof limpio !== 'string') throw new Error();
+    return limpio.slice(0, 4000);
+  } catch { throw new ErrorReclamo('DATOS_INVALIDOS'); }
+}
 
 /** Never propagate a hook's error: it may include the original personal text. */
 export function sanearTextoDelTipo(tipo: TipoCaso, texto: string | null): string | null {
   if (texto === null) return null;
-  try {
-    const sanear = obtenerModuloTipo(tipo).sanearTextoPersona;
-    if (!sanear) return texto;
-    const limpio = sanear(texto);
-    if (typeof limpio !== 'string' || limpio.length > 4000) throw new Error();
-    return limpio;
-  } catch { throw new ErrorReclamo('DATOS_INVALIDOS'); }
+  return sanearTextoConModulo(obtenerModuloTipo(tipo), texto);
 }
 
 // A typed entry plan is already sanitized; preserve all creation refinements while allowing

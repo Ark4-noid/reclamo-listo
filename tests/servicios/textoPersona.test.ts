@@ -21,6 +21,15 @@ const registrar = (sanearTextoPersona: (texto: string) => string = () => LIMPIO)
   tipo: 'cobro', sanearTextoPersona, datosFaltantes: () => [] });
 
 describe.each(['memoria', 'redis'] as const)('texto por tipo (%s)', variante => {
+  it('recorta una salida saneada larga antes de guardar el caso y las respuestas', async () => {
+    registrar(() => 'A'.repeat(4100));
+    const repo = variante === 'memoria' ? crearRepositorioMemoria({ ahora }) : crearRepositorioRedis(crearAlmacenMemoria(ahora), { ahora });
+    const c = await repo.crear(nuevo());
+    expect(c.relatoEscrito).toHaveLength(4000);
+    await repo.guardarDatos(c.id, { versionEsperada: 0, respuestas: { relato: RAW } });
+    expect((await repo.leer(c.id))?.respuestas.relato).toBe('A'.repeat(4000));
+  });
+
   it.each([false, true])('alta tipada e idempotente=%s: nunca persiste el texto crudo', async idempotente => {
     registrar();
     const almacen = crearAlmacenMemoria(ahora);
