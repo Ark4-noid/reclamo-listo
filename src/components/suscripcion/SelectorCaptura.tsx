@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { ImageUp, RefreshCw } from 'lucide-react';
+import { clasesBoton } from '../ui/clasesBoton';
 import { SIN_FOTO, crearCambioDeFoto } from '../cambioDeFoto';
 import { reducirFoto, type MotivoFoto } from '../reducirFoto';
 
@@ -62,23 +63,23 @@ export function SelectorCaptura({ onCambio, deshabilitado = false }: Props) {
       />
 
       {foto && miniatura ? (
-        <div className="flex items-center gap-3 rounded-2xl border border-borde bg-papel p-3">
+        <div className="flex items-center gap-3 rounded-md border border-line bg-surface p-3">
           {/* Vista previa local de la captura elegida: no pasa por el optimizador de imágenes. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={miniatura} alt="Captura del correo de bienvenida" className="size-20 shrink-0 rounded-lg border border-borde object-cover" />
-          <button type="button" className="boton-secundario w-auto" onClick={abrir} disabled={deshabilitado}>
-            <RefreshCw aria-hidden className="size-5" /> Cambiar
+          <img src={miniatura} alt="Captura del correo de bienvenida" className="size-20 shrink-0 rounded-sm border border-line object-cover" />
+          <button type="button" className={clasesBoton({ variante: 'secundario' })} onClick={abrir} disabled={deshabilitado}>
+            <RefreshCw aria-hidden /> Cambiar
           </button>
         </div>
       ) : (
-        <button type="button" className="boton-secundario min-h-14 text-lg" onClick={abrir} disabled={deshabilitado || preparando}>
-          {preparando ? 'Preparando la captura…' : <><ImageUp aria-hidden className="size-5" /> Subir captura</>}
+        <button type="button" className={clasesBoton({ variante: 'secundario', bloque: true })} onClick={abrir} disabled={deshabilitado || preparando}>
+          {preparando ? 'Preparando la captura…' : <><ImageUp aria-hidden /> Subir captura</>}
         </button>
       )}
 
       {estado.motivo && <p role="alert" className="aviso-rojo">{TEXTO_ERROR[estado.motivo]}</p>}
 
-      <p className="text-[15px] text-tinta-suave">
+      <p className="text-[15px] text-muted">
         Guardamos la captura 45 días. Si muestra datos de tu tarjeta, tápalos. No pedimos contraseñas.
       </p>
     </div>
