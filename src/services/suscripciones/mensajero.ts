@@ -21,6 +21,7 @@ import {
   type ValidarSolicitud,
 } from '@/contracts';
 import { fechaLarga, hoyEn } from '@/lib/fechas';
+import { conBotonesSuscripcion, htmlAvisoSuscripcion } from '@/services/acciones/botones';
 import { ErrorResend, cancelacionRechazada } from '../correo';
 
 /** Pasada esta ventana la clave de idempotencia ya no protege de un duplicado: no se reenvía. */
@@ -51,11 +52,12 @@ export function cuerpoAvisoSuscripcion(s: Suscripcion, urlBase: string): string 
   if (!s.persona) throw new ErrorReclamo('FALTA_PERSONA');
   const servicio = s.datos?.servicio ?? 'tu suscripción';
   const fecha = s.datos ? fechaLarga(s.datos.fechaCobro) : 'la fecha del cobro';
-  return [
+  // C6: «Cancelar» · «Mantener», después del saludo. Sin ACTION_TOKEN_SECRET el texto queda igual (R9).
+  return conBotonesSuscripcion([
     `Hola, ${s.persona.nombre}. Tu prueba gratis de ${servicio} termina el ${fecha}. Ya dejamos lista la cancelación: tú decides.`,
     `Decidir ahora: ${urlBase}/suscripcion/${s.id}`,
     'No cancelamos nada sin ti.',
-  ].join('\n\n');
+  ].join('\n\n'), s, urlBase);
 }
 
 /** Cuerpo del correo de solicitud: aviso de demostración, `textoSolicitud` y firma. */
@@ -145,6 +147,7 @@ export function crearMensajeroSuscripciones(o: OpcionesMensajeroSuscripciones): 
       para: aviso.para,
       asunto: aviso.asunto,
       texto: cuerpoAvisoSuscripcion(s, o.urlBase),
+      ...htmlAvisoSuscripcion(cuerpoAvisoSuscripcion(s, o.urlBase), s, o.urlBase), // C6: sin secreto, `{}`
       programarPara: aviso.programado ? new Date(aviso.instante) : undefined,
       claveIdempotencia: correo.clave,
     }));
