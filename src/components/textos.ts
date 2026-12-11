@@ -70,7 +70,7 @@ export const ADVERTENCIA_GARANTIA: Readonly<Record<Pais, string>> = {
 export const ORGANISMO: Readonly<Record<Escalamiento['organismo'], { nombre: string; ante: string }>> = {
   PROFECO: { nombre: 'Profeco', ante: 'ante Profeco' },
   SERNAC: { nombre: 'SERNAC', ante: 'ante el SERNAC' },
-  CONDUSEF: { nombre: 'CONDUSEF', ante: 'ante la CONDUSEF' },
+  CONDUSEF: { nombre: 'Condusef', ante: 'ante Condusef' },
 };
 
 export const SIN_CONEXION = 'No pudimos conectarnos. Revisa tu conexión e inténtalo de nuevo.';

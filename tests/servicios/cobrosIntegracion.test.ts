@@ -13,6 +13,7 @@ import { crearServicioPdf } from '@/services/pdf';
 import { resumenDeCaso } from '@/services/resumen';
 import { obtenerModuloTipo, registrarModuloTipo, type ModuloTipo } from '@/services/tipos';
 import { moduloDefecto } from '@/services/tipos/defecto';
+import { mayusculasExentas } from '@/services/tipos/defecto/validadores';
 import { TRAMITE, bajadaEscalamiento } from '@/components/escalamiento/tramite';
 import { ORGANISMO } from '@/components/textos';
 
@@ -76,7 +77,8 @@ describe('EV-91: imagen en el cierre atómico', () => {
     registrarModuloTipo({ ...moduloDefecto, tipo: 'cobro', conservaImagen: false, adjuntaImagen: false,
       datosFaltantes: () => [], validarCarta: () => [], procesar: async (_caso, ctx) => {
         expect(ctx.agentes.lectorMovimientos).toHaveLength(1);
-        await ctx.llamar('lector', { tope: 1000, reserva: 0 }, equipo => equipo.lectorMovimientos!({ imagen: ctx.insumos.imagen!, pais: 'MX' }));
+        const lectura = await ctx.llamar('lector', { tope: 1000, reserva: 0 }, equipo => equipo.lectorMovimientos!({ imagen: ctx.insumos.imagen!, pais: 'MX' }));
+        if (salida === 'sensible') expect(lectura.movimientos[0]!.comercio).toBe('•'.repeat(12) + '4444');
         if (salida === 'fallo') throw new Error('Falla de módulo');
         return { estado: 'listo_para_aprobar', cambios: cambios('cobro') };
       } });
@@ -85,7 +87,7 @@ describe('EV-91: imagen en el cierre atómico', () => {
     await crearOrquestador({ ...agentes, lectorMovimientos: lector }, { registrar: () => {} })(caso.id, inicio.runId, c.servicios);
     expect(lector).toHaveBeenCalledOnce();
     expect(lector.mock.calls[0]).toHaveLength(2);
-    expect((await repo.leer(caso.id))?.estado).toBe(salida === 'ok' ? 'listo_para_aprobar' : 'error');
+    expect((await repo.leer(caso.id))?.estado).toBe(salida === 'fallo' ? 'error' : 'listo_para_aprobar');
     expect(await repo.leerBoleta(caso.id)).toBeNull();
   });
 });
@@ -114,10 +116,11 @@ describe('EV-92 y escalamiento ampliado', () => {
     modulo('cobro');
     const escalamiento = Escalamiento.parse({ ...casoV2Ejemplo('cobro').escalamiento, organismo: 'CONDUSEF', via: 'condusef_portal' });
     const caso = Caso.parse({ ...casoV2Ejemplo('cobro'), escalamiento });
+    expect(mayusculasExentas(caso.hechos!, []).has('CONDUSEF')).toBe(true);
     expect(ResumenCaso.safeParse(resumenDeCaso(caso, 'https://ejemplo.test')).success).toBe(true);
     expect((await PDFDocument.load(await crearServicioPdf().generar(caso))).getPageCount()).toBeGreaterThan(0);
-    expect(TRAMITE.CONDUSEF.titulo).toContain('CONDUSEF');
-    expect(ORGANISMO.CONDUSEF.ante).toBe('ante la CONDUSEF');
+    expect(TRAMITE.CONDUSEF.titulo).toContain('Condusef');
+    expect(ORGANISMO.CONDUSEF.ante).toBe('ante Condusef');
     expect(bajadaEscalamiento(escalamiento, 'Banco Demo')).toContain('la presentas tú');
     expect(TRAMITE.PROFECO.titulo).toBe('Sigamos: tu queja ante Profeco está lista');
     expect(TRAMITE.SERNAC.titulo).toBe('Sigamos: tu reclamo ante el SERNAC está listo');
