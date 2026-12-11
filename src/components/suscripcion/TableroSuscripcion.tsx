@@ -7,7 +7,7 @@ import { HistorialTraspasos } from '../HistorialTraspasos';
 import type { EstadoEtapa } from '../reductorEventos';
 import { AGENTES } from '../textos';
 import { TarjetaSuscripcion } from './TarjetaSuscripcion';
-import { resumenDe, rotuloDe, tableroSuscripcion, type EtapaSuscripcion } from './tableroSuscripcion';
+import { resumenDe, rotuloDe, tableroSuscripcion, type EtapaSuscripcion } from './etapasSuscripcion';
 
 type Props = {
   eventos: readonly EventoCaso[];

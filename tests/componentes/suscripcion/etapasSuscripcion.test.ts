@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { EventoCaso, EventoNuevo } from '@/contracts';
 import {
   AGENTES_SUSCRIPCION, OFICIO_SUSCRIPCION, datosDe, resumenDe, rotuloDe, tableroSuscripcion,
-} from '@/components/suscripcion/tableroSuscripcion';
+} from '@/components/suscripcion/etapasSuscripcion';
 import { eventosSuscripcionEjemplo } from '@/fakes';
 
 const conSeq = (nuevos: EventoNuevo[], runId = 'run_s'): EventoCaso[] =>
@@ -10,7 +10,7 @@ const conSeq = (nuevos: EventoNuevo[], runId = 'run_s'): EventoCaso[] =>
 
 const SECUENCIA = conSeq(eventosSuscripcionEjemplo());
 
-describe('tableroSuscripcion', () => {
+describe('etapasSuscripcion', () => {
   it('con la secuencia de este trámite deja las cuatro tarjetas en listo', () => {
     const { etapas, tablero } = tableroSuscripcion(SECUENCIA, 'run_s');
     for (const agente of AGENTES_SUSCRIPCION) expect(tablero.tarjetas[agente].estado).toBe('listo');
