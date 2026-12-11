@@ -10,7 +10,8 @@ import type { CambiosCorrida, ContextoTipo, ResultadoTipo } from '../contrato';
 import { canalDeRespaldo } from '../defecto/respaldos';
 import { TIEMPOS } from '../defecto/tiempos';
 import {
-  aMovimiento, aPesos, deMovimiento, filasSaneadas, reconoceDe, recortarAnomalias, senalDelRelato, textoRelato,
+  aMovimiento, aPesos, deMovimiento, filasSaneadas, normalizarComercio, reconoceDelRelato, recortarAnomalias, relatoSaneado,
+  senalDelRelato, taparDatos, textoRelato, type Reconoce,
 } from './borde';
 import { esDuplicado } from './carta';
 import { normasDeVia, NORMAS_VIA } from './normas';
@@ -41,6 +42,18 @@ function cobroDe(filas: readonly MovimientoCentavos[], d: Pick<DeteccionCobros, 
   return { ...base, limite: plazosBanco(base, hoy)?.plazos.find(p => p.plazo === 'aclaracion')?.vence ?? null };
 }
 
+const claveComercio = (filas: readonly MovimientoCentavos[], n: number) =>
+  normalizarComercio(filas.find(f => f.n === n)?.comercioNormalizado ?? '');
+
+/** Deja solo los cargos del comercio elegido primero. null si eso no deja una selección válida. */
+function unSoloComercio(d: DeteccionCobros, filas: readonly MovimientoCentavos[], manual: readonly number[] | undefined, hoy: Fecha): DeteccionCobros | null {
+  if (new Set(d.senalados.map(n => claveComercio(filas, n))).size <= 1) return d;
+  const primero = manual?.find(n => d.senalados.includes(n)) ?? d.senalados[0]!;
+  const solo = d.senalados.filter(n => claveComercio(filas, n) === claveComercio(filas, primero));
+  const r = detectarAnomalias({ movimientos: filas, senalados: solo }, hoy);
+  return r.deteccion && !r.deteccion.requiereSeleccion && r.deteccion.senalados.length ? r.deteccion : null;
+}
+
 export async function procesarCobro(caso: Caso, contexto: ContextoTipo): Promise<ResultadoTipo> {
   const { hoy, emitir, llamar, guardarParcial, seguir, insumos } = contexto;
   if ((caso.pais ?? 'MX') !== 'MX') throw new ErrorReclamo('CAMINO_NO_DISPONIBLE');
@@ -51,15 +64,18 @@ export async function procesarCobro(caso: Caso, contexto: ContextoTipo): Promise
     emitir({ tipo: 'agente.paso', agente, texto: corto(texto, 160), herramienta, enlace: null });
 
   // 1. Relato: escrito, respondido o transcrito. Solo sirve para señales por código; no se copia a la carta.
-  let relato = textoRelato(caso);
+  // Antes de guardarlo o usarlo se tapan números largos, titular y saldo (§5, EV-90).
+  const escrito = textoRelato(caso);
+  let relato = escrito ? taparDatos(escrito) : null;
   if (!relato && caso.tieneAudio && insumos.audio) {
     await inicio('escucha', 'Entendiendo lo que contaste');
     try {
-      const r = Relato.parse(await llamar('escucha', TIEMPOS.escucha, a => a.escucha({ audio: insumos.audio, relatoEscrito: null, pais: 'MX' })));
+      const r = relatoSaneado(Relato.parse(await llamar('escucha', TIEMPOS.escucha, a => a.escucha({ audio: insumos.audio, relatoEscrito: null, pais: 'MX' }))));
       guardarParcial({ relato: r });
       relato = r.transcripcion;
     } catch {
-      relato = insumos.transcripcionRecuperada();
+      const recuperada = insumos.transcripcionRecuperada();
+      relato = recuperada ? taparDatos(recuperada) : null;
     }
     await contexto.descartarAudio();
   }
@@ -96,11 +112,20 @@ export async function procesarCobro(caso: Caso, contexto: ContextoTipo): Promise
   const senal = senalDelRelato(relato, filas);
   const r = detectarAnomalias({ movimientos: filas, ...(senal ? { senal } : {}), ...(manual?.length ? { senalados: manual } : {}) }, hoy);
   if (!r.deteccion && r.error.codigo === 'CAPTURA_SIN_MOVIMIENTOS') throw new ErrorReclamo('CAPTURA_SIN_MOVIMIENTOS');
-  const conocida = reconoceDe({ ...caso, relato: caso.relato });
+  // La vía se resuelve con la respuesta de la persona o con el relato de ESTA corrida (también el recién transcrito).
+  const delRelato: Reconoce | null = reconoceDelRelato(relato);
+  const conocida = caso.respuestas.reconoceComercio
+    ? { valor: caso.respuestas.reconoceComercio, origen: 'persona' as const }
+    : delRelato ? { valor: delRelato, origen: 'relato' as const } : null;
   const viaProvisional: Pick<Cobro, 'via' | 'viaOrigen'> = { via: 'banco', viaOrigen: 'por_defecto' };
   const positivas = filas.filter(f => f.montoCentavos > 0);
+  // Nada se reclama sin una selección afirmativa: la de la persona o un relato que nombra el cobro sin negarlo.
+  const afirmativa = !!manual?.length || !!senal;
+  let deteccion = r.deteccion && afirmativa && !r.deteccion.requiereSeleccion && r.deteccion.senalados.length ? r.deteccion : null;
+  // Una carta, un destinatario: si la selección mezcla comercios, solo entran los cargos del primero elegido.
+  if (deteccion) deteccion = unSoloComercio(deteccion, filas, manual, hoy);
 
-  if (!r.deteccion || r.deteccion.requiereSeleccion || r.deteccion.senalados.length === 0) {
+  if (!deteccion) {
     // «Revísalo tú»: se guardan las filas y las anomalías, sin anomalía `senalado`, y se pregunta.
     const d = r.deteccion ?? { anomalias: [] };
     const sugeridas = r.error?.movimientos ?? [];
@@ -111,7 +136,6 @@ export async function procesarCobro(caso: Caso, contexto: ContextoTipo): Promise
     await resultado('coordinador', repetidos ? `Encontré ${repetidos} posible${repetidos === 1 ? '' : 's'} repetido${repetidos === 1 ? '' : 's'}. Revísalo tú` : 'Revísalo tú: elige el cobro');
     throw new ErrorReclamo('COBRO_NO_ENCONTRADO');
   }
-  const deteccion = r.deteccion;
   const repetidos = deteccion.anomalias.filter(a => a.tipo === 'duplicado').length;
   await resultado('coordinador', repetidos ? `Encontré ${repetidos} repetido${repetidos === 1 ? '' : 's'}` : 'Encontré el cobro que señalaste', [
     { etiqueta: 'Cobros', valor: String(positivos) },

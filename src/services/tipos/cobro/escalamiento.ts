@@ -30,6 +30,9 @@ const DOCUMENTOS_COMERCIO = [
   'Carta de reclamo en PDF (reclamo.pdf)',
 ];
 
+/** Marcador que la persona completa: la fecha real en que presentó su solicitud al banco. */
+export const FECHA_PRESENTACION = '[FECHA EN QUE PRESENTASTE TU SOLICITUD]';
+
 export function escalamientoCobro(caso: Caso, hoy: Fecha): Escalamiento {
   const cobro = caso.cobro;
   if (!cobro) throw new ErrorReclamo('ESTADO_INVALIDO');
@@ -40,7 +43,8 @@ export function escalamientoCobro(caso: Caso, hoy: Fecha): Escalamiento {
     const texto = [
       `Mi nombre es ${nombre}. Presento una queja contra el banco emisor de mi tarjeta.`,
       bloqueFilas(cobro),
-      `El ${fechaLarga(hoy)} presenté una solicitud de aclaración por ${total} y no he recibido una respuesta satisfactoria.`,
+      // La app no presenta la solicitud ni sabe cuándo la presentó la persona: la fecha queda como marcador.
+      `El ${FECHA_PRESENTACION} presenté a mi banco una solicitud de aclaración por ${total} y no he recibido una respuesta satisfactoria.`,
       'Con base en el artículo 23 de la Ley para la Transparencia y Ordenamiento de los Servicios Financieros, solicito que se revise mi aclaración.',
       PROFECO.marcadorDomicilio,
     ].join('\n\n');

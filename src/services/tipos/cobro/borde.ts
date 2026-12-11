@@ -1,6 +1,6 @@
 // Borde del módulo de cobros: convierte entre el contrato (unidades mayores) y el núcleo (centavos),
 // sanea textos y saca del relato, por código, las señales que el núcleo sabe usar.
-import type { Anomalia, Caso, Cobro, Fecha, LecturaMovimientos, Movimiento, RespuestasDatos } from '@/contracts';
+import type { Anomalia, Caso, Cobro, Fecha, LecturaMovimientos, Movimiento, Relato, RespuestasDatos } from '@/contracts';
 import type { MovimientoCentavos, SenalCobro } from '@/services/cobros';
 
 export type Reconoce = NonNullable<RespuestasDatos['reconoceComercio']>;
@@ -94,6 +94,56 @@ function plano(texto: string): string {
   return texto.normalize('NFKC').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ');
 }
 
+// --- Datos sensibles en texto libre (§5, EV-90) ------------------------------------------------
+// Una tarjeta o cuenta puede venir junta o en grupos separados por espacios, guiones, barras o puntos,
+// y en cualquier sistema de dígitos. Las fechas numéricas no son identificadores y se respetan.
+const CIFRAS = /\p{Nd}+(?:[\s\-/._·]{1,2}\p{Nd}+)*/gu;
+const FECHA_NUMERICA = /^(?:\p{Nd}{1,2}[/.-]\p{Nd}{1,2}[/.-]\p{Nd}{2,4}|\p{Nd}{4}[/.-]\p{Nd}{1,2}[/.-]\p{Nd}{1,2})$/u;
+const TITULAR = /\b(titular(?: de la (?:tarjeta|cuenta))?|a nombre de|mi nombre es|me llamo)\b[\s:]*(?:[\p{L}'’-]+\s*){1,4}/giu;
+const SALDO = /\b(saldo|disponible|l[ií]mite de cr[eé]dito)\b[^.;\n]{0,40}/giu;
+export const OMITIDO = '[dato omitido]';
+
+/** Secuencias con 8 dígitos o más, aunque vayan en grupos. No cuenta fechas numéricas. */
+export function cifrasLargas(texto: string): string[] {
+  return [...texto.normalize('NFKC').matchAll(CIFRAS)].map(m => m[0].trim())
+    .filter(t => digitos(t) >= 8 && !FECHA_NUMERICA.test(t));
+}
+
+/** Tapa números largos, titular y saldo. Se aplica antes de guardar, emitir o usar un texto de la persona. */
+export function taparDatos(texto: string): string {
+  return texto.normalize('NFKC')
+    .replace(CIFRAS, t => (digitos(t) >= 8 && !FECHA_NUMERICA.test(t.trim()) ? OMITIDO : t))
+    .replace(TITULAR, (_t, etiqueta: string) => `${etiqueta} ${OMITIDO} `)
+    .replace(SALDO, (_t, etiqueta: string) => `${etiqueta} ${OMITIDO}`)
+    .replace(/[ \t]{2,}/g, ' ').trim();
+}
+
+/** El Relato que se guarda: todos sus campos de texto libre pasan por `taparDatos`. */
+export function relatoSaneado(r: Relato): Relato {
+  const tapar = (t: string | null, max: number) => (t === null ? null : taparDatos(t).slice(0, max));
+  return {
+    ...r,
+    transcripcion: tapar(r.transcripcion, 4000) || OMITIDO,
+    resumen: tapar(r.resumen, 400) ?? '',
+    producto: tapar(r.producto, 120),
+    problemaDetalle: tapar(r.problemaDetalle, 300) ?? '',
+    gestionesPrevias: tapar(r.gestionesPrevias, 300),
+  };
+}
+
+/**
+ * La persona excluye o niega un cobro («no reclamo esos», «ese sí lo hice», «revisen los demás»).
+ * Entonces el relato no selecciona nada: se pide la selección explícita (§4, «revísalo tú»).
+ */
+export function niegaReclamo(relato: string): boolean {
+  const t = plano(relato);
+  return /\bno (lo |la |los |las |le |les )?(reclamo|reclames|reclamen|quiero reclamar|voy a reclamar)\b/.test(t)
+    || /\b(ese|esa|esos|esas|este|esta|estos|estas|eso|lo|la|los|las) si (lo |la |los |las )?(hice|compre|reconozco|autorice|pedi|pague)\b/.test(t)
+    || /\b(ese|esa|esos|esas|este|esta|estos|estas) no\b/.test(t)
+    || /\b(excepto|salvo|menos (el|la|los|las|ese|esa|esos|esas))\b/.test(t)
+    || /\b(los|las) (demas|otros|otras)\b/.test(t);
+}
+
 /**
  * Si la persona reconoce al comercio, según su relato. null = no lo dice: se pregunta.
  * «No estoy seguro» va primero: «no sé si lo compré» no debe leerse como «no lo compré».
@@ -125,7 +175,7 @@ export function montosDelRelato(relato: string): number[] {
  * que coincide con alguna fila. Si el relato nombra dos comercios distintos, no hay señal de comercio.
  */
 export function senalDelRelato(relato: string | null, filas: readonly MovimientoCentavos[]): SenalCobro | undefined {
-  if (!relato) return undefined;
+  if (!relato || niegaReclamo(relato)) return undefined;
   const t = ` ${plano(relato).replace(/[^\p{L}\p{N} ]/gu, ' ')} `.replace(/\s+/g, ' ');
   const nombrados = new Map<string, string>();
   for (const f of filas) {

@@ -9,6 +9,7 @@ import type { EntradaPlantillaTipo } from '../contrato';
 import {
   problema, revisarDatosPersonales, revisarEnlaces, revisarInstrucciones, revisarListaNegra,
 } from '../defecto/filtros';
+import { cifrasLargas } from './borde';
 import { NORMAS_VIA } from './normas';
 
 const LTOSF = 'Ley para la Transparencia y Ordenamiento de los Servicios Financieros';
@@ -30,24 +31,32 @@ export function esDuplicado(cobro: Cobro): boolean {
   return cobro.anomalias.some(a => a.tipo === 'duplicado' && a.movimientos.some(n => cobro.senalados.includes(n)));
 }
 
+const MAX_COMERCIO = 40;
+const nombreCorto = (c: string) => (c.length <= MAX_COMERCIO ? c : `${c.slice(0, MAX_COMERCIO - 1).trimEnd()}…`);
+
+/** Una carta va a un solo comercio (procesar lo garantiza): el nombre va una vez y cada fila lleva fecha y monto. */
 function listaFilas(filas: readonly Movimiento[]): string {
-  return filas.map(m => `${fechaLarga(m.fecha)}, ${m.comercio}, ${montoConMoneda(m.monto, m.moneda)}`).join('; ');
+  return filas.map(m => `${fechaLarga(m.fecha)}, ${montoConMoneda(m.monto, m.moneda)}`).join('; ');
 }
 
-function recortar(texto: string, maximo: number, respaldo: string): string {
-  return texto.length <= maximo ? texto : respaldo;
-}
-
+/**
+ * Filas reclamadas con fecha y monto, siempre: nunca se sustituyen por un total (revisión #80).
+ * Con a lo sumo 5 cargos de un comercio de hasta 40 caracteres el bloque cabe en 400; si la pareja del duplicado
+ * no cabe, se omite la pareja y quedan las reclamadas.
+ */
 export function bloqueFilas(cobro: Cobro): string {
-  const contexto = filasDeContexto(cobro);
   const reclamadas = filasDe(cobro);
+  const comercio = nombreCorto(reclamadas[0]?.comercio ?? 'el comercio');
   const corte = cobro.fechaCorte ? ` Fecha de corte del estado de cuenta: ${fechaLarga(cobro.fechaCorte)}.` : '';
-  const total = montoConMoneda(cobro.montoReclamado, 'MXN');
+  const uno = reclamadas.length === 1;
   const intro = cobro.via === 'banco'
-    ? reclamadas.length === 1 ? 'En mi estado de cuenta aparece este cargo que no reconozco' : 'En mi estado de cuenta aparecen estos cargos que no reconozco'
-    : 'En mi estado de cuenta aparecen estos cargos';
-  const completo = `${intro}: ${listaFilas(cobro.via === 'banco' ? reclamadas : contexto)}.${corte}`;
-  return recortar(completo, 400, `${intro}, por un total de ${total}.${corte}`.slice(0, 400));
+    ? `En mi estado de cuenta ${uno ? 'aparece este cargo' : 'aparecen estos cargos'} de ${comercio} que no reconozco`
+    : `En mi estado de cuenta aparecen estos cargos de ${comercio}`;
+  const conContexto = `${intro}: ${listaFilas(cobro.via === 'banco' ? reclamadas : filasDeContexto(cobro))}.${corte}`;
+  if (conContexto.length <= 400) return conContexto;
+  const soloReclamadas = `${intro}: ${listaFilas(reclamadas)}.${corte}`;
+  if (soloReclamadas.length <= 400) return soloReclamadas;
+  throw new ErrorReclamo('ESTADO_INVALIDO');
 }
 
 function parrafoHechos(cobro: Cobro, comercio: string): string {
@@ -120,11 +129,13 @@ export function validarCartaCobro(caso: Caso, hoy: Fecha): ProblemaCarta[] {
   const problemas: ProblemaCarta[] = [
     ...revisarListaNegra(texto), ...revisarDatosPersonales(texto), ...revisarEnlaces(texto), ...revisarInstrucciones(texto),
   ];
-  for (const m of texto.normalize('NFKC').matchAll(/\p{Nd}{8,}/gu)) {
-    problemas.push(problema('dato_personal_de_mas', 'La carta no puede llevar una secuencia de 8 dígitos o más.', `${m[0].length} dígitos`));
+  // También en grupos («4111/1111/…», «4111 1111», dígitos de otros sistemas); las fechas numéricas no cuentan.
+  for (const cifra of cifrasLargas(texto)) {
+    problemas.push(problema('dato_personal_de_mas', 'La carta no puede llevar una secuencia de 8 dígitos o más.', `${cifra.replace(/\D/g, '').length} dígitos`));
   }
   for (const [patron, detalle] of PROHIBIDAS) if (patron.test(texto)) problemas.push(problema('tono', detalle));
-  const montos = new Set([...cobro.movimientos.map(m => monto(m.monto, m.moneda)), monto(cobro.montoReclamado, 'MXN')]);
+  // Solo los montos de las filas reclamadas (y su pareja duplicada) y el total: no cualquier monto del estado de cuenta.
+  const montos = new Set([...filasDeContexto(cobro).map(m => monto(m.monto, m.moneda)), monto(cobro.montoReclamado, 'MXN')]);
   for (const m of texto.matchAll(MONTO_ESCRITO)) {
     const limpio = m[0].replace(/\s/g, '').replace(/[.,]$/, '');
     if (!montos.has(limpio)) problemas.push(problema('dato_incorrecto', 'Un monto de la carta no coincide con las filas del estado de cuenta.', limpio));
