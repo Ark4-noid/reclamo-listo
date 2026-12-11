@@ -3,7 +3,7 @@
 // Los valores viajan como texto: el repositorio serializa y compara el JSON exacto.
 import { Redis, type SetCommandOptions } from '@upstash/redis';
 
-export type NombreGuion = 'iniciar' | 'confirmar' | 'evento' | 'soltar' | 'contar';
+export type NombreGuion = 'iniciar' | 'confirmar' | 'evento' | 'soltar' | 'contar' | 'crearJuntas';
 
 export interface AlmacenRedis {
   get(clave: string): Promise<string | null>;
@@ -66,6 +66,13 @@ return 'ajeno'`,
 local n = redis.call('INCR', KEYS[1])
 if n == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end
 return tostring(n)`,
+
+  // Crea varias claves con UN MISMO vencimiento absoluto, en un solo paso. Lo usa el módulo de suscripciones
+  // (registro y captura); reclamos no lo usa. KEYS: las claves. ARGV: instante de vencimiento en ms desde
+  // la época (PXAT) y, después, un valor por clave, en el mismo orden.
+  crearJuntas: `
+for i = 1, #KEYS do redis.call('SET', KEYS[i], ARGV[i + 1], 'PXAT', ARGV[1]) end
+return 'ok'`,
 };
 
 /** Almacén sobre Upstash Redis (REST). */
