@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { ESTADOS_ENVIADOS } from '@/contracts';
+import { ESTADOS_ENVIADOS, type CodigoError } from '@/contracts';
 import { EnlaceBoton } from '@/components/ui/EnlaceBoton';
 import { CHIP_DE_VISTA, pasoDeVista, vistaDelCaso } from './caso/vistaCaso';
 import { Kicker } from './caso/Kicker';
@@ -34,6 +34,13 @@ type Props = {
 const CONTENEDOR = 'mx-auto flex w-full max-w-[1120px] flex-col gap-5 px-4 pt-3 pb-12 md:px-6 lg:gap-8 lg:px-8 lg:pt-4 lg:pb-16';
 
 /** `/caso/[id]`: una sola página que cambia según el estado del caso. */
+/** En un vuelo, «no pudimos leer el ticket» no aplica: lo que falta es una foto del pase de abordar. */
+function errorDelTipo(caso: { tipo: string }, error: { codigo: CodigoError; mensaje: string }) {
+  return caso.tipo === 'vuelo' && error.codigo === 'BOLETA_ILEGIBLE'
+    ? { ...error, mensaje: 'No reconocimos un pase de abordar en tu foto. Sube una foto del pase donde se vean la aerolínea y el número de vuelo.' }
+    : error;
+}
+
 export function PantallaCaso({ id, plazos = false }: Props) {
   const { caso, eventos, estadoConexion, seguimientoPrevisto, error, envio, aprobar, aplicarCaso, responder, reintentar } = useCaso(id);
   // «¿Ya te respondieron?»: pasa a la pregunta de seguimiento sin esperar la fecha.
@@ -94,7 +101,7 @@ export function PantallaCaso({ id, plazos = false }: Props) {
     contenido = <PreguntasVuelo caso={caso} onRespondido={() => void reintentar()} />;
   } else if (error) {
     contenido = (
-      <PantallaError error={error} onReintentar={reintentar}>
+      <PantallaError error={errorDelTipo(caso, error)} onReintentar={reintentar}>
         {eventos.length > 0 && (
           <section className="flex flex-col gap-3 border-t border-line pt-4" aria-labelledby="titulo-alcanzado">
             <Kicker id="titulo-alcanzado">Lo que alcanzamos a hacer</Kicker>

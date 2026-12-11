@@ -1,4 +1,5 @@
 import { Clasificacion, type ClasificarDocumento, type TipoDocumento } from '@/contracts';
+import { documentoDemo } from './imagenesDemo';
 
 export type BanderasClasificacion = {
   suscripciones?: boolean;
@@ -17,7 +18,9 @@ const DOCUMENTOS = [
 export function crearClasificadorFalso(banderas: BanderasClasificacion = {}): ClasificarDocumento {
   return async ({ imagen, nombreArchivo = '', zonaHoraria }) => {
     const marcador = `${nombreArchivo} ${new TextDecoder().decode(imagen.bytes.slice(0, 4096))}`.toLowerCase();
-    const documento = DOCUMENTOS.find(d => d.patron.test(marcador));
+    // Primero por contenido (la interfaz real sube toda foto como «ticket.jpg»); después, por nombre o marcador.
+    const porContenido = documentoDemo(imagen.bytes);
+    const documento = (porContenido && DOCUMENTOS.find(d => d.tipo === porContenido)) || DOCUMENTOS.find(d => d.patron.test(marcador));
     const activo = documento && (documento.tipo === 'boleta'
       || (documento.tipo === 'suscripcion' && banderas.suscripciones)
       || (documento.tipo === 'pase_abordar' && banderas.vuelos)

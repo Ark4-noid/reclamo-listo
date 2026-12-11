@@ -472,3 +472,26 @@ describe('EV-80 · la clasificación no conserva nombre ni reservación en ning�
   });
 });
 
+// QA de la entrega: un ticket de tienda leído en un caso de vuelo (elección manual tras «No es eso»).
+describe('vuelo sobre la lectura de un ticket de tienda', () => {
+  const TICKET: Clasificacion = { ...clasificacion, tipo: 'boleta', resumen: 'Ticket de Coppel por $8,999.00', senales: ['Moneda MXN'] };
+
+  it('no toma la tienda como aerolínea: se detiene pidiendo el pase, sin carta ni destinatario de tienda', async () => {
+    const r = await corrida(RELATO_CANCELADO, { precioBoleto: 1749, causa: 'tecnica', eleccion: 'reembolso' }, { clasificacion: TICKET });
+    expect(r.caso.estado).toBe('error');
+    expect(r.caso.error!.codigo).toBe('BOLETA_ILEGIBLE');
+    expect(r.caso.carta).toBeNull();
+    expect(r.caso.canal).toBeNull();
+    const todo = JSON.stringify(await r.repo.leer(r.caso.id)) + JSON.stringify(r.eventos);
+    expect(todo).not.toContain('Coppel');
+  });
+
+  it('con el pase leído por el Lector, la aerolínea sale del pase aunque la clasificación diga ticket', async () => {
+    const r = await corrida(RELATO_CANCELADO, { precioBoleto: 1749, causa: 'tecnica', eleccion: 'reembolso' }, { clasificacion: TICKET, lector: paseLeido });
+    expect(r.caso.estado).toBe('listo_para_aprobar');
+    expect(r.caso.carta!.destinatario).toBe('Aero Demo');
+    expect(r.caso.hechos!.tienda).toBe('Aero Demo');
+    expect(JSON.stringify(r.caso)).not.toContain('Coppel');
+  });
+});
+

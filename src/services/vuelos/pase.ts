@@ -143,11 +143,19 @@ export function aerolineaDeResumen(resumen: string | null | undefined): string |
   return m?.[1] ? corto(m[1].trim(), 80) : null;
 }
 
-/** Aerolínea: la que leyó el Lector si lo leído es un pase; si no, la de la clasificación. */
+/** Sin pase reconocido no hay aerolínea: el módulo se detiene y pide una foto del pase (nunca escribe a una tienda). */
+export const AEROLINEA_NO_RECONOCIDA = 'La aerolínea';
+
+/**
+ * Aerolínea: la que leyó el Lector solo si lo leído es un pase; si no, la del resumen solo si se clasificó como pase.
+ * Nunca la tienda de una boleta común: si la persona eligió «pase de abordar» sobre un ticket, el destinatario,
+ * la cabecera, el canal y el PDF no pueden ser esa tienda.
+ */
 function aerolineaDe(boleta: Boleta | null, pareceUnPase: boolean, clasificacion: Clasificacion | null): string | null {
   const leida = boleta?.legible ? boleta.tienda?.trim() || null : null;
   if (leida && pareceUnPase) return corto(leida, 80);
-  return aerolineaDeResumen(clasificacion?.resumen) ?? (leida ? corto(leida, 80) : null);
+  return clasificacion?.tipo === 'pase_abordar' && /^Pase de abordar\b/i.test(clasificacion.resumen)
+    ? aerolineaDeResumen(clasificacion.resumen) : null;
 }
 
 /**
@@ -174,7 +182,7 @@ export function datosDelPase(e: {
   const fecha = respondida ?? delPase ?? fechaDeTexto(relato, hoy);
   const precio = pareceUnPase && boleta?.total && boleta.total > 0 && boleta.moneda !== 'CLP' ? boleta.total : null;
   return {
-    aerolinea: aerolineaDe(boleta, pareceUnPase, clasificacion) ?? 'La aerolínea',
+    aerolinea: aerolineaDe(boleta, pareceUnPase, clasificacion) ?? AEROLINEA_NO_RECONOCIDA,
     numero: corto(numero, 10),
     fecha,
     origen: corto(ruta.origen, 60),
