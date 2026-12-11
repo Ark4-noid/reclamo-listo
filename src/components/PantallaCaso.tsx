@@ -7,6 +7,7 @@ import { CHIP_DE_VISTA, pasoDeVista, vistaDelCaso } from './caso/vistaCaso';
 import { Kicker } from './caso/Kicker';
 import { EncabezadoCaso } from './EncabezadoCaso';
 import { PantallaAprobacion } from './PantallaAprobacion';
+import { edicionCartaEnPrueba } from './aprobacion/edicionCarta';
 import { PantallaEnviado } from './PantallaEnviado';
 import { PantallaEquipo } from './PantallaEquipo';
 import { PantallaError } from './PantallaError';
@@ -96,6 +97,8 @@ export function PantallaCaso({ id }: Props) {
         envio={envio}
         onAprobar={persona => void aprobar(persona)}
         onCasoActualizado={aplicarCaso}
+        // Apagada en producción hasta que PUT /carta esté en main; solo las pruebas e2e de edición la encienden.
+        edicionCarta={edicionCartaEnPrueba()}
       />
     );
   } else {

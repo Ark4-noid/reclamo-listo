@@ -76,8 +76,12 @@ describe('país sin certeza (01 §3, R17)', () => {
     expect(paisSinCerteza({ ...base, clasificacion: clasificacion('supuesto') })).toBe(true);
   });
 
-  it('sin país en el caso: se pregunta', () => {
-    expect(paisSinCerteza({ pais: null, clasificacion: null })).toBe(true);
+  it('sin país en un caso de la entrada única: se pregunta', () => {
+    expect(paisSinCerteza({ pais: null, clasificacion: clasificacion('supuesto') })).toBe(true);
+  });
+
+  it('un caso del formulario actual nunca ofrece cambiar el país, aunque no traiga país (la ruta /datos es de la entrada única)', () => {
+    expect(paisSinCerteza({ pais: null, clasificacion: null })).toBe(false);
   });
 
   it('el otro país y el país del caso', () => {

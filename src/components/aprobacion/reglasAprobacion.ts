@@ -57,9 +57,13 @@ export function paisDelCaso(caso: Pick<Caso, 'pais' | 'hechos'>): Pais {
  * País sin certeza (01 §3): la clasificación no lo leyó del documento (zona horaria o supuesto),
  * o el caso todavía no tiene país. Los casos sin clasificación (formulario anterior) lo eligieron a mano.
  */
+/**
+ * Solo los casos de la entrada única traen clasificación, y solo ellos pueden cambiar el país (POST /datos, detrás
+ * de ENTRADA_UNICA). Un caso del formulario actual (clasificación null) nunca muestra el selector ni llama a /datos.
+ */
 export function paisSinCerteza(caso: Pick<Caso, 'pais' | 'clasificacion'>): boolean {
-  if (caso.pais === null) return true;
-  return caso.clasificacion !== null && caso.clasificacion.paisOrigen !== 'documento';
+  if (caso.clasificacion === null) return false;
+  return caso.pais === null || caso.clasificacion.paisOrigen !== 'documento';
 }
 
 export const NOMBRE_PAIS: Readonly<Record<Pais, string>> = { MX: 'México', CL: 'Chile' };

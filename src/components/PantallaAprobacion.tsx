@@ -42,6 +42,11 @@ type Props = {
   contenidoTipo?: ReactNode;
   /** Contenido de «Lo que entendimos» para un tipo de caso. Por defecto, el resumen de la compra. */
   hechosTipo?: ReactNode;
+  /**
+   * «Editar la carta». Apagada por defecto: PUT /api/casos/:id/carta aún no está en main. Con false no se dibuja el
+   * botón ni se monta el editor. Cuando la ruta llegue, PantallaCaso la enciende.
+   */
+  edicionCarta?: boolean;
 };
 
 /** Lee nombre y correo recordados en este navegador (solo en el cliente: la pantalla no se arma en el servidor). */
@@ -49,7 +54,9 @@ function borradorInicial(): BorradorPersona {
   return typeof window === 'undefined' ? BORRADOR_VACIO : leerPersona();
 }
 
-export function PantallaAprobacion({ caso, seguimientoPrevisto, envio, onAprobar, onCasoActualizado, contenidoTipo, hechosTipo }: Props) {
+export function PantallaAprobacion({
+  caso, seguimientoPrevisto, envio, onAprobar, onCasoActualizado, contenidoTipo, hechosTipo, edicionCarta = false,
+}: Props) {
   const escritorio = useEsEscritorio();
   const [borrador, setBorrador] = useState<BorradorPersona>(borradorInicial);
   const [cambiandoPais, setCambiandoPais] = useState(false);
@@ -256,16 +263,18 @@ export function PantallaAprobacion({ caso, seguimientoPrevisto, envio, onAprobar
           {!escritorio && contenidoTipo}
           <HojaCarta carta={carta} firma={firmaDe(caso, borrador)} pais={pais} />
           <div className="flex flex-wrap gap-2">
-            <Boton variante="fantasma" onClick={() => setEditando(true)} disabled={editando || ocupado} aria-expanded={editando}>
-              <PenLine aria-hidden strokeWidth={2} />
-              Editar la carta
-            </Boton>
+            {edicionCarta && (
+              <Boton variante="fantasma" onClick={() => setEditando(true)} disabled={editando || ocupado} aria-expanded={editando}>
+                <PenLine aria-hidden strokeWidth={2} />
+                Editar la carta
+              </Boton>
+            )}
             <a href={urlPdf(caso.id)} target="_blank" rel="noopener noreferrer" className={clasesBoton({ variante: 'fantasma' })}>
               <FileText aria-hidden strokeWidth={2} />
               Ver PDF
             </a>
           </div>
-          {editando && (
+          {edicionCarta && editando && (
             <EditorCarta carta={carta} onGuardar={guardarCarta} onCancelar={() => setEditando(false)} onRecargar={recargarCarta} />
           )}
           {!escritorio && panel}
