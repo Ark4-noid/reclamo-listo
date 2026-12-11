@@ -81,13 +81,16 @@ export function crearOrquestador(agentes: Agentes, opciones: OpcionesOrquestador
       exigirDatosCompletos(caso, modulo);
       await emitir({ tipo: 'caso.estado', estado: 'procesando' });
       const imagen = await deps.casos.leerBoleta(casoId); seguir();
-      const audio = caso.tieneAudio ? await deps.casos.leerAudio(casoId) : null; seguir();
+      const audio = imagen && caso.tieneAudio ? await deps.casos.leerAudio(casoId) : null; seguir();
       const plazosGuardados = (caso.tipo === 'plazos' || caso.tipo === 'retracto') && /^[A-Za-z0-9_-]{21,128}$/.test(caso.id)
         ? await deps.casos.leerPlazos(caso.id) : null; seguir();
       let transcrito: string | null = null;
       const emitirProgreso = async (e: Parameters<typeof eventoDeModulo>[0]) => { seguir(); await emitir(eventoDeModulo(e)); };
       function contextoAgente(signal: AbortSignal): Contexto {
-        return { hoy, signal, emitir: async e => { if (!signal.aborted) await emitirProgreso(eventoDeModulo(e as Parameters<typeof eventoDeModulo>[0])); },
+        return { hoy, signal, emitir: async e => {
+          try { if (!signal.aborted) await emitirProgreso(eventoDeModulo(e as Parameters<typeof eventoDeModulo>[0])); }
+          catch { registrar(`[corrida ${runId}] evento de agente descartado`); }
+        },
           deps: { ...deps, transcripcion: { transcribir: async (archivo, senal) => {
             const texto = await deps.transcripcion.transcribir(archivo, senal);
             if (!signal.aborted) transcrito = texto;
@@ -124,7 +127,7 @@ export function crearOrquestador(agentes: Agentes, opciones: OpcionesOrquestador
         }
       }
 
-      const resultado = await modulo.procesar(structuredClone(caso), {
+      const recibido = await modulo.procesar(structuredClone(caso), {
         hoy, signal: presupuesto.signal, emitir: emitirProgreso, agentes: ligar(contextoAgente(presupuesto.signal)), modulo, seguir, llamar,
         insumos: Object.freeze({ imagen, audio, plazosGuardados: structuredClone(plazosGuardados), transcripcionRecuperada: () => transcrito }),
         async descartarAudio() {
@@ -136,11 +139,14 @@ export function crearOrquestador(agentes: Agentes, opciones: OpcionesOrquestador
         restante: presupuesto.restante,
         guardarParcial(cambios) {
           seguir();
-          Object.assign(parcial, cambiosDeModulo(cambios, caso.tipo));
-          if (cambios.pais) pais = cambios.pais;
+          const copia = cambiosDeModulo(cambios, caso.tipo);
+          Object.assign(parcial, copia);
+          if (copia.pais) pais = copia.pais;
         },
       });
       seguir();
+      // Leer cada propiedad una sola vez. Ningún objeto del módulo participa en el cierre.
+      const resultado = structuredClone({ estado: recibido.estado, cambios: recibido.cambios, plazos: recibido.plazos });
       if (resultado.estado !== 'listo_para_aprobar' && resultado.estado !== 'plazos_guardados') throw new ErrorReclamo('DATOS_INVALIDOS');
       resultado.cambios = cambiosDeModulo(resultado.cambios, caso.tipo);
       if (resultado.plazos) {
@@ -156,10 +162,10 @@ export function crearOrquestador(agentes: Agentes, opciones: OpcionesOrquestador
         plazosPendientes = { agregado, proximoAviso: aviso ? new Date(aviso.getTime()) : null };
       }
       if (resultado.estado === 'listo_para_aprobar') {
-        const problemas = modulo.validarCarta({ ...caso, ...resultado.cambios }, hoy);
+        const problemas = modulo.validarCarta(structuredClone({ ...caso, ...resultado.cambios }), hoy);
         if (problemas.length) throw new ErrorAgente('CARTA_NO_VALIDA', { seRecupera: false, agente: 'revisor' });
       }
-      return resultado;
+      return { estado: resultado.estado, cambios: resultado.cambios };
     }
 
     function aErrorCaso(e: unknown): ErrorCaso {
@@ -223,9 +229,21 @@ export function crearOrquestador(agentes: Agentes, opciones: OpcionesOrquestador
       }
     }
     if (confirmada && cierre.estado !== 'error' && plazosPendientes) {
-      const espera = Math.min(TOPE_CIERRE_MS, presupuesto.restante());
-      if (espera <= 0) throw new CierreSinRespuesta(0);
-      await conTope(deps.casos.guardarPlazos(plazosPendientes.agregado, plazosPendientes.proximoAviso), espera);
+      // El cierre ya es durable: un fallo auxiliar no puede convertirlo en una corrida fallida.
+      for (let intento = 0; intento < 2; intento++) {
+        try {
+          const espera = Math.min(TOPE_CIERRE_MS, presupuesto.restante());
+          if (espera <= 0) throw new CierreSinRespuesta(0);
+          await conTope(deps.casos.guardarPlazos(plazosPendientes.agregado, plazosPendientes.proximoAviso), espera);
+          break;
+        } catch (e) {
+          if (intento === 1 || e instanceof CierreSinRespuesta) {
+            registrar(`[corrida ${runId}] agregado de plazos pendiente de persistir`);
+            break;
+          }
+          registrar(`[corrida ${runId}] reintentando guardado del agregado de plazos`);
+        }
+      }
     }
     // El total incluye la escritura terminal: es lo que tardó la corrida de verdad.
     registrar(`[corrida ${runId}] total        ${String(presupuesto.transcurrido()).padStart(6)} ms  ${final}`);

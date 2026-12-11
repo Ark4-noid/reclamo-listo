@@ -2,8 +2,8 @@
 // Mismas reglas que el cliente de reclamos: nunca se muestra texto técnico.
 import {
   CodigoError, mensajeError,
-  type CrearSuscripcionRespuesta, type DecidirRespuesta, type Fecha, type OpcionDecision,
-  type ProcesarRespuesta, type SuscripcionConEventos,
+  type ContactoSuscripcionPeticion, type ContactoSuscripcionRespuesta, type CrearSuscripcionRespuesta,
+  type DecidirRespuesta, type Fecha, type OpcionDecision, type ProcesarRespuesta, type SuscripcionConEventos,
 } from '@/contracts';
 import { ErrorApi, ErrorRed } from '../clienteApi';
 
@@ -45,6 +45,11 @@ export function crearSuscripcion(formulario: FormData): Promise<CrearSuscripcion
 
 export function leerSuscripcion(id: string, desde: number, signal?: AbortSignal): Promise<SuscripcionConEventos> {
   return pedir<SuscripcionConEventos>(`${ruta(id)}?desde=${desde}`, { signal });
+}
+
+/** R7: guarda a quién avisar, programa el aviso y pasa la suscripción `preparada` a `vigilando`. */
+export function enviarContacto(id: string, contacto: ContactoSuscripcionPeticion): Promise<ContactoSuscripcionRespuesta> {
+  return pedir<ContactoSuscripcionRespuesta>(`${ruta(id)}/contacto`, { ...JSON_POST, body: JSON.stringify(contacto) });
 }
 
 /** Con `fechaCobroManual`, la corrida se repite con la fecha que escribió la persona. */
