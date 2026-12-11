@@ -15,6 +15,7 @@ import { PantallaError } from './PantallaError';
 import { PantallaEscalado } from './PantallaEscalado';
 import { PantallaResuelto } from './PantallaResuelto';
 import { PantallaSeguimiento } from './PantallaSeguimiento';
+import { VistaPlazosCaso } from './plazos/VistaPlazosCaso';
 import { TableroEquipo } from './TableroEquipo';
 import { olvidarRelato } from './borrador';
 import { useCaso } from './useCaso';
@@ -70,6 +71,11 @@ export function PantallaCaso({ id }: Props) {
         </p>
       </main>
     );
+  }
+
+  // Corte C7: «Solo guardar mis plazos» termina aquí, sin carta ni pasos de reclamo.
+  if (caso.estado === 'plazos_guardados') {
+    return <main className={CONTENEDOR}><VistaPlazosCaso caso={caso} /></main>;
   }
 
   let contenido;
