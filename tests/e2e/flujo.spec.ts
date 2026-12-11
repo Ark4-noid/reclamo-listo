@@ -196,7 +196,8 @@ test.describe('Navegador · caso de México en 390 px', () => {
     await expect(page.getByText(PERSONA.correo).first()).toBeVisible();
     await expect(page.getByText('La tienda te responderá a tu correo. Nosotros no vemos tu buzón: por eso te recordamos revisarlo.')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Descargar PDF' }).first()).toHaveAttribute('href', new RegExp(`/api/casos/${id}/pdf`));
-    await expect(page.getByText(/Guarda este enlace para volver a tu reclamo:/)).toBeVisible();
+    await expect(page.getByText('No necesitas cuenta. Este enlace es tu caso: guárdalo.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Copiar enlace' })).toBeVisible();
     await sinDesbordeHorizontal(page);
 
     // --- Toca seguimiento: llega sola (CA-07) si el recordatorio está cerca; si no, por el enlace ---
@@ -215,8 +216,8 @@ test.describe('Navegador · caso de México en 390 px', () => {
 
     // --- Escalado ---
     await page.getByRole('button', { name: 'No me han respondido' }).click();
-    await expect(page.getByRole('heading', { name: 'Sigamos: tu reclamo ante Profeco está listo' })).toBeVisible();
-    await expect(page.getByText('Profeco cita a la empresa a conciliar en línea. Es gratis. Lo envías tú desde tu cuenta de Concilianet; nosotros te dejamos todo escrito.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Sigamos: tu queja ante Profeco está lista' })).toBeVisible();
+    await expect(page.getByText('Profeco cita a la empresa a conciliar en línea. Es gratis. La presentas tú desde tu cuenta de Concilianet; nosotros te dejamos todo escrito.')).toBeVisible();
     await expect(page.getByText(/Mi domicilio: \[TU DOMICILIO\]/)).toBeVisible();
     await expect(page.getByText('Entra a Concilianet y crea tu cuenta.')).toBeVisible();
     await expect(page.getByText('Carta de reclamo en PDF (reclamo.pdf)')).toBeVisible();
@@ -240,7 +241,7 @@ test.describe('Navegador · caso de México en 390 px', () => {
 
     // Volver con el enlace del caso muestra el mismo final.
     await page.reload();
-    await expect(page.getByRole('heading', { name: 'Sigamos: tu reclamo ante Profeco está listo' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Sigamos: tu queja ante Profeco está lista' })).toBeVisible();
     expect(await estados(llamadasProcesar), 'un caso terminado no vuelve a correr').toHaveLength(1);
   });
 
