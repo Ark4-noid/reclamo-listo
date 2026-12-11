@@ -8,7 +8,11 @@ import { Kicker } from './caso/Kicker';
 import type { Traspaso } from './reductorEventos';
 import { AGENTES } from './textos';
 
-type Props = { traspasos: readonly Traspaso[] };
+type Props = {
+  traspasos: readonly Traspaso[];
+  /** Nivel del título: hermano de las etapas (h2), o dentro de «Lo que alcanzamos a hacer» (h3). */
+  titulo?: 'h2' | 'h3';
+};
 
 function Quien({ agente }: { agente: AgenteId }) {
   return (
@@ -20,13 +24,13 @@ function Quien({ agente }: { agente: AgenteId }) {
 }
 
 /** Lo que se pasan entre ellos (.hist del boceto). Cada mensaje se abre entero con un toque. */
-export function HistorialTraspasos({ traspasos }: Props) {
+export function HistorialTraspasos({ traspasos, titulo = 'h2' }: Props) {
   const [abierto, setAbierto] = useState<number | null>(null);
   if (traspasos.length === 0) return null;
 
   return (
     <section aria-labelledby="titulo-traspasos" className="rl-card flex flex-col gap-2.5 p-4 lg:p-5">
-      <Kicker como="h3" id="titulo-traspasos">Lo que se pasan entre ellos</Kicker>
+      <Kicker como={titulo} id="titulo-traspasos">Lo que se pasan entre ellos</Kicker>
       <ol className="flex flex-col gap-1.5 text-[15px]">
         {traspasos.map(t => {
           const completo = abierto === t.seq;

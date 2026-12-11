@@ -75,7 +75,7 @@ export function PantallaCaso({ id }: Props) {
         {eventos.length > 0 && (
           <section className="flex flex-col gap-3 border-t border-line pt-4" aria-labelledby="titulo-alcanzado">
             <Kicker id="titulo-alcanzado">Lo que alcanzamos a hacer</Kicker>
-            <TableroEquipo eventos={eventos} runId={caso.runId} pais={caso.pais ?? 'MX'} />
+            <TableroEquipo eventos={eventos} runId={caso.runId} pais={caso.pais ?? 'MX'} nivel={3} />
           </section>
         )}
       </PantallaError>

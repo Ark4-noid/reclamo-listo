@@ -18,10 +18,14 @@ type Props = {
   /** La pareja está trabajando al mismo tiempo. */
   aLaVez: boolean;
   pais: Pais;
+  /** Nivel del título de la etapa: 2 en la pantalla del equipo, 3 dentro de «Lo que alcanzamos a hacer». */
+  nivel?: 2 | 3;
 };
 
 /** Una etapa del equipo en la columna de celular: pendiente en una línea, activa con sus tarjetas, terminada plegada. */
-export function EtapaEquipo({ numero, id, estado, tarjetas, aLaVez, pais }: Props) {
+export function EtapaEquipo({ numero, id, estado, tarjetas, aLaVez, pais, nivel = 2 }: Props) {
+  const Titulo = nivel === 2 ? 'h2' : 'h3';
+  const tituloTarjeta = nivel === 2 ? 'h3' : 'h4';
   const [abierta, setAbierta] = useState(false);
   const seccion = useRef<HTMLElement>(null);
 
@@ -37,7 +41,7 @@ export function EtapaEquipo({ numero, id, estado, tarjetas, aLaVez, pais }: Prop
     return (
       <section aria-label={`Etapa ${numero}: ${nombre}, todavía no empieza`} className="flex items-center gap-2.5 px-1 py-1 text-muted">
         <NumeroEtapa numero={numero} estado={estado} />
-        <h3 className="font-sans text-[15px] font-bold">{nombre}</h3>
+        <Titulo className="font-sans text-[15px] font-bold tracking-normal">{nombre}</Titulo>
         <p className="ml-auto text-right text-[15px]">{tarjetas.map(t => AGENTES[t.agente].nombre).join(' · ')}</p>
       </section>
     );
@@ -48,11 +52,11 @@ export function EtapaEquipo({ numero, id, estado, tarjetas, aLaVez, pais }: Prop
       <section ref={seccion} aria-label={`Etapa ${numero}: ${nombre}, en curso`} className="flex scroll-mt-4 animate-aparecer flex-col gap-3">
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-1">
           <NumeroEtapa numero={numero} estado={estado} />
-          <h3 className="font-sans text-[15px] font-bold text-text">{nombre}</h3>
+          <Titulo className="font-sans text-[15px] font-bold tracking-normal text-text">{nombre}</Titulo>
           {aLaVez && <span className="ml-auto"><ALaVez /></span>}
         </div>
         <div className="grid gap-3 @[560px]:grid-cols-2">
-          {tarjetas.map(t => <TarjetaAgente key={t.agente} tarjeta={t} pais={pais} />)}
+          {tarjetas.map(t => <TarjetaAgente key={t.agente} tarjeta={t} pais={pais} titulo={tituloTarjeta} />)}
         </div>
       </section>
     );
@@ -76,7 +80,7 @@ export function EtapaEquipo({ numero, id, estado, tarjetas, aLaVez, pais }: Prop
       </button>
       {abierta && (
         <div className="grid gap-3 px-3.5 pb-3.5 @[560px]:grid-cols-2">
-          {tarjetas.map(t => <TarjetaAgente key={t.agente} tarjeta={t} pais={pais} />)}
+          {tarjetas.map(t => <TarjetaAgente key={t.agente} tarjeta={t} pais={pais} titulo={tituloTarjeta} />)}
         </div>
       )}
     </section>

@@ -21,10 +21,15 @@ const ANILLO: Readonly<Record<EstadoTarjeta, string>> = {
   problema: '',
 };
 
-type Props = { tarjeta: Tarjeta; pais: Pais };
+type Props = {
+  tarjeta: Tarjeta;
+  pais: Pais;
+  /** Nivel del nombre: un nivel bajo el título de su etapa (h3 bajo un h2, h4 bajo un h3). */
+  titulo?: 'h3' | 'h4';
+};
 
 /** Tarjeta de un integrante del equipo (.rl-agent del boceto) con sus pasos, avisos y resultado. */
-export function TarjetaAgente({ tarjeta, pais }: Props) {
+export function TarjetaAgente({ tarjeta, pais, titulo: Titulo = 'h3' }: Props) {
   const agente = AGENTES[tarjeta.agente];
   const { estado } = tarjeta;
   const trabajando = estado === 'trabajando';
@@ -42,18 +47,21 @@ export function TarjetaAgente({ tarjeta, pais }: Props) {
         estado === 'problema' && 'border-error-fg',
       ].filter(Boolean).join(' ')}
     >
-      <header className="rl-agent-h">
-        <span className="rl-av">
+      {/* Avatar, nombre y chip en una fila que se parte: si el texto crece (200 %) o la tarjeta es angosta,
+          el chip baja a su propia línea y el nombre y el oficio conservan su ancho de lectura. */}
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <span className="rl-av shrink-0">
           <IconoAgente agente={tarjeta.agente} />
         </span>
-        <div className="min-w-0">
-          <h4 className="rl-agent-n">{agente.nombre}</h4>
+        <div className="min-w-0 flex-1 basis-[11ch]">
+          <Titulo className="rl-agent-n break-words">{agente.nombre}</Titulo>
           <p className="rl-agent-o">{oficioDe(tarjeta.agente, pais)}</p>
         </div>
         <ChipEstado
           estado={CHIP[estado]}
           texto={ESTADO_TARJETA[estado]}
           icono={estado === 'listo' ? Check : estado === 'problema' ? CircleAlert : undefined}
+          className="shrink-0"
         />
       </header>
 
