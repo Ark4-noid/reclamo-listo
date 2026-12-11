@@ -173,6 +173,7 @@ describe('límites de autoridad del módulo', () => {
       expect((await repo.leer(caso.id))!.estado).toBe('plazos_guardados');
       expect(lineas.join(' ')).not.toContain('privado@example.com');
       if (escenario === 'fallo' || escenario === 'sin_tiempo') expect(lineas.join(' ')).toContain('agregado de plazos pendiente de persistir');
+      if (escenario === 'reintento') expect(lineas.join(' ')).toContain('reintentando guardado del agregado de plazos');
     } finally { registrarModuloTipo(anterior); }
   });
 

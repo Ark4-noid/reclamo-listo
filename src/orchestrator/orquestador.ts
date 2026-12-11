@@ -241,6 +241,7 @@ export function crearOrquestador(agentes: Agentes, opciones: OpcionesOrquestador
             registrar(`[corrida ${runId}] agregado de plazos pendiente de persistir`);
             break;
           }
+          registrar(`[corrida ${runId}] reintentando guardado del agregado de plazos`);
         }
       }
     }
