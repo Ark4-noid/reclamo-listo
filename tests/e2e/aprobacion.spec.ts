@@ -6,6 +6,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page, type Request } from '@playwright/test';
 import type { Caso, Clasificacion } from '@/contracts';
 import { PERSONA, casoListo } from './apoyo/caso';
+import { CLAVE_PRUEBA_EDICION } from '@/components/aprobacion/edicionCarta';
 
 const CLAVE_PERSONA = 'reclamo-listo:persona';
 const TITULO = 'Tu reclamo está listo. Revísalo.';
@@ -38,6 +39,11 @@ function registrarAprobar(page: Page): Request[] {
     if (r.method() === 'POST' && new URL(r.url()).pathname.endsWith('/aprobar')) vistas.push(r);
   });
   return vistas;
+}
+
+/** «Editar la carta» está apagada por defecto (PUT /carta aún no está en main): las pruebas de edición la encienden. */
+async function encenderEdicion(page: Page): Promise<void> {
+  await page.addInitScript(clave => localStorage.setItem(clave, '1'), CLAVE_PRUEBA_EDICION);
 }
 
 async function abrirAprobacion(page: Page, id: string): Promise<void> {
@@ -235,6 +241,7 @@ test.describe('Aprobación · nombre, correo y un botón', () => {
       const editada = { ...carta, parrafoFalla: nuevoHecho, version: carta.version + 1, editadaPorLaPersona: true };
       await route.fulfill({ status: 200, json: { caso: { ...caso, carta: editada } } });
     });
+    await encenderEdicion(page);
     await abrirAprobacion(page, id);
 
     await page.getByRole('button', { name: 'Editar la carta' }).click();
@@ -258,6 +265,7 @@ test.describe('Aprobación · nombre, correo y un botón', () => {
       status: 409,
       json: { error: { codigo: 'ESTADO_INVALIDO', mensaje: 'Este reclamo todavía no está listo para ese paso.' } },
     }));
+    await encenderEdicion(page);
     await abrirAprobacion(page, id);
     await page.getByRole('button', { name: 'Editar la carta' }).click();
     await page.getByLabel('Lo que pasó').fill('Otro texto que la persona escribió.');
@@ -274,6 +282,7 @@ test.describe('Aprobación · nombre, correo y un botón', () => {
     const { id } = await casoListo(page.request);
     await doblarLectura(page, id);
     const aprobaciones = registrarAprobar(page);
+    await encenderEdicion(page);
     await abrirAprobacion(page, id);
     await page.getByLabel('Tu nombre').fill(PERSONA.nombre);
     await page.getByLabel('Tu correo').fill(PERSONA.correo);
@@ -333,6 +342,7 @@ test.describe('Aprobación · nombre, correo y un botón', () => {
       status: 409,
       json: { error: { codigo: 'ESTADO_INVALIDO', mensaje: 'Este reclamo todavía no está listo para ese paso.' } },
     }));
+    await encenderEdicion(page);
     await abrirAprobacion(page, id);
     const escrito = 'Lo que la persona escribió y no quiere perder.';
     await page.getByRole('button', { name: 'Editar la carta' }).click();
@@ -415,6 +425,24 @@ test.describe('Aprobación · nombre, correo y un botón', () => {
     await page.reload();
     await expect(page.getByRole('heading', { name: TITULO })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByLabel('Tu nombre')).toHaveValue('');
+  });
+
+  test('por defecto (producción): sin «Editar la carta» y, en un caso actual, sin selector de país ni POST /datos', async ({ page }) => {
+    const { id } = await casoListo(page.request);
+    const datos: string[] = [];
+    page.on('request', r => {
+      if (r.method() === 'POST' && new URL(r.url()).pathname === `/api/casos/${id}/datos`) datos.push(r.url());
+    });
+    await abrirAprobacion(page, id);
+    await expect(page.getByRole('link', { name: 'Ver PDF' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Editar la carta' })).toHaveCount(0);
+    await expect(page.getByLabel('Lo que pasó')).toHaveCount(0);
+    // Caso del formulario actual (sin clasificación, ENTRADA_UNICA apagada): no se ofrece cambiar el país.
+    await expect(page.getByRole('button', { name: /Cambiar a (Chile|México)/ })).toHaveCount(0);
+    await expect(page.getByText(/¿Compraste en/)).toHaveCount(0);
+    await botonAprobar(page).click();
+    await expect(page.getByRole('heading', { name: ENVIADO })).toBeVisible({ timeout: 30_000 });
+    expect(datos, 'nunca llama a POST /datos').toEqual([]);
   });
 
   test('EV-21 · a 1280 px, carta y panel lado a lado y «Aprobar y enviar» sin scroll', async ({ page }) => {
