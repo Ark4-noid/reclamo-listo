@@ -1,12 +1,12 @@
 // Evaluación REAL del clasificador rápido (Jev) sobre los documentos de demo. Uso: npx tsx scripts/evaluar-jev.ts [foto.jpg…]
 // Corre solo si TYPESAFE_API_KEY está en el entorno (o en .env.local / .env); sin ella, avisa y termina sin error.
 // Cada documento pasa por el mismo camino que en producción: preparar la imagen, una pregunta choice, tope de 3 s.
-// Imprime decisión, confianza, acierto y latencia por documento. Nunca imprime la clave ni el contenido de la imagen.
+// Imprime decisión, tipo, país, confianzas, acierto y latencia por documento. Nunca imprime la clave ni el contenido de la imagen.
 // Los archivos extra que se pasen como argumentos se evalúan como controles negativos (fotos que no son documentos).
 import { existsSync, readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import sharp from 'sharp';
-import type { TipoDocumento } from '@/contracts';
+import type { Pais, TipoDocumento } from '@/contracts';
 import { crearConsultaJev, decidirConJev, lineaRegistroJev, UMBRAL_JEV } from '@/services/entradas/jev';
 
 for (const archivo of ['.env.local', '.env']) {
@@ -19,7 +19,7 @@ if (!clave) {
   process.exit(0);
 }
 
-type Caso = { nombre: string; esperado: TipoDocumento; bytes: () => Promise<Uint8Array> };
+type Caso = { nombre: string; esperado: TipoDocumento; pais: Pais | null; bytes: () => Promise<Uint8Array> };
 const archivo = (ruta: string) => async () => new Uint8Array(readFileSync(ruta));
 
 /** Control negativo sin archivos binarios en el repo: un paisaje dibujado (cielo, sol, montañas, pasto), sin texto. */
@@ -37,12 +37,14 @@ async function paisaje(): Promise<Uint8Array> {
 }
 
 const CASOS: Caso[] = [
-  { nombre: 'demo/mx/ticket-coppel.png', esperado: 'boleta', bytes: archivo('demo/mx/ticket-coppel.png') },
-  { nombre: 'demo/vuelo/pase-abordar-aero-demo.png', esperado: 'pase_abordar', bytes: archivo('demo/vuelo/pase-abordar-aero-demo.png') },
-  { nombre: 'demo/mx/estado-cuenta-banco-demo.png', esperado: 'estado_cuenta', bytes: archivo('demo/mx/estado-cuenta-banco-demo.png') },
-  { nombre: 'demo/suscripcion/bienvenida-cine-demo.png', esperado: 'suscripcion', bytes: archivo('demo/suscripcion/bienvenida-cine-demo.png') },
-  { nombre: 'control negativo: paisaje sin texto', esperado: 'otro', bytes: paisaje },
-  ...process.argv.slice(2).map(ruta => ({ nombre: `control negativo: ${basename(ruta)}`, esperado: 'otro' as const, bytes: archivo(ruta) })),
+  { nombre: 'demo/mx/ticket-coppel.png', esperado: 'boleta', pais: 'MX', bytes: archivo('demo/mx/ticket-coppel.png') },
+  { nombre: 'demo/vuelo/pase-abordar-aero-demo.png', esperado: 'pase_abordar', pais: 'MX', bytes: archivo('demo/vuelo/pase-abordar-aero-demo.png') },
+  { nombre: 'demo/mx/estado-cuenta-banco-demo.png', esperado: 'estado_cuenta', pais: 'MX', bytes: archivo('demo/mx/estado-cuenta-banco-demo.png') },
+  { nombre: 'demo/suscripcion/bienvenida-cine-demo.png', esperado: 'suscripcion', pais: 'MX', bytes: archivo('demo/suscripcion/bienvenida-cine-demo.png') },
+  { nombre: 'control negativo: paisaje sin texto', esperado: 'otro', pais: null, bytes: paisaje },
+  ...process.argv.slice(2).map(ruta => ({
+    nombre: `control negativo: ${basename(ruta)}`, esperado: 'otro' as const, pais: null, bytes: archivo(ruta),
+  })),
 ];
 
 const consultar = crearConsultaJev({ apiKey: clave });
@@ -52,13 +54,13 @@ for (const caso of CASOS) {
   const bytes = await caso.bytes();
   const mime = bytes[0] === 0x89 ? 'image/png' : 'image/jpeg';
   const d = await decidirConJev({ mime, bytes }, { consultar });
-  // Acierto: en un documento, Jev decide el tipo correcto; en un control negativo, Jev responde y no decide
-  // («otro» o confianza baja). Un error o un tiempo vencido nunca cuenta como acierto.
+  // Acierto: en un documento, Jev decide el tipo y el país correctos; en un control negativo, Jev responde y no
+  // decide («otro», confianza baja o país dudoso). Un error o un tiempo vencido nunca cuenta como acierto.
   const acierto = caso.esperado === 'otro'
-    ? d.decision === 'dudar' && (d.motivo === 'otro' || d.motivo === 'confianza_baja')
-    : d.decision === 'usar' && d.tipo === caso.esperado;
+    ? d.decision === 'dudar' && (d.motivo === 'otro' || d.motivo === 'confianza_baja' || d.motivo === 'pais_dudoso')
+    : d.decision === 'usar' && d.tipo === caso.esperado && d.pais === caso.pais;
   if (acierto) aciertos += 1;
-  console.log(`${acierto ? '✓' : '✗'} ${caso.nombre} · esperado ${caso.esperado} · ${d.ms} ms`);
+  console.log(`${acierto ? '✓' : '✗'} ${caso.nombre} · esperado ${caso.esperado}${caso.pais ? ` en ${caso.pais}` : ''} · ${d.ms} ms`);
   console.log(`  ${lineaRegistroJev(d)}`);
 }
 console.log(`\nAcierto: ${aciertos}/${CASOS.length}`);

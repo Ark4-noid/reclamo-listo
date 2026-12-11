@@ -8,6 +8,7 @@ import {
   peticionJev, rastroDeDecision, TOPE_JEV_MS, URL_JEV,
 } from '@/services/entradas/jev';
 import { textoRastroRapido } from '@/services/entradas/procesar';
+import { ENTRADA_INICIAL, paisNoHabilitado, vista } from '@/components/entrada/motorEntrada';
 
 const imagen = { mime: 'image/jpeg', bytes: new Uint8Array([0xff, 0xd8, 0xff, 1, 2, 3]) };
 const preparar: PrepararImagenJev = async ({ bytes }) => ({ bytes, formato: 'jpg', ancho: 800, alto: 600 });
@@ -34,11 +35,28 @@ describe('clasificador rápido (Jev) antes de Claude', () => {
   it('con confianza alta usa el tipo de Jev, no llama a Claude y el país sale de la zona horaria', async () => {
     const r = await clasificar({ opcion: 'pase_de_abordar', confianza: 0.92 }, 'America/Mexico_City');
     expect(r.claude).not.toHaveBeenCalled();
-    expect(r.decision).toMatchObject({ decision: 'usar', tipo: 'pase_abordar', confianza: 0.92, modelo: 'jev-1.14.0' });
-    expect(r.clasificacion).toEqual({
-      tipo: 'pase_abordar', confianza: 0.92, pais: 'MX', paisOrigen: 'zona_horaria', senales: [], resumen: 'Pase de abordar',
-      rapido: { decision: 'usado', tipo: 'pase_abordar', confianza: 0.92, ms: expect.any(Number) },
+    expect(r.decision).toMatchObject({
+      decision: 'usar', tipo: 'pase_abordar', confianza: 0.92, pais: 'MX', confianzaPais: 1, modelo: 'jev-1.14.0',
     });
+    expect(r.clasificacion).toEqual({
+      tipo: 'pase_abordar', confianza: 0.92, pais: 'MX', paisOrigen: 'documento', senales: [], resumen: 'Pase de abordar',
+      rapido: { decision: 'usado', tipo: 'pase_abordar', confianza: 0.92, pais: 'MX', confianzaPais: 1, ms: expect.any(Number) },
+    });
+  });
+
+  it('navegador en Santiago con documento mexicano y Jev seguro: MX por documento, sin preguntar «¿Dónde fue?»', async () => {
+    const r = await clasificar({ opcion: 'pase_de_abordar', confianza: 0.95, pais: 'mexico', confianzaPais: 0.97 }, 'America/Santiago');
+    expect(r.claude).not.toHaveBeenCalled();
+    expect(r.clasificacion).toMatchObject({ tipo: 'pase_abordar', pais: 'MX', paisOrigen: 'documento' });
+    const config = { suscripciones: true, plazos: true, vuelos: true, cobros: true, paisesHabilitados: ['MX'] as const };
+    const estado = { ...ENTRADA_INICIAL, foto: { fase: 'leida' as const, turno: 1, entradaId: 'e1', clasificacion: r.clasificacion } };
+    expect(paisNoHabilitado(estado, config)).toBe(false);
+    expect(vista(estado, config)).toBe('inicio');
+  });
+
+  it('documento chileno seguro: CL por documento', async () => {
+    const r = await clasificar({ opcion: 'boleta_o_ticket', confianza: 0.9, pais: 'chile', confianzaPais: 0.85 }, 'America/Mexico_City');
+    expect(r.clasificacion).toMatchObject({ tipo: 'boleta', pais: 'CL', paisOrigen: 'documento' });
   });
 
   it.each([
@@ -46,14 +64,29 @@ describe('clasificador rápido (Jev) antes de Claude', () => {
     ['estado_de_cuenta_o_cartola', 'estado_cuenta'],
     ['captura_de_suscripcion', 'suscripcion'],
   ] as const)('mapea %s a %s', async (opcion, tipo) => {
-    const r = await clasificar({ opcion, confianza: 0.8 }, 'America/Santiago');
-    expect(r.clasificacion).toMatchObject({ tipo, pais: 'CL', paisOrigen: 'zona_horaria' });
+    const r = await clasificar({ opcion, confianza: 0.8, confianzaPais: 0.8 }, 'America/Santiago');
+    expect(r.clasificacion).toMatchObject({ tipo, pais: 'MX', paisOrigen: 'documento' });
   });
 
   it.each<[string, GuionJev, string, object]>([
     ['confianza baja', { opcion: 'pase_de_abordar', confianza: 0.79 }, 'confianza_baja',
-      { decision: 'duda', tipo: 'pase_abordar', confianza: 0.79 }],
-    ['«otro» aunque esté seguro', { opcion: 'otro', confianza: 0.99 }, 'otro', { decision: 'otro', tipo: 'otro', confianza: 0.99 }],
+      { decision: 'duda', tipo: 'pase_abordar', confianza: 0.79, pais: 'MX', confianzaPais: 1 }],
+    ['«otro» aunque esté seguro', { opcion: 'otro', confianza: 0.99 }, 'otro',
+      { decision: 'otro', tipo: 'otro', confianza: 0.99, pais: 'MX', confianzaPais: 1 }],
+    ['tipo seguro y país dudoso', { opcion: 'pase_de_abordar', confianza: 0.99, pais: 'mexico', confianzaPais: 0.79 }, 'pais_dudoso',
+      { decision: 'duda_pais', tipo: 'pase_abordar', confianza: 0.99, pais: 'MX', confianzaPais: 0.79 }],
+    ['país «No se puede saber»', { opcion: 'boleta_o_ticket', confianza: 0.99, pais: 'no_se_puede_saber', confianzaPais: 0.99 },
+      'pais_dudoso', { decision: 'duda_pais', tipo: 'boleta', confianza: 0.99, confianzaPais: 0.99 }],
+    ['país fuera de la lista', { opcion: 'boleta_o_ticket', confianza: 0.99, pais: 'peru', confianzaPais: 0.99 }, 'respuesta_invalida',
+      { decision: 'invalida' }],
+    ['país heredado del prototipo', { opcion: 'boleta_o_ticket', confianza: 0.99, pais: 'constructor', confianzaPais: 0.99 },
+      'respuesta_invalida', { decision: 'invalida' }],
+    ['respuesta sin la pregunta de país', { tipo: 'invalida', cuerpo: (() => {
+      const { answers: { tipo }, ...resto } = respuestaJevFalsa('pase_de_abordar', 0.99);
+      return { ...resto, answers: { tipo } };
+    })() }, 'respuesta_invalida', { decision: 'invalida' }],
+    ['confianza de país fuera de rango', { tipo: 'invalida', cuerpo: respuestaJevFalsa('pase_de_abordar', 0.99, 'mexico', 1.5) },
+      'respuesta_invalida', { decision: 'invalida' }],
     ['error HTTP', { estado: 500 }, 'error_http', { decision: 'error' }],
     ['límite de peticiones', { estado: 429 }, 'error_http', { decision: 'error' }],
     ['error de red', { tipo: 'red' }, 'error_red', { decision: 'error' }],
@@ -152,9 +185,19 @@ describe('clasificador rápido (Jev) antes de Claude', () => {
 
 describe('rastro y registro del clasificador rápido', () => {
   it('el tablero muestra decisión, confianza y latencia, o que dudó', () => {
-    const usado = rastroDeDecision({ decision: 'usar', tipo: 'pase_abordar', confianza: 0.92, ms: 110, modelo: 'jev-1.14.0' });
-    expect(usado).toEqual({ decision: 'usado', tipo: 'pase_abordar', confianza: 0.92, ms: 110 });
-    expect(textoRastroRapido(usado)).toBe('Clasificador rápido: pase de abordar · 0,92 · 0,11 s');
+    const usado = rastroDeDecision({
+      decision: 'usar', tipo: 'pase_abordar', confianza: 1, pais: 'MX', confianzaPais: 1, ms: 250, modelo: 'jev-1.14.0',
+    });
+    expect(usado).toEqual({ decision: 'usado', tipo: 'pase_abordar', confianza: 1, pais: 'MX', confianzaPais: 1, ms: 250 });
+    expect(textoRastroRapido(usado)).toBe('Clasificador rápido: pase de abordar · México · 1,00 · 0,25 s');
+    // La confianza mostrada es la menor de las dos.
+    expect(textoRastroRapido({ ...usado, pais: 'CL', confianza: 0.95, confianzaPais: 0.88 }))
+      .toBe('Clasificador rápido: pase de abordar · Chile · 0,88 · 0,25 s');
+    // Un rastro guardado antes de la pregunta de país se sigue mostrando.
+    expect(textoRastroRapido({ decision: 'usado', tipo: 'boleta', confianza: 0.92, ms: 110 }))
+      .toBe('Clasificador rápido: boleta o ticket · 0,92 · 0,11 s');
+    expect(textoRastroRapido({ decision: 'duda_pais', tipo: 'boleta', confianza: 0.99, ms: 200 }))
+      .toBe('Clasificador rápido dudó del país; revisa Claude');
     for (const decision of ['duda', 'otro', 'error', 'tiempo', 'invalida'] as const) {
       expect(textoRastroRapido({ decision, ms: 200 })).toBe('Clasificador rápido dudó; revisa Claude');
     }
@@ -167,7 +210,7 @@ describe('rastro y registro del clasificador rápido', () => {
     const r = await clasificar({ opcion: 'boleta_o_ticket', confianza: 0.91 });
     expect(r.registrar).toHaveBeenCalledOnce();
     const linea = String(r.registrar.mock.calls[0]![0]);
-    expect(linea).toMatch(/^\[jev\] decision=usar tipo=boleta confianza=0\.91 ms=\d+ modelo=jev-1\.14\.0$/);
+    expect(linea).toMatch(/^\[jev\] decision=usar tipo=boleta confianza=0\.91 pais=MX confianza_pais=1\.00 ms=\d+ modelo=jev-1\.14\.0$/);
     expect(linea).not.toContain(Buffer.from(imagen.bytes).toString('base64'));
     expect(lineaRegistroJev({ decision: 'dudar', motivo: 'error_http', estado: 401, confianza: null, ms: 40, modelo: null }))
       .toBe('[jev] decision=dudar motivo=error_http estado=401 ms=40');
@@ -194,8 +237,12 @@ describe('cliente HTTP de Jev', () => {
       model: MODELO_JEV,
       state: { documento: 'documento-ref' },
       assets: { 'documento-ref': { type: 'image', format: 'jpg', data_base64: Buffer.from(imagen.bytes).toString('base64') } },
-      questions: { tipo: { type: 'choice' } },
+      questions: { tipo: { type: 'choice' }, pais: { type: 'choice' } },
     });
+    // Una sola petición, la imagen una sola vez (en state) y las dos preguntas la nombran por su campo.
+    expect(JSON.stringify(cuerpo).split('documento-ref')).toHaveLength(3);
+    expect(cuerpo.questions.pais.instructions).toMatch(/MXN or CLP.*RFC or RUT.*16% or 19%.*\.mx or \.cl.*airports/);
+    expect(Object.keys(cuerpo.questions.pais.criteria)).toEqual(['mexico', 'chile', 'no_se_puede_saber']);
     expect(Object.keys(cuerpo.questions.tipo.criteria)).toEqual([
       'boleta_o_ticket', 'pase_de_abordar', 'estado_de_cuenta_o_cartola', 'captura_de_suscripcion', 'otro',
     ]);
