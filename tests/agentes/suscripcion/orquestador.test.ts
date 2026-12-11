@@ -12,6 +12,8 @@ import {
 import { PASOS_GENERALES } from '@/legal/servicios';
 import { crearProcesarSuscripcion } from '@/orchestrator/suscripcion';
 import { canalDeRespaldo, comprobarCanal } from '@/orchestrator/suscripcion/respaldo';
+import { crearRepositorioIndiceCorreo, huellaCorreo } from '@/services/indiceCorreo';
+import { crearAlmacenMemoria } from '@/services/redis/almacenMemoria';
 
 const HOY: Fecha = '2026-12-12';
 const PERSONA = { nombre: 'Mariana Torres', correo: 'mariana@example.com' };
@@ -64,6 +66,18 @@ const textos = (eventos: EventoCaso[]) => eventos.map(e => ('texto' in e ? e.tex
 afterEach(() => { vi.useRealTimers(); });
 
 describe('orquestador de suscripciones con agentes simulados', () => {
+  it('R4: el cierre durable con persona da de alta el índice y conserva su vencimiento absoluto', async () => {
+    const p = preparar();
+    const almacen = crearAlmacenMemoria(p.deps.ahora);
+    const pepper = 'pepper-ficticio-'.repeat(3);
+    p.deps.indiceCorreo = crearRepositorioIndiceCorreo(almacen, { pepper, ahora: p.deps.ahora });
+    const { id, runId } = await p.iniciar();
+    await p.procesar()(id, runId, p.deps, {});
+    const registro = (await p.memoria.leer(id))!;
+    expect(almacen.miembros(`persona:${huellaCorreo(PERSONA.correo, pepper)}`)).toEqual([
+      { miembro: `suscripcion:${id}`, puntaje: Date.parse(registro.venceEn) },
+    ]);
+  });
   it('caso de la demo: mismos eventos, en el mismo orden, y el mismo registro que el ejemplo de N0', async () => {
     const p = preparar();
     const { id, runId } = await p.iniciar();

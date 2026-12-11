@@ -1,11 +1,13 @@
+import { registrarCorreoCaso } from '@/services/registrarCorreo';
 // Mensajero y seguimiento falsos. Siguen los pasos de docs/spec/02-arquitectura.md, sección 7,
-// sobre los servicios que reciben. No validan la carta (validarCarta es del paquete 1).
+// sobre los servicios que reciben. Validan la carta con el módulo del tipo antes del envío.
 import { createHash } from 'node:crypto';
 import {
-  ESTADOS_ENVIADOS, ErrorReclamo, textoCarta,
+  ESTADOS_ENVIADOS, ErrorReclamo,
   type AprobarYEnviar, type Caso, type Envio, type PasoEnvio, type ResponderSeguimiento, type Seguimiento,
 } from '@/contracts';
-import { fechaLarga, hoyEn, instanteSeguimiento } from '@/lib/fechas';
+import { fechaLarga, hoyEn } from '@/lib/fechas';
+import { obtenerModuloTipo } from '@/services/tipos';
 
 export type OpcionesMensajeroFalso = {
   buzonDemo: string;
@@ -59,8 +61,15 @@ export function crearMensajeroFalso(o: OpcionesMensajeroFalso): { aprobarYEnviar
       if (!pais) throw new ErrorReclamo('DATOS_INVALIDOS');
       caso = { ...caso, persona, pais, carta: congelado?.carta ?? caso.carta };
       const carta = caso.carta!;
-      if (congelado) caso = await deps.casos.guardar(casoId, { persona, pais, carta });
+      if (congelado) {
+        caso = await deps.casos.guardar(casoId, { persona, pais, carta });
+        await registrarCorreoCaso(caso, deps);
+      }
 
+      if (congelado?.correo.estado !== 'hecho') {
+        const problemas = obtenerModuloTipo(caso.tipo).validarCarta(caso, hoyEn(pais, deps.ahora()));
+        if (problemas.length) throw new ErrorReclamo('CARTA_NO_VALIDA', { problemas });
+      }
       const pdf = congelado?.pdfBase64 ? new Uint8Array(Buffer.from(congelado.pdfBase64, 'base64')) : await deps.pdf.generar(caso);
       const pdfSha256 = createHash('sha256').update(pdf).digest('hex');
 
@@ -81,6 +90,7 @@ export function crearMensajeroFalso(o: OpcionesMensajeroFalso): { aprobarYEnviar
       if (congelado?.correo.estado === 'fallo') envio = { ...envio, correo: { ...envio.correo, estado: 'pendiente', en: deps.ahora().toISOString() } };
       if (!congelado || !congelado.pdfBase64 || congelado.correo.estado === 'fallo') caso = await deps.casos.guardar(casoId, { envio, persona, pais, carta });
 
+      if (!congelado) await registrarCorreoCaso(caso, deps);
       let correo = envio.correo;
       if (correo.estado !== 'hecho') {
         const boleta = await deps.casos.leerBoleta(casoId);
@@ -92,7 +102,7 @@ export function crearMensajeroFalso(o: OpcionesMensajeroFalso): { aprobarYEnviar
             asunto: envio.asunto,
             texto:
               `[Demostración de Reclamo Listo. Canal real encontrado: ${envio.canalMostrado ?? 'ninguno'}. ` +
-              `Este correo se envió a un buzón de prueba.]\n\n${carta.destinatario}\n\n${textoCarta(carta)}\n\n` +
+              `Este correo se envió a un buzón de prueba.]\n\n${carta.destinatario}\n\n${obtenerModuloTipo(caso.tipo).documento(caso, carta).parrafos.join('\n\n')}\n\n` +
               `${persona.nombre}\n${persona.correo}`,
             adjuntos: [
               { nombre: 'reclamo.pdf', mime: 'application/pdf', bytes: pdf },
@@ -111,17 +121,20 @@ export function crearMensajeroFalso(o: OpcionesMensajeroFalso): { aprobarYEnviar
       const envioHecho: Envio = { ...envio, correo, enviadoEn };
       caso = await deps.casos.guardar(casoId, { envio: envioHecho });
 
+      const planAvisos = obtenerModuloTipo(caso.tipo).avisos(caso, {
+        ahora: deps.ahora(), enviadoEn, urlBase: o.urlBase, segundosSeguimiento: o.segundosSeguimiento,
+      });
+
       // Seguimiento: 5 días hábiles, o FOLLOWUP_SECONDS. Si un intento anterior ya lo guardó,
       // se reutiliza tal cual: la fecha no se recalcula en un reintento.
       let seguimiento: Seguimiento;
       if (caso.seguimiento) {
         seguimiento = caso.seguimiento;
       } else {
-        const ahora = deps.ahora();
-        const programado = instanteSeguimiento(ahora, pais, o.segundosSeguimiento);
+        const programado = planAvisos.programadoPara;
         seguimiento = {
           programadoPara: programado.toISOString(),
-          aviso: permitido(persona.correo)
+          aviso: permitido(persona.correo) && planAvisos.correo !== null
             ? { estado: 'pendiente', clave: `aviso:${casoId}`, idProveedor: null, en: null }
             : null,
           respuesta: 'pendiente',
@@ -132,17 +145,12 @@ export function crearMensajeroFalso(o: OpcionesMensajeroFalso): { aprobarYEnviar
 
       // Aviso: uno ya hecho se salta; uno pendiente se reintenta con exactamente los mismos datos
       // (misma clave, misma fecha, mismo texto). Uno fallido no se reintenta: no es fatal.
-      if (seguimiento.aviso?.estado === 'pendiente') {
-        const tienda = caso.hechos?.tienda ?? 'la tienda';
+      if (seguimiento.aviso?.estado === 'pendiente' && planAvisos.correo) {
         let aviso = seguimiento.aviso;
         try {
           const { id } = await deps.correo.enviar({
             para: persona.correo,
-            asunto: `Hoy toca revisar tu reclamo a ${tienda}`,
-            texto:
-              `Hola, ${persona.nombre}. El ${fechaLarga(hoyEn(pais, new Date(enviadoEn)))} enviamos tu reclamo a ${tienda}. ` +
-              `Revisa tu correo: ¿te respondieron?\n\nAbrir mi reclamo: ${o.urlBase}/caso/${casoId}\n\n` +
-              'Si no te respondieron, ya tenemos listo tu reclamo ante Profeco.',
+            ...planAvisos.correo,
             programarPara: new Date(seguimiento.programadoPara),
             claveIdempotencia: aviso.clave,
           });

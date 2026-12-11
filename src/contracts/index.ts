@@ -11,3 +11,4 @@ export * from './acciones';
 export * from './datos';
 export * from './norma';
 export * from './indiceCorreo';
+export * from './plazosGuardados';
