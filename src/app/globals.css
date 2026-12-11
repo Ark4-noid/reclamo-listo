@@ -259,7 +259,8 @@
 
   .rl-card { background: var(--ui-surface); border: 1px solid var(--ui-line); border-radius: var(--ui-radius-lg); box-shadow: var(--ui-shadow-sm); }
   /* Te toca a ti: borde maíz. */
-  .rl-card--turn { border-left: 5px solid var(--ui-accent); }
+  /* «Te toca a ti»: 4 px en --ui-live (dirección v2 §4.6). En claro llega a 3:1 frente al blanco; Maíz no. */
+  .rl-card--turn { border-left: 4px solid var(--ui-live); }
 
   .rl-agent { padding: 14px 16px; display: grid; gap: 10px; align-content: start; }
   .rl-agent-h { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: center; }
