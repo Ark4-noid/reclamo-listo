@@ -22,14 +22,25 @@ export const PREGUNTAS_VUELO: Readonly<Record<CampoVuelo, string>> = {
   eleccion: '¿Qué prefieres?',
 };
 
-/** Opciones de duración de 07 §5, más «Lo cancelaron», que responde también qué pasó. */
+/**
+ * Opciones de duración de 07 §5 con los bordes de R12 sin ambigüedad: cada opción es un intervalo
+ * que cae entero en un tramo, y «4 horas exactas» es una opción propia. Los minutos que se envían
+ * son el borde superior del intervalo (o uno dentro de él), así la cifra es la del tramo elegido.
+ */
 export const OPCIONES_DURACION = [
-  { id: 'menos_1h', titulo: 'Menos de 1 hora', detalle: 'La ley fija compensaciones desde una hora', minutos: 45, tipo: 'retraso' },
-  { id: '1_a_2h', titulo: 'De 1 a 2 horas', detalle: 'Según la política de la aerolínea', minutos: 90, tipo: 'retraso' },
-  { id: '2_a_4h', titulo: 'De 2 a 4 horas', detalle: 'Descuento mínimo para un vuelo posterior', minutos: 180, tipo: 'retraso' },
+  { id: 'hasta_1h', titulo: '1 hora o menos', detalle: 'La ley no fija compensación hasta una hora', minutos: 60, tipo: 'retraso' },
+  { id: '1_a_2h', titulo: 'Más de 1 hora, hasta 2 horas', detalle: 'Según la política de la aerolínea', minutos: 120, tipo: 'retraso' },
+  { id: '2_a_4h', titulo: 'Más de 2 horas, menos de 4', detalle: 'Descuento mínimo para un vuelo posterior', minutos: 180, tipo: 'retraso' },
+  { id: '4h_exactas', titulo: '4 horas exactas', detalle: 'La ley no fija qué toca justo en ese punto', minutos: 240, tipo: 'retraso' },
   { id: 'mas_4h', titulo: 'Más de 4 horas', detalle: 'Las mismas opciones que una cancelación', minutos: 300, tipo: 'retraso' },
   { id: 'cancelado', titulo: 'Lo cancelaron', detalle: 'No llegó a salir', minutos: null, tipo: 'cancelacion' },
 ] as const satisfies readonly { id: string; titulo: string; detalle: string; minutos: number | null; tipo: TipoVuelo }[];
+
+/** La opción que elige quien tuvo `minutos` de retraso: la que contiene ese valor. */
+export function opcionDeMinutos(minutos: number): (typeof OPCIONES_DURACION)[number] {
+  const id = minutos <= 60 ? 'hasta_1h' : minutos <= 120 ? '1_a_2h' : minutos < 240 ? '2_a_4h' : minutos === 240 ? '4h_exactas' : 'mas_4h';
+  return OPCIONES_DURACION.find(o => o.id === id)!;
+}
 
 /** 07 §5: la app no decide la causa; registra lo que la aerolínea le dijo a la persona. */
 export const OPCIONES_CAUSA = [
@@ -114,7 +125,8 @@ export function pideEleccion(s: SituacionParcial): boolean {
 export function preguntasVuelo(caso: CasoVuelo): PreguntaVuelo[] {
   const s = situacionParcial(caso);
   const faltan: CampoVuelo[] = [];
-  if (!(s.precioBoleto && s.precioBoleto > 0)) faltan.push('precioBoleto');
+  // El mismo rango que la interfaz: fuera de él el precio se vuelve a preguntar y la corrida no parte.
+  if (!precioValido(s.precioBoleto)) faltan.push('precioBoleto');
   if (s.tipo === null || (s.tipo === 'retraso' && s.minutosRetraso === null)) faltan.push('minutosRetraso');
   if (s.causa === null) faltan.push('causa');
   const eleccionPendiente = s.eleccion === null || s.eleccion === 'no_eligio';
@@ -133,11 +145,18 @@ export function preguntasPendientes(caso: CasoVuelo, locales: RespuestasDatos): 
     || s.tipo === null || (s.tipo === 'retraso' && s.minutosRetraso === null) || s.causa === null);
 }
 
+/** Rango único del precio del boleto, en pesos, para la interfaz y el servidor. */
+export const PRECIO_MINIMO = 1;
+export const PRECIO_MAXIMO = 1_000_000;
+export function precioValido(precio: number | null | undefined): precio is number {
+  return typeof precio === 'number' && Number.isFinite(precio) && precio >= PRECIO_MINIMO && precio <= PRECIO_MAXIMO;
+}
+
 /** Convierte un texto de monto («1,749.00», «$1749», «1749,50») en pesos, o null si no sirve. */
 export function leerMonto(texto: string): number | null {
   const limpio = texto.trim().replace(/[$\s]|mxn/gi, '');
   if (!/^\d{1,3}(,\d{3})*(\.\d{1,2})?$|^\d+([.,]\d{1,2})?$/.test(limpio)) return null;
   const normal = /,\d{1,2}$/.test(limpio) && !limpio.includes('.') ? limpio.replace(',', '.') : limpio.replace(/,/g, '');
   const valor = Number(normal);
-  return Number.isFinite(valor) && valor >= 1 && valor <= 1_000_000 ? valor : null;
+  return precioValido(valor) ? valor : null;
 }

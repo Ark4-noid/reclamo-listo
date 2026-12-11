@@ -6,7 +6,8 @@ import type { Boleta, Clasificacion, Fecha } from '@/contracts';
 export type DatosPase = {
   aerolinea: string;
   numero: string;
-  fecha: Fecha;
+  /** null: ni el pase ni el relato dicen la fecha; la carta no la inventa. */
+  fecha: Fecha | null;
   origen: string;
   destino: string;
   precioBoleto: number | null;
@@ -23,13 +24,22 @@ const AEROPUERTOS_MX: Readonly<Record<string, string>> = {
   ZIH: 'Zihuatanejo', LAP: 'La Paz', MXL: 'Mexicali', ZCL: 'Zacatecas', DGO: 'Durango',
   CPE: 'Campeche', CTM: 'Chetumal', TAP: 'Tapachula', MLM: 'Morelia', REX: 'Reynosa', TLC: 'Toluca',
 };
-const CIUDADES_MX = new Set(Object.values(AEROPUERTOS_MX).map(normal));
-/** Destinos frecuentes fuera de México: sirven para detectar un vuelo internacional (EV-81). */
-const FUERA_DE_MX = new Set([
-  'LAX', 'JFK', 'MIA', 'ORD', 'DFW', 'IAH', 'SFO', 'LAS', 'MAD', 'BOG', 'LIM', 'SCL', 'GUA', 'SJO', 'PTY', 'HAV', 'YYZ',
-  'los angeles', 'nueva york', 'new york', 'miami', 'chicago', 'dallas', 'houston', 'san francisco', 'las vegas',
-  'madrid', 'bogota', 'lima', 'santiago de chile', 'guatemala', 'san jose', 'panama', 'la habana', 'toronto',
-].map(normal));
+/** Códigos fuera de México que se reconocen para nombrarlos; un código desconocido no se da por mexicano. */
+const AEROPUERTOS_FUERA: Readonly<Record<string, string>> = {
+  LAX: 'Los Ángeles', JFK: 'Nueva York', MIA: 'Miami', ORD: 'Chicago', DFW: 'Dallas', IAH: 'Houston',
+  SFO: 'San Francisco', LAS: 'Las Vegas', MAD: 'Madrid', BOG: 'Bogotá', LIM: 'Lima', SCL: 'Santiago de Chile',
+  GUA: 'Guatemala', SJO: 'San José', PTY: 'Panamá', HAV: 'La Habana', YYZ: 'Toronto', CDG: 'París', LHR: 'Londres',
+  AMS: 'Ámsterdam', FRA: 'Fráncfort', BCN: 'Barcelona', ATL: 'Atlanta', DEN: 'Denver', PHX: 'Phoenix', SEA: 'Seattle',
+};
+type Lugar = { nombre: string; pais: 'MX' | 'otro' };
+/** Nombres de lugar conocidos (normalizados) → nombre que se muestra y país. Solo estos se aceptan como ruta. */
+const LUGARES: ReadonlyMap<string, Lugar> = new Map<string, Lugar>([
+  ...Object.values(AEROPUERTOS_MX).map((n): [string, Lugar] => [normal(n), { nombre: n, pais: 'MX' }]),
+  ['cdmx', { nombre: 'Ciudad de México', pais: 'MX' }],
+  ...Object.values(AEROPUERTOS_FUERA).map((n): [string, Lugar] => [normal(n), { nombre: n, pais: 'otro' }]),
+  ...['New York', 'London', 'Santiago'].map((n): [string, Lugar] => [normal(n), { nombre: n, pais: 'otro' }]),
+]);
+const NOMBRES_POR_LARGO = [...LUGARES.keys()].sort((a, b) => b.length - a.length);
 
 function normal(texto: string): string {
   return texto.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
@@ -37,23 +47,47 @@ function normal(texto: string): string {
 
 const corto = (texto: string, max: number) => (texto.length <= max ? texto : texto.slice(0, max).trimEnd());
 
-/** Nombre legible para un código IATA o una ciudad; conserva lo escrito si no lo reconoce. */
-export function lugarLegible(texto: string): string {
-  const codigo = texto.trim().toUpperCase();
-  return AEROPUERTOS_MX[codigo] ?? corto(texto.trim(), 60);
+export const ORIGEN_NO_INDICADO = 'Origen no indicado';
+export const DESTINO_NO_INDICADO = 'Destino no indicado';
+
+/**
+ * Un lugar reconocido dentro de un fragmento de texto: un código IATA de la tabla o un nombre conocido
+ * al principio (`al: 'inicio'`) o al final (`al: 'fin'`) del fragmento. Lo demás se descarta: un texto
+ * libre nunca pasa a ser un aeropuerto (EV-80: «Guadalajara Pasajera Mariana» → «Guadalajara»).
+ */
+export function lugarConocido(fragmento: string, al: 'inicio' | 'fin' | 'todo' = 'todo'): { nombre: string; pais: 'MX' | 'otro' } | null {
+  const codigo = fragmento.trim().toUpperCase();
+  if (AEROPUERTOS_MX[codigo]) return { nombre: AEROPUERTOS_MX[codigo], pais: 'MX' };
+  if (AEROPUERTOS_FUERA[codigo]) return { nombre: AEROPUERTOS_FUERA[codigo], pais: 'otro' };
+  const n = normal(fragmento).replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
+  for (const nombre of NOMBRES_POR_LARGO) {
+    const coincide = al === 'inicio' ? n === nombre || n.startsWith(`${nombre} `)
+      : al === 'fin' ? n === nombre || n.endsWith(` ${nombre}`)
+        : n === nombre;
+    if (coincide) return LUGARES.get(nombre)!;
+  }
+  return null;
+}
+
+/** Nombre que se muestra para un código IATA o una ciudad conocida; null si no se reconoce. */
+export function lugarLegible(texto: string): string | null {
+  return lugarConocido(texto)?.nombre ?? null;
 }
 
 /** 'MX' si el lugar es de México, 'otro' si consta que no, null si no se sabe. */
 export function paisDeLugar(texto: string): 'MX' | 'otro' | null {
-  const n = normal(texto);
-  if (AEROPUERTOS_MX[texto.trim().toUpperCase()] || CIUDADES_MX.has(n)) return 'MX';
-  if (FUERA_DE_MX.has(n)) return 'otro';
-  return null;
+  return lugarConocido(texto)?.pais ?? null;
 }
 
-/** La ruta queda en México salvo que un extremo conste fuera. No se infiere más que eso. */
+/** Nacional solo si los dos extremos constan en México (un lugar desconocido no se da por mexicano). */
 export function rutaNacional(origen: string, destino: string): boolean {
-  return paisDeLugar(origen) !== 'otro' && paisDeLugar(destino) !== 'otro';
+  return paisDeLugar(origen) === 'MX' && paisDeLugar(destino) === 'MX';
+}
+
+/** 'nacional', 'internacional' (un extremo consta fuera) o 'sin_confirmar' (falta o no se reconoce). */
+export function alcanceRuta(origen: string, destino: string): 'nacional' | 'internacional' | 'sin_confirmar' {
+  if (paisDeLugar(origen) === 'otro' || paisDeLugar(destino) === 'otro') return 'internacional';
+  return rutaNacional(origen, destino) ? 'nacional' : 'sin_confirmar';
 }
 
 const NUMERO_VUELO = /\b([A-Z]{2}|[A-Z]\d|\d[A-Z])\s?-?(\d{1,4})\b/;
@@ -68,14 +102,21 @@ export function numeroDeVuelo(texto: string | null | undefined): string | null {
 /** «de Ciudad de México a Guadalajara», «MEX → GDL», «MEX-GDL». */
 export function rutaDeTexto(texto: string | null | undefined): { origen: string; destino: string } | null {
   if (!texto) return null;
+  // Cada extremo tiene que ser un lugar reconocido; si no, ese extremo queda «no indicado».
+  const armar = (o: string | null | undefined, d: string | null | undefined) => (o || d
+    ? { origen: o ?? ORIGEN_NO_INDICADO, destino: d ?? DESTINO_NO_INDICADO } : null);
   const codigos = /\b([A-Z]{3})\s*(?:→|->|-|–|\/|a)\s*([A-Z]{3})\b/.exec(texto);
-  if (codigos?.[1] && codigos[2] && (AEROPUERTOS_MX[codigos[1]] || AEROPUERTOS_MX[codigos[2]] || FUERA_DE_MX.has(normal(codigos[1])))) {
-    return { origen: lugarLegible(codigos[1]), destino: lugarLegible(codigos[2]) };
+  if (codigos?.[1] && codigos[2]) {
+    const r = armar(lugarConocido(codigos[1])?.nombre, lugarConocido(codigos[2])?.nombre);
+    if (r) return r;
   }
   const flecha = /([\p{L} .]{3,40}?)\s*(?:→|->)\s*([\p{L} .]{3,40})/u.exec(texto);
-  if (flecha?.[1] && flecha[2]) return { origen: lugarLegible(flecha[1]), destino: lugarLegible(flecha[2]) };
+  if (flecha?.[1] && flecha[2]) {
+    const r = armar(lugarConocido(flecha[1], 'fin')?.nombre, lugarConocido(flecha[2], 'inicio')?.nombre);
+    if (r) return r;
+  }
   const palabras = /\bde(?:sde)?\s+((?:\p{Lu}[\p{L}.]*)(?:\s+(?:de\s+)?\p{Lu}[\p{L}.]*)*)\s+(?:a|hacia|hasta)\s+((?:\p{Lu}[\p{L}.]*)(?:\s+(?:de\s+)?\p{Lu}[\p{L}.]*)*)/u.exec(texto);
-  if (palabras?.[1] && palabras[2]) return { origen: lugarLegible(palabras[1]), destino: lugarLegible(palabras[2]) };
+  if (palabras?.[1] && palabras[2]) return armar(lugarConocido(palabras[1], 'inicio')?.nombre, lugarConocido(palabras[2], 'inicio')?.nombre);
   return null;
 }
 
@@ -124,13 +165,15 @@ export function datosDelPase(e: {
   const pareceUnPase = numeroDeVuelo(items) !== null;
   const fuentes = [items, clasificacion?.resumen ?? '', relato ?? ''];
   const numero = fuentes.map(numeroDeVuelo).find(n => n !== null) ?? 'Sin número';
-  const ruta = fuentes.map(rutaDeTexto).find(r => r !== null) ?? { origen: 'Origen no indicado', destino: 'Destino no indicado' };
-  const fecha = fechaDeTexto(relato, hoy) ?? (pareceUnPase ? boleta?.fechaCompra ?? null : null) ?? hoy;
+  const ruta = fuentes.map(rutaDeTexto).find(r => r !== null) ?? { origen: ORIGEN_NO_INDICADO, destino: DESTINO_NO_INDICADO };
+  // La fecha del documento manda sobre la del relato; una fecha futura no es la de un vuelo que ya falló.
+  const delPase = pareceUnPase && boleta?.fechaCompra && boleta.fechaCompra <= hoy ? boleta.fechaCompra : null;
+  const fecha = delPase ?? fechaDeTexto(relato, hoy);
   const precio = pareceUnPase && boleta?.total && boleta.total > 0 && boleta.moneda !== 'CLP' ? boleta.total : null;
   return {
     aerolinea: aerolineaDe(boleta, pareceUnPase, clasificacion) ?? 'La aerolínea',
     numero: corto(numero, 10),
-    fecha: fecha > hoy ? hoy : fecha,
+    fecha,
     origen: corto(ruta.origen, 60),
     destino: corto(ruta.destino, 60),
     precioBoleto: precio,

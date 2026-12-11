@@ -10,8 +10,9 @@ import { crearServicioPdf } from '@/services/pdf';
 import { resumenDeCaso } from '@/services/resumen';
 import { datosFaltantes, exigirDatosCompletos, obtenerModuloTipo } from '@/services/tipos';
 import { bloqueLeyVuelo, validarCartaVuelo } from '@/services/vuelos/carta';
-import { leerMonto, minutosDelRelato, preguntasPendientes, preguntasVuelo, tipoDelRelato } from '@/services/vuelos/datos';
-import { moduloVuelo, vueloCalculado } from '@/services/vuelos/modulo';
+import { OPCIONES_DURACION, leerMonto, minutosDelRelato, opcionDeMinutos, preguntasPendientes, preguntasVuelo, tipoDelRelato } from '@/services/vuelos/datos';
+import { calcularCompensacionVuelo } from '@/services/vuelos/calcular';
+import { RUTA_SIN_CONFIRMAR, moduloVuelo, vueloCalculado } from '@/services/vuelos/modulo';
 import { aerolineaDeResumen, datosDelPase, fechaDeTexto, numeroDeVuelo, rutaDeTexto, rutaNacional } from '@/services/vuelos/pase';
 import { vistaCompensacion } from '@/services/vuelos/vista';
 import type { Agentes } from '@/agents/tipos';
@@ -38,7 +39,7 @@ const RELATO_CANCELADO = 'Aero Demo canceló mi vuelo AD 214 de Ciudad de Méxic
 beforeEach(() => { vi.stubEnv('VUELOS', '1'); });
 afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 
-async function corrida(relato: string, respuestas: RespuestasDatos, opciones: { lector?: Boleta; sinPersona?: boolean } = {}) {
+async function corrida(relato: string, respuestas: RespuestasDatos, opciones: { lector?: Boleta; sinPersona?: boolean; redactor?: Agentes['redactor'] } = {}) {
   const c = crearContenedorFalso({ ahora: () => new Date(T0), correoSilencioso: true, permitidos: [persona.correo], pausaMs: () => 0 });
   const repo = c.servicios.casos;
   const creado = await repo.crear({
@@ -53,7 +54,7 @@ async function corrida(relato: string, respuestas: RespuestasDatos, opciones: { 
   exigirDatosCompletos(conDatos, obtenerModuloTipo('vuelo'));
   const inicio = await repo.iniciarCorrida(caso.id);
   if (inicio.resultado !== 'iniciada') throw new Error('No inició');
-  const agentes: Agentes = { ...crearAgentesFalsos(conDatos), ...(opciones.lector ? { lector: async () => opciones.lector! } : {}) };
+  const agentes: Agentes = { ...crearAgentesFalsos(conDatos), ...(opciones.lector ? { lector: async () => opciones.lector! } : {}), ...(opciones.redactor ? { redactor: opciones.redactor } : {}) };
   await crearOrquestador(agentes, { registrar: () => {} })(caso.id, inicio.runId, c.servicios);
   const final = (await repo.leer(caso.id))!;
   return { c, repo, preguntas, caso: final, eventos: await repo.leerEventos(caso.id, 0) };
@@ -193,7 +194,7 @@ describe('Recorrido con el orquestador real y agentes de prueba', () => {
   });
 
   it('EV-123: 240 minutos exactos, sin cifra y con la cita del artículo', async () => {
-    const { caso } = await corrida('Mi vuelo AD 214 de Ciudad de México a Guadalajara se retrasó 4 horas.', { precioBoleto: 1749, causa: 'tecnica' });
+    const { caso } = await corrida('Mi vuelo AD 214 de Ciudad de México a Guadalajara del 5 de diciembre se retrasó 4 horas.', { precioBoleto: 1749, causa: 'tecnica' });
     expect(caso.vuelo!.situacion!.minutosRetraso).toBe(240);
     expect(caso.vuelo!.compensacion!.tramo).toBe('exactamente_4h');
     const texto = textoCarta(caso.carta!);
@@ -300,5 +301,107 @@ describe('Textos prudentes (EV-82) y límites del contrato', () => {
     const carta = moduloVuelo.cartaDePlantilla({ ...casoEjemplo(), tipo: 'vuelo', vuelo }, { hoy: HOY, version: 1, nombre: 'X' });
     expect(carta.parrafoPeticion.length).toBeLessThan(400);
     expect(validarCartaVuelo({ carta, vuelo, hechos: null })).toEqual([]);
+  });
+});
+
+// Sondas de la revisión cruzada del PR #78, convertidas en pruebas.
+describe('Revisión PR #78: privacidad, bordes, ruta y fecha', () => {
+  const CANCELADO = { precioBoleto: 1749, causa: 'tecnica', eleccion: 'reembolso' } as const;
+  const paseCon = (descripcion: string, extra: Partial<Boleta> = {}): Boleta => ({ ...paseLeido, items: [{ descripcion, precio: null }], ...extra });
+
+  it.each([
+    ['ciudad con el nombre pegado al destino', `AD 214 Ciudad de México → Guadalajara Pasajera ${NOMBRE_PASE}`],
+    ['nombre antes de la ruta', `Pasajera ${NOMBRE_PASE} AD 214 Ciudad de México → Guadalajara`],
+    ['códigos y nombre', `AD 214 MEX-GDL ${NOMBRE_PASE} ${RESERVACION}`],
+  ])('EV-80 (%s): nombre y reservación no llegan al caso, los eventos ni el correo', async (_, descripcion) => {
+    const lector = paseCon(descripcion, { tienda: 'Aero Demo', observaciones: `Pasajera ${NOMBRE_PASE}`, folio: RESERVACION });
+    const { caso, c, repo } = await corrida('Aero Demo canceló mi vuelo AD 214 del 5 de diciembre.', CANCELADO, { lector });
+    expect(caso.estado).toBe('listo_para_aprobar');
+    expect(caso.vuelo).toMatchObject({ origen: 'Ciudad de México', destino: 'Guadalajara' });
+    const mensajero = crearMensajero({ buzonDemo: 'buzon-demo@reclamolisto.test', permitidos: [persona.correo], urlBase: 'https://ejemplo.test' });
+    await mensajero.aprobarYEnviar(caso.id, caso.carta!.version, c.servicios);
+    const guardado = JSON.stringify(await repo.leer(caso.id));
+    const eventos = JSON.stringify(await repo.leerEventos(caso.id, 0));
+    const correos = JSON.stringify(c.correo.enviados);
+    for (const dato of ['MARIANA', 'Mariana', 'TORRES', 'RUIZ', RESERVACION]) {
+      expect(guardado, `caso: ${dato}`).not.toContain(dato);
+      expect(eventos, `eventos: ${dato}`).not.toContain(dato);
+      expect(correos, `correo: ${dato}`).not.toContain(dato);
+    }
+  });
+
+  it('una clasificación con texto libre se guarda con el resumen rehecho del vuelo', async () => {
+    const { caso } = await corrida(RELATO_CANCELADO, CANCELADO, { lector: paseLeido });
+    expect(caso.clasificacion!.resumen).toBe('Pase de abordar de Aero Demo, vuelo AD 214');
+  });
+
+  it.each([60, 61, 119, 120, 121, 239, 240, 241])('borde R12 desde la interfaz: con %i minutos la opción elegida da la cifra exacta', (m) => {
+    const opcion = opcionDeMinutos(m);
+    const base = { tipo: 'retraso', causa: 'tecnica', eleccion: m > 240 ? 'reembolso' : 'no_eligio', precioBoleto: 1749, parteNoRealizada: null } as const;
+    const exacta = calcularCompensacionVuelo({ ...base, minutosRetraso: m }, { paisOrigen: 'MX', paisDestino: 'MX' });
+    const elegida = calcularCompensacionVuelo({ ...base, minutosRetraso: opcion.minutos }, { paisOrigen: 'MX', paisDestino: 'MX' });
+    expect(elegida.compensacion?.tramo).toBe(exacta.compensacion?.tramo);
+    expect(elegida.compensacion?.formula).toBe(exacta.compensacion?.formula);
+    expect(elegida.compensacion?.conceptos.map(c => c.monto)).toEqual(exacta.compensacion?.conceptos.map(c => c.monto));
+  });
+
+  it('las opciones de duración no se traslapan y 4 horas exactas es una opción propia', () => {
+    expect(OPCIONES_DURACION.map(o => o.titulo)).toContain('4 horas exactas');
+    expect(opcionDeMinutos(240).minutos).toBe(240);
+    expect(opcionDeMinutos(120).id).toBe('1_a_2h');
+    expect(opcionDeMinutos(60).id).toBe('hasta_1h');
+  });
+
+  it.each(['AD 214 MEX → CDG', 'AD 214 MEX → LHR', 'AD 214 Ciudad de México → París'])('ruta internacional (%s): sin cifra', async (descripcion) => {
+    const { caso } = await corrida('Aero Demo canceló mi vuelo AD 214 del 5 de diciembre.', CANCELADO, { lector: paseCon(descripcion) });
+    expect(caso.vuelo!.compensacion).toBeNull();
+    expect(textoCarta(caso.carta!)).not.toContain('$437.25');
+  });
+
+  it('ruta no indicada o desconocida: no se da por mexicana ni se calcula', async () => {
+    expect(rutaNacional('Origen no indicado', 'Destino no indicado')).toBe(false);
+    expect(rutaDeTexto('AD 214 Ciudad de México → Atlantis')).toEqual({ origen: 'Ciudad de México', destino: 'Destino no indicado' });
+    const { caso } = await corrida('Aero Demo canceló mi vuelo AD 214 del 5 de diciembre.', CANCELADO);
+    expect(caso.vuelo!.compensacion).toBeNull();
+    expect(caso.derecho!.motivoFueraDeAlcance).toBe(RUTA_SIN_CONFIRMAR);
+  });
+
+  it('sin fecha en el pase ni en el relato no se inventa la de hoy', async () => {
+    const { caso } = await corrida('Aero Demo canceló mi vuelo AD 214 de Ciudad de México a Guadalajara.', CANCELADO);
+    expect(caso.estado).toBe('error');
+    expect(caso.error!.codigo).toBe('FALTA_FECHA');
+    expect(caso.carta).toBeNull();
+  });
+
+  it('la fecha del pase manda sobre la del relato, y una fecha futura del documento no se usa', () => {
+    const conPase = (fechaCompra: string, relato: string) => datosDelPase({ boleta: { ...paseLeido, fechaCompra }, clasificacion, relato, hoy: HOY });
+    expect(conPase('2026-12-05', 'Mi vuelo del 3 de diciembre se canceló').fecha).toBe('2026-12-05');
+    expect(conPase('2026-12-20', 'Mi vuelo del 3 de diciembre se canceló').fecha).toBe('2026-12-03');
+    expect(conPase('2026-12-20', 'Mi vuelo se canceló').fecha).toBeNull();
+  });
+
+  it('la carta no afirma que el vuelo salió ni toma hechos de un párrafo libre del Redactor', async () => {
+    const { caso } = await corrida(RELATO_RETRASO, { precioBoleto: 1749, minutosRetraso: 300, tipoVuelo: 'retraso', causa: 'tecnica', eleccion: 'reembolso' }, {
+      redactor: async () => ({ ...casoEjemplo().carta!, origen: 'redactor', parrafoFalla: 'El personal me prometió el reembolso y confirmó su responsabilidad por escrito.' }),
+    });
+    const texto = textoCarta(caso.carta!);
+    expect(texto).not.toContain('salió');
+    expect(texto).toContain('El vuelo tuvo una demora de más de cuatro horas');
+    expect(texto).not.toContain('prometió');
+    expect(caso.carta!.origen).toBe('plantilla');
+  });
+
+  it('la petición aclara que la respuesta pedida no cambia los diez días naturales para pagar', async () => {
+    const { caso } = await corrida(RELATO_CANCELADO, CANCELADO);
+    expect(caso.carta!.parrafoPeticion).toContain('la respuesta que pido abajo no cambia ese plazo');
+    expect(caso.carta!.parrafoPeticion.length).toBeLessThanOrEqual(400);
+  });
+
+  it('R17: un precio fuera del rango de la interfaz se vuelve a preguntar en el servidor', () => {
+    const caso = { respuestas: { precioBoleto: 1_000_001 }, vuelo: null, relatoEscrito: RELATO_CANCELADO };
+    expect(preguntasVuelo(caso).map(p => p.campo)).toContain('precioBoleto');
+    expect(preguntasVuelo({ ...caso, respuestas: { precioBoleto: 0.5 } }).map(p => p.campo)).toContain('precioBoleto');
+    expect(preguntasVuelo({ ...caso, respuestas: { precioBoleto: 1_000_000 } }).map(p => p.campo)).not.toContain('precioBoleto');
+    expect(leerMonto('1,000,001')).toBeNull();
   });
 });

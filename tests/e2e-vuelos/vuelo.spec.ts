@@ -74,7 +74,7 @@ test.describe('Vuelo retrasado · celular', () => {
   test('EV-74 · 2 a 4 horas: un descuento, no dinero; en oscuro sin infracciones serias', async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'dark' });
     await iniciarVuelo(page);
-    await responderCuatro(page, { duracion: 'De 2 a 4 horas', eleccion: '' });
+    await responderCuatro(page, { duracion: 'Más de 2 horas, menos de 4', eleccion: '' });
     const tarjeta = page.locator('[data-compensacion="con-cifra"]').first();
     await expect(tarjeta).toBeVisible({ timeout: 120_000 });
     await expect(tarjeta.locator('[data-cifra]')).toHaveText('$131.18');
@@ -82,4 +82,14 @@ test.describe('Vuelo retrasado · celular', () => {
     await sinInfraccionesSerias(page, 'aprobación con descuento, oscuro');
     await capturar(page, { path: 'docs/capturas/v2-c8/aprobacion-descuento-375-oscuro.png', fullPage: true });
   });
+
+  test('EV-123 desde la interfaz: «4 horas exactas» no se convierte en otro tramo; sin cifra y con el artículo', async ({ page }) => {
+    await iniciarVuelo(page);
+    await responderCuatro(page, { duracion: '4 horas exactas', eleccion: '' });
+    await expect(page.locator('[data-compensacion="sin-cifra"]').first()).toBeVisible({ timeout: 120_000 });
+    await expect(page.locator('[data-cifra]')).toHaveCount(0);
+    await expect(page.getByText('$131.18')).toHaveCount(0);
+    await expect(page.getByText(/artículo 47 Bis/).first()).toBeVisible();
+  });
 });
+

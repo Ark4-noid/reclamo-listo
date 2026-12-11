@@ -14,16 +14,22 @@ import { moduloDefecto } from '@/services/tipos/defecto';
 import { canalDeRespaldo } from '@/services/tipos/defecto/respaldos';
 import { URL_AYUDA_AERO_DEMO, canalAeroDemo, esAeroDemo } from './aeroDemo';
 import { calcularCompensacionVuelo } from './calcular';
-import { cartaVuelo, conCifra, hechosDePlantilla, parrafoRedactorSeguro, validarCartaVuelo } from './carta';
+import { cartaVuelo, conCifra, hechosDePlantilla, validarCartaVuelo } from './carta';
 import { TEXTO_CAUSA, TEXTO_ELECCION, pideEleccion, preguntasVuelo, situacionParcial } from './datos';
 import { escalamientoVuelo } from './escalamiento';
-import { boletaSinDatosPersonales, datosDelPase, rutaNacional, type DatosPase } from './pase';
+import { alcanceRuta, boletaSinDatosPersonales, datosDelPase, rutaNacional, type DatosPase } from './pase';
 import { aCentavos, pesos, vistaCompensacion } from './vista';
 
 const MS_DIA = 86_400_000;
 /** 07 §4: el recordatorio va a 10 días naturales, el plazo de pago de la fracción X. */
 export const DIAS_SEGUIMIENTO_VUELO = 10;
 export const FUERA_DE_ALCANCE = 'Por ahora solo vemos vuelos nacionales en México. Te dejamos una carta simple.';
+export const RUTA_SIN_CONFIRMAR = 'No pudimos confirmar que tu vuelo fuera dentro de México, así que no calculamos una cifra. Te dejamos una carta simple.';
+
+/** Por qué no hay cálculo: vuelo internacional o ruta que no se pudo confirmar. */
+export function motivoSinCalculo(v: Pick<Vuelo, 'origen' | 'destino'>): string {
+  return alcanceRuta(v.origen, v.destino) === 'sin_confirmar' ? RUTA_SIN_CONFIRMAR : FUERA_DE_ALCANCE;
+}
 
 const corto = (texto: string, max: number) => (texto.length <= max ? texto : `${texto.slice(0, max - 1).trimEnd()}…`);
 const dato = (etiqueta: string, valor: string) => ({ etiqueta: corto(etiqueta, 40), valor: corto(valor, 160) });
@@ -47,9 +53,9 @@ export function derechoDeVuelo(v: Vuelo, hechos: Hechos, hoy: Fecha): AnalisisDe
   const c = v.compensacion;
   if (!c) {
     return AnalisisDerecho.parse({
-      escenario: 'fuera_de_alcance', motivoFueraDeAlcance: FUERA_DE_ALCANCE, normaPrincipal: null, normasApoyo: [],
+      escenario: 'fuera_de_alcance', motivoFueraDeAlcance: motivoSinCalculo(v), normaPrincipal: null, normasApoyo: [],
       fechaLimite: null, diasRestantes: null, opciones: [], peticionRecomendada: hechos.peticion ?? 'devolucion_dinero',
-      explicacionSimple: FUERA_DE_ALCANCE, advertencias: [], origen: 'reglas',
+      explicacionSimple: motivoSinCalculo(v), advertencias: [], origen: 'reglas',
     });
   }
   const vista = vistaCompensacion(c, { causa: v.situacion?.causa ?? null, eleccion: v.situacion?.eleccion ?? null });
@@ -91,7 +97,9 @@ export function situacionCompleta(caso: Caso, pase: DatosPase, transcripcion: st
 }
 
 /** Vuelo con su cálculo. Fuera de México: sin cifra (EV-81). */
-export function vueloCalculado(pase: DatosPase, situacion: SituacionVuelo, precioOrigen: Vuelo['precioOrigen']): Vuelo {
+export type PaseConFecha = DatosPase & { fecha: Fecha };
+
+export function vueloCalculado(pase: PaseConFecha, situacion: SituacionVuelo, precioOrigen: Vuelo['precioOrigen']): Vuelo {
   const nacional = rutaNacional(pase.origen, pase.destino);
   const r = calcularCompensacionVuelo(situacion, { paisOrigen: 'MX', paisDestino: nacional ? 'MX' : 'otro' });
   if (r.error && r.error.codigo !== 'VUELO_FUERA_DE_ALCANCE') throw new ErrorReclamo(r.error.codigo);
@@ -144,10 +152,17 @@ export async function procesarVuelo(caso: Caso, contexto: ContextoTipo): Promise
   const boleta = rLector.status === 'fulfilled' ? rLector.value : null;
   const transcripcion = rEscucha.status === 'fulfilled' ? rEscucha.value?.transcripcion ?? null : null;
   const relato = caso.relatoEscrito ?? transcripcion ?? insumos.transcripcionRecuperada();
-  const pase = datosDelPase({ boleta, clasificacion: caso.clasificacion, relato, hoy });
+  const leido = datosDelPase({ boleta, clasificacion: caso.clasificacion, relato, hoy });
+  // Sin la fecha del vuelo en el pase ni en el relato no se inventa una (ni se usa la de hoy).
+  if (leido.fecha === null) throw new ErrorReclamo('FALTA_FECHA');
+  const pase: PaseConFecha = { ...leido, fecha: leido.fecha };
   if (!boleta?.legible) await aviso('lector', 'No pude leer todo el pase. Sigo con lo que contaste.');
   // EV-80: solo se guarda una boleta sin clave de reservación, observaciones ni nombres.
   if (boleta) guardarParcial({ boleta: boletaSinDatosPersonales(boleta, pase) });
+  // La clasificación guardada tampoco conserva texto libre del documento: su resumen se rehace con datos del vuelo.
+  if (caso.clasificacion) {
+    guardarParcial({ clasificacion: { ...caso.clasificacion, resumen: corto(`Pase de abordar de ${pase.aerolinea}, vuelo ${pase.numero}`, 120) } });
+  }
   await resultado('lector', 'Pase de abordar leído', [
     dato('Aerolínea', pase.aerolinea), dato('Vuelo', pase.numero), dato('Fecha', fechaCorta(pase.fecha)),
     dato('Ruta', `${pase.origen} → ${pase.destino}`),
@@ -172,7 +187,7 @@ export async function procesarVuelo(caso: Caso, contexto: ContextoTipo): Promise
   if (principal?.base != null) {
     await paso('derechos', `Calculando: ${principal.porcentaje === 7.5 ? '7,5' : principal.porcentaje} % de ${pesos(aCentavos(principal.base))}`, 'calcular_compensacion');
   }
-  await resultado('derechos', vista?.cifra ? `${vista.cifra.etiqueta} ${vista.cifra.monto}` : vista?.explicacion ?? FUERA_DE_ALCANCE, [
+  await resultado('derechos', vista?.cifra ? `${vista.cifra.etiqueta} ${vista.cifra.monto}` : vista?.explicacion ?? motivoSinCalculo(vuelo), [
     ...(vista?.cifra ? [dato('Fórmula', vista.cifra.formula)] : []),
     ...(vista?.fundamentos[0] ? [dato('Ley', vista.fundamentos[0].titulo)] : []),
   ]);
@@ -202,16 +217,10 @@ export async function procesarVuelo(caso: Caso, contexto: ContextoTipo): Promise
 
   // --- 5. Redactor y Revisor --------------------------------------------------------------------
   await inicio('redactor', 'Escribiendo tu carta');
-  let parrafo: string | null = null;
-  try {
-    const propuesta = await llamar('redactor', TIEMPOS.redactor, a => a.redactor({
-      hechos, derecho, normas: [], nombre: caso.persona?.nombre ?? '[Tu nombre]', version: 1, correccion: null,
-    }));
-    parrafo = propuesta.origen === 'redactor' ? parrafoRedactorSeguro(propuesta.parrafoFalla, hechos) : null;
-  } catch {
-    await aviso('redactor', 'Uso la carta estándar.');
-  }
-  await paso('redactor', 'La cifra, la fórmula y la cita de la ley van tal cual las calculó el código', 'escribir');
+  // Revisión PR #78: un párrafo libre puede afirmar hechos que no están en los insumos y ningún filtro de
+  // palabras prueba su fidelidad. Hasta tener esa validación, los hechos de la carta son los de la plantilla.
+  const parrafo: string | null = null;
+  await paso('redactor', 'Los hechos van tal como los contaste; la cifra, la fórmula y la ley, como las calculó el código', 'escribir');
   await inicio('revisor', 'Revisando la carta');
   let aprobada = true;
   if (parrafo) {

@@ -14,11 +14,11 @@ import { aCentavos, pesos } from './vista';
 export type CasoCarta = { vuelo: Vuelo; hechos: Hechos };
 
 const DEMORA: Readonly<Record<CompensacionVuelo['tramo'], string>> = {
-  menos_de_1h: 'con una demora de menos de una hora',
-  de_1_a_2h: 'con una demora de entre una y dos horas',
-  de_2_a_4h: 'con una demora de más de dos horas y menos de cuatro',
-  exactamente_4h: 'con una demora de cuatro horas',
-  mas_de_4h: 'con una demora de más de cuatro horas',
+  menos_de_1h: 'una demora de menos de una hora',
+  de_1_a_2h: 'una demora de entre una y dos horas',
+  de_2_a_4h: 'una demora de más de dos horas y menos de cuatro',
+  exactamente_4h: 'una demora de cuatro horas',
+  mas_de_4h: 'una demora de más de cuatro horas',
   cancelacion: '',
   causa_no_atribuible: '',
 };
@@ -68,7 +68,7 @@ function bloqueCompra(v: Vuelo): string {
 
 /** Hechos por plantilla. Sin adjetivos ni acusaciones: lo que pasó y lo que informaron. */
 export function hechosDePlantilla(s: SituacionVuelo, c: CompensacionVuelo | null): string {
-  const paso = s.tipo === 'cancelacion' ? 'El vuelo fue cancelado.' : `El vuelo salió ${c ? DEMORA[c.tramo] || 'con demora' : 'con demora'}.`;
+  const paso = s.tipo === 'cancelacion' ? 'El vuelo fue cancelado.' : `El vuelo tuvo ${c ? DEMORA[c.tramo] || 'una demora' : 'una demora'}.`;
   const causa = s.causa === 'no_informada'
     ? 'La aerolínea no me informó la causa.'
     : `Me informaron que se debió a ${s.causa === 'tecnica' ? 'una falla técnica' : s.causa === 'operacion' ? 'la tripulación o la operación' : TEXTO_CAUSA[s.causa]}.`;
@@ -104,7 +104,7 @@ export function peticionVuelo(s: SituacionVuelo, c: CompensacionVuelo | null): s
         const primero = reintegro?.monto != null
           ? `el reintegro de ${pesos(aCentavos(reintegro.monto))}`
           : 'el transporte en una fecha posterior que me convenga';
-        pedido = `${primero} y la indemnización que establece la ley, no inferior a ${pesos(aCentavos(indemnizacion.monto))}, dentro de los diez días naturales que fija el artículo 47 Bis`;
+        pedido = `${primero} y la indemnización que establece la ley, no inferior a ${pesos(aCentavos(indemnizacion.monto))}, dentro de los diez días naturales que fija el artículo 47 Bis para pagarla; la respuesta que pido abajo no cambia ese plazo`;
       } else {
         pedido = 'el transporte en el primer vuelo disponible y la asistencia que establece la ley: comunicaciones, alimentos y, si hace falta, hospedaje y traslados';
       }

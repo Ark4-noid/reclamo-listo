@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowLeft, Ban, Banknote, CalendarClock, Clock, Cloud, Hourglass, Info, PlaneTakeoff, Timer, Users, Wrench,
+  AlarmClock, ArrowLeft, Ban, Banknote, CalendarClock, Clock, Cloud, Hourglass, Info, PlaneTakeoff, Timer, Users, Wrench,
   type LucideIcon,
 } from 'lucide-react';
 import type { Caso, RespuestasDatos } from '@/contracts';
@@ -23,7 +23,7 @@ type Props = {
 };
 
 const ICONO_DURACION: Record<(typeof OPCIONES_DURACION)[number]['id'], LucideIcon> = {
-  menos_1h: Timer, '1_a_2h': Clock, '2_a_4h': Hourglass, mas_4h: CalendarClock, cancelado: Ban,
+  hasta_1h: Timer, '1_a_2h': Clock, '2_a_4h': Hourglass, '4h_exactas': AlarmClock, mas_4h: CalendarClock, cancelado: Ban,
 };
 const ICONO_CAUSA: Record<(typeof OPCIONES_CAUSA)[number]['causa'], LucideIcon> = {
   tecnica: Wrench, operacion: Users, clima: Cloud, no_informada: Info,
@@ -68,7 +68,10 @@ export function PreguntasVuelo({ caso, onRespondido }: Props) {
       onRespondido();
     } catch (e) {
       enviado.current = false;
-      setError(e instanceof ErrorApi ? e.message : 'No pudimos guardar tus respuestas. Revisa tu conexión e inténtalo de nuevo.');
+      // El texto común de DATOS_INVALIDOS habla de nombre, correo y foto: aquí se dice qué revisar del vuelo.
+      setError(e instanceof ErrorApi && e.codigo === 'DATOS_INVALIDOS'
+        ? 'Revisa el precio y tus respuestas sobre el vuelo, y vuelve a intentarlo.'
+        : e instanceof ErrorApi ? e.message : 'No pudimos guardar tus respuestas. Revisa tu conexión e inténtalo de nuevo.');
     } finally {
       setEnviando(false);
     }
