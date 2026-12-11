@@ -1,7 +1,7 @@
 // Servicios falsos: correo en consola, transcripción fija, límites abiertos y un PDF simple pero real.
 import { PDFDocument, StandardFonts, type PDFFont } from 'pdf-lib';
 import {
-  AVISO_LEGAL, ErrorReclamo,
+  ErrorReclamo, avisoLegalDe,
   type Caso, type MensajeCorreo, type ServicioCorreo, type ServicioLimites, type ServicioPdf, type ServicioTranscripcion,
 } from '@/contracts';
 import { obtenerModuloTipo } from '@/services/tipos';
@@ -159,7 +159,7 @@ export function crearPdfSimple(): ServicioPdf {
       escribir('Atentamente,', { espacio: 2 });
       escribir((caso.persona?.nombre ?? '[Tu nombre]'), { fuente: negrita, espacio: 0 });
       escribir((caso.persona?.correo ?? ''), { espacio: 24 });
-      escribir(AVISO_LEGAL, { tamano: 8, espacio: 0 });
+      escribir(avisoLegalDe(caso.tipo), { tamano: 8, espacio: 0 });
 
       return doc.save({ useObjectStreams: false });
     },

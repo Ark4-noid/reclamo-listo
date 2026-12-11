@@ -7,6 +7,7 @@
 // - Otros estados: sin sondeo.
 import { mensajeError, type Caso, type CasoConEventos, type CodigoError, type EventoCaso } from '@/contracts';
 import { ErrorApi, ErrorRed } from './clienteApi';
+import { preguntasVuelo } from '@/services/vuelos/datos';
 import { leerSeguimientoPrevisto } from './recordatorio';
 import { ENTRE_EVENTOS_MS, esperaTras, instanteBase, type EventoEnCola } from './ritmoEventos';
 
@@ -56,6 +57,12 @@ export const TIEMPO_PETICION_MS = 8_000;
 export const VENTANA_SEGUIMIENTO_MS = 10 * 60_000;
 
 export const ESTADO_INICIAL: EstadoMotor = { caso: null, eventos: [], estadoConexion: 'cargando', seguimientoPrevisto: null, error: null };
+
+/**
+ * Un vuelo con preguntas pendientes no se procesa todavía: el servidor respondería 422 (faltan datos).
+ * Primero se pregunta; la pantalla pide `procesar` al enviar las respuestas.
+ */
+const faltanDatosAntes = (caso: Caso) => caso.tipo === 'vuelo' && preguntasVuelo(caso).length > 0;
 
 const enCorrida = (caso: Caso | null) => caso !== null && (caso.estado === 'recibido' || caso.estado === 'procesando');
 
@@ -161,7 +168,7 @@ export function crearMotorCaso(id: string, api: ApiCaso, alCambiar: (estado: Est
 
   function mostrar(c: Caso) {
     publicar({ caso: c });
-    if (c.estado === 'recibido') pedirProcesar();
+    if (c.estado === 'recibido' && !faltanDatosAntes(c)) pedirProcesar();
     if (enCorrida(c)) {
       if (!agotado) programarSondeo(SONDEO_MS);
     } else {

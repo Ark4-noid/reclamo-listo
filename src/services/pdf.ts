@@ -3,7 +3,7 @@
 // después de generar la carta (`carta`, `hechos`, `persona`, `creadoEn`). El adjunto del correo,
 // un reintento y una descarga posterior dan la misma huella.
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
-import { AVISO_LEGAL, ErrorReclamo, type Caso, type ServicioPdf } from '@/contracts';
+import { ErrorReclamo, avisoLegalDe, type Caso, type ServicioPdf } from '@/contracts';
 import { fechaLarga } from '@/lib/fechas';
 import { PAISES } from '@/lib/paises';
 import { obtenerModuloTipo } from './tipos';
@@ -96,7 +96,7 @@ export function crearServicioPdf(): ServicioPdf {
       const normal = await doc.embedFont(StandardFonts.Helvetica);
       const negrita = await doc.embedFont(StandardFonts.HelveticaBold);
 
-      const lineasPie = cortarLineas(aWinAnsi(AVISO_LEGAL), t => normal.widthOfTextAtSize(t, TAMANO_PIE), ANCHO_UTIL);
+      const lineasPie = cortarLineas(aWinAnsi(avisoLegalDe(caso.tipo)), t => normal.widthOfTextAtSize(t, TAMANO_PIE), ANCHO_UTIL);
       const altoLineaPie = TAMANO_PIE * 1.35;
       const topePie = BASE_PIE + lineasPie.length * altoLineaPie + 10;
       const limiteInferior = topePie + 14;

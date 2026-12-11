@@ -1,7 +1,8 @@
-import type { CanalReclamo } from '@/contracts';
+import { destinatarioDe, type CanalReclamo } from '@/contracts';
 import { dominioDe } from './textos';
 
-type Props = { canal: CanalReclamo; tienda: string };
+/** `tipo`: el tipo de caso; solo cambia a quién nombran los textos («la aerolínea» en un vuelo). */
+type Props = { canal: CanalReclamo; tienda: string; tipo?: string };
 
 function Fuente({ canal }: { canal: CanalReclamo }) {
   if (!canal.fuenteUrl) return null;
@@ -20,12 +21,13 @@ function Fuente({ canal }: { canal: CanalReclamo }) {
 }
 
 /** Contenido de «A dónde va». El título lo pone la pantalla; la nota del buzón de prueba, también. */
-export function BloqueCanal({ canal, tienda }: Props) {
+export function BloqueCanal({ canal, tienda, tipo = 'boleta' }: Props) {
+  const destinatario = destinatarioDe(tipo);
   return (
     <>
       {canal.tipo === 'correo' && (
         <p className="break-words">
-          <span className="font-semibold">Canal de la tienda:</span> {canal.correo}
+          <span className="font-semibold">Canal de {destinatario}:</span> {canal.correo}
           {canal.nombreCanal && <span className="block text-tinta-suave">{canal.nombreCanal}</span>}
         </p>
       )}
@@ -38,14 +40,14 @@ export function BloqueCanal({ canal, tienda }: Props) {
               {dominioDe(canal.urlFormulario)}
             </a>
           </p>
-          <p>Te dejamos la carta lista para que la entregues en la tienda o la pegues en su formulario de contacto.</p>
+          <p>Te dejamos la carta lista para que la entregues en {destinatario} o la pegues en su formulario de contacto.</p>
         </>
       )}
 
       {canal.tipo === 'no_encontrado' && (
         <>
           <p className="font-semibold">No encontramos un canal oficial de {tienda}.</p>
-          <p>Te dejamos la carta lista para que la entregues en la tienda o la pegues en su formulario de contacto.</p>
+          <p>Te dejamos la carta lista para que la entregues en {destinatario} o la pegues en su formulario de contacto.</p>
         </>
       )}
 
