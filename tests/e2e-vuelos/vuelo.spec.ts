@@ -95,3 +95,30 @@ test.describe('Vuelo retrasado · celular', () => {
   });
 });
 
+// QA de la entrega: por la interfaz real, sin page.route sobre la subida.
+test.describe('Vuelo por la interfaz real · elección manual', () => {
+  test('pase de demo, «No es eso» y «Un pase de abordar»: la carta va a Aero Demo, nunca a una tienda', async ({ page }) => {
+    test.setTimeout(300_000);
+    await iniciarVuelo(page, { elegir: true });
+    await responderCuatro(page);
+    const tarjeta = page.locator('[data-compensacion="con-cifra"]').first();
+    await expect(tarjeta).toBeVisible({ timeout: 120_000 });
+    await expect(tarjeta.locator('[data-cifra]')).toHaveText('$437.25');
+    await expect(page.getByText(/Aero Demo/).first()).toBeVisible();
+    await expect(page.getByText(/Coppel|Tienda Centro/)).toHaveCount(0);
+    await sinInfraccionesSerias(page, 'aprobación tras elección manual');
+  });
+
+  test('ticket de tienda con «Un pase de abordar»: no hay carta a la tienda; pide una foto del pase', async ({ page }) => {
+    test.setTimeout(300_000);
+    await iniciarVuelo(page, { foto: 'demo/mx/ticket-coppel.png', elegir: true });
+    await expect(page.getByText(/Ticket de|Coppel/)).toHaveCount(0);
+    await responderCuatro(page);
+    await expect(page.getByText(/No reconocimos un pase de abordar en tu foto/)).toBeVisible({ timeout: 120_000 });
+    await expect(page.getByText(/Coppel/)).toHaveCount(0);
+    await expect(page.locator('[data-compensacion]')).toHaveCount(0);
+    await expect(page.getByRole('link', { name: /Subir otra foto/ }).or(page.getByRole('button', { name: /Subir otra foto/ })).first()).toBeVisible();
+    await sinInfraccionesSerias(page, 'vuelo sin pase reconocido');
+  });
+});
+
