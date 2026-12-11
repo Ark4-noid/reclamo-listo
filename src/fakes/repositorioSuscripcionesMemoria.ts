@@ -7,6 +7,7 @@ import {
   type Archivo, type CierreCorridaSuscripcion, type EventoNuevo, type RepositorioSuscripciones, type ResultadoIniciarCorrida,
 } from '@/contracts';
 import { nuevoCasoId, nuevoRunId } from '@/lib/ids';
+import { huellaEntrada } from '@/services/entradaIdempotente';
 
 const VENCE_CANDADO_CORRIDA_MS = 150_000;
 const VENCE_CANDADO_ENVIO_MS = 60_000;
@@ -34,6 +35,7 @@ export function crearRepositorioSuscripcionesMemoria(opciones: OpcionesRepositor
   const idNuevo = opciones.nuevoId ?? nuevoCasoId;
   const idCorrida = opciones.nuevoRunId ?? nuevoRunId;
   const registros = new Map<string, Registro>();
+  const recibos = new Map<string, string>();
   const avisosProgramados: string[] = [];
 
   const iso = () => ahora().toISOString();
@@ -85,8 +87,11 @@ export function crearRepositorioSuscripcionesMemoria(opciones: OpcionesRepositor
   const enVuelo = (r: Registro): boolean => !!r.envioEnVuelo && r.envioEnVuelo.vence > ahora().getTime();
 
   return {
-    async crear(datos) {
+    async crear(datos, opcionesCrear) {
       const d = NuevaSuscripcion.parse(datos);
+      const huella = opcionesCrear?.claveIdempotencia !== undefined ? huellaEntrada(opcionesCrear.claveIdempotencia) : null;
+      const existente = huella ? buscar(recibos.get(huella) ?? '') : undefined;
+      if (existente) return decodificarSuscripcion(copia(existente.suscripcion));
       const creado = ahora();
       const suscripcion = Suscripcion.parse({
         id: idNuevo(),
@@ -107,6 +112,7 @@ export function crearRepositorioSuscripcionesMemoria(opciones: OpcionesRepositor
         candadoCorrida: null,
         candadoEnvio: null,
       });
+      if (huella) recibos.set(huella, suscripcion.id);
       return copia(suscripcion);
     },
 

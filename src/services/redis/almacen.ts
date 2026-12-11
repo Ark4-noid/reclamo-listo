@@ -3,7 +3,7 @@
 // Los valores viajan como texto: el repositorio serializa y compara el JSON exacto.
 import { Redis, type SetCommandOptions } from '@upstash/redis';
 
-export type NombreGuion = 'iniciar' | 'confirmar' | 'evento' | 'soltar' | 'contar' | 'crearJuntas' | 'datos' | 'indexarCorreo';
+export type NombreGuion = 'iniciar' | 'confirmar' | 'evento' | 'soltar' | 'contar' | 'crearJuntas' | 'datos' | 'indexarCorreo' | 'crearIdempotente';
 
 export interface AlmacenRedis {
   get(clave: string): Promise<string | null>;
@@ -20,6 +20,15 @@ export interface AlmacenRedis {
  * pruebas: si se cambia uno, se cambia el otro.
  */
 export const GUIONES: Record<NombreGuion, string> = {
+  // Recibo y destino/archivos nacen juntos. KEYS[1] apunta a KEYS[2]; ARGV: valor/venceMs por clave.
+  crearIdempotente: `
+local referencia = redis.call('GET', KEYS[1])
+if referencia then
+  local existente = redis.call('GET', referencia)
+  if existente then return existente end
+end
+for i = 1, #KEYS do redis.call('SET', KEYS[i], ARGV[i * 2 - 1], 'PXAT', ARGV[i * 2]) end
+return ARGV[3]`,
   // R4: conjunto ordenado, sin correos en claves y con vencimiento del último miembro.
   indexarCorreo: `
 local vence = tonumber(ARGV[2])

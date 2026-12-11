@@ -18,6 +18,7 @@ import type {
 } from './suscripcion';
 
 export type Archivo = { mime: string; bytes: Uint8Array };
+export type OpcionesCrear = { claveIdempotencia?: string };
 
 export type ResultadoIniciarCorrida =
   | { resultado: 'iniciada' | 'en_curso'; runId: string }
@@ -30,7 +31,7 @@ export type CierreCorrida =
   | { estado: 'error'; error: ErrorCaso; cambios?: Partial<Caso> };
 
 export interface RepositorioCasos {
-  crear(datos: NuevoCaso): Promise<Caso>;
+  crear(datos: NuevoCaso, opciones?: OpcionesCrear): Promise<Caso>;
 
   // Aplica la transición perezosa `enviado` → `toca_seguimiento` cuando ya pasó
   // `seguimiento.programadoPara` (una sola vez) y devuelve el caso ya actualizado.
@@ -164,7 +165,7 @@ export type CierreCorridaSuscripcion =
 
 export interface RepositorioSuscripciones {
   // Fija `venceEn` = creadoEn + 45 días. El vencimiento es absoluto: ninguna escritura lo cambia.
-  crear(datos: NuevaSuscripcion): Promise<Suscripcion>;
+  crear(datos: NuevaSuscripcion, opciones?: OpcionesCrear): Promise<Suscripcion>;
 
   // Aplica la transición perezosa `vigilando` → `toca_decidir` cuando ahora ≥ `aviso.instante`
   // (una sola vez; no depende del correo) y devuelve el registro ya actualizado.
