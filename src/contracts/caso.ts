@@ -101,7 +101,7 @@ export const CasoBase = z.object({
   corridas: z.number().int(),              // máximo 3 por caso
   tipo: TipoCaso.default('defecto'),
   pais: Pais.nullable().default(null),
-  respuestas: RespuestasDatos.default({}),
+  respuestas: RespuestasDatos.strip().default({}),
   versionDatos: z.number().int().nonnegative().default(0),
   enviosDatos: z.number().int().min(0).max(MAX_ENVIOS_DATOS).default(0),
   versionDatosProcesada: z.number().int().nonnegative().default(0),

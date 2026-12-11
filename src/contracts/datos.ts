@@ -4,6 +4,7 @@ import { CausaVuelo, EleccionVuelo } from './documentos';
 
 /** Respuestas JSON acumulables de R17. Los archivos se reciben por las rutas multipart. */
 export const RespuestasDatos = z.strictObject({
+  intencion: z.enum(['solo_guardar', 'arrepentirse']).optional(),
   pais: Pais.optional(),
   canalCompra: z.enum(['a_distancia', 'tienda', 'desconocido']).optional(),
   fechaEntrega: z.iso.date().optional(),

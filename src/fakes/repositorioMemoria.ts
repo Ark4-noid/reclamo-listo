@@ -1,3 +1,6 @@
+import { crearRepositorioPlazos } from '@/services/plazos/repositorio';
+import type { RepositorioIndiceCorreo } from '@/contracts';
+import { crearAlmacenMemoria } from '@/services/redis/almacenMemoria';
 // Repositorio en memoria con las mismas reglas que el de Redis: candado de corrida (150 s),
 // escrituras con runId, tabla de transiciones, candado de envío (60 s) y transición perezosa.
 // Guarda en memoria del proceso: NO sirve en Vercel.
@@ -23,6 +26,7 @@ type Registro = {
 };
 
 export type OpcionesRepositorioMemoria = {
+  indiceCorreo?: RepositorioIndiceCorreo;
   ahora?: () => Date;
   nuevoId?: () => string;
   nuevoRunId?: () => string;
@@ -64,6 +68,7 @@ export function crearRepositorioMemoria(opciones: OpcionesRepositorioMemoria = {
   }
 
   return {
+    ...crearRepositorioPlazos(crearAlmacenMemoria(ahora), { ahora, indiceCorreo: opciones.indiceCorreo }),
     async crear(datos, opcionesCrear) {
       const d = NuevoCaso.parse(datos);
       const huella = opcionesCrear?.claveIdempotencia !== undefined ? huellaEntrada(opcionesCrear.claveIdempotencia) : null;
@@ -119,7 +124,8 @@ export function crearRepositorioMemoria(opciones: OpcionesRepositorioMemoria = {
     async guardarDatos(id, peticion) {
       const r = registro(id);
       const nuevo = aplicarDatos(r.caso, peticion, ahora());
-      if (corridaViva(r) || (r.candadoEnvio && r.candadoEnvio.vence > ahora().getTime())) throw new ErrorReclamo('ENVIO_EN_CURSO');
+      if (corridaViva(r)) throw new ErrorReclamo('CORRIDA_EN_CURSO');
+      if (r.candadoEnvio && r.candadoEnvio.vence > ahora().getTime()) throw new ErrorReclamo('ENVIO_EN_CURSO');
       r.caso = nuevo;
       r.eventos = [];
       return copia(nuevo);
