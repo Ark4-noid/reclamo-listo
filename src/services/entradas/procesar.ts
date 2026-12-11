@@ -1,5 +1,5 @@
 import {
-  mensajeError, type Contenedor, type IniciarEntradaRespuesta, type RastroRapido, type TipoDocumento,
+  mensajeError, type Contenedor, type IniciarEntradaRespuesta, type Pais, type RastroRapido, type TipoDocumento,
 } from '@/contracts';
 import { obtenerEnv } from '@/lib/env';
 import { datosFaltantes, exigirModuloDisponible } from '@/services/tipos';
@@ -27,10 +27,20 @@ async function esperarConTope(trabajo: Promise<unknown>, topeMs: number): Promis
 }
 
 /** Frase del tablero para el rastro del clasificador rápido. Se arma aquí, con datos estructurados: nada externo la escribe. */
+const NOMBRE_PAIS_RAPIDO: Readonly<Record<Pais, string>> = { MX: 'México', CL: 'Chile' };
+
+/**
+ * Con Jev usado, la confianza que se muestra es la menor de las dos respuestas (tipo y país): la del conjunto.
+ * Un rastro de antes de la pregunta de país (sin `pais`) muestra solo el tipo.
+ */
 export function textoRastroRapido(rastro: RastroRapido): string {
-  return rastro.decision === 'usado' && rastro.tipo && rastro.tipo !== 'otro' && rastro.confianza !== undefined
-    ? `Clasificador rápido: ${NOMBRE_RAPIDO[rastro.tipo]} · ${coma(rastro.confianza)} · ${coma(rastro.ms / 1000)} s`
-    : 'Clasificador rápido dudó; revisa Claude';
+  if (rastro.decision === 'duda_pais') return 'Clasificador rápido dudó del país; revisa Claude';
+  if (rastro.decision !== 'usado' || !rastro.tipo || rastro.tipo === 'otro' || rastro.confianza === undefined) {
+    return 'Clasificador rápido dudó; revisa Claude';
+  }
+  const confianza = Math.min(rastro.confianza, rastro.confianzaPais ?? rastro.confianza);
+  const pais = rastro.pais ? ` · ${NOMBRE_PAIS_RAPIDO[rastro.pais]}` : '';
+  return `Clasificador rápido: ${NOMBRE_RAPIDO[rastro.tipo]}${pais} · ${coma(confianza)} · ${coma(rastro.ms / 1000)} s`;
 }
 
 /** Claim synchronously; the route schedules only the holder of a newly acquired run. */

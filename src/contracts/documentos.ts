@@ -11,9 +11,11 @@ export type TipoDocumento = z.infer<typeof TipoDocumento>;
  * src/services/entradas/procesar.ts.
  */
 export const RastroRapido = z.object({
-  decision: z.enum(['usado', 'duda', 'otro', 'error', 'tiempo', 'invalida']),
+  decision: z.enum(['usado', 'duda', 'duda_pais', 'otro', 'error', 'tiempo', 'invalida']),
   tipo: TipoDocumento.optional(),
   confianza: z.number().min(0).max(1).optional(),
+  pais: Pais.optional(),
+  confianzaPais: z.number().min(0).max(1).optional(),
   ms: z.number().int().nonnegative(),
 });
 export type RastroRapido = z.infer<typeof RastroRapido>;

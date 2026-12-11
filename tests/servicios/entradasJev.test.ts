@@ -7,6 +7,7 @@ import { crearJevFalso, type GuionJev } from '@/fakes/jevFalso';
 import { clasificarConTope, crearClasificadorReal, SalidaClasificador } from '@/services/entradas/clasificador';
 import type { PrepararImagenJev } from '@/services/entradas/imagenJev';
 import type { RepositorioEntradas } from '@/services/entradas/persistencia';
+import { TOPE_JEV_MS } from '@/services/entradas/jev';
 import { crearServicioEntradas } from '@/services/entradas/servicio';
 
 const foto = { mime: 'image/png' as const, bytes: new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]) };
@@ -49,11 +50,11 @@ describe('servicio de entradas con el clasificador rápido', () => {
 
   it('Jev seguro decide el tipo sin llamar a Claude y el rastro queda guardado', async () => {
     const { s, claude, repo } = servicio({ opcion: 'pase_de_abordar', confianza: 0.95 });
-    const r = await s.crear(foto, 'ticket.jpg', 'America/Mexico_City');
+    const r = await s.crear(foto, 'ticket.jpg', 'America/Santiago');
     expect(claude).not.toHaveBeenCalled();
     expect(r.clasificacion).toMatchObject({
-      tipo: 'pase_abordar', confianza: 0.95, pais: 'MX', paisOrigen: 'zona_horaria',
-      rapido: { decision: 'usado', tipo: 'pase_abordar', confianza: 0.95 },
+      tipo: 'pase_abordar', confianza: 0.95, pais: 'MX', paisOrigen: 'documento',
+      rapido: { decision: 'usado', tipo: 'pase_abordar', confianza: 0.95, pais: 'MX', confianzaPais: 1 },
     });
     expect(repo.crear.mock.calls[0]![1]).toEqual(r.clasificacion);
   });
@@ -69,8 +70,32 @@ describe('servicio de entradas con el clasificador rápido', () => {
     const { s, claude } = servicio({ opcion: 'boleta_o_ticket', confianza: 0.5 });
     const r = await s.crear(foto, 'ticket.jpg');
     expect(claude).toHaveBeenCalledOnce();
-    expect(r.clasificacion).toEqual({ ...CLAUDE, rapido: { decision: 'duda', tipo: 'boleta', confianza: 0.5, ms: expect.any(Number) } });
+    expect(r.clasificacion).toEqual({
+      ...CLAUDE, rapido: { decision: 'duda', tipo: 'boleta', confianza: 0.5, pais: 'MX', confianzaPais: 1, ms: expect.any(Number) },
+    });
   });
+
+  it('tipo seguro y país dudoso: clasifica Claude completo, nunca el tipo de Jev con el país de la zona horaria', async () => {
+    const { s, claude } = servicio({ opcion: 'pase_de_abordar', confianza: 0.99, pais: 'no_se_puede_saber', confianzaPais: 0.9 });
+    const r = await s.crear(foto, 'ticket.jpg', 'America/Santiago');
+    expect(claude).toHaveBeenCalledOnce();
+    expect(r.clasificacion).toMatchObject({ ...CLAUDE, rapido: { decision: 'duda_pais', tipo: 'pase_abordar' } });
+  });
+
+  it.each<[string, GuionJev]>([['tope de tiempo', { tipo: 'tiempo' }], ['error HTTP', { estado: 503 }]])(
+    'con %s en la petición de las dos preguntas clasifica Claude', async (_, guion) => {
+      vi.useFakeTimers();
+      try {
+        const { s, claude } = servicio(guion);
+        const r = s.crear(foto, 'ticket.jpg', 'America/Santiago');
+        await vi.advanceTimersByTimeAsync(TOPE_JEV_MS);
+        expect((await r).clasificacion).toMatchObject(CLAUDE);
+        expect(claude).toHaveBeenCalledOnce();
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
 
   it('sin Jev (bandera apagada o sin clave) todo queda como hoy', async () => {
     const { s, claude } = servicio(null);
