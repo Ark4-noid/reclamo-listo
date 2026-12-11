@@ -1,5 +1,6 @@
 import type { Plazo } from '@/contracts';
 import { ChipPlazo } from './ChipPlazo';
+import { plazosVisibles } from './plazosAprobacion';
 
 type Props = {
   plazos: readonly Plazo[];
@@ -12,7 +13,7 @@ type Props = {
  * Muestra solo los plazos con fecha que siguen por delante o que pudieron terminar.
  */
 export function BloquePlazos({ plazos, href }: Props) {
-  const visibles = plazos.filter(p => p.vence !== null && p.estado !== 'no_aplica' && p.estado !== 'falta_dato');
+  const visibles = plazosVisibles(plazos);
   if (visibles.length === 0) return null;
   return (
     <section aria-labelledby="bloque-plazos" className="flex flex-col gap-2">

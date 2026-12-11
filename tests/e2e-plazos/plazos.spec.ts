@@ -132,6 +132,23 @@ test('retracto → aprobar → enviado, con la carta estándar del artículo 56 
   expect(caso.carta?.bloqueLey).toContain('artículo 56 de la Ley Federal de Protección al Consumidor');
   expect(caso.carta?.bloqueLey).toMatch(/Fuente: https:\/\//);
 
+  // La aprobación con PLAZOS encendida muestra «Tus plazos» en la ranura del tipo, a 375 y 1280 px.
+  mkdirSync(CAPTURAS, { recursive: true });
+  for (const ancho of [375, 1280]) {
+    await page.setViewportSize({ width: ancho, height: ancho === 375 ? 812 : 900 });
+    await page.goto(`/caso/${casoId}`);
+    const bloque = page.getByRole('region', { name: 'Tus plazos' });
+    await expect(bloque).toBeVisible();
+    await expect(bloque.locator('li')).not.toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Tu reclamo está listo. Revísalo.' })).toBeVisible();
+    await sinInfraccionesSerias(page, `aprobación ${ancho}`);
+    const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth,
+    }));
+    expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+    await page.screenshot({ path: `${CAPTURAS}/aprobacion-plazos-${ancho}.png`, fullPage: true });
+  }
+
   // Aprobación normal de la persona.
   const r = await request.post(`/api/casos/${casoId}/aprobar`, { data: { cartaVersion: caso.carta?.version, persona: PERSONA } });
   expect(r.status(), await r.text()).toBe(200);

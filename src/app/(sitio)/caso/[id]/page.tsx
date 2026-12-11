@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { PantallaCaso } from '@/components/PantallaCaso';
 import { RegistrarCaso } from '@/components/misCasos/RegistrarCaso';
+import { plazosActivos } from '@/lib/env';
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -12,7 +13,7 @@ export default async function PaginaCaso({ params }: Props) {
   return (
     <>
       <RegistrarCaso tipo="reclamo" id={id} />
-      <PantallaCaso id={id} />
+      <PantallaCaso id={id} plazos={plazosActivos()} />
     </>
   );
 }
