@@ -16,6 +16,9 @@ import { PantallaSeguimiento } from './PantallaSeguimiento';
 import { TableroEquipo } from './TableroEquipo';
 import { olvidarRelato } from './borrador';
 import { useCaso } from './useCaso';
+import { preguntasVuelo } from '@/services/vuelos/datos';
+import { AprobacionVuelo } from './vuelo/AprobacionVuelo';
+import { PreguntasVuelo } from './vuelo/PreguntasVuelo';
 
 type Props = { id: string };
 
@@ -69,7 +72,10 @@ export function PantallaCaso({ id }: Props) {
   }
 
   let contenido;
-  if (error) {
+  // C8 · Vuelos: datos que faltan antes de la corrida (el motor ve FALTAN_DATOS mientras tanto).
+  if (caso.tipo === 'vuelo' && caso.estado === 'recibido' && preguntasVuelo(caso).length > 0) {
+    contenido = <PreguntasVuelo caso={caso} onRespondido={() => void reintentar()} />;
+  } else if (error) {
     contenido = (
       <PantallaError error={error} onReintentar={reintentar}>
         {eventos.length > 0 && (
@@ -88,6 +94,9 @@ export function PantallaCaso({ id }: Props) {
     contenido = <PantallaSeguimiento caso={caso} onResponder={responder} />;
   } else if (vista === 'enviado') {
     contenido = <PantallaEnviado caso={caso} onYaRespondieron={() => setQuiereResponder(true)} />;
+  } else if (vista === 'aprobacion' && caso.tipo === 'vuelo') {
+    // C8 · Vuelos: la cifra y la carta; compone PantallaAprobacion sin copiarla.
+    contenido = <AprobacionVuelo caso={caso} seguimientoPrevisto={seguimientoPrevisto} envio={envio} onAprobar={() => void aprobar()} />;
   } else if (vista === 'aprobacion') {
     // La aprobación es del corte C3: mientras no rehaga su layout de dos columnas, conserva su columna de 640 px.
     contenido = (
