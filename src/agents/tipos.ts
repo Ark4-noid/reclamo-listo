@@ -1,6 +1,6 @@
 // El equipo de agentes que recibe el orquestador. Las firmas son las del contrato
 // (docs/spec/03-agentes.md §3); así las pruebas pueden pasar agentes simulados.
-import type { Cruce, Derechos, Detective, Escucha, Lector, Redactor, Revisor } from '@/contracts';
+import type { Contexto, Cruce, Derechos, Detective, Escucha, Imagen, LecturaMovimientos, Lector, Pais, Redactor, Revisor } from '@/contracts';
 
 export type Agentes = {
   escucha: Escucha;
@@ -12,4 +12,5 @@ export type Agentes = {
   revisor: Revisor;
   /** Por defecto, el cruce en código de `src/orchestrator/cruce.ts`. */
   cruce?: Cruce;
+  lectorMovimientos?: (e: { imagen: Imagen; pais: Pais }, c: Contexto) => Promise<LecturaMovimientos>;
 };

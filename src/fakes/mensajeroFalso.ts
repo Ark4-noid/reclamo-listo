@@ -94,7 +94,7 @@ export function crearMensajeroFalso(o: OpcionesMensajeroFalso): { aprobarYEnviar
       if (!congelado) await registrarCorreoCaso(caso, deps);
       let correo = envio.correo;
       if (correo.estado !== 'hecho') {
-        const boleta = await deps.casos.leerBoleta(casoId);
+        const boleta = obtenerModuloTipo(caso.tipo).adjuntaImagen === false ? null : await deps.casos.leerBoleta(casoId);
         try {
           const { id } = await deps.correo.enviar({
             para: envio.para,
