@@ -81,7 +81,7 @@ export function ResumenCompra(p: Props) {
         <form onSubmit={confirmar} noValidate className="flex flex-col gap-2">
           <Campo
             etiqueta="¿Qué día lo recibiste?"
-            ayuda="Con la fecha de entrega, tu plazo para arrepentirte deja de ser una estimación."
+            ayuda="Con la fecha de entrega contamos desde el día correcto. Los días hábiles siguen siendo una estimación: no contamos feriados."
             type="date"
             name="fechaEntrega"
             min={p.fechaCompra}

@@ -510,7 +510,8 @@ export function crearModuloPlazos(opciones: OpcionesModuloPlazos = {}): ModuloTi
       const proximo = caso.plazos.filter(p => p.vence && (p.estado === 'vigente' || p.estado === 'por_vencer'))
         .sort((a, b) => (a.vence as string).localeCompare(b.vence as string))[0];
       const estadoTexto = caso.estado === 'plazos_guardados' && proximo
-        ? `${proximo.titulo}: hasta el ${fechaSinAnio(proximo.vence as Fecha)}`
+        ? `${proximo.titulo}: ${proximo.certeza === 'minimo_legal' ? 'al menos hasta' : 'hasta'} el ${fechaSinAnio(proximo.vence as Fecha)}`
+          + (proximo.certeza === 'estimada' || proximo.diasHabilesSinFeriados ? ' (estimación)' : '')
         : textos[caso.estado] ?? 'Plazos guardados';
       return {
         id: caso.id,

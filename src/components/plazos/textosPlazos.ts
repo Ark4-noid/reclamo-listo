@@ -28,10 +28,21 @@ const BASE: Readonly<Record<BaseFecha, string>> = {
   compra: 'desde la fecha de tu compra',
 };
 
-/** «Fecha confirmada · Contamos desde que lo recibiste (11 de diciembre de 2026)». */
+/**
+ * Certeza del vencimiento, aparte de la de la fecha base (R10): una base confirmada no vuelve cierto
+ * un plazo en días hábiles sin feriados, y un mínimo legal no es un vencimiento.
+ */
+export function certezaVencimiento(p: Plazo): string {
+  if (p.certeza === 'minimo_legal') return ETIQUETA_CERTEZA.minimo_legal;
+  if (p.certeza === 'estimada' || p.diasHabilesSinFeriados) return 'Fecha estimada';
+  return ETIQUETA_CERTEZA.confirmada;
+}
+
+/** «Fecha estimada · Contamos desde que lo recibiste (11 de diciembre de 2026)», con la base supuesta si lo es. */
 export function textoBase(p: Plazo): string | null {
   if (!p.base || !p.desde) return null;
-  return `${ETIQUETA_CERTEZA[p.certeza]} · Contamos ${BASE[p.base]} (${fechaLarga(p.desde)})`;
+  const supuesta = p.certeza === 'estimada' ? ', fecha supuesta' : '';
+  return `${certezaVencimiento(p)} · Contamos ${BASE[p.base]} (${fechaLarga(p.desde)}${supuesta})`;
 }
 
 /** Texto del chip: siempre palabras, el color nunca va solo. */
@@ -43,8 +54,11 @@ export function textoChip(p: Plazo): string {
     case 'no_aplica': return 'No aplica';
     default: {
       const n = p.diasRestantes ?? 0;
+      // Un mínimo legal no vence ese día: dura al menos hasta ahí.
+      if (p.certeza === 'minimo_legal') return n === 0 ? 'Al menos hasta hoy' : n === 1 ? 'Al menos 1 día más' : `Al menos ${n} días más`;
+      const estimacion = p.certeza === 'estimada' || p.diasHabilesSinFeriados ? ' (estimación)' : '';
       const dias = n === 0 ? 'Vence hoy' : n === 1 ? 'Queda 1 día' : `Quedan ${n} días`;
-      return p.estado === 'por_vencer' ? `Vence pronto · ${dias}` : dias;
+      return p.estado === 'por_vencer' ? `Vence pronto · ${dias}${estimacion}` : `${dias}${estimacion}`;
     }
   }
 }
