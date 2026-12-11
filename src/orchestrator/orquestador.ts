@@ -122,6 +122,8 @@ export function crearOrquestador(agentes: Agentes, opciones: OpcionesOrquestador
             comprobar(); const lectura = await agentes.lectorMovimientos!(e, c); comprobar();
             return filtrarLecturaMovimientos(lectura);
           } } : {}),
+          // C8: lectura propia del pase de abordar (mismo patrón aditivo que lectorMovimientos).
+          ...(agentes.lectorPase ? { lectorPase: (e: Parameters<NonNullable<Agentes['lectorPase']>>[0]) => { comprobar(); return agentes.lectorPase!(e, c); } } : {}),
         });
       }
 
