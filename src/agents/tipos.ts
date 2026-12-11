@@ -1,5 +1,6 @@
 // El equipo de agentes que recibe el orquestador. Las firmas son las del contrato
 // (docs/spec/03-agentes.md §3); así las pruebas pueden pasar agentes simulados.
+import type { LectorPase } from './lectorPase';
 import type { Contexto, Cruce, Derechos, Detective, Escucha, Imagen, LecturaMovimientos, Lector, Pais, Redactor, Revisor } from '@/contracts';
 
 export type Agentes = {
@@ -13,4 +14,6 @@ export type Agentes = {
   /** Por defecto, el cruce en código de `src/orchestrator/cruce.ts`. */
   cruce?: Cruce;
   lectorMovimientos?: (e: { imagen: Imagen; pais: Pais }, c: Contexto) => Promise<LecturaMovimientos>;
+  /** C8: lectura propia del pase de abordar. Sin él (dobles de prueba), el vuelo usa el Lector común. */
+  lectorPase?: LectorPase;
 };

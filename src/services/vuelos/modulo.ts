@@ -18,7 +18,7 @@ import { aerolineaConocida } from './aerolineas';
 import { cartaVuelo, conCifra, hechosDePlantilla, validarCartaVuelo } from './carta';
 import { TEXTO_CAUSA, TEXTO_ELECCION, pideEleccion, preguntasVuelo, situacionParcial } from './datos';
 import { escalamientoVuelo } from './escalamiento';
-import { alcanceRuta, boletaSinDatosPersonales, paseDeOtraAerolinea, clasificacionSinDatosPersonales, datosDelPase, rutaNacional, type DatosPase } from './pase';
+import { alcanceRuta, boletaDeLecturaPase, boletaSinDatosPersonales, clasificacionSinDatosPersonales, datosDelPase, paseDeOtraAerolinea, rutaNacional, type DatosPase } from './pase';
 import { aCentavos, pesos, vistaCompensacion } from './vista';
 
 const MS_DIA = 86_400_000;
@@ -146,8 +146,11 @@ export async function procesarVuelo(caso: Caso, contexto: ContextoTipo): Promise
   const audio = caso.tieneAudio ? insumos.audio : null;
   await inicio('lector', 'Leyendo tu pase de abordar');
   await inicio('escucha', 'Entendiendo lo que contaste');
+  // Lectura propia del pase (prompt y esquema de vuelo); el Lector común solo queda para los dobles sin ella.
   const leyendo = imagen
-    ? llamar('lector', TIEMPOS.lector, a => a.lector({ imagen, pais: 'MX' })).then(b => Boleta.parse(b))
+    ? llamar('lector', TIEMPOS.lector, a => (a.lectorPase
+      ? a.lectorPase({ imagen }).then(boletaDeLecturaPase)
+      : a.lector({ imagen, pais: 'MX' }))).then(b => Boleta.parse(b))
     : Promise.reject(new Error('Sin imagen'));
   const escuchando = audio
     ? llamar('escucha', TIEMPOS.escucha, a => a.escucha({ audio, relatoEscrito: caso.relatoEscrito, pais: 'MX' }))
@@ -158,21 +161,24 @@ export async function procesarVuelo(caso: Caso, contexto: ContextoTipo): Promise
   const boleta = rLector.status === 'fulfilled' ? rLector.value : null;
   const transcripcion = rEscucha.status === 'fulfilled' ? rEscucha.value?.transcripcion ?? null : null;
   const relato = caso.relatoEscrito ?? transcripcion ?? insumos.transcripcionRecuperada();
-  const leido = datosDelPase({ boleta, clasificacion: caso.clasificacion, relato, hoy, fechaRespondida: caso.respuestas.fechaVuelo ?? null });
-  // Sin la fecha del vuelo en el pase ni en el relato no se inventa una (ni se usa la de hoy).
-  // Sin un pase reconocido (p. ej., la foto es un ticket de tienda) no hay destinatario: se pide la foto del pase.
-  // Cinturón: la aerolínea tiene que estar en la lista de canales, antes de guardar nada del vuelo.
-  if (!aerolineaConocida(leido.aerolinea)) {
-    // Un pase bien leído de otra aerolínea no es una foto ilegible: ese camino aún no está disponible.
+  // La evidencia del vuelo sale solo de la lectura del pase (revisión del PR #92): sin un pase leído con evidencia
+  // (p. ej., la foto es un ticket de tienda o el lector dice que no es un pase) no hay carta ni cifra, diga lo que
+  // diga la clasificación: se pide la foto del pase. Cinturón: la aerolínea tiene que estar en la lista de canales.
+  const leido = datosDelPase({ boleta, relato, hoy, fechaRespondida: caso.respuestas.fechaVuelo ?? null });
+  if (!leido || !aerolineaConocida(leido.aerolinea)) {
+    // Un pase bien leído de otra aerolínea (lo dice la lectura del pase, no el clasificador) no es una foto
+    // ilegible: ese camino aún no está disponible.
     throw new ErrorReclamo(paseDeOtraAerolinea(boleta) ? 'CAMINO_NO_DISPONIBLE' : 'BOLETA_ILEGIBLE');
   }
+  // EV-80: la clasificación limpia lleva la aerolínea y el número de la lectura del pase (nunca del resumen del
+  // clasificador); se guarda antes de FALTA_FECHA para que la pregunta de la fecha muestre de qué vuelo se trata.
+  const clasificacion = caso.clasificacion ? clasificacionSinDatosPersonales(caso.clasificacion, leido) : null;
+  if (clasificacion) guardarParcial({ clasificacion });
+  // Sin la fecha del vuelo en el pase, el relato ni la respuesta de la persona no se inventa una (ni se usa la de hoy).
   if (leido.fecha === null) throw new ErrorReclamo('FALTA_FECHA');
   const pase: PaseConFecha = { ...leido, fecha: leido.fecha };
-  if (!boleta?.legible) await aviso('lector', 'No pude leer todo el pase. Sigo con lo que contaste.');
   // EV-80: solo se guarda una boleta sin clave de reservación, observaciones ni nombres.
   if (boleta) guardarParcial({ boleta: boletaSinDatosPersonales(boleta, pase) });
-  const clasificacion = caso.clasificacion ? clasificacionSinDatosPersonales(caso.clasificacion, pase) : null;
-  if (clasificacion) guardarParcial({ clasificacion });
   await resultado('lector', 'Pase de abordar leído', [
     dato('Aerolínea', pase.aerolinea), dato('Vuelo', pase.numero), dato('Fecha', fechaCorta(pase.fecha)),
     dato('Ruta', `${pase.origen} → ${pase.destino}`),
