@@ -13,8 +13,12 @@ const TIPOS: readonly TipoIndice[] = ['caso', 'suscripcion', 'plazos'];
 export type MiembroIndice = { tipo: TipoIndice; id: string; venceEn: number };
 
 export interface IndicePersonas {
-  /** Quita los vencidos y devuelve hasta `tope` vigentes, del que vence más tarde al que vence antes. */
-  leer(huella: string, ahora: Date, tope: number): Promise<MiembroIndice[]>;
+  /**
+   * Quita los vencidos y devuelve una página de vigentes (desde la posición `inicio`, hasta `cantidad`), del que
+   * vence más tarde al que vence antes. El orden por vencimiento NO es el de creación: quien lee recorre todas
+   * las páginas y ordena por fecha de creación de cada registro.
+   */
+  leer(huella: string, ahora: Date, inicio: number, cantidad: number): Promise<MiembroIndice[]>;
 }
 
 /** `{tipo}:{id}` → miembro. Lo que no tiene esa forma se ignora (nunca se lanza por un dato extraño). */
@@ -27,10 +31,10 @@ export function leerMiembro(texto: string, venceEn: number): MiembroIndice | nul
   return { tipo, id, venceEn };
 }
 
-// KEYS: persona:{huella}. ARGV: ahora en ms, tope. Devuelve [miembro, puntaje, miembro, puntaje, …].
+// KEYS: persona:{huella}. ARGV: ahora en ms, inicio, fin (inclusive). Devuelve [miembro, puntaje, …].
 export const GUION_LEER_INDICE = `
 redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', ARGV[1])
-return redis.call('ZREVRANGE', KEYS[1], 0, tonumber(ARGV[2]) - 1, 'WITHSCORES')`;
+return redis.call('ZREVRANGE', KEYS[1], tonumber(ARGV[2]), tonumber(ARGV[3]), 'WITHSCORES')`;
 
 function pares(plano: unknown[]): MiembroIndice[] {
   const salida: MiembroIndice[] = [];
@@ -45,8 +49,10 @@ function pares(plano: unknown[]): MiembroIndice[] {
 export function crearIndiceUpstash(conexion: { url: string; token: string }): IndicePersonas {
   const redis = new Redis({ url: conexion.url, token: conexion.token, automaticDeserialization: false });
   return {
-    async leer(huella, ahora, tope) {
-      const plano = await redis.eval<string[], unknown[]>(GUION_LEER_INDICE, [claveIndice(huella)], [String(ahora.getTime()), String(tope)]);
+    async leer(huella, ahora, inicio, cantidad) {
+      const plano = await redis.eval<string[], unknown[]>(GUION_LEER_INDICE, [claveIndice(huella)], [
+        String(ahora.getTime()), String(inicio), String(inicio + cantidad - 1),
+      ]);
       return pares(Array.isArray(plano) ? plano : []);
     },
   };
@@ -58,8 +64,8 @@ export function crearIndiceUpstash(conexion: { url: string; token: string }): In
  */
 export function crearIndiceSobreMemoria(almacen: Pick<AlmacenMemoria, 'miembros'>): IndicePersonas {
   return {
-    async leer(huella, ahora, tope) {
-      const vigentes = almacen.miembros(claveIndice(huella)).filter(m => m.puntaje > ahora.getTime()).slice(0, tope);
+    async leer(huella, ahora, inicio, cantidad) {
+      const vigentes = almacen.miembros(claveIndice(huella)).filter(m => m.puntaje > ahora.getTime()).slice(inicio, inicio + cantidad);
       return pares(vigentes.flatMap(m => [m.miembro, m.puntaje]));
     },
   };

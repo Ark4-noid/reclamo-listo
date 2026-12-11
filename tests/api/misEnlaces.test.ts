@@ -181,7 +181,7 @@ describe('procesarSolicitudEnlaces', () => {
     expect(m!.texto).toContain(id(2));
     expect(m!.texto).not.toContain(id(1));
     // La lectura quitó el vencido del índice.
-    expect(await indice.leer(huellaCorreo(CORREO, PEPPER), reloj, 50)).toHaveLength(1);
+    expect(await indice.leer(huellaCorreo(CORREO, PEPPER), reloj, 0, 50)).toHaveLength(1);
   });
 
   it('EV-111: suscripción, reclamo y plazos con el mismo correo: tres enlaces', async () => {

@@ -9,15 +9,17 @@ import type { ServicioCorreo } from '@/contracts';
 import type { AlmacenRedis } from '../redis/almacen';
 import { correoEnlaces, type EnlaceCaso } from './correoEnlaces';
 import { correoValido, huellaCorreo } from './huella';
-import type { IndicePersonas, TipoIndice } from './indice';
+import type { IndicePersonas, MiembroIndice, TipoIndice } from './indice';
 
 export const LIMITE_ENLACES_POR_IP = 10;
 export const LIMITE_ENLACES_POR_CORREO = 3;
 export const PRESUPUESTO_GLOBAL_POR_HORA = 50;
 export const DEDUPLICACION_S = 600;
 export const MAXIMO_ENLACES = 20;
-/** Miembros del índice que se leen antes de filtrar y ordenar. */
-const LECTURA_INDICE = 50;
+/** Página del índice. Se recorren todas las páginas (hasta un tope de seguridad) antes de elegir. */
+const PAGINA_INDICE = 50;
+/** Tope de miembros que se releen por solicitud: acota el trabajo de un índice anómalo. */
+export const MAXIMO_MIEMBROS_LEIDOS = 500;
 const HORA_S = 3600;
 
 /** Lo que el correo necesita de un registro, y su correo para comprobar la huella. */
@@ -58,9 +60,25 @@ async function contar(almacen: DepsMisEnlaces['almacen'], clave: string): Promis
   return Number(await almacen.ejecutar('contar', [clave], [String(HORA_S)]));
 }
 
-/** Relee cada miembro y se queda con los que siguen siendo de esta persona, del más reciente al más antiguo. */
+/**
+ * Recorre el índice por páginas, relee cada miembro, se queda con los que siguen siendo de esta persona y
+ * recién entonces elige los 20 más recientes por fecha de CREACIÓN. El índice está ordenado por vencimiento,
+ * que no equivale a creación (una suscripción vive 45 días; un reclamo, 14).
+ */
 async function casosDe(deps: DepsMisEnlaces, huella: string): Promise<RegistroIndexado[]> {
-  const miembros = await deps.indice.leer(huella, deps.ahora(), LECTURA_INDICE);
+  const ahora = deps.ahora();
+  const propios: RegistroIndexado[] = [];
+  for (let inicio = 0; inicio < MAXIMO_MIEMBROS_LEIDOS; inicio += PAGINA_INDICE) {
+    const pagina = await deps.indice.leer(huella, ahora, inicio, Math.min(PAGINA_INDICE, MAXIMO_MIEMBROS_LEIDOS - inicio));
+    propios.push(...await releer(deps, huella, pagina));
+    if (pagina.length < PAGINA_INDICE) break;
+  }
+  return propios
+    .sort((a, b) => b.creadoEn.localeCompare(a.creadoEn))
+    .slice(0, MAXIMO_ENLACES);
+}
+
+async function releer(deps: DepsMisEnlaces, huella: string, miembros: MiembroIndice[]): Promise<RegistroIndexado[]> {
   const leidos = await Promise.all(miembros.map(async (m) => {
     const lector = deps.lectores[m.tipo];
     if (!lector) return null;
@@ -72,10 +90,7 @@ async function casosDe(deps: DepsMisEnlaces, huella: string): Promise<RegistroIn
       return null;
     }
   }));
-  return leidos
-    .filter((r): r is RegistroIndexado => r !== null)
-    .sort((a, b) => b.creadoEn.localeCompare(a.creadoEn))
-    .slice(0, MAXIMO_ENLACES);
+  return leidos.filter((r): r is RegistroIndexado => r !== null);
 }
 
 export async function procesarSolicitudEnlaces(
