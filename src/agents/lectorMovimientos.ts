@@ -87,15 +87,30 @@ const MONEDA_PAIS: Readonly<Record<Pais, 'MXN' | 'CLP'>> = { MX: 'MXN', CL: 'CLP
 /** What the model may write when the statement shows no currency code: only these take the country's currency. */
 const MONEDA_AMBIGUA = new Set(['', '$', 'PESO', 'PESOS', 'MN', 'M.N.', 'M.N', 'MXP', 'PESOS MEXICANOS', 'PESO MEXICANO']);
 
+const MONEDA_AMBIGUA_CL = new Set(['', '$', 'PESO', 'PESOS', 'PESOS CHILENOS']);
+
+/** The letters an amount text carries ("CLP 1,299" → "CLP", "US$ 10" → "US", "$1,299.00" → ""). */
+export function codigoDelMonto(monto: number | string): string {
+  return typeof monto === 'string' ? monto.normalize('NFKC').replace(/[^\p{L}]/gu, '').toUpperCase() : '';
+}
+
 /**
- * Currency of a row: the country's when it is missing or ambiguous ("$", "pesos", "M.N."); an explicit currency
- * is kept as written (CLP) and never relabeled as pesos. A currency the contract does not know (USD) yields null.
+ * Currency of a row from ALL its evidence: the currency field and the code written in the amount text.
+ * If either names a foreign currency, the foreign one wins: CLP is kept as CLP, any other code (USD) or a
+ * conflict between two foreign codes yields null (the row is dropped). The country's currency is filled in only
+ * when neither carries an explicit code ("$", "pesos", "M.N." or nothing). Never relabels a foreign amount as pesos.
  */
-export function monedaDeFila(valor: string | null | undefined, pais: Pais): 'MXN' | 'CLP' | null {
-  const t = (valor ?? '').trim().toUpperCase();
-  if (pais === 'MX' && MONEDA_AMBIGUA.has(t)) return 'MXN';
-  if (pais === 'CL' && ['', '$', 'PESO', 'PESOS', 'PESOS CHILENOS'].includes(t)) return 'CLP';
-  return t === 'MXN' || t === 'CLP' ? t : null;
+export function monedaDeFila(valor: string | null | undefined, pais: Pais, monto: number | string = ''): 'MXN' | 'CLP' | null {
+  const propia = MONEDA_PAIS[pais];
+  const ambigua = pais === 'MX' ? MONEDA_AMBIGUA : MONEDA_AMBIGUA_CL;
+  const explicitas = [(valor ?? '').trim().toUpperCase(), codigoDelMonto(monto)]
+    .map(t => t.replace(/[.\s]/g, '') === 'MN' ? '' : t)
+    .filter(t => !ambigua.has(t));
+  const extranjeras = new Set(explicitas.filter(t => t !== propia));
+  if (extranjeras.size === 0) return propia;
+  if (extranjeras.size > 1) return null;
+  const [codigo] = extranjeras;
+  return codigo === 'MXN' || codigo === 'CLP' ? codigo : null;
 }
 
 export function promptLectorMovimientos(pais: Pais): string {
@@ -212,7 +227,7 @@ export function acotarLectura(salida: SalidaLectorMovimientos, pais: Pais, hoy: 
     const leido = montoDeTexto(fila.monto);
     if (typeof fila.monto === 'string') ajustes.montosTexto++;
     const comercio = comercioCompleto.trim().slice(0, 80).trim();
-    const moneda = monedaDeFila(fila.moneda, pais);
+    const moneda = monedaDeFila(fila.moneda, pais, fila.monto);
     if (moneda === null) { ajustes.monedaExtranjera++; ajustes.descartadas++; continue; }
     if (!fechaValida(fila.fecha) || leido === null || Math.abs(leido) > 1e8 || !comercio) { ajustes.descartadas++; continue; }
     if (comercioCompleto.trim().length > 80 || normalizadoCompleto.trim().length > 80) ajustes.textosLargos++;

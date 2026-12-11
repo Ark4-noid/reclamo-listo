@@ -5,8 +5,8 @@
 // registrado, nunca en un «sin movimientos» silencioso.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Caso, ErrorAgente, ErrorReclamo } from '@/contracts';
-import { crearLectorMovimientos, fechaSinAnioConocido, montoDeTexto } from '@/agents/lectorMovimientos';
-import { bloqueFilas } from '@/services/tipos/cobro/carta';
+import { crearLectorMovimientos, fechaSinAnioConocido, monedaDeFila, montoDeTexto } from '@/agents/lectorMovimientos';
+import { PLAZO_SIN_ANIO, bloqueFilas, cartaCobro } from '@/services/tipos/cobro/carta';
 import { PROMPT_CLASIFICADOR } from '@/services/entradas/clasificador';
 import { casoEjemplo } from '@/fakes/casoEjemplo';
 import type { CambiosCorrida, ContextoTipo } from '@/services/tipos';
@@ -102,6 +102,21 @@ describe('cobro en producción: una lectura sin cargos nunca es un «sin movimie
     expect(registro()).toContain(moneda === 'CLP' ? 'rama=otra moneda' : 'monedaExtranjera=6');
   });
 
+  it.each(['CLP 1,299', '1299 CLP', 'CLP 1299.00', '1.299 CLP'])('CLP escrito en el monto %j, sin campo moneda: nunca se reclama como MXN (revisión de f4a2245)', async monto => {
+    const turno = salida(f => ({ ...f, tipo: 'cargo', monto, moneda: undefined }));
+    const r = await correr(modeloEnOrden(turno, turno));
+    expect(codigo(r.error)).toBe('CAPTURA_SIN_MOVIMIENTOS');
+    expect(r.parcial.cobro).toBeUndefined();
+    expect(registro()).toContain('rama=otra moneda');
+  });
+
+  it.each([
+    [null, 'CLP 1,299', 'CLP'], ['MXN', 'CLP 1,299', 'CLP'], ['CLP', '$1,299.00', 'CLP'], ['MXN', 'USD 10', null],
+    ['CLP', 'USD 10', null], [null, '$1,299.00', 'MXN'], ['$', '1299 M.N.', 'MXN'], ['MXN', 'MXN 1,299', 'MXN'], [null, 1299, 'MXN'],
+  ] as const)('moneda %j con monto %j → %j: gana la extranjera; MXN solo sin evidencia', (moneda, monto, esperada) => {
+    expect(monedaDeFila(moneda, 'MX', monto)).toBe(esperada);
+  });
+
   it('una fila en dólares en un estado de cuenta en pesos: queda fuera; las filas en MXN se leen', async () => {
     const r = await correr(modeloEnOrden(salida(f => ({ ...f, moneda: f.comercio === 'CINE DEMO' ? 'USD' : 'MXN' }))));
     expect(codigo(r.error)).toBe('COBRO_NO_ENCONTRADO');
@@ -163,6 +178,22 @@ describe('cobro en producción: una lectura sin cargos nunca es un «sin movimie
     expect(carta).toContain('2 de diciembre, $1,299.00');
     expect(carta).not.toMatch(/\d{4}/);
     expect(carta).not.toContain('Fecha de corte');
+  });
+
+  it('sin año escrito: carta, PDF y pantalla nunca afirman estar dentro de los noventa días', async () => {
+    const r = await correr(modeloEnOrden(salida(f => f, { anioVisible: false })));
+    const cobro = { ...r.parcial.cobro!, senalados: [4], via: 'banco' as const, viaOrigen: 'persona' as const };
+    const caso = { ...casoCobro(), cobro };
+    const carta = cartaCobro(caso, { hoy: HOY, version: 1, nombre: 'Persona Demo' });
+    expect(carta.bloqueLey).toContain(PLAZO_SIN_ANIO);
+    expect(carta.bloqueLey).not.toContain('presento esta solicitud de aclaración dentro de los');
+    expect(moduloCobro.validarCarta({ ...caso, carta }, HOY)).toEqual([]);
+    const pdf = JSON.stringify(moduloCobro.documento(caso, carta));
+    expect(pdf).toContain('si el cargo es de este año');
+    expect(pdf).not.toContain('aclaración dentro de los noventa');
+    // Con el año visible, la carta conserva la afirmación de siempre.
+    const conAnio = cartaCobro({ ...caso, cobro: { ...cobro, anioSupuesto: undefined } }, { hoy: HOY, version: 1, nombre: 'Persona Demo' });
+    expect(conAnio.bloqueLey).toContain('presento esta solicitud de aclaración dentro de los noventa días naturales');
   });
 
   it.each([['2026-12-31', '2025-12-31'], ['2026-01-15', '2026-01-15'], ['2024-02-29', '2024-02-29']])('fecha sin año conocido %s → %s', (fecha, esperada) => {
