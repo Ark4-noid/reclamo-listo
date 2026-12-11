@@ -2,7 +2,7 @@
 import type { AprobarYEnviar, Servicios } from '@/contracts';
 import { obtenerEnvReal, type Env } from '@/lib/env';
 import { crearClienteResend, crearCorreoResend } from './correo';
-import { crearLimitesRedis } from './limites';
+import { crearLimiteLectura, crearLimitesRedis } from './limites';
 import { crearMensajero, type OpcionesMensajero } from './mensajero';
 import { crearServicioPdf } from './pdf';
 import { crearAlmacenUpstash } from './redis/almacen';
@@ -10,7 +10,8 @@ import { crearRepositorioRedis } from './repositorioRedis';
 import { crearTranscripcionElevenLabs } from './transcripcion';
 
 export { crearCorreoResend, destinosPermitidos, ErrorResend, type ClienteResend } from './correo';
-export { LIMITE_POR_HORA, crearLimitesRedis } from './limites';
+export { LIMITE_LECTURA_POR_MINUTO, LIMITE_POR_HORA, crearLimiteLectura, crearLimitesRedis } from './limites';
+export { resumenDeCaso } from './resumen';
 export { crearMensajero, cuerpoAviso, cuerpoCarta, pasosDe, type OpcionesMensajero } from './mensajero';
 export { aWinAnsi, cortarLineas, crearServicioPdf } from './pdf';
 export { crearAlmacenUpstash, type AlmacenRedis } from './redis/almacen';
@@ -18,6 +19,11 @@ export { crearAlmacenMemoria } from './redis/almacenMemoria';
 export { crearRepositorioRedis } from './repositorioRedis';
 export { responderSeguimiento } from './seguimiento';
 export { MODELO_TRANSCRIPCION, crearTranscripcionElevenLabs } from './transcripcion';
+
+/** Límite por IP de la lectura pública, sobre el mismo Redis que los demás límites. */
+export function crearLimiteLecturaReal(env: Env): (ip: string) => Promise<boolean> {
+  return crearLimiteLectura(crearAlmacenUpstash({ url: env.KV_REST_API_URL, token: env.KV_REST_API_TOKEN }));
+}
 
 /** Servicios reales: Redis, Resend, pdf-lib, ElevenLabs y límites. */
 export function crearServicios(env: Env): Servicios {

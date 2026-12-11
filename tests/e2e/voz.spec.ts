@@ -46,8 +46,8 @@ test.describe('Navegador · inicio con nota de voz', () => {
     await expect(botonPrincipal(page)).toBeEnabled();
     await expect(page.getByText('No pudimos usar el micrófono. Escríbenos qué pasó.')).toHaveCount(0);
 
-    // «Mejor lo escribo» descarta la nota: vuelve a faltar el relato.
-    await page.getByRole('button', { name: 'Mejor lo escribo' }).click();
+    // El botón de borrar descarta la nota: vuelve a faltar el relato.
+    await page.getByRole('button', { name: 'Borrar la nota de voz' }).click();
     await expect(page.getByText(/^Nota de voz lista/)).toHaveCount(0);
     await expect(botonPrincipal(page)).toBeDisabled();
 
