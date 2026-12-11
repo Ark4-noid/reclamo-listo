@@ -1,10 +1,12 @@
 // R16: despacha por tipo; presupuesto, eventos y cierre atómico son comunes.
 import type { Agentes } from '@/agents/tipos';
-import { CorridaObsoleta, ErrorAgente, ErrorReclamo, mensajeError,
-  type Caso, type CierreCorrida, type CodigoError, type Contexto, type ErrorCaso,
+import { AgregadoPlazos, CorridaObsoleta, ErrorAgente, ErrorReclamo, mensajeError,
+  type CierreCorrida, type CodigoError, type Contexto, type ErrorCaso,
   type EventoNuevo, type Pais, type ProcesarCaso } from '@/contracts';
 import { hoyEn } from '@/lib/fechas';
-import { exigirDatosCompletos, obtenerModuloTipo, type ResultadoTipo } from '@/services/tipos';
+import { exigirDatosCompletos, exigirModuloDisponible, type AgentesModulo, type CambiosCorrida, type ResultadoTipo } from '@/services/tipos';
+import { cambiosDeModulo, eventoDeModulo } from '@/services/tipos/limites';
+import { venceAgregadoPlazos } from '@/services/plazos/repositorio';
 import { TOTAL_MS, conSenal, crearPresupuesto } from './presupuesto';
 export { TIEMPOS } from './tiempos';
 
@@ -57,7 +59,8 @@ export function crearOrquestador(agentes: Agentes, opciones: OpcionesOrquestador
     };
     let pais: Pais = 'MX';
     // Lo que ya se sabe del caso. Si la corrida termina en error, se guarda lo que haya.
-    const parcial: Partial<Caso> = {};
+    const parcial: CambiosCorrida = {};
+    let plazosPendientes: ResultadoTipo['plazos'];
 
     const emitir = async (evento: EventoNuevo): Promise<void> => {
       if (terminada) return;
@@ -74,23 +77,45 @@ export function crearOrquestador(agentes: Agentes, opciones: OpcionesOrquestador
       if (!caso || caso.runId !== runId || caso.estado !== 'procesando') throw new CorridaObsoleta(casoId, runId);
       pais = caso.pais ?? caso.boleta?.paisDetectado ?? 'MX';
       const hoy = hoyEn(pais, deps.ahora());
-      const modulo = obtenerModuloTipo(caso.tipo);
+      const modulo = exigirModuloDisponible(caso.tipo);
       exigirDatosCompletos(caso, modulo);
       await emitir({ tipo: 'caso.estado', estado: 'procesando' });
+      const imagen = await deps.casos.leerBoleta(casoId); seguir();
+      const audio = caso.tieneAudio ? await deps.casos.leerAudio(casoId) : null; seguir();
+      const plazosGuardados = (caso.tipo === 'plazos' || caso.tipo === 'retracto') && /^[A-Za-z0-9_-]{21,128}$/.test(caso.id)
+        ? await deps.casos.leerPlazos(caso.id) : null; seguir();
+      let transcrito: string | null = null;
+      const emitirProgreso = async (e: Parameters<typeof eventoDeModulo>[0]) => { seguir(); await emitir(eventoDeModulo(e)); };
+      function contextoAgente(signal: AbortSignal): Contexto {
+        return { hoy, signal, emitir: async e => { if (!signal.aborted) await emitirProgreso(eventoDeModulo(e as Parameters<typeof eventoDeModulo>[0])); },
+          deps: { ...deps, transcripcion: { transcribir: async (archivo, senal) => {
+            const texto = await deps.transcripcion.transcribir(archivo, senal);
+            if (!signal.aborted) transcrito = texto;
+            return texto;
+          } } },
+        };
+      }
+      function ligar(c: Contexto): AgentesModulo {
+        const comprobar = () => { seguir(); if (c.signal.aborted) throw c.signal.reason; };
+        return Object.freeze({
+          lector: e => { comprobar(); return agentes.lector(e, c); }, escucha: e => { comprobar(); return agentes.escucha(e, c); },
+          derechos: e => { comprobar(); return agentes.derechos(e, c); }, detective: e => { comprobar(); return agentes.detective(e, c); },
+          redactor: e => { comprobar(); return agentes.redactor(e, c); }, revisor: e => { comprobar(); return agentes.revisor(e, c); },
+          ...(agentes.cruce ? { cruce: (e: Parameters<NonNullable<Agentes['cruce']>>[0]) => { comprobar(); return agentes.cruce!(e, c); } } : {}),
+        });
+      }
+
       /** Llama a un agente con su tope. Si la señal vence, sigue sin esperarlo y descarta sus eventos tardíos. */
-      async function llamar<T>(etapa: string, tiempos: { tope: number; reserva: number }, f: (c: Contexto) => Promise<T>): Promise<T> {
+      async function llamar<T>(etapa: string, tiempos: { tope: number; reserva: number }, f: (equipo: AgentesModulo) => Promise<T>): Promise<T> {
         seguir();
         const signal = presupuesto.paraAgente(tiempos.tope, tiempos.reserva);
         // Sin tiempo para este agente: no se le invoca.
         if (signal.aborted) throw signal.reason;
-        const contexto: Contexto = {
-          deps, hoy, signal,
-          emitir: async (e) => { if (!signal.aborted) await emitir(e); },
-        };
+        const equipo = ligar(contextoAgente(signal));
         const desde = presupuesto.transcurrido();
         let fin = 'ok';
         try {
-          return await conSenal(Promise.resolve().then(() => f(contexto)), signal);
+          return await conSenal(Promise.resolve().then(() => f(equipo)), signal);
         } catch (e) {
           fin = signal.aborted ? 'tope agotado' : `falló: ${e instanceof Error ? e.message : String(e)}`;
           throw e;
@@ -99,15 +124,42 @@ export function crearOrquestador(agentes: Agentes, opciones: OpcionesOrquestador
         }
       }
 
-      return modulo.procesar(caso, {
-        deps, hoy, signal: presupuesto.signal, emitir, agentes, modulo, seguir, llamar,
+      const resultado = await modulo.procesar(structuredClone(caso), {
+        hoy, signal: presupuesto.signal, emitir: emitirProgreso, agentes: ligar(contextoAgente(presupuesto.signal)), modulo, seguir, llamar,
+        insumos: Object.freeze({ imagen, audio, plazosGuardados: structuredClone(plazosGuardados), transcripcionRecuperada: () => transcrito }),
+        async descartarAudio() {
+          seguir();
+          const actual = await deps.casos.leer(casoId); seguir();
+          if (!actual || actual.runId !== runId || actual.estado !== 'procesando') throw new CorridaObsoleta(casoId, runId);
+          await deps.casos.borrarAudio(casoId).catch(() => {}); seguir();
+        },
         restante: presupuesto.restante,
         guardarParcial(cambios) {
           seguir();
-          Object.assign(parcial, cambios);
+          Object.assign(parcial, cambiosDeModulo(cambios, caso.tipo));
           if (cambios.pais) pais = cambios.pais;
         },
       });
+      seguir();
+      if (resultado.estado !== 'listo_para_aprobar' && resultado.estado !== 'plazos_guardados') throw new ErrorReclamo('DATOS_INVALIDOS');
+      resultado.cambios = cambiosDeModulo(resultado.cambios, caso.tipo);
+      if (resultado.plazos) {
+        const agregado = AgregadoPlazos.parse(resultado.plazos.agregado);
+        const aviso = resultado.plazos.proximoAviso;
+        const vence = Date.parse(venceAgregadoPlazos(agregado.plazos));
+        // Identidad, cuota y efectos del agregado pertenecen a contacto/cron, no al cálculo.
+        if (agregado.id !== caso.id || agregado.correo !== (plazosGuardados?.correo ?? null)
+          || agregado.cambiosCorreo !== (plazosGuardados?.cambiosCorreo ?? 0)
+          || JSON.stringify(agregado.avisos) !== JSON.stringify(plazosGuardados?.avisos ?? {})
+          || vence <= deps.ahora().getTime()
+          || !(aviso === null || (aviso instanceof Date && Number.isFinite(aviso.getTime()) && aviso.getTime() < vence))) throw new ErrorReclamo('DATOS_INVALIDOS');
+        plazosPendientes = { agregado, proximoAviso: aviso ? new Date(aviso.getTime()) : null };
+      }
+      if (resultado.estado === 'listo_para_aprobar') {
+        const problemas = modulo.validarCarta({ ...caso, ...resultado.cambios }, hoy);
+        if (problemas.length) throw new ErrorAgente('CARTA_NO_VALIDA', { seRecupera: false, agente: 'revisor' });
+      }
+      return resultado;
     }
 
     function aErrorCaso(e: unknown): ErrorCaso {
@@ -124,7 +176,7 @@ export function crearOrquestador(agentes: Agentes, opciones: OpcionesOrquestador
       cierre = await Promise.race([corriendo, presupuesto.agotado]);
     } catch (e) {
       obsoleta = e instanceof CorridaObsoleta;
-      if (!obsoleta && !(e instanceof ErrorAgente)) registrar(`[corrida ${runId}] error: ${e instanceof Error ? e.stack ?? e.message : String(e)}`);
+      if (!obsoleta && !(e instanceof ErrorAgente) && !(e instanceof ErrorReclamo)) registrar(`[corrida ${runId}] error: ${e instanceof Error ? e.stack ?? e.message : String(e)}`);
       cierre = { estado: 'error', error: aErrorCaso(e), cambios: { ...parcial } };
     }
     // Desde aquí la corrida no emite nada más: un agente que termine tarde no puede cambiar nada,
@@ -150,8 +202,10 @@ export function crearOrquestador(agentes: Agentes, opciones: OpcionesOrquestador
     };
     const describir = (c: CierreCorrida) => (c.estado === 'error' ? c.error.codigo : c.estado);
     let final: string = describir(cierre);
+    let confirmada = false;
     try {
       if (await cerrar(cierre) === 'obsoleta') final = 'corrida obsoleta';
+      else confirmada = true;
     } catch (e) {
       registrar(`[corrida ${runId}] no se pudo cerrar en ${cierre.estado}: ${e instanceof Error ? e.message : String(e)}`);
       if (e instanceof CierreSinRespuesta) {
@@ -167,6 +221,11 @@ export function crearOrquestador(agentes: Agentes, opciones: OpcionesOrquestador
           final = `sin cerrar (${codigo})`;
         }
       }
+    }
+    if (confirmada && cierre.estado !== 'error' && plazosPendientes) {
+      const espera = Math.min(TOPE_CIERRE_MS, presupuesto.restante());
+      if (espera <= 0) throw new CierreSinRespuesta(0);
+      await conTope(deps.casos.guardarPlazos(plazosPendientes.agregado, plazosPendientes.proximoAviso), espera);
     }
     // El total incluye la escritura terminal: es lo que tardó la corrida de verdad.
     registrar(`[corrida ${runId}] total        ${String(presupuesto.transcurrido()).padStart(6)} ms  ${final}`);

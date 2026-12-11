@@ -1,9 +1,12 @@
 import { ErrorReclamo, type Caso, type TipoCaso } from '@/contracts';
 import type { DatosTipo, DatoFaltante, ModuloTipo } from './contrato';
 import { moduloDefecto } from './defecto';
+import { resumenDefecto } from './defecto/resumen';
 import { moduloPlazos } from './plazos';
 export type { DatosTipo, DatoFaltante, ModuloTipo, ContextoTipo, ResultadoTipo, DocumentoTipo,
-  EntradaPlantillaTipo, EntradaAvisosTipo, PlanAvisosTipo, ContenidoAvisoTipo, TiemposEtapa } from './contrato';
+  EntradaPlantillaTipo, EntradaAvisosTipo, PlanAvisosTipo, ContenidoAvisoTipo, TiemposEtapa,
+  CambiosCorrida, AgentesModulo, EventoProgreso } from './contrato';
+const PENDIENTES = new WeakSet<ModuloTipo>();
 
 export function crearRegistroTipos<T extends DatosTipo>(modulos: readonly T[]): ReadonlyMap<TipoCaso, T> {
   const registro = new Map<TipoCaso, T>();
@@ -43,9 +46,11 @@ function datosDeVuelo(c: Caso): DatoFaltante[] {
 /** Los metadatos no habilitan una función cuya implementación aún no se registró. */
 function pendiente(datos: DatosTipo): ModuloTipo {
   const noDisponible = (): never => { throw new ErrorReclamo('CAMINO_NO_DISPONIBLE'); };
-  return { ...datos, procesar: async () => noDisponible(), validarCarta: noDisponible,
-    cartaDePlantilla: noDisponible, documento: noDisponible, avisos: noDisponible,
-    resumen: noDisponible, escalamiento: noDisponible };
+  const modulo: ModuloTipo = { ...datos, procesar: async () => noDisponible(), validarCarta: noDisponible,
+    cartaDePlantilla: noDisponible, documento: noDisponible, avisos: moduloDefecto.avisos,
+    resumen: resumenDefecto, escalamiento: noDisponible };
+  PENDIENTES.add(modulo);
+  return Object.freeze(modulo);
 }
 
 // C7/C8/C9 entregan su archivo y una línea registrarModuloTipo(modulo).
@@ -66,7 +71,13 @@ export function obtenerModuloTipo(tipo: TipoCaso): ModuloTipo {
 
 /** Registro explícito al cargar un módulo; sustituye los metadatos iniciales de ese tipo. */
 export function registrarModuloTipo(modulo: ModuloTipo): void {
-  REGISTRO.set(modulo.tipo, modulo);
+  REGISTRO.set(modulo.tipo, Object.freeze(modulo));
+}
+
+export function moduloDisponible(tipo: TipoCaso): boolean { return !PENDIENTES.has(obtenerModuloTipo(tipo)); }
+export function exigirModuloDisponible(tipo: TipoCaso): ModuloTipo {
+  if (!moduloDisponible(tipo)) throw new ErrorReclamo('CAMINO_NO_DISPONIBLE');
+  return obtenerModuloTipo(tipo);
 }
 
 registrarModuloTipo(moduloDefecto);

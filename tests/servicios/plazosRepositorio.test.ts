@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { AgregadoPlazos, type RepositorioCasos } from '@/contracts';
 import { casoV2Ejemplo } from '@/fakes/casosV2Ejemplo';
 import { crearRepositorioMemoria } from '@/fakes/repositorioMemoria';
@@ -61,4 +61,31 @@ describe.each(['memoria', 'redis'])('R8 agregado durable (%s)', variante => {
     await expect(repo.reservarAvisoPlazo(ID, '../otro')).rejects.toThrow();
     expect(() => venceAgregadoPlazos([])).toThrow();
   });
+
+  it('CAS conserva avisos hechos y cambios de correo frente a dos escritores concurrentes', async () => {
+    const ahora = () => new Date(T0);
+    const repo = variante === 'redis' ? crearRepositorioRedis(crearAlmacenMemoria(ahora), { ahora }) : crearRepositorioMemoria({ ahora });
+    const base = await repo.guardarPlazos(agregado(), new Date(T0));
+    const hecho = { estado: 'hecho' as const, clave: 'garantia', idProveedor: 'simulado', en: ahora().toISOString() };
+    await Promise.all([
+      repo.guardarPlazos({ ...base, avisos: { garantia: hecho } }, null),
+      repo.guardarPlazos({ ...base, correo: 'otra@example.com', cambiosCorreo: 1 }, new Date(T0 + 1000)),
+    ]);
+    expect(await repo.leerPlazos(ID)).toMatchObject({ correo: 'otra@example.com', cambiosCorreo: 1, avisos: { garantia: hecho } });
+    await repo.guardarPlazos({ ...base, avisos: { garantia: { ...hecho, estado: 'pendiente' } } }, null);
+    expect(await repo.leerPlazos(ID)).toMatchObject({ correo: 'otra@example.com', cambiosCorreo: 1, avisos: { garantia: hecho } });
+  });
+});
+
+it('un agregado anterior o corrupto no derriba la lectura y no se registra su contenido', async () => {
+  const almacen = crearAlmacenMemoria(() => new Date(T0));
+  const repo = crearRepositorioRedis(almacen, { ahora: () => new Date(T0) });
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    await almacen.set(`plazos:${ID}`, '{"correo":"privado@example.com"}');
+    expect(await repo.leerPlazos(ID)).toBeNull();
+    await almacen.set(`plazos:${ID}`, 'JSON anterior roto');
+    expect(await repo.leerPlazos(ID)).toBeNull();
+    expect(log.mock.calls.flat().join(' ')).not.toContain('privado@example.com');
+  } finally { log.mockRestore(); }
 });

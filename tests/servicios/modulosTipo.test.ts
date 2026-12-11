@@ -10,16 +10,48 @@ import { resumenDeCaso } from '@/services/resumen';
 import { exigirDatosCompletos, obtenerModuloTipo, registrarModuloTipo } from '@/services/tipos';
 import { huellaCorreo } from '@/services/indiceCorreo';
 import { json } from '@/lib/http';
+import { POST } from '@/app/api/casos/[id]/procesar/route';
+import { reiniciarContenedor } from '@/lib/container';
 import { moduloMinimo } from '../fixtures/moduloMinimo';
 
 const T0 = Date.parse('2026-12-12T15:00:00.000Z');
 const PEPPER = 'pepper-ficticio-'.repeat(3);
 const originales = [obtenerModuloTipo('plazos'), obtenerModuloTipo('retracto')];
-afterEach(() => { originales.forEach(registrarModuloTipo); vi.restoreAllMocks(); });
+const despues = vi.hoisted(() => vi.fn());
+vi.mock('next/server', () => ({ after: despues }));
+afterEach(() => { originales.forEach(registrarModuloTipo); reiniciarContenedor(); vi.restoreAllMocks(); vi.unstubAllEnvs(); despues.mockClear(); });
 const nuevo = { persona: casoEjemplo().persona, pais: 'MX' as const, relatoEscrito: 'Quiero devolver la compra.',
   boleta: { mime: 'image/png' as const, bytes: new Uint8Array([1]) }, audio: null };
 
 describe('R16: extensión con un archivo y una línea de registro', () => {
+  it('la ruta detiene datos incompletos antes de adquirir corrida o trabajo diferido', async () => {
+    vi.stubEnv('MAINTENANCE', '0');
+    vi.stubEnv('ENTRADA_UNICA', '1');
+    registrarModuloTipo(moduloMinimo('plazos', () => {}));
+    const c = crearContenedorFalso({ ahora: () => new Date(T0), correoSilencioso: true });
+    (globalThis as { __reclamoListo?: unknown }).__reclamoListo = c;
+    const caso = await c.servicios.casos.crear({ ...nuevo, tipo: 'plazos' });
+    const iniciar = vi.spyOn(c.servicios.casos, 'iniciarCorrida');
+    const respuesta = await POST(new Request('https://ejemplo.test/api/casos/id/procesar', { method: 'POST' }), { params: Promise.resolve({ id: caso.id }) });
+    expect(respuesta.status).toBe(422);
+    expect(await respuesta.json()).toMatchObject({ error: { codigo: 'FALTAN_DATOS' } });
+    expect(iniciar).not.toHaveBeenCalled();
+    expect(despues).not.toHaveBeenCalled();
+    expect((await c.servicios.casos.leer(caso.id))!.corridas).toBe(0);
+  });
+
+  it('un módulo pendiente responde 409 antes de adquirir corrida aunque sus datos estén completos', async () => {
+    vi.stubEnv('MAINTENANCE', '0'); vi.stubEnv('ENTRADA_UNICA', '1');
+    const c = crearContenedorFalso({ ahora: () => new Date(T0), correoSilencioso: true });
+    (globalThis as { __reclamoListo?: unknown }).__reclamoListo = c;
+    const caso = await c.servicios.casos.crear({ ...nuevo, tipo: 'plazos' });
+    const iniciar = vi.spyOn(c.servicios.casos, 'iniciarCorrida');
+    const respuesta = await POST(new Request('https://ejemplo.test/api/casos/id/procesar', { method: 'POST' }), { params: Promise.resolve({ id: caso.id }) });
+    expect(respuesta.status).toBe(409);
+    expect(await respuesta.json()).toMatchObject({ error: { codigo: 'CAMINO_NO_DISPONIBLE' } });
+    expect(iniciar).not.toHaveBeenCalled(); expect(despues).not.toHaveBeenCalled();
+  });
+
   it.each(['real', 'falso'])('el módulo mínimo controla todo el recorrido con orquestador %s', async variante => {
     const ganchos: string[] = [];
     registrarModuloTipo(moduloMinimo('retracto', g => ganchos.push(g)));

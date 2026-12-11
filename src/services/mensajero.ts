@@ -11,7 +11,7 @@ import {
 } from '@/contracts';
 import { fechaLarga, hoyEn } from '@/lib/fechas';
 import { obtenerModuloTipo } from './tipos';
-import { cuerpoCarta as cuerpoCartaComun } from './tipos/defecto/correos';
+import { cuerpoCarta as cuerpoCartaComun } from './cuerpoCarta';
 import { ErrorResend, destinosPermitidos } from './correo';
 
 export type OpcionesMensajero = {
@@ -53,6 +53,7 @@ export function cuerpoCarta(caso: Caso, carta: Carta, canal: string | null) {
   return cuerpoCartaComun(caso, carta, canal, obtenerModuloTipo(caso.tipo).documento(caso, carta).parrafos);
 }
 export function cuerpoAviso(caso: Caso, enviadoEn: string, urlBase: string) {
+  if (!caso.persona || !caso.pais) throw new ErrorReclamo('DATOS_INVALIDOS');
   const plan = obtenerModuloTipo(caso.tipo).avisos(caso, { ahora: new Date(enviadoEn), enviadoEn, urlBase });
   if (!plan.correo) throw new ErrorReclamo('ESTADO_INVALIDO');
   return plan.correo;

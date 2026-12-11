@@ -35,9 +35,14 @@ describe('falsos v2', () => {
 
   it.each(['plazos', 'retracto', 'vuelo', 'cobro'] as const)('el orquestador falso entrega %s desde su módulo sin enviar nada', async tipo => {
     const anterior = obtenerModuloTipo(tipo);
-    const procesar = vi.fn(async () => ({ estado: tipo === 'plazos' ? 'plazos_guardados' as const : 'listo_para_aprobar' as const,
-      cambios: casoV2Ejemplo(tipo) }));
-    registrarModuloTipo({ ...moduloDefecto, tipo, datosFaltantes: () => [], procesar });
+    const procesar = vi.fn(async () => {
+      const c = casoV2Ejemplo(tipo);
+      const cambios = { pais: c.pais, relato: c.relato, boleta: c.boleta, hechos: c.hechos, derecho: c.derecho,
+        normas: c.normas, canal: c.canal, carta: c.carta, revision: c.revision, escalamiento: c.escalamiento,
+        plazos: c.plazos, vuelo: c.vuelo, cobro: c.cobro };
+      return { estado: tipo === 'plazos' ? 'plazos_guardados' as const : 'listo_para_aprobar' as const, cambios };
+    });
+    registrarModuloTipo({ ...moduloDefecto, tipo, datosFaltantes: () => [], validarCarta: () => [], procesar });
     try {
     const c = crearContenedorFalso({ ahora, correoSilencioso: true });
     const caso = await c.servicios.casos.crear(datos(tipo));

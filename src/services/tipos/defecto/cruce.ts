@@ -1,7 +1,7 @@
 // Cruce del Coordinador: arma `Hechos` con el relato y el comprobante (docs/spec/03-agentes.md §4,
 // pasos 3 y 4). Es código: la boleta manda en tienda, fecha y monto; el relato manda en problema y
 // petición. Las diferencias quedan en `discrepancias`.
-import { ErrorAgente, type Boleta, type Cruce, type Fecha, type Hechos, type Pais, type Relato } from '@/contracts';
+import { ErrorAgente, type Boleta, type Cruce, type Contexto, type Fecha, type Hechos, type Pais, type Relato } from '@/contracts';
 import { diasEntre, fechaLarga } from '@/lib/fechas';
 import { PAISES, monedaDe, paisActivo } from '@/lib/paises';
 import { plano } from './filtros';
@@ -98,4 +98,4 @@ export function cruzar(relato: Relato, boleta: Boleta, paisElegido: Pais, hoy: F
 }
 
 /** El cruce con la firma del contrato. No llama a ningún modelo. */
-export const cruce: Cruce = async (e, c) => cruzar(e.relato, e.boleta, e.pais, c.hoy);
+export const cruce: (e: Parameters<Cruce>[0], c: Pick<Contexto, 'hoy'>) => ReturnType<Cruce> = async (e, c) => cruzar(e.relato, e.boleta, e.pais, c.hoy);
