@@ -1,6 +1,6 @@
 // Diccionario de la interfaz (docs/spec/05-ui.md). Resuelve las variantes por país
 // y guarda los nombres con los que se le habla a la persona del equipo.
-import type { AgenteId, Herramienta, Pais } from '@/contracts';
+import type { AgenteId, Escalamiento, Herramienta, Pais } from '@/contracts';
 import type { EstadoTarjeta, EtapaId } from './reductorEventos';
 
 /** México: «ticket». Chile: «boleta». */
@@ -67,9 +67,10 @@ export const ADVERTENCIA_GARANTIA: Readonly<Record<Pais, string>> = {
 };
 
 /** Cómo se nombra al organismo: «Profeco» · «ante el SERNAC». */
-export const ORGANISMO: Readonly<Record<'PROFECO' | 'SERNAC', { nombre: string; ante: string }>> = {
+export const ORGANISMO: Readonly<Record<Escalamiento['organismo'], { nombre: string; ante: string }>> = {
   PROFECO: { nombre: 'Profeco', ante: 'ante Profeco' },
   SERNAC: { nombre: 'SERNAC', ante: 'ante el SERNAC' },
+  CONDUSEF: { nombre: 'Condusef', ante: 'ante Condusef' },
 };
 
 export const SIN_CONEXION = 'No pudimos conectarnos. Revisa tu conexión e inténtalo de nuevo.';

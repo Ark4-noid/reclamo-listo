@@ -80,7 +80,8 @@ redis.call('SET', KEYS[1], ARGV[2], 'KEEPTTL')
 redis.call('DEL', KEYS[3])
 return 'ok'`,
 
-  // Escribe el caso si nadie lo cambió desde que se leyó. KEYS: caso, candado de corrida, eventos.
+  // Escribe el caso si nadie lo cambió desde que se leyó. KEYS: caso, candado de corrida, eventos,
+  // y opcionalmente imagen a borrar en el mismo cierre (EV-91).
   // ARGV: caso esperado, caso nuevo, runId ('' = escritura fuera de la corrida),
   //       '1' para liberar el candado, y después los eventos que se agregan en el mismo paso.
   confirmar: `
@@ -93,7 +94,10 @@ if #ARGV > 4 then
   for i = 5, #ARGV do redis.call('RPUSH', KEYS[3], ARGV[i]) end
   redis.call('PEXPIRE', KEYS[3], resto)
 end
-if ARGV[4] == '1' then redis.call('DEL', KEYS[2]) end
+if ARGV[4] == '1' then
+  redis.call('DEL', KEYS[2])
+  if KEYS[4] then redis.call('DEL', KEYS[4]) end
+end
 return 'ok'`,
 
   // Agrega un evento de la corrida vigente. KEYS: candado de corrida, eventos, caso. ARGV: runId, evento.
