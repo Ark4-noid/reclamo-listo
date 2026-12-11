@@ -199,8 +199,8 @@ export const RevisionCarta = z.object({
 export type RevisionCarta = z.infer<typeof RevisionCarta>;
 
 export const Escalamiento = z.object({                   // todo por plantilla, sin modelo
-  organismo: z.enum(['PROFECO', 'SERNAC']),
-  via: z.enum(['concilianet', 'telefono_consumidor', 'sernac_portal']),
+  organismo: z.enum(['PROFECO', 'SERNAC', 'CONDUSEF']),
+  via: z.enum(['concilianet', 'telefono_consumidor', 'sernac_portal', 'condusef_portal']),
   portalNombre: z.string().max(80),
   portalUrl: z.url().nullable(),
   texto: z.string().max(2500),

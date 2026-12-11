@@ -175,7 +175,7 @@ export function crearMensajero(o: OpcionesMensajero): { aprobarYEnviar: AprobarY
         }
 
         // Paso 7: el envío, con la clave de idempotencia del registro.
-        const boleta = await deps.casos.leerBoleta(casoId);
+        const boleta = obtenerModuloTipo(caso.tipo).adjuntaImagen === false ? null : await deps.casos.leerBoleta(casoId);
         const cuerpo = cuerpoCarta(caso, carta, envio.canalMostrado);
         const mensaje: MensajeCorreo = {
           para: envio.para,
