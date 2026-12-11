@@ -47,7 +47,7 @@ Lo que sí pasa en el navegador:
 - Enviado, cambio automático a «¿Te respondió Coppel?» a los 15 s sin recargar, escalado con el texto copiado igual al del caso, resuelto y caso inexistente.
 - Nada se desborda a lo ancho en 390 px y no aparece ninguna de las palabras prohibidas.
 
-- **Nota de voz** (`tests/e2e/voz.spec.ts`, con el micrófono simulado de Chromium): grabar, detener, «Mejor lo escribo», grabar de nuevo y hacer el reclamo sin escribir nada; el caso se crea con audio y sin relato escrito y llega a la aprobación.
+- **Nota de voz** (`tests/e2e/voz.spec.ts`, con el micrófono simulado de Chromium): grabar, detener, borrar la nota, grabar de nuevo y hacer el reclamo sin escribir nada; el caso se crea con audio y sin relato escrito y llega a la aprobación.
 
 Qué **no** cubre la prueba de voz: Safari de iPhone (graba `audio/mp4`), el permiso de micrófono negado, el corte automático a los 90 s y la transcripción real con ElevenLabs (aquí responde el servicio falso). Eso se revisa a mano en el ensayo.
 
