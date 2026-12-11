@@ -16,7 +16,8 @@
     "caso": "tsx scripts/caso.ts",
     "retirar-avisos": "tsx scripts/retirar-avisos.ts",
     "e2e": "playwright test",
-    "e2e:entrada": "playwright test -c playwright.entrada.config.ts"
+    "e2e:entrada": "playwright test -c playwright.entrada.config.ts",
+    "e2e:vuelos": "playwright test -c playwright.vuelos.config.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "2.0.117",

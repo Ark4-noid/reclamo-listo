@@ -7,11 +7,15 @@ import { comprobante } from './textos';
 /** null en el nombre: todavía no lo escribe, la firma muestra «[Tu nombre]». */
 export type Firma = { nombre: string | null; correo: string | null };
 
-type Props = { carta: Carta; firma: Firma; pais: Pais };
+type Props = {
+  carta: Carta; firma: Firma; pais: Pais;
+  /** El documento del tipo de caso («pase de abordar»); por defecto, el ticket o la boleta del país. */
+  documento?: string;
+};
 
 /** La carta como hoja (siempre clara) y el sello de revisión debajo. */
-export function HojaCarta({ carta, firma, pais }: Props) {
-  const doc = comprobante(pais);
+export function HojaCarta({ carta, firma, pais, documento }: Props) {
+  const doc = documento ?? comprobante(pais);
   return (
     <section className="flex flex-col gap-3" aria-labelledby="titulo-carta">
       <h2 id="titulo-carta" className="sr-only">Tu carta</h2>
