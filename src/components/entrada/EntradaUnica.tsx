@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { Lock } from 'lucide-react';
 import { RELATO_MAX, RELATO_MIN } from '@/contracts';
@@ -22,8 +22,14 @@ import {
   AYUDA_ORDEN, BAJADA_INICIO, FORMATO_NO_LEGIBLE, FRASE_APROBACION, FRASE_CONFIANZA, NOMBRE_PAIS, POR_TIPO,
   TIPOS, TITULO_INICIO, ejemploRelato,
 } from './textosEntrada';
+import { CONFIANZA_EXTRA, ENLACE_EQUIPO, ROTULO_HEROE, bajadaHeroe, queTraer } from '../landing/textosLanding';
+import css from './EntradaUnica.module.css';
 
-type Props = { config: ConfigEntrada };
+type Props = {
+  config: ConfigEntrada;
+  /** Secciones de la landing (S2 a S9): solo se muestran mientras la entrada está en su primer paso. */
+  children?: ReactNode;
+};
 
 const esHeic = (a: File) => /^image\/hei[cf]/i.test(a.type) || /\.(heic|heif)$/i.test(a.name);
 
@@ -37,7 +43,7 @@ function mensajeDe(e: unknown): string {
  * Entrada única (01 §2, boceto pantallas 1 a 3): una sola puerta, foto más relato por voz o texto.
  * No pide nombre, correo ni país. Con nota de voz parte sola tras 3 s para deshacer (R18).
  */
-export function EntradaUnica({ config }: Props) {
+export function EntradaUnica({ config, children }: Props) {
   const router = useRouter();
   const reductor = useCallback((e: EstadoEntrada, a: AccionEntrada) => reducirEntrada(e, a, config), [config]);
   const [estado, despachar] = useReducer(reductor, ENTRADA_INICIAL);
@@ -53,6 +59,17 @@ export function EntradaUnica({ config }: Props) {
   const contando = cuentaActiva(estado, config);
   const listo = listoParaIniciar(estado, config);
   const opciones = useMemo(() => opcionesTipo(config), [config]);
+  // Primer paso: aún no hay foto en camino. Es el héroe de la landing (direccion.md §5).
+  const inicio = estado.foto.fase === 'vacia' || estado.foto.fase === 'error';
+  const conLanding = children != null;
+  const ancla = useRef<HTMLDivElement>(null);
+
+  // Si la foto llegó (pegada o soltada) con la persona más abajo en la landing, la entrada vuelve a la vista.
+  useEffect(() => {
+    if (inicio) return;
+    const zona = ancla.current;
+    if (zona && zona.getBoundingClientRect().bottom < 0) window.scrollTo({ top: 0 });
+  }, [inicio]);
 
   // El relato puede darse antes que la foto: se conserva en la pestaña (como el formulario anterior).
   useEffect(() => {
@@ -172,99 +189,144 @@ export function EntradaUnica({ config }: Props) {
   const bajada = textos?.bajada ?? BAJADA_INICIO;
 
   return (
-    <div className="grid items-start gap-5 lg:grid-cols-[5fr_7fr] lg:gap-8">
-      <div className="grid gap-4">
-        <h1 className={`font-bold text-balance ${textos ? 'text-3xl lg:text-4xl' : 'text-3xl leading-tight lg:text-5xl'}`}>{titulo}</h1>
-        <p className={`max-w-[60ch] text-lg text-pretty text-muted ${textos ? 'max-lg:hidden' : ''}`}>{bajada}</p>
-        <p className={`flex items-start gap-2.5 font-bold ${textos ? 'max-lg:hidden' : ''}`}>
-          <Lock aria-hidden className="mt-0.5 size-[22px] shrink-0 text-primary" />
-          <span>
-            {FRASE_CONFIANZA}
-            <span className="block font-normal text-muted">{FRASE_APROBACION}</span>
-          </span>
+    <>
+      <div className={`${css.marco} ${inicio ? css.heroe : css.app}`}>
+        {inicio && <p className={css.rotulo}>{ROTULO_HEROE}</p>}
+        <h1 className={inicio ? `${css.titulo} ${css.tituloHeroe}` : `${css.titulo} font-bold text-balance ${textos ? 'text-3xl lg:text-4xl' : 'text-3xl leading-tight lg:text-5xl'}`}>
+          {inicio ? <TituloHeroe /> : titulo}
+        </h1>
+        <p className={inicio ? `${css.bajada} ${css.bajadaHeroe}` : `${css.bajada} max-w-[60ch] text-lg text-pretty text-muted ${textos ? 'max-lg:hidden' : ''}`}>
+          {inicio ? bajadaHeroe(config) : bajada}
         </p>
-        <QuePuedesTraer config={config} className="max-lg:hidden" />
+        {inicio ? (
+          <p className={`${css.confianza} ${css.fraseConfianza}`}>
+            <b>{FRASE_CONFIANZA}</b> {CONFIANZA_EXTRA}
+          </p>
+        ) : (
+          <p className={`${css.confianza} flex items-start gap-2.5 font-bold ${textos ? 'max-lg:hidden' : ''}`}>
+            <Lock aria-hidden className="mt-0.5 size-[22px] shrink-0 text-primary" />
+            <span>
+              {FRASE_CONFIANZA}
+              <span className="block font-normal text-muted">{FRASE_APROBACION}</span>
+            </span>
+          </p>
+        )}
+        <QuePuedesTraer config={config} enLinea={inicio} className={css.traer} />
+        {inicio && conLanding && (
+          <a href="#equipo" className={`${css.bajar} ${css.enlaceBajar}`}>
+            {ENLACE_EQUIPO}
+          </a>
+        )}
+
+        <div id="entrada" ref={ancla} className={`${css.zona} ${inicio ? `${css.escenario} rl-stage` : ''}`}>
+          {inicio && <div aria-hidden className="rl-glow" />}
+          <section
+            aria-label="Tu foto y lo que pasó"
+            className={`rl-card grid gap-5 ${inicio ? css.tarjeta : 'p-4 lg:p-5'}`}
+          >
+            <ZonaFoto
+              foto={estado.foto}
+              miniatura={miniatura}
+              resumen={resumen}
+              senales={senales}
+              onArchivo={a => void recibirFoto(a)}
+              onNoEsEso={() => despachar({ tipo: 'no_es_eso' })}
+              deshabilitado={estado.iniciando}
+            />
+
+            {tipo !== 'suscripcion' && (
+              <div className="grid gap-2.5">
+                <p className="rl-label" id="titulo-relato">Cuéntanos qué pasó</p>
+                <div className="flex items-center gap-3.5">
+                  <GrabadorVoz nota={nota} onCambio={cambiarNota} deshabilitado={estado.iniciando} />
+                  {!nota && <p className="rl-help"><b className="text-text">Toca y cuéntalo en voz alta.</b><br />Qué compraste, qué falló y qué quieres.</p>}
+                </div>
+                <p className="flex items-center gap-2.5 text-sm text-muted before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">o escríbelo</p>
+                <textarea
+                  className="rl-textarea"
+                  aria-labelledby="titulo-relato"
+                  value={estado.relatoEscrito}
+                  onChange={e => despachar({ tipo: 'relato', texto: e.target.value })}
+                  onBlur={() => guardarRelato(estado.relatoEscrito)}
+                  maxLength={RELATO_MAX}
+                  rows={4}
+                  disabled={bloqueado}
+                  placeholder={ejemploRelato(tipo)}
+                />
+              </div>
+            )}
+
+            {error && <p role="alert" className="rounded-md bg-error-bg px-3 py-2.5 font-bold text-error-fg">{error}</p>}
+
+            {(contando || estado.disparo === 'esperando') && (
+              <BarraDeshacer
+                modo={contando ? 'cuenta' : 'esperando'}
+                onTerminar={() => despachar({ tipo: 'cuenta_terminada' })}
+                onDeshacer={() => despachar({ tipo: 'deshacer' })}
+              />
+            )}
+
+            {mostrarBoton && (
+              <div className="grid gap-2">
+                <button type="button" className="rl-btn rl-btn--primary rl-btn--block" disabled={!listo || estado.iniciando} onClick={() => pedirInicio()}>
+                  {estado.iniciando ? 'Empezando…' : textos?.boton}
+                </button>
+                {falta && !estado.iniciando && <p className="text-center text-muted">Te falta: contarnos qué pasó.</p>}
+              </div>
+            )}
+
+            {ofrecePlazos(estado, config) && !contando && (
+              <button
+                type="button"
+                className="inline-flex min-h-11 items-center justify-self-start font-bold text-primary underline-offset-4 hover:underline"
+                onClick={() => pedirInicio(true)}
+                disabled={estado.iniciando}
+              >
+                Solo guardar mis plazos
+              </button>
+            )}
+
+            {!tipo && <p className="rl-help text-center">{AYUDA_ORDEN}</p>}
+          </section>
+        </div>
+
+        {/* En celular la barra fija tapa el final de la página: se deja su alto libre. */}
+        {(contando || estado.disparo === 'esperando') && <div aria-hidden className="h-24 lg:hidden" />}
       </div>
 
-      <section aria-label="Tu foto y lo que pasó" className="rl-card grid gap-5 p-4 lg:p-5">
-        <ZonaFoto
-          foto={estado.foto}
-          miniatura={miniatura}
-          resumen={resumen}
-          senales={senales}
-          onArchivo={a => void recibirFoto(a)}
-          onNoEsEso={() => despachar({ tipo: 'no_es_eso' })}
-          deshabilitado={estado.iniciando}
-        />
-
-        {tipo !== 'suscripcion' && (
-          <div className="grid gap-2.5">
-            <p className="rl-label" id="titulo-relato">Cuéntanos qué pasó</p>
-            <div className="flex items-center gap-3.5">
-              <GrabadorVoz nota={nota} onCambio={cambiarNota} deshabilitado={estado.iniciando} />
-              {!nota && <p className="rl-help"><b className="text-text">Toca y cuéntalo en voz alta.</b><br />Qué compraste, qué falló y qué quieres.</p>}
-            </div>
-            <p className="flex items-center gap-2.5 text-sm text-muted before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">o escríbelo</p>
-            <textarea
-              className="rl-textarea"
-              aria-labelledby="titulo-relato"
-              value={estado.relatoEscrito}
-              onChange={e => despachar({ tipo: 'relato', texto: e.target.value })}
-              onBlur={() => guardarRelato(estado.relatoEscrito)}
-              maxLength={RELATO_MAX}
-              rows={4}
-              disabled={bloqueado}
-              placeholder={ejemploRelato(tipo)}
-            />
-          </div>
-        )}
-
-        {error && <p role="alert" className="rounded-md bg-error-bg px-3 py-2.5 font-bold text-error-fg">{error}</p>}
-
-        {(contando || estado.disparo === 'esperando') && (
-          <BarraDeshacer
-            modo={contando ? 'cuenta' : 'esperando'}
-            onTerminar={() => despachar({ tipo: 'cuenta_terminada' })}
-            onDeshacer={() => despachar({ tipo: 'deshacer' })}
-          />
-        )}
-
-        {mostrarBoton && (
-          <div className="grid gap-2">
-            <button type="button" className="rl-btn rl-btn--primary rl-btn--block" disabled={!listo || estado.iniciando} onClick={() => pedirInicio()}>
-              {estado.iniciando ? 'Empezando…' : textos?.boton}
-            </button>
-            {falta && !estado.iniciando && <p className="text-center text-muted">Te falta: contarnos qué pasó.</p>}
-          </div>
-        )}
-
-        {ofrecePlazos(estado, config) && !contando && (
-          <button
-            type="button"
-            className="inline-flex min-h-11 items-center justify-self-start font-bold text-primary underline-offset-4 hover:underline"
-            onClick={() => pedirInicio(true)}
-            disabled={estado.iniciando}
-          >
-            Solo guardar mis plazos
-          </button>
-        )}
-
-        {!tipo && <p className="rl-help text-center">{AYUDA_ORDEN}</p>}
-      </section>
-
-      <QuePuedesTraer config={config} className="lg:hidden" />
-      {/* En celular la barra fija tapa el final de la página: se deja su alto libre. */}
-      {(contando || estado.disparo === 'esperando') && <div aria-hidden className="h-24 lg:hidden" />}
-    </div>
+      {/* La landing (S2 a S9) solo acompaña al primer paso: con una foto en camino queda la app. */}
+      {inicio && children}
+    </>
   );
 }
 
-function QuePuedesTraer({ config, className }: { config: ConfigEntrada; className?: string }) {
+/** «Sube una foto.» / «Nosotros hacemos» / «el trámite.» en escritorio, de un solo color. El nombre accesible no cambia. */
+function TituloHeroe() {
+  return (
+    <>
+      <span className={css.linea}>Sube una foto.</span>{' '}
+      <span className={css.linea}>
+        Nosotros hacemos <span className={css.salto}>el trámite.</span>
+      </span>
+    </>
+  );
+}
+
+function QuePuedesTraer({ config, enLinea, className }: { config: ConfigEntrada; enLinea: boolean; className?: string }) {
+  const tipos = opcionesTipo(config);
+  // En el héroe: una línea de texto, sin fichas (direccion.md §11.4).
+  if (enLinea) {
+    return (
+      <p className={[css.lineaTraer, className].filter(Boolean).join(' ')}>
+        <b>Qué puedes traer:</b> {queTraer(config)}
+      </p>
+    );
+  }
   return (
     <div className={['grid gap-2', className].filter(Boolean).join(' ')}>
       <p className="text-[13px] font-bold tracking-[0.06em] text-muted uppercase">Qué puedes traer</p>
       <ul className="grid gap-2 lg:grid-cols-2">
-        {opcionesTipo(config).map(t => {
+        {tipos.map(t => {
           const { traer, para, Icono } = TIPOS[t];
           return (
             <li key={t} className="grid grid-cols-[40px_minmax(0,1fr)] items-center gap-3 rounded-md border border-line bg-surface px-3 py-2.5">
