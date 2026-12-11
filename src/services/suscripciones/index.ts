@@ -1,10 +1,8 @@
-// ARRANQUE (paquete N0). El paquete N3 reemplaza el cuerpo de este archivo con los servicios definitivos
-// (docs/spec/suscripciones/02-agentes-y-contratos.md, secciones 5, 6 y 8).
+// Servicios de «Cancela a tiempo» (docs/spec/suscripciones/02-agentes-y-contratos.md, secciones 5, 6 y 8). Paquete N3.
 //
-// El contenedor (src/lib/container.ts) importa de aquí exactamente estos dos nombres, con estas firmas.
-// N3 debe conservarlos para no tener que tocar el contenedor:
-//   - crearRepositorioSuscripciones(almacen, opciones) → RepositorioSuscripciones   (pendiente: lanza)
-//   - crearMensajeroSuscripciones(opciones) → { asegurarAviso, decidir, retirarAvisos }
+// El contenedor (src/lib/container.ts) importa de aquí exactamente estos dos nombres, con estas firmas:
+//   - crearRepositorioSuscripciones(almacen, opciones) → RepositorioSuscripciones   (definitivo: ./repositorio.ts)
+//   - crearMensajeroSuscripciones(opciones) → { asegurarAviso, decidir, retirarAvisos }   (todavía el del arranque)
 //
 // El mensajero de este arranque sigue los pasos de la spec sobre las interfaces de `ServiciosSuscripcion`,
 // así que funciona con el repositorio en memoria y el correo falso (USE_FAKES=1) y deja recorrer todo el flujo.
@@ -12,24 +10,17 @@
 // contra las carreras de la sección 6. Eso es trabajo de N3.
 import {
   ESTADOS_SUSCRIPCION_FINALES, ErrorReclamo, textoSolicitud,
-  type AsegurarAviso, type DecidirSuscripcion, type Efecto, type PasoDecision, type RepositorioSuscripciones,
+  type AsegurarAviso, type DecidirSuscripcion, type Efecto, type PasoDecision,
   type RetirarAvisos, type ServiciosSuscripcion, type Suscripcion, type ValidarSolicitud,
 } from '@/contracts';
 import { fechaLarga, hoyEn } from '@/lib/fechas';
-import type { AlmacenRedis } from '../redis/almacen';
+
+export { crearRepositorioSuscripciones, type OpcionesRepositorioSuscripciones } from './repositorio';
 
 /** Pasada esta ventana la clave de idempotencia ya no protege de un duplicado: no se reenvía. */
 export const VENTANA_REINTENTO_MS = 23 * 3_600_000;
 /** Cuánto espera `decidir` el candado de envío antes de responder ENVIO_EN_CURSO. */
 export const ESPERA_CANDADO_MS = 3_000;
-
-export type OpcionesRepositorioSuscripciones = { ahora?: () => Date };
-
-/** Repositorio de suscripciones sobre Redis, con claves `sus:` y vencimiento absoluto de 45 días. Pendiente del paquete N3. */
-export function crearRepositorioSuscripciones(almacen: AlmacenRedis, opciones: OpcionesRepositorioSuscripciones = {}): RepositorioSuscripciones {
-  void almacen; void opciones;
-  throw new Error('El repositorio de suscripciones en Redis todavía no existe (paquete N3). Usa USE_FAKES=1.');
-}
 
 export type OpcionesMensajeroSuscripciones = {
   /** DEMO_INBOX: a dónde va la solicitud de cancelación. */
