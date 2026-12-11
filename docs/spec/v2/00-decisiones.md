@@ -1,5 +1,7 @@
 # 00 · Decisiones
 
+> **Modificado por la revisión:** D7 pasa a «de 10 toques a 6 (8 la primera vez)» (R19); se intentan las tres funciones (§0). Ver [10-cambios-de-revision.md](10-cambios-de-revision.md), que manda sobre este documento.
+
 Tomadas por Daniel el 11-12-2026. No se reabren en esta etapa. Entrega: sábado 12-12 a las 15:00 de Santiago (repositorio público y video de 2 minutos o menos).
 
 ## 1. Decisiones

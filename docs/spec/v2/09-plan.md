@@ -1,5 +1,7 @@
 # 09 · Plan de construcción
 
+> **Modificado por la revisión:** hitos por ruta crítica y corte duro del sábado 06:00 (R15), corte C0b e integrador (R16), política de secretos (R9). Las olas de §2 y la línea de corte de §4 quedan reemplazadas. Ver [10-cambios-de-revision.md](10-cambios-de-revision.md), que manda sobre este documento.
+
 Entrega oficial: sábado 12-12 a las 15:00 de Santiago. Entrega interna: 13:00. **Congelamiento del código: sábado a las 09:00**; desde ahí solo ensayo, video y correcciones de una línea.
 
 Las horas son de trabajo de un worker, no de reloj. Cada corte va en su rama y su PR, con pruebas, y pasa por una revisión cruzada (lo que escribe Claude lo revisa Codex y al revés).
