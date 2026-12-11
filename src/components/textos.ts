@@ -54,6 +54,8 @@ export const HERRAMIENTA_NOMBRE: Readonly<Record<Herramienta, string>> = {
   escribir: 'Escribe',
   validar: 'Compara los datos',
   revisar: 'Revisa el tono',
+  calcular_compensacion: 'Calcula la compensación',
+  detectar_anomalias: 'Compara los cobros',
 };
 
 export const PASOS_BARRA = ['Contar', 'El equipo trabaja', 'Tú apruebas', 'Enviado'] as const;

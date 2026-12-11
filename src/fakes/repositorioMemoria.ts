@@ -2,7 +2,7 @@
 // escrituras con runId, tabla de transiciones, candado de envío (60 s) y transición perezosa.
 // Guarda en memoria del proceso: NO sirve en Vercel.
 import {
-  Caso, CorridaObsoleta, ESTADOS_CON_CARTA, ErrorReclamo, EventoCaso, MAX_CORRIDAS, NuevoCaso,
+  Caso, decodificarCaso, CorridaObsoleta, ESTADOS_CON_CARTA, ErrorReclamo, EventoCaso, MAX_CORRIDAS, NuevoCaso,
   TransicionInvalida, puedeTransicionar,
   type Archivo, type CierreCorrida, type EventoNuevo, type RepositorioCasos, type ResultadoIniciarCorrida,
 } from '@/contracts';
@@ -57,7 +57,7 @@ export function crearRepositorioMemoria(opciones: OpcionesRepositorioMemoria = {
     const { id: _id, runId: _runId, corridas: _corridas, creadoEn: _creadoEn, ...resto } = cambios;
     void _id; void _runId; void _corridas; void _creadoEn;
     r.caso = Caso.parse({ ...r.caso, ...copia(resto), actualizadoEn: iso() });
-    return copia(r.caso);
+    return decodificarCaso(copia(r.caso));
   }
 
   return {
@@ -71,6 +71,8 @@ export function crearRepositorioMemoria(opciones: OpcionesRepositorioMemoria = {
         estado: 'recibido',
         runId: null,
         corridas: 0,
+        tipo: d.tipo,
+        plazos: [], vuelo: null, cobro: null, clasificacion: null,
         pais: d.pais,
         persona: d.persona,
         relatoEscrito: d.relatoEscrito,
@@ -98,7 +100,7 @@ export function crearRepositorioMemoria(opciones: OpcionesRepositorioMemoria = {
         && Date.parse(r.caso.seguimiento.programadoPara) <= ahora().getTime()) {
         escribir(r, { estado: 'toca_seguimiento' });
       }
-      return copia(r.caso);
+      return decodificarCaso(copia(r.caso));
     },
 
     async iniciarCorrida(id): Promise<ResultadoIniciarCorrida> {
@@ -135,9 +137,11 @@ export function crearRepositorioMemoria(opciones: OpcionesRepositorioMemoria = {
       const r = registro(id);
       exigirCorridaVigente(r, id, runId);
       const marca = iso();
-      const terminales: EventoNuevo[] = cierre.estado === 'listo_para_aprobar'
-        ? [{ tipo: 'caso.estado', estado: 'listo_para_aprobar' }, { tipo: 'caso.listo' }]
-        : [{ tipo: 'caso.error', codigo: cierre.error.codigo, texto: cierre.error.mensaje }];
+      const terminales: EventoNuevo[] = cierre.estado === 'error'
+        ? [{ tipo: 'caso.error', codigo: cierre.error.codigo, texto: cierre.error.mensaje }]
+        : cierre.estado === 'plazos_guardados'
+          ? [{ tipo: 'caso.estado', estado: cierre.estado }, { tipo: 'caso.plazos_guardados', plazos: cierre.cambios.plazos ?? r.caso.plazos }]
+          : [{ tipo: 'caso.estado', estado: cierre.estado }, { tipo: 'caso.listo' }];
 
       // Primero se valida todo; solo si todo es válido se escribe. Aquí no hay `await`:
       // ninguna lectura puede ver un estado intermedio.
@@ -154,7 +158,7 @@ export function crearRepositorioMemoria(opciones: OpcionesRepositorioMemoria = {
       r.caso = caso;
       r.eventos.push(...eventos);
       r.candadoCorrida = null;
-      return copia(r.caso);
+      return decodificarCaso(copia(r.caso));
     },
 
     async guardar(id, cambios) {

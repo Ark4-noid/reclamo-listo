@@ -18,13 +18,13 @@ export const MAX_BYTES_CAPTURA = 1_000_000;
 
 export const EstadoSuscripcion = z.enum([
   'recibido', 'procesando', 'vigilando', 'toca_decidir',
-  'solicitud_enviada', 'mantenida', 'error',
+  'solicitud_enviada', 'mantenida', 'error', 'preparada',
 ]);
 export type EstadoSuscripcion = z.infer<typeof EstadoSuscripcion>;
 
 // Lo que recibe RepositorioSuscripciones.crear
 export const NuevaSuscripcion = z.object({
-  persona: Persona,
+  persona: Persona.nullable(),
   captura: z.object({ mime: z.enum(MIMES_BOLETA), bytes: z.instanceof(Uint8Array) }),
 });
 export type NuevaSuscripcion = z.infer<typeof NuevaSuscripcion>;
@@ -78,7 +78,7 @@ export const SolicitudCancelacion = z.object({
   destinatario: z.string().max(160),
   bloqueDatos: z.string().max(300),
   parrafoSolicitud: z.string().max(300),
-  correoContacto: z.email(),
+  correoContacto: z.email().nullable(),
   fecha: Fecha,
   origen: z.literal('plantilla'),
 });
@@ -126,7 +126,7 @@ export const SuscripcionBase = z.object({
   estado: EstadoSuscripcion,
   runId: z.string().nullable(),
   corridas: z.number().int(),                            // máximo 3
-  persona: Persona,
+  persona: Persona.nullable().default(null),
   fechaCobroManual: Fecha.nullable(),
   lectura: LecturaSuscripcion.nullable(),
   datos: DatosSuscripcion.nullable(),
@@ -148,9 +148,20 @@ export const Suscripcion = SuscripcionBase.superRefine((s, ctx) => {
 
   // estado ∈ {vigilando, toca_decidir, solicitud_enviada, mantenida} ⇒ datos, canal, solicitud y aviso no nulos
   if (ESTADOS_SUSCRIPCION_LISTA.includes(s.estado)) {
-    for (const campo of ['datos', 'canal', 'solicitud', 'aviso'] as const) {
+    for (const campo of ['datos', 'canal', 'solicitud', 'aviso', 'persona'] as const) {
       if (s[campo] === null) falla([campo], `${campo} no puede ser nulo en estado ${s.estado}`);
     }
+    if (s.solicitud?.correoContacto === null) falla(['solicitud', 'correoContacto'], 'Una suscripción activa exige correo de contacto');
+  }
+
+  if (s.estado === 'preparada') {
+    for (const campo of ['datos', 'canal', 'solicitud'] as const) {
+      if (s[campo] === null) falla([campo], `${campo} no puede ser nulo en estado preparada`);
+    }
+    if (s.persona !== null || s.aviso !== null || s.decision !== null) {
+      falla(['aviso'], 'Una suscripción preparada todavía no tiene contacto, aviso ni decisión');
+    }
+    if (s.solicitud && s.solicitud.correoContacto !== null) falla(['solicitud', 'correoContacto'], 'Una suscripción preparada no inventa un contacto');
   }
 
   // estado = solicitud_enviada ⇒ decision.opcion = cancelar y decision.correo.estado = hecho
@@ -189,6 +200,21 @@ export const Suscripcion = SuscripcionBase.superRefine((s, ctx) => {
 });
 export type Suscripcion = z.infer<typeof Suscripcion>;
 
+/** Una preparación sin contacto solo está disponible durante sus primeras 24 horas (R7). */
+export function preparadaVencida(s: Pick<Suscripcion, 'estado' | 'creadoEn'>, ahora: Date): boolean {
+  return s.estado === 'preparada' && ahora.getTime() >= Date.parse(s.creadoEn) + 86_400_000;
+}
+
+/** Único punto de entrada para registros persistidos, compatible con los anteriores a v2. */
+export function decodificarSuscripcion(json: unknown): Suscripcion {
+  const datos: unknown = typeof json === 'string' ? JSON.parse(json) : json;
+  if (datos === null || typeof datos !== 'object' || Array.isArray(datos)) return Suscripcion.parse(datos);
+  return Suscripcion.parse({
+    runId: null, persona: null, fechaCobroManual: null, lectura: null, datos: null,
+    canal: null, solicitud: null, aviso: null, decision: null, error: null, ...datos,
+  });
+}
+
 /**
  * Tabla única de transiciones. `RepositorioSuscripciones.guardar` rechaza cualquier otra.
  *
@@ -201,7 +227,8 @@ export type Suscripcion = z.infer<typeof Suscripcion>;
  */
 export const TRANSICIONES_SUSCRIPCION: Readonly<Record<EstadoSuscripcion, readonly EstadoSuscripcion[]>> = {
   recibido: ['procesando'],
-  procesando: ['vigilando', 'error'],
+  procesando: ['vigilando', 'preparada', 'error'],
+  preparada: ['vigilando'],
   error: ['procesando'],
   vigilando: ['toca_decidir', 'solicitud_enviada', 'mantenida'],
   toca_decidir: ['solicitud_enviada', 'mantenida'],
@@ -219,8 +246,8 @@ export function puedeTransicionarSuscripcion(de: EstadoSuscripcion, a: EstadoSus
 export const PARRAFO_SOLICITUD = 'Solicito la cancelación de mi suscripción y que no se realicen nuevos cargos automáticos.';
 
 /** Cierre fijo. Dice a dónde responder; no afirma con qué correo está registrada la cuenta. */
-export function cierreSolicitud(correoContacto: string): string {
-  return `Agradeceré la confirmación por escrito. Pueden responderme a ${correoContacto}.`;
+export function cierreSolicitud(correoContacto: string | null): string {
+  return `Agradeceré la confirmación por escrito. Pueden responderme a ${correoContacto ?? '[Tu correo]'}.`;
 }
 
 /** Párrafos de la solicitud, siempre en el mismo orden: bloqueDatos · parrafoSolicitud · cierre fijo. */
@@ -272,3 +299,21 @@ export type PasoDecision = z.infer<typeof PasoDecision>;
 
 export const DecidirRespuesta = z.object({ suscripcion: Suscripcion, pasos: z.array(PasoDecision) });
 export type DecidirRespuesta = z.infer<typeof DecidirRespuesta>;
+
+export const ContactoSuscripcionPeticion = CrearSuscripcionCampos;
+export type ContactoSuscripcionPeticion = z.infer<typeof ContactoSuscripcionPeticion>;
+export const ContactoSuscripcionRespuesta = z.object({ suscripcion: Suscripcion });
+export type ContactoSuscripcionRespuesta = z.infer<typeof ContactoSuscripcionRespuesta>;
+
+/** Resumen público mínimo, sin persona, importes ni solicitud. Fuente: v2/04 §1. */
+export const ResumenSuscripcion = z.strictObject({
+  id: z.string(),
+  tipo: z.literal('suscripcion'),
+  estado: EstadoSuscripcion,
+  estadoTexto: z.string(),
+  servicio: z.string().nullable(),
+  fechaCobro: Fecha.nullable(),
+  montoTexto: z.string().max(80).nullable(),
+  actualizadoEn: z.iso.datetime(),
+});
+export type ResumenSuscripcion = z.infer<typeof ResumenSuscripcion>;

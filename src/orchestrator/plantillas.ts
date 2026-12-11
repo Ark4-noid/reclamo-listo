@@ -49,6 +49,8 @@ export function fallaSegura(hechos: Hechos, extra: readonly (Fecha | null)[] = [
 /** El párrafo de la petición: texto fijo por petición y escenario. */
 export function peticionDePlantilla(escenario: Escenario, peticion: Peticion): string {
   switch (escenario) {
+    case 'retracto':
+      return 'Solicito la revocación de mi consentimiento y el reintegro del precio pagado.';
     case 'dentro_de_plazo':
       return `Por lo anterior, solicito ${PETICION_TEXTO[peticion]}.`;
     case 'revisar_garantia':

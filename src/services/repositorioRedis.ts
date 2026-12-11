@@ -16,7 +16,7 @@
 // Los eventos se guardan sin `seq`: es su posición en la lista (la lista solo crece y se borra
 // al iniciar otra corrida). Así el cierre agrega los eventos terminales sin saber cuántos hay.
 import {
-  Caso, CorridaObsoleta, ESTADOS_CON_CARTA, ErrorReclamo, EventoCaso, MAX_CORRIDAS, NuevoCaso,
+  Caso, decodificarCaso, CorridaObsoleta, ESTADOS_CON_CARTA, ErrorReclamo, EventoCaso, MAX_CORRIDAS, NuevoCaso,
   TransicionInvalida, puedeTransicionar,
   type Archivo, type CierreCorrida, type EventoNuevo, type RepositorioCasos, type ResultadoIniciarCorrida,
 } from '@/contracts';
@@ -65,7 +65,7 @@ export function crearRepositorioRedis(almacen: AlmacenRedis, opciones: OpcionesR
 
   async function leerCrudo(id: string): Promise<{ crudo: string; caso: Caso } | null> {
     const crudo = await almacen.get(clave.caso(id));
-    return crudo === null ? null : { crudo, caso: JSON.parse(crudo) as Caso };
+    return crudo === null ? null : { crudo, caso: decodificarCaso(crudo) };
   }
 
   async function exigirCrudo(id: string): Promise<{ crudo: string; caso: Caso }> {
@@ -138,6 +138,8 @@ export function crearRepositorioRedis(almacen: AlmacenRedis, opciones: OpcionesR
         estado: 'recibido',
         runId: null,
         corridas: 0,
+        tipo: d.tipo,
+        plazos: [], vuelo: null, cobro: null, clasificacion: null,
         pais: d.pais,
         persona: d.persona,
         relatoEscrito: d.relatoEscrito,
@@ -207,9 +209,11 @@ export function crearRepositorioRedis(almacen: AlmacenRedis, opciones: OpcionesR
       return actualizar(id, caso => {
         exigirCorridaVigente(caso, runId);
         const marca = iso();
-        const terminales: EventoNuevo[] = cierre.estado === 'listo_para_aprobar'
-          ? [{ tipo: 'caso.estado', estado: 'listo_para_aprobar' }, { tipo: 'caso.listo' }]
-          : [{ tipo: 'caso.error', codigo: cierre.error.codigo, texto: cierre.error.mensaje }];
+        const terminales: EventoNuevo[] = cierre.estado === 'error'
+          ? [{ tipo: 'caso.error', codigo: cierre.error.codigo, texto: cierre.error.mensaje }]
+          : cierre.estado === 'plazos_guardados'
+            ? [{ tipo: 'caso.estado', estado: cierre.estado }, { tipo: 'caso.plazos_guardados', plazos: cierre.cambios.plazos ?? caso.plazos }]
+            : [{ tipo: 'caso.estado', estado: cierre.estado }, { tipo: 'caso.listo' }];
         const nuevo = fusionar(caso, cierre.cambios ?? {}, {
           estado: cierre.estado,
           error: cierre.estado === 'error' ? cierre.error : null,

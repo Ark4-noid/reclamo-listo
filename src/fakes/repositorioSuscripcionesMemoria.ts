@@ -3,7 +3,7 @@
 // `vigilando` → `toca_decidir` y vencimiento absoluto fijado al crear. Guarda en memoria del proceso: NO sirve en Vercel.
 import {
   CorridaObsoleta, DIAS_VIDA_SUSCRIPCION, ESTADOS_SUSCRIPCION_LISTA, ErrorReclamo, EventoCaso, MAX_CORRIDAS_SUSCRIPCION,
-  NuevaSuscripcion, Suscripcion, TransicionInvalida, puedeTransicionarSuscripcion,
+  NuevaSuscripcion, Suscripcion, decodificarSuscripcion, preparadaVencida, TransicionInvalida, puedeTransicionarSuscripcion,
   type Archivo, type CierreCorridaSuscripcion, type EventoNuevo, type RepositorioSuscripciones, type ResultadoIniciarCorrida,
 } from '@/contracts';
 import { nuevoCasoId, nuevoRunId } from '@/lib/ids';
@@ -12,6 +12,7 @@ const VENCE_CANDADO_CORRIDA_MS = 150_000;
 const VENCE_CANDADO_ENVIO_MS = 60_000;
 const VENCE_ENVIO_EN_VUELO_MS = 330_000;
 const MS_DIA = 86_400_000;
+const ESTADOS_CON_RESULTADO = new Set(['preparada', ...ESTADOS_SUSCRIPCION_LISTA]);
 
 type Registro = {
   suscripcion: Suscripcion;
@@ -41,7 +42,7 @@ export function crearRepositorioSuscripcionesMemoria(opciones: OpcionesRepositor
   /** Un registro vencido ya no existe, igual que una clave de Redis. */
   function buscar(id: string): Registro | undefined {
     const r = registros.get(id);
-    if (r && Date.parse(r.suscripcion.venceEn) <= ahora().getTime()) {
+    if (r && (Date.parse(r.suscripcion.venceEn) <= ahora().getTime() || preparadaVencida(r.suscripcion, ahora()))) {
       registros.delete(id);
       return undefined;
     }
@@ -74,7 +75,7 @@ export function crearRepositorioSuscripcionesMemoria(opciones: OpcionesRepositor
 
   function escribir(r: Registro, cambios: Partial<Suscripcion>): Suscripcion {
     r.suscripcion = Suscripcion.parse({ ...r.suscripcion, ...limpiar(cambios), actualizadoEn: iso() });
-    return copia(r.suscripcion);
+    return decodificarSuscripcion(copia(r.suscripcion));
   }
 
   /** El candado de envío existe, no venció y es de `token`. */
@@ -118,12 +119,12 @@ export function crearRepositorioSuscripcionesMemoria(opciones: OpcionesRepositor
       if (estado === 'vigilando' && aviso && Date.parse(aviso.instante) <= ahora().getTime()) {
         escribir(r, { estado: 'toca_decidir' });
       }
-      return copia(r.suscripcion);
+      return decodificarSuscripcion(copia(r.suscripcion));
     },
 
     async iniciarCorrida(id, cambios): Promise<ResultadoIniciarCorrida> {
       const r = registro(id);
-      if (ESTADOS_SUSCRIPCION_LISTA.includes(r.suscripcion.estado)) return { resultado: 'ya_lista' };
+      if (ESTADOS_CON_RESULTADO.has(r.suscripcion.estado)) return { resultado: 'ya_lista' };
       const viva = corridaViva(r);
       if (viva) return { resultado: 'en_curso', runId: viva };
       if (r.suscripcion.corridas >= MAX_CORRIDAS_SUSCRIPCION) return { resultado: 'sin_reintentos' };
@@ -154,7 +155,7 @@ export function crearRepositorioSuscripcionesMemoria(opciones: OpcionesRepositor
       const r = registro(id);
       exigirCorridaVigente(r, id, runId);
       const marca = iso();
-      const terminal: EventoNuevo = cierre.estado === 'vigilando'
+      const terminal: EventoNuevo = cierre.estado !== 'error'
         ? { tipo: 'caso.listo' }
         : { tipo: 'caso.error', codigo: cierre.error.codigo, texto: cierre.error.mensaje };
 
@@ -171,7 +172,7 @@ export function crearRepositorioSuscripcionesMemoria(opciones: OpcionesRepositor
       r.suscripcion = suscripcion;
       r.eventos.push(evento);
       r.candadoCorrida = null;
-      return copia(r.suscripcion);
+      return decodificarSuscripcion(copia(r.suscripcion));
     },
 
     async guardar(id, cambios) {

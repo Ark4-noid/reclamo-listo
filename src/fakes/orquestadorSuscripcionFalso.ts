@@ -40,20 +40,27 @@ export function crearOrquestadorSuscripcionFalso(opciones: OpcionesOrquestadorSu
         }
       }
 
+      const persona = registro.persona;
+      if (!persona) {
+        await deps.suscripciones.cerrarCorrida(id, runId, { estado: 'preparada',
+          cambios: resultadoSuscripcionEjemplo({ id, hoy, persona: null, cierre: deps.ahora(), fechaCobroManual: registro.fechaCobroManual }),
+        });
+        return;
+      }
       const resultado = (cierre: Date) => resultadoSuscripcionEjemplo({
         id,
         hoy,
-        persona: registro.persona,
+        persona,
         cierre,
         segundosAviso,
         fechaCobroManual: registro.fechaCobroManual,
-        correoPermitido: puedeRecibirAviso(registro.persona.correo),
+        correoPermitido: puedeRecibirAviso(persona.correo),
       });
 
       // `caso.listo` no se emite aquí: lo agrega `cerrarCorrida`, en el mismo paso en que guarda
       // el resultado, el estado y el aviso.
       const previsto = resultado(deps.ahora());
-      const eventos = eventosSuscripcionEjemplo({ hoy, datos: previsto.datos, aviso: previsto.aviso })
+      const eventos = eventosSuscripcionEjemplo({ hoy, datos: previsto.datos, aviso: previsto.aviso! })
         .filter(e => e.tipo !== 'caso.listo');
       for (const evento of eventos) {
         await esperar(pausaMs());

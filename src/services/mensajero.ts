@@ -58,6 +58,7 @@ function avisoDemo(canal: string | null): string {
 
 /** Cuerpo de la carta a la empresa. Solo depende de datos que no cambian entre reintentos. */
 export function cuerpoCarta(caso: Caso, carta: Carta, canal: string | null): { texto: string; html: string } {
+  if (!caso.persona) throw new ErrorReclamo('DATOS_INVALIDOS');
   const parrafos = parrafosCarta(carta);
   const fecha = fechaLarga(carta.fecha);
   const texto = [
@@ -79,9 +80,10 @@ export function cuerpoCarta(caso: Caso, carta: Carta, canal: string | null): { t
 
 /** Recordatorio a la persona. Solo depende del caso y de la fecha de envío ya guardada. */
 export function cuerpoAviso(caso: Caso, enviadoEn: string, urlBase: string): { asunto: string; texto: string; html: string } {
+  if (!caso.persona || !caso.pais) throw new ErrorReclamo('DATOS_INVALIDOS');
   const tienda = caso.hechos?.tienda ?? 'la tienda';
   const enlace = `${urlBase}/caso/${caso.id}`;
-  const saludo = `Hola, ${caso.persona.nombre}. El ${fechaLarga(hoyEn(caso.pais, new Date(enviadoEn)))} enviamos tu reclamo a ${tienda}. Revisa tu correo: ¿te respondieron?`;
+  const saludo = `Hola, ${caso.persona.nombre}. El ${fechaLarga(hoyEn(caso.pais ?? 'MX', new Date(enviadoEn)))} enviamos tu reclamo a ${tienda}. Revisa tu correo: ¿te respondieron?`;
   const cierre = `Si no te respondieron, ya tenemos listo tu reclamo ante ${ORGANISMO[caso.pais]}.`;
   return {
     asunto: `Hoy toca revisar tu reclamo a ${tienda}`,
@@ -108,7 +110,7 @@ export function pasosDe(caso: Caso): PasoEnvio[] {
       paso: 'seguimiento',
       ok: seguimiento !== null,
       texto: seguimiento
-        ? `Recordatorio para el ${fechaLarga(hoyEn(caso.pais, new Date(seguimiento.programadoPara)))}`
+        ? `Recordatorio para el ${fechaLarga(hoyEn(caso.pais ?? 'MX', new Date(seguimiento.programadoPara)))}`
         : 'Recordatorio sin programar',
     },
   ];
@@ -119,7 +121,7 @@ export function pasosDe(caso: Caso): PasoEnvio[] {
 export function crearMensajero(o: OpcionesMensajero): { aprobarYEnviar: AprobarYEnviar } {
   const permitido = destinosPermitidos(o.buzonDemo, o.permitidos);
 
-  const aprobarYEnviar: AprobarYEnviar = async (casoId, cartaVersion, deps) => {
+  const aprobarYEnviar: AprobarYEnviar = async (casoId, cartaVersion, deps, personaNueva) => {
     // Paso 1 (y 3): estado enviado o posterior → resultado existente; si no está listo o la versión no es la vigente → 409.
     const comprobar = async (): Promise<{ caso: Caso; yaEnviado: boolean }> => {
       const caso = await deps.casos.leer(casoId);
@@ -140,8 +142,14 @@ export function crearMensajero(o: OpcionesMensajero): { aprobarYEnviar: AprobarY
       const segunda = await comprobar();
       if (segunda.yaEnviado) return { caso: segunda.caso, pasos: pasosDe(segunda.caso) };
       let caso = segunda.caso;
+      const persona = caso.envio?.persona ?? caso.persona ?? personaNueva;
+      const pais = caso.envio?.pais ?? caso.pais;
+      if (!persona) throw new ErrorReclamo('FALTA_PERSONA');
+      if (!pais) throw new ErrorReclamo('DATOS_INVALIDOS');
+      caso = { ...caso, persona, pais, carta: caso.envio?.carta ?? caso.carta };
       const carta = caso.carta;
       if (!carta) throw new ErrorReclamo('ESTADO_INVALIDO');
+      if (caso.envio) caso = await deps.casos.guardar(casoId, { persona, pais, carta });
 
       // Un registro de otra versión de la carta no sirve: se empieza de cero.
       const previo = caso.envio?.cartaVersion === cartaVersion ? caso.envio : null;
@@ -163,11 +171,11 @@ export function crearMensajero(o: OpcionesMensajero): { aprobarYEnviar: AprobarY
         caso = await deps.casos.guardar(casoId, { envio });
       } else {
         // Paso 4: defensa final.
-        const problemas = o.validar?.(caso, hoyEn(caso.pais, deps.ahora())) ?? [];
+        const problemas = o.validar?.(caso, hoyEn(pais, deps.ahora())) ?? [];
         if (problemas.length > 0) throw new ErrorReclamo('CARTA_NO_VALIDA', { problemas });
 
         // Paso 5: PDF y huella.
-        const pdf = await deps.pdf.generar(caso);
+        const pdf = previo?.pdfBase64 ? new Uint8Array(Buffer.from(previo.pdfBase64, 'base64')) : await deps.pdf.generar(caso);
         // En un reintento, el PDF regenerado debe ser el mismo que se registró: si no, no se envía
         // (ni se actualiza la huella en silencio). Con otra huella, además, Resend rechazaría la clave.
         if (previo && huella(pdf) !== previo.pdfSha256) {
@@ -183,19 +191,21 @@ export function crearMensajero(o: OpcionesMensajero): { aprobarYEnviar: AprobarY
           para: o.buzonDemo,
           asunto: carta.asunto,
           canalMostrado: caso.canal?.correo ?? caso.canal?.urlFormulario ?? null,
-          copiaALaPersona: permitido(caso.persona.correo),
+          copiaALaPersona: permitido(persona.correo),
           pdfSha256: huella(pdf),
           // `en` guarda el instante del primer intento mientras el efecto no esté hecho.
           correo: { estado: 'pendiente', clave: `correo:${casoId}:v${cartaVersion}`, idProveedor: null, en: deps.ahora().toISOString() },
           enviadoEn: null,
+          persona, pais, carta, pdfBase64: Buffer.from(pdf).toString('base64'),
         };
-        if (!previo) {
-          caso = await deps.casos.guardar(casoId, { envio });
+        envio = { ...envio, persona, pais, carta, pdfBase64: Buffer.from(pdf).toString('base64') };
+        if (!previo || !previo.pdfBase64) {
+          caso = await deps.casos.guardar(casoId, { envio, persona, pais, carta });
         } else if (previo.correo.estado === 'fallo') {
           // El intento anterior fue rechazado: no salió nada. Este es un intento nuevo, y su ventana
           // de idempotencia cuenta desde ahora (se registra ANTES del efecto, como el primero).
-          envio = { ...previo, correo: { ...previo.correo, estado: 'pendiente', en: deps.ahora().toISOString() } };
-          caso = await deps.casos.guardar(casoId, { envio });
+          envio = { ...envio, correo: { ...previo.correo, estado: 'pendiente', en: deps.ahora().toISOString() } };
+          caso = await deps.casos.guardar(casoId, { envio, persona, pais, carta });
         }
 
         // Paso 7: el envío, con la clave de idempotencia del registro.
@@ -203,8 +213,8 @@ export function crearMensajero(o: OpcionesMensajero): { aprobarYEnviar: AprobarY
         const cuerpo = cuerpoCarta(caso, carta, envio.canalMostrado);
         const mensaje: MensajeCorreo = {
           para: envio.para,
-          ...(envio.copiaALaPersona ? { cc: caso.persona.correo } : {}),
-          responderA: caso.persona.correo,
+          ...(envio.copiaALaPersona ? { cc: persona.correo } : {}),
+          responderA: persona.correo,
           asunto: envio.asunto,
           texto: cuerpo.texto,
           html: cuerpo.html,
@@ -240,11 +250,11 @@ export function crearMensajero(o: OpcionesMensajero): { aprobarYEnviar: AprobarY
         seguimiento = caso.seguimiento;
       } else {
         const ahora = deps.ahora();
-        const programado = instanteSeguimiento(ahora, caso.pais, o.segundosSeguimiento);
+        const programado = instanteSeguimiento(ahora, pais, o.segundosSeguimiento);
         seguimiento = {
           programadoPara: programado.toISOString(),
           // null = no se programa aviso: el correo de la persona no está permitido en modo demostración.
-          aviso: permitido(caso.persona.correo)
+          aviso: permitido(persona.correo)
             ? { estado: 'pendiente', clave: `aviso:${casoId}`, idProveedor: null, en: null }
             : null,
           respuesta: 'pendiente',
@@ -260,7 +270,7 @@ export function crearMensajero(o: OpcionesMensajero): { aprobarYEnviar: AprobarY
         let aviso: Efecto = seguimiento.aviso;
         try {
           const { id } = await deps.correo.enviar({
-            para: caso.persona.correo,
+            para: persona.correo,
             asunto: cuerpo.asunto,
             texto: cuerpo.texto,
             html: cuerpo.html,

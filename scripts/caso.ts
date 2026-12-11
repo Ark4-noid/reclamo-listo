@@ -41,6 +41,8 @@ function describir(e: EventoCaso): string {
     case 'agente.mensaje': return `agente.mensaje   ${e.de} → ${e.para}   ${e.texto}`;
     case 'agente.error': return `agente.error     ${e.agente.padEnd(11)} ${e.texto}${e.seRecupera ? '   (se recupera)' : ''}`;
     case 'caso.listo': return 'caso.listo';
+    case 'caso.plazos_guardados': return `caso.plazos_guardados ${e.plazos.length}`;
+    case 'entrada.clasificada': return `entrada.clasificada ${e.clasificacion.tipo}`;
     case 'caso.error': return `caso.error       ${e.codigo}   ${e.texto}`;
   }
 }
