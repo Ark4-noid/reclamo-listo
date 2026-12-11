@@ -9,15 +9,19 @@ import manifest from './tomas.json';
 import { correosPrivados, protectRecording } from './privacidad';
 
 // Shared contract authored by the animation worker; no separate filename convention.
+// Since v3 the takes live inside each scene piece (`escena` + `tomas`), composited in the 3D phone frame.
+const caminos = manifest.bloques.E.piezas[0]!.tomas;
+const c1 = manifest.bloques.C1.piezas.find((pieza) => 'escena' in pieza)?.tomas?.telefono.archivo;
+if (!c1) throw new Error('tomas.json: C1 has no scene piece with a phone take');
 const takes = {
-  c1: manifest.bloques.C1.piezas[1]!.archivo,
-  c2: manifest.bloques.C2.piezas[0]!.archivo,
-  c3: manifest.bloques.C3.piezas[0]!.archivo,
-  c4: manifest.bloques.C4.piezas[0]!.dividida[0]!,
-  'e-plazos': manifest.bloques.E.huecos.retracto,
-  'e-vuelo': manifest.bloques.E.huecos.vuelo,
-  'e-cobro': manifest.bloques.E.huecos.cobro,
-  'e-suscripcion': manifest.bloques.E.huecos.suscripcion,
+  c1,
+  c2: manifest.bloques.C2.piezas[0]!.tomas.telefono.archivo,
+  c3: manifest.bloques.C3.piezas[0]!.tomas.telefono.archivo,
+  c4: manifest.bloques.C4.piezas[0]!.tomas.telefono.archivo,
+  'e-plazos': caminos.retracto.archivo,
+  'e-vuelo': caminos.vuelo.archivo,
+  'e-cobro': caminos.cobro.archivo,
+  'e-suscripcion': caminos.suscripcion.archivo,
 };
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -340,7 +344,9 @@ async function main(): Promise<void> {
   const allowlist = process.env.ALLOWED_RECIPIENTS?.split(',').map(email => email.trim().toLowerCase());
   if (!probe && recipient && !allowlist?.includes(recipient)) throw new Error('DEMO_RECIPIENT requires a verified runtime ALLOWED_RECIPIENTS entry; no app writes');
   if (!probe && existsSync(path.join(output, 'marcas.json'))) throw new Error('Output already contains a run; choose a fresh --output directory');
-  let wav = option('--wav') ?? args.find((arg, i) => /\.wav$/i.test(arg) && (i === 0 || !args[i - 1]?.startsWith('--')));
+  // la nota de voz del micrófono simulado: --wav, el WAV posicional o la variable RECLAMO_NOTA_VOZ (la de Mariana es sintética)
+  let wav = option('--wav') ?? args.find((arg, i) => /\.wav$/i.test(arg) && (i === 0 || !args[i - 1]?.startsWith('--'))) ??
+    (process.env.RECLAMO_NOTA_VOZ || undefined);
   if (!probe) {
     command('ffmpeg', ['-version']); command('ffprobe', ['-version']);
     mkdirSync(rawDir, { recursive: true });
