@@ -60,6 +60,18 @@ describe('panel.json', () => {
   });
 });
 
+describe('app.css', () => {
+  it('light-dark() solo dentro de @supports, con respaldo fuera (Deska con Chromium < 123)', () => {
+    const css = leer('app.css').replace(/\/\*[\s\S]*?\*\//g, '');
+    const bloques = css.match(/@supports \(color: light-dark\([^)]*\)\) \{[\s\S]*?\n\}/g) ?? [];
+    const fuera = bloques.reduce((resto, bloque) => resto.replace(bloque, ''), css);
+    expect(fuera).not.toContain('light-dark(');
+    for (const bloque of bloques) {
+      for (const [, variable] of bloque.matchAll(/(--[\w-]+):\s*light-dark\(/g)) expect(fuera, variable).toMatch(new RegExp(`${variable}:`));
+    }
+  });
+});
+
 describe('carpeta del panel', () => {
   const lista = archivos(CARPETA_PANEL);
 

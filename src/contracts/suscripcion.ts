@@ -305,7 +305,7 @@ export type ContactoSuscripcionPeticion = z.infer<typeof ContactoSuscripcionPeti
 export const ContactoSuscripcionRespuesta = z.object({ suscripcion: Suscripcion });
 export type ContactoSuscripcionRespuesta = z.infer<typeof ContactoSuscripcionRespuesta>;
 
-/** Resumen público mínimo, sin persona, importes ni solicitud. Fuente: v2/04 §1. */
+/** Resumen público mínimo, sin persona, correo, solicitud ni tokens. Fuente: v2/10 R6. */
 export const ResumenSuscripcion = z.strictObject({
   id: z.string(),
   tipo: z.literal('suscripcion'),

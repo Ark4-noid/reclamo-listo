@@ -1,7 +1,7 @@
 // «Cancela a tiempo», paso 2 de N1: el orquestador con agentes simulados.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AgentesSuscripcion, ContextoSuscripcion, DetectiveSuscripcion, LectorSuscripcion } from '@/agents/suscripcion/tipos';
-import { Suscripcion, type CanalCancelacion, type EventoCaso, type Fecha, type LecturaSuscripcion, type ServiciosSuscripcion } from '@/contracts';
+import { Suscripcion, type CanalCancelacion, type EventoCaso, type Fecha, type LecturaSuscripcion, type Persona, type ServiciosSuscripcion } from '@/contracts';
 import {
   CANAL_CANCELACION, crearCorreoConsola, crearRepositorioSuscripcionesMemoria,
 } from '@/fakes';
@@ -38,8 +38,8 @@ function preparar(o: { inicio?: string; repositorio?: (r: ServiciosSuscripcion['
   const lineas: string[] = [];
   return {
     deps, memoria, lineas,
-    async iniciar(fechaCobroManual?: Fecha) {
-      const { id } = await memoria.crear({ persona: PERSONA, captura: { mime: 'image/png', bytes: new Uint8Array([1, 2, 3]) } });
+    async iniciar(fechaCobroManual?: Fecha, persona: Persona | null = PERSONA) {
+      const { id } = await memoria.crear({ persona, captura: { mime: 'image/png', bytes: new Uint8Array([1, 2, 3]) } });
       const inicio = await memoria.iniciarCorrida(id, fechaCobroManual ? { fechaCobroManual } : undefined);
       if (inicio.resultado !== 'iniciada') throw new Error('la corrida no inició');
       return { id, runId: inicio.runId };
@@ -117,10 +117,21 @@ describe('orquestador de suscripciones con agentes simulados', () => {
   });
 
   it('si el correo de la persona no está permitido, el aviso se guarda sin efecto de correo', async () => {
-    const p = preparar();
+    const cerrar = vi.fn();
+    const p = preparar({ repositorio: r => ({ ...r, cerrarCorrida: async (...args) => { cerrar(args[2].estado); return r.cerrarCorrida(...args); } }) });
     const { id, runId } = await p.iniciar();
     await p.procesar({}, { puedeRecibirAviso: () => false })(id, runId, p.deps, {});
     expect(await p.memoria.leer(id)).toMatchObject({ estado: 'vigilando', aviso: { correo: null, para: PERSONA.correo } });
+    expect(cerrar.mock.calls).toEqual([['vigilando']]);
+  });
+
+  it('EV117: sin persona termina preparada sin aviso ni correo', async () => {
+    const p = preparar();
+    const enviar = vi.spyOn(p.deps.correo, 'enviar');
+    const { id, runId } = await p.iniciar(undefined, null);
+    await p.procesar()(id, runId, p.deps, {});
+    expect(await p.memoria.leer(id)).toMatchObject({ estado: 'preparada', persona: null, aviso: null, error: null });
+    expect(enviar).not.toHaveBeenCalled();
   });
 
   it('captura ilegible: CAPTURA_ILEGIBLE, sin llamar al Detective', async () => {
