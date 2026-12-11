@@ -1,5 +1,5 @@
 // Textos de «Tus plazos» (docs/spec/v2/06 §7 y R10). Nunca «perdiste» ni «fuera de plazo».
-import type { BaseFecha, Certeza, Plazo, PlazoId } from '@/contracts';
+import type { BaseFecha, Certeza, Pais, Plazo, PlazoId } from '@/contracts';
 import { fechaLarga } from '@/lib/fechas';
 
 export const TITULO_PLAZO: Readonly<Record<PlazoId, string>> = {
@@ -71,3 +71,8 @@ export const NOTA_BUZON_PRUEBA = 'Modo demostración: los avisos llegan a un buz
 export const AVISOS_APAGADOS = 'Los avisos por correo no están activos en este momento. Tus plazos quedan guardados en este enlace.';
 export const TEXTO_SOLO_PLAZOS = 'Guardamos solo tus plazos. La foto y el relato ya se borraron.';
 export const TEXTO_FOTO_NUEVA = 'Para reclamar necesitamos otra foto de tu ticket: la anterior ya se borró.';
+
+/** Segundo paso tras «Arrepentirme»: en México se revoca la compra (LFPC art. 56); en los demás países, retracto. */
+export function rotuloCartaArrepentimiento(pais: Pais): string {
+  return pais === 'MX' ? 'Preparar mi carta de revocación' : 'Preparar mi carta de retracto';
+}
