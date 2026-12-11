@@ -6,18 +6,17 @@ Código del video de `docs/video/guion.md`, según la especificación de `docs/v
 
 | Archivo | Qué hace |
 |---|---|
-| `animaciones/b-promesa.html`, `d-por-dentro.html`, `e-cinco-caminos.html`, `g-como-lo-hicimos.html` | Las cuatro animaciones (5, 20, 14 y 8 s). Cada una es una página determinista: la imagen es una función pura de `t` (`window.__frame(t)`) |
-| `animaciones/c2-agentes.html` | Fondo de C2 (20 s): en la columna derecha, el agente que nombra la voz y las herramientas que emite en la app; el teléfono va encima, a la izquierda |
-| `animaciones/c3-ley.html` | Fondo de C3 (7 s): el artículo principal que cita la carta, su resumen y su fuente oficial (los del caso de demostración), y «Tú decides: Aprobar y enviar» |
-| `animaciones/comun.js`, `comun.css`, `iconos.js` | Motor común (tiempos, curvas, registro de cajas para el QA), tokens de marca, fuentes del repo e íconos de lucide |
-| `animaciones/capa.html`, `tarjeta.html` | Capa transparente del montaje (aviso fijo, rótulos, subtítulos y tarjeta final) y tarjeta «TOMA PENDIENTE» |
+| `animaciones/b-promesa.html`, `d-por-dentro.html`, `g-como-lo-hicimos.html`, `h-cierre.html` | Animaciones de bloque entero (5, 20, 8 y 6 s) en el lenguaje v3 (dirección §7): fondo Tinta, luz Maíz que respira, vidrio y tipografía cinética. Cada una es una página determinista: la imagen es una función pura de `t` (`window.__frame(t)`). La entrada de D es la única transición con falla digital; el resto del corte va con cortes secos |
+| `animaciones/c1-pedir.html`, `c2-agentes.html`, `c3-aprobar.html`, `c4-resultado.html`, `e-cinco-caminos.html` | Escenas con teléfono (9, 20, 7, 11 y 14 s): la toma real de la app entra cuadro a cuadro dentro de un marco de teléfono 3D en perspectiva, con la luz Maíz detrás; lo que la acompaña va en la columna derecha (x ≥ 840). Si una toma falta, el marco muestra «Toma pendiente» (en E, el camino queda solo con su objeto) |
+| `animaciones/comun.js`, `comun.css`, `telefono.js`, `iconos.js` | Motor común (tiempos, curvas, luz, tecleo, registro de cajas para el QA), tokens v3, el marco de teléfono con su cámara, fuentes del repo e íconos de lucide |
+| `animaciones/capa.html`, `tarjeta.html` | Capa transparente del montaje (aviso fijo en mono arriba a la izquierda, rótulos en ficha de vidrio y subtítulos de marca: Atkinson 600 blancos con sombra, dos renglones) y tarjeta «Toma pendiente» en vidrio |
 | `guion.py` | Lee los bloques del guion (tiempos y texto de la voz, sin lo que va entre corchetes) |
 | `voz.py` | Narración provisoria con ElevenLabs, un archivo por bloque con alineación por palabra (clave solo desde `ELEVENLABS_API_KEY`) |
 | `render.py` | Renderiza las animaciones a MP4 1920 × 1080 a 30 fps con Chromium sin interfaz en N procesos. Ancla los tiempos internos a la voz (`anclas.json`). Al renderizar G recalcula las cifras con `cifras.py` |
 | `cifras.py` | Cifras del repositorio en el momento: commits en `origin/main` (`git rev-list --count`), PR fusionados (`gh pr list --state merged`) y pruebas que pasaron en el último job verde de la CI en `main` (`gh run view --log`, paso «Run unit tests»: la misma cifra que reporta la CI, no una corrida local). Las guarda con fecha y hora en `docs/cifras-repositorio.json` y reescribe con ellas la línea de cifras de `docs/metodologia.md` |
 | `grabar-recorrido.ts`, `privacidad.ts` | Grabación real de la app con Playwright (ver la sección de abajo); deja las tomas con los nombres de `tomas.json` |
-| `tomas.json` | Contrato con la grabación: qué archivo va en cada bloque, cómo encaja, su velocidad, el fondo animado (C2) y las claves de cámara (C3) |
-| `montaje.py` | Arma el corte completo con ffmpeg: bloques, tomas en los huecos de E, capa, subtítulos quemados, `.srt`, voz a −14 LUFS y música opcional |
+| `tomas.json` | Contrato con la grabación: por bloque, la animación o las piezas (`escena` con sus `tomas` por clave, o una toma a pantalla completa), su velocidad, el audio que suena y las claves de cámara (`{t, escala, fx, fy}`, en C3) |
+| `montaje.py` | Arma el corte completo con ffmpeg: bloques con cortes secos, capa, subtítulos quemados, `.srt`, voz a −14 LUFS y música opcional. Las piezas `opcional` sin archivo se omiten |
 | `qa.py` | Control de calidad: zona segura de 96 px, franja de subtítulos, solapes (también entre la capa y la animación de debajo), tamaño de letra, duración, formato y sonoridad. Comprueba también que ningún texto de la capa tape el teléfono, con la cámara acercada incluida. Hojas de contacto |
 
 ## Uso
@@ -25,18 +24,20 @@ Código del video de `docs/video/guion.md`, según la especificación de `docs/v
 ```sh
 export RECLAMO_VIDEO_DIR="D:/work/New folder (2)/trabajo/reclamo-listo-video"   # o --salida en cada paso
 python -I scripts/video/voz.py                                  # opcional: narración provisoria
-python -I scripts/video/render.py B C2 C3 D E G --palabras "$RECLAMO_VIDEO_DIR/voz"   # G recalcula las cifras (git y gh: ~20 s)
+python -I scripts/video/render.py B C1 C2 C3 C4 D E G H --palabras "$RECLAMO_VIDEO_DIR/voz"   # G recalcula las cifras (git y gh: ~20 s)
 python -I scripts/video/cifras.py                               # solo las cifras (o render.py G --cifras-guardadas para no recalcular)
-python -I scripts/video/montaje.py [--musica pista.mp3]
+python -I scripts/video/montaje.py --nombre reclamo-listo-v3 [--musica pista.mp3]
 python -I scripts/video/qa.py
 python -I scripts/video/render.py D --cuadros 4,12.5,19    # PNG sueltos para revisar una animación
 ```
 
+`render.py` busca los activos de diseño (luz, ticket 3D, objetos) en `<salida>/../reclamo-listo-diseno/activos`, o en `--activos` / `RECLAMO_ACTIVOS_DIR`; si falta alguno usa su plan B en CSS. Las tomas las lee de `<salida>/tomas` (o `--tomas`).
+
 Requisitos: Python 3.11 con `playwright` (Chromium), `Pillow` y `numpy`; ffmpeg con libx264. La narración final de Daniel entra con el mismo nombre (`voz/voz_<bloque>.mp3`); con su `.palabras.json` las animaciones y los subtítulos se reajustan solos al volver a correr `render.py` y `montaje.py`.
 
-## Encuadre de las tomas del teléfono (C1 a C4)
+## Encuadre de las tomas del teléfono (C1 a C4 y E)
 
-El teléfono ocupa el 92 % del alto del cuadro (994 px, a la izquierda, x ≈ 190–650). La columna derecha (x 780–1824) es para lo que acompaña a la toma: en C2 la tarjeta del agente, en C4 la toma del buzón y, en todos, los subtítulos. El aviso fijo va abajo a la derecha para no cruzarse con el teléfono. En C3 la cámara se acerca (×1,5) sobre la carta y vuelve antes del botón «Aprobar y enviar». Se mueve solo sobre el lienzo del teléfono (la mitad izquierda, 780 × 1080): el teléfono acercado queda centrado en su mitad y la tarjeta de la ley no se mueve. Se usa `perspective` de ffmpeg con interpolación subpíxel, que no tiembla como `zoompan`. El contenido de la app no se cambia ni se tapa; `qa.py` lo comprueba con las cajas del teléfono que deja `montaje.py` en `corte/montaje.json`.
+Las tomas no se pegan planas: `render.py` las extrae a cuadros JPG (con su `desde` y su velocidad) y la escena las compone dentro de un marco de teléfono 3D (radio 52 px, borde de vidrio, sombra 3D) a la izquierda (x ≈ 262–684). Entra girado (`rotateY −8°`) y se endereza cuando empieza la acción; la luz Maíz queda detrás, en los bordes. En C3 la cámara se acerca (×1,3) sobre la carta y vuelve antes de «Aprobar y enviar», sin pasar por debajo del aviso. El contenido de la app no se cambia ni se tapa: cada escena registra la caja de la pantalla (`pantallas` en `<bloque>.tiempos.json`), `montaje.py` la pasa a `corte/montaje.json` y `qa.py` comprueba que ningún texto de la capa la cubra.
 
 ## Cifras de G
 
@@ -80,7 +81,18 @@ Ninguna dirección se incorpora al código, registro de tiempos o consola.
 npx tsx scripts/video/grabar-recorrido.ts --wav 'D:\grabaciones\nota-mariana.wav'
 ```
 
-También acepta el WAV como argumento posicional. Debe durar entre 1 y 60 segundos.
+También acepta el WAV como argumento posicional o desde la variable `RECLAMO_NOTA_VOZ`
+(`--wav` y el argumento posicional tienen prioridad). Debe durar entre 1 y 60 segundos.
+
+La nota de Mariana es **sintética** (decisión de Daniel, 11-12): ElevenLabs con la voz «Liza - Natural
+Mexican Creator» de su biblioteca (`kl7d390GatBPfqhRTyAl`, femenina, español de México, tono de nota de
+WhatsApp), modelo `eleven_v4`, con el texto exacto de `demo/mx/relato.txt`. Queda fuera de Git, en la carpeta
+de la voz: `voz/mariana-nota.wav` (mono, 48 kHz, para el micrófono simulado) y `voz/mariana-nota.mp3`.
+
+```powershell
+$env:RECLAMO_NOTA_VOZ = 'D:\work\New folder (2)\trabajo\reclamo-listo-video\voz\mariana-nota.wav'
+npx tsx scripts/video/grabar-recorrido.ts
+```
 Se convierte a PCM mono de 48 kHz y Chromium lo entrega al micrófono simulado. La
 app graba con su `MediaRecorder` habitual y llama a su transcripción real. Sin WAV
 se usa `demo/mx/relato.txt`; el ensayo no requiere TTS ni claves de modelos locales.

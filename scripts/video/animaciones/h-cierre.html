@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>H · Cierre</title>
+<link rel="stylesheet" href="comun.css">
+<style>
+  /* El «Built with Claude.» de la referencia (§7): negro → la luz vuelve (rima con B) → el lema entra palabra por palabra
+     (60 ms, subida de 0,4 em y desenfoque) → debajo, en mono, el enlace de la app, el repositorio y el equipo. El símbolo
+     queda dentro de la luz, como en B. */
+  #luz { left: 360px; top: -10px; width: 1200px; height: 680px; }
+  #simbolo { left: 810px; top: 130px; width: 300px; height: 300px; display: flex; align-items: center; justify-content: center; }
+  #simbolo img { width: 300px; height: 300px; object-fit: contain; filter: drop-shadow(0 26px 36px rgb(0 0 0 / 0.55)); }
+  #fila-lema { left: 0; width: 1920px; top: 470px; display: flex; justify-content: center; }
+  #lema { font-size: 92px; line-height: 1.05; white-space: nowrap; text-shadow: 0 2px 22px rgb(11 19 18 / 0.75); }
+  #lema span { display: inline-block; margin-right: 0.24em; }
+  #lema span:last-child { margin-right: 0; }
+  #lema .acento { color: var(--primary); }
+  .fila { left: 0; width: 1920px; display: flex; justify-content: center; }
+  #fila-enlaces { top: 630px; }
+  #fila-equipo { top: 700px; }
+  .mono-linea { display: inline-flex; align-items: center; gap: 14px; font-family: var(--mono); font-size: 30px; line-height: 1; color: var(--text); }
+  .mono-linea .icono { color: var(--primary); }
+  .mono-linea .sep { color: var(--muted); padding: 0 8px; }
+  #equipo { color: var(--muted); }
+</style>
+</head>
+<body>
+<div id="escena">
+  <div id="luz" class="luz"></div>
+  <div id="simbolo" class="abs"></div>
+  <div id="fila-lema" class="abs"><div id="lema" class="display" data-qa="lema"></div></div>
+  <div id="fila-enlaces" class="abs fila"><div id="enlaces" class="mono-linea" data-qa="enlaces"></div></div>
+  <div id="fila-equipo" class="abs fila"><div id="equipo" class="mono-linea" data-qa="equipo"></div></div>
+</div>
+<script src="iconos.js"></script>
+<script src="comun.js"></script>
+<script>
+  // H · Cierre (6 s). Voz: «Reclamo Listo. Tú lo cuentas, nosotros reclamamos.» window.FINAL (de tomas.json: enlace,
+  // repo y equipo) lo inyecta render.py.
+  const T = RL.tiempos({ luz: 0.15, simbolo: 0.45, lema: 1.35, datos: 2.6 });
+  const F = window.FINAL || { enlace: '', repo: '', equipo: '' };
+  const { prog, E, lerp, entra, icono } = RL;
+  const $ = (id) => document.getElementById(id);
+  const ticket = RL.activo('ticket');
+  $('simbolo').innerHTML = ticket ? '<img alt="" src="' + ticket + '">' : RL.simboloSVG(220);
+  const PALABRAS = ['Tú', 'lo', 'cuentas,', 'nosotros', 'reclamamos.'];
+  $('lema').innerHTML = PALABRAS.map((p, i) => '<span' + (i >= 3 ? ' class="acento"' : '') + '>' + p + '</span>').join('');
+  $('enlaces').innerHTML = icono('rocket', 30) + '<span>' + F.enlace + '</span><span class="sep">·</span>' +
+    icono('git-pull-request', 30) + '<span>' + F.repo + '</span>';
+  $('equipo').textContent = F.equipo;
+
+  function render(t) {
+    const pl = prog(t, T.luz, 1.1, E.expo);
+    RL.luz($('luz'), t, { alfa: pl, escala: lerp(0.7, 1, pl) });
+    const ps = prog(t, T.simbolo, 0.9, E.expo);
+    const sim = $('simbolo');
+    sim.style.opacity = prog(t, T.simbolo, 0.5, E.lineal);
+    sim.style.transform = 'scale(' + lerp(0.9, 1, ps) + ') translateY(' + Math.sin(t * 1.3) * 4 + 'px)';
+    sim.style.filter = ps < 1 ? 'blur(' + (1 - ps) * 12 + 'px)' : 'none';
+    // palabra por palabra: 60 ms entre palabras, subida de 0,4 em y desenfoque
+    $('lema').querySelectorAll('span').forEach((s, i) => entra(s, t, T.lema + i * 0.06, { dy: 0.4 * 92, blur: 10 }));
+    $('lema').style.opacity = t >= T.lema ? 1 : 0;
+    entra($('enlaces'), t, T.datos, { dy: 10 });
+    entra($('equipo'), t, T.datos + 0.2, { dy: 10 });
+  }
+
+  RL.registrar({ id: 'H', dur: 6, render });
+</script>
+</body>
+</html>

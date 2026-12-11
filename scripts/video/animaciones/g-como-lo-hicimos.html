@@ -5,36 +5,42 @@
 <title>G · Cómo lo hicimos</title>
 <link rel="stylesheet" href="comun.css">
 <style>
-  #titulo { left: 135px; top: 104px; font-size: 48px; line-height: 1; }
-  #dias { right: 135px; top: 110px; font-size: 30px; font-weight: 700; line-height: 1; color: var(--primary);
-          display: flex; gap: 12px; align-items: center; }
-  .nodo { top: 200px; width: 282px; height: 160px; border-radius: 20px; border: 3px solid var(--line); background: var(--surface);
-          padding: 20px 22px; }
-  .nodo .cab { display: flex; gap: 12px; align-items: center; font-size: 30px; font-weight: 700; line-height: 1.1; }
-  .nodo .cab .icono { color: var(--primary); }
-  .nodo .sub { margin-top: 14px; font-size: 28px; line-height: 1.15; color: var(--muted); }
-  .nodo.encendido { border-color: var(--primary); background: var(--primary-soft); }
-  .flecha { top: 262px; width: 60px; height: 36px; overflow: visible; }
-  #vigia { left: 477px; top: 420px; width: 318px; height: 104px; border-radius: 20px; border: 3px dashed var(--control); background: var(--surface);
-           padding: 14px 20px; display: flex; gap: 14px; align-items: center; font-size: 28px; line-height: 1.15; font-weight: 700; }
-  #vigia .icono { color: var(--primary); }
-  #vigia-flecha { left: 620px; top: 364px; width: 30px; height: 54px; overflow: visible; }
-  .cifra { top: 590px; width: 520px; }
-  .cifra .n { font-family: var(--display); font-weight: 800; font-size: 104px; line-height: 1; color: var(--primary);
-              letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-  .cifra .l { margin-top: 12px; font-size: 30px; line-height: 1; color: var(--text); font-weight: 700; }
-  #fuente { left: 135px; top: 770px; font-size: 28px; line-height: 1; color: var(--muted); }
+  /* Diagrama en línea con nodos de vidrio (§7): personas → orquestador → agentes en paralelo → pruebas → producción.
+     Una línea Maíz recorre la cadena y enciende cada nodo cuando la voz lo nombra. Las cifras del repositorio entran
+     con tipografía cinética (dígito por dígito), pero siempre completas: cualquier cuadro pausado coincide con el JSON. */
+  #cab { left: 135px; top: 150px; width: 1650px; display: flex; justify-content: space-between; align-items: center; }
+  #dias { display: flex; gap: 12px; align-items: center; font-size: 28px; font-weight: 700; line-height: 1; color: var(--text); }
+  #dias .icono { color: var(--maiz); }
+  #luz { left: 300px; top: 60px; width: 1300px; height: 640px; }
+  #linea { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: visible; pointer-events: none; }
+  #linea path { fill: none; stroke-linecap: round; }
+  #base { stroke: rgb(236 242 240 / 0.12); stroke-width: 3; }
+  #traza { stroke: var(--maiz); stroke-width: 3; filter: drop-shadow(0 0 8px rgb(244 192 78 / 0.9)); }
+  #pulso { fill: #fff3cf; filter: drop-shadow(0 0 12px rgb(244 192 78 / 1)); }
+  .nodo { top: 214px; width: 290px; height: 150px; padding: 20px 22px; border-radius: 26px; }
+  .nodo .t { display: flex; gap: 12px; align-items: center; font-size: 30px; font-weight: 700; line-height: 1.1; }
+  .nodo .t .icono { color: var(--primary); }
+  .nodo .s { margin-top: 12px; font-size: 26px; line-height: 1.15; color: var(--muted); }
+  .nodo.encendido { box-shadow: var(--shadow-glow), inset 0 1px 0 rgb(255 255 255 / 0.12); border-color: rgb(244 192 78 / 0.55); }
+  .nodo.encendido .t .icono { color: var(--maiz); }
+  #vigia { left: 770px; top: 418px; width: 380px; height: 92px; border-radius: 24px; padding: 0 22px; display: flex; gap: 14px;
+           align-items: center; font-size: 26px; line-height: 1.15; font-weight: 700; border-style: dashed; }
+  #vigia .icono { color: var(--maiz); }
+  .cifra { top: 560px; width: 520px; }
+  .cifra .n { font-family: var(--display); font-weight: 800; font-size: 112px; line-height: 1; color: var(--text);
+              letter-spacing: -0.045em; font-variant-numeric: tabular-nums; display: inline-block; }
+  .cifra .n span { display: inline-block; }
+  .cifra .l { margin-top: 10px; font-size: 30px; line-height: 1; color: var(--muted); font-weight: 700; }
+  #fuente { left: 135px; top: 752px; font-family: var(--mono); font-size: 24px; line-height: 1; color: var(--muted); }
 </style>
 </head>
 <body>
 <div id="escena">
-  <div id="titulo" class="abs display" data-qa="titulo">Cómo lo hicimos</div>
-  <div id="dias" class="abs" data-qa="dias"></div>
+  <div id="luz" class="luz"></div>
+  <div id="cab" class="abs"><span class="eyebrow" data-qa="eyebrow">Cómo lo hicimos</span><span id="dias" data-qa="dias"></span></div>
+  <svg id="linea"><path id="base"/><path id="traza"/><path id="rama"/><circle id="pulso" r="7"/></svg>
   <div id="cadena"></div>
-  <div id="vigia" class="abs" data-qa="vigia"></div>
-  <svg id="vigia-flecha" class="abs" viewBox="0 0 30 54">
-    <path d="M15 52 V6 M5 16 L15 4 L25 16" stroke="#7c8a87" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-  </svg>
+  <div id="vigia" class="abs glass" data-qa="vigia"></div>
   <div id="cifras"></div>
   <div id="fuente" class="abs" data-qa="fuente"></div>
 </div>
@@ -46,7 +52,7 @@
   // render.py al momento con cifras.py (window.CIFRAS): aquí no se escribe ningún número a mano.
   const T = RL.tiempos({ base: 0.1, personas: 1.0, dirigiendo: 1.7, agentes: 2.6, programo: 3.5, probo: 4.3, produccion: 4.9, vigilo: 5.4 });
   const C = window.CIFRAS || { commits: 0, prs: 0, pruebas: 0, fecha: '', evento: '' };
-  const { prog, E, icono } = RL;
+  const { prog, E, icono, entra, lerp } = RL;
   const $ = (id) => document.getElementById(id);
 
   const NODOS = [
@@ -56,61 +62,71 @@
     { id: 'pruebas', icono: 'flask-conical', titulo: 'Pruebas', sub: 'Tipos, lint y pruebas en verde' },
     { id: 'produccion', icono: 'rocket', titulo: 'Producción', sub: 'Fusión y despliegue' },
   ];
-  const X0 = 135, ANCHO = 282, SEP = 60;
-  let html = '';
-  NODOS.forEach((n, i) => {
-    const x = X0 + i * (ANCHO + SEP);
-    html += '<div class="nodo abs" id="n-' + n.id + '" style="left:' + x + 'px" data-qa="n-' + n.id + '" data-qa-forma>' +
-      '<div class="cab" data-qa="n-' + n.id + '-t" data-qa-grupo="n-' + n.id + '">' + icono(n.icono, 34) + '<span>' + n.titulo + '</span></div>' +
-      '<div class="sub" data-qa="n-' + n.id + '-s" data-qa-grupo="n-' + n.id + '">' + n.sub + '</div></div>';
-    if (i < NODOS.length - 1) {
-      html += '<svg class="flecha abs" id="f-' + i + '" style="left:' + (x + ANCHO) + 'px" viewBox="0 0 60 36">' +
-        '<path d="M8 18 H48 M38 8 L50 18 L38 28" stroke="#0e6b63" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-    }
-  });
-  $('cadena').innerHTML = html;
-  $('vigia').innerHTML = icono('eye', 40) + '<span data-qa="vigia-t" data-qa-grupo="vigia">Vigía: las bases<br>de la hackathon</span>';
-  $('dias').innerHTML = icono('clock', 32) + '<span>Tres días · ' + (C.evento || '') + '</span>';
+  const X0 = 135, ANCHO = 290, SEP = 50, YC = 289;
+  $('cadena').innerHTML = NODOS.map((n, i) =>
+    '<div class="nodo abs glass" id="n-' + n.id + '" style="left:' + (X0 + i * (ANCHO + SEP)) + 'px" data-qa="n-' + n.id + '" data-qa-forma>' +
+    '<div class="t" data-qa="n-' + n.id + '-t" data-qa-grupo="n-' + n.id + '">' + icono(n.icono, 32) + '<span>' + n.titulo + '</span></div>' +
+    '<div class="s" data-qa="n-' + n.id + '-s" data-qa-grupo="n-' + n.id + '">' + n.sub + '</div></div>').join('');
+  $('vigia').innerHTML = icono('eye', 36) + '<span>Vigía: las bases de la hackathon</span>';
+  $('dias').innerHTML = icono('clock', 30) + '<span>Tres días · ' + (C.evento || '') + '</span>';
   $('fuente').textContent = 'Cifras calculadas del repositorio el ' + C.fecha;
 
+  // la línea pasa por el centro de los nodos; la rama baja de «Agentes» al vigía
+  const xc = (i) => X0 + i * (ANCHO + SEP) + ANCHO / 2;
+  $('base').setAttribute('d', 'M' + xc(0) + ' ' + YC + ' H' + xc(4));
+  $('traza').setAttribute('d', 'M' + xc(0) + ' ' + YC + ' H' + xc(4));
+  $('rama').setAttribute('d', 'M' + xc(2) + ' ' + (YC + 75) + ' V418');
+  $('rama').setAttribute('stroke', 'rgb(244 192 78 / 0.7)');
+  $('rama').setAttribute('stroke-width', '3');
+  $('rama').setAttribute('stroke-dasharray', '6 8');
+
   const CIFRAS = [
-    { id: 'commits', n: C.commits, prefijo: '', l: 'commits en main' },
-    { id: 'prs', n: C.prs, prefijo: '', l: 'pull requests fusionados' },
-    { id: 'pruebas', n: C.pruebas, prefijo: '', l: 'pruebas automáticas' },
+    { id: 'commits', n: C.commits, l: 'commits en main' },
+    { id: 'prs', n: C.prs, l: 'pull requests fusionados' },
+    { id: 'pruebas', n: C.pruebas, l: 'pruebas automáticas' },
   ];
   const miles = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   $('cifras').innerHTML = CIFRAS.map((c, i) =>
     '<div class="cifra abs" id="k-' + c.id + '" style="left:' + (135 + i * 565) + 'px" data-qa="k-' + c.id + '" data-qa-forma>' +
     '<div class="n" id="kn-' + c.id + '" data-qa="kn-' + c.id + '" data-qa-grupo="k-' + c.id + '" data-qa-valor>' +
-      c.prefijo + miles(c.n) + '</div>' +
+      miles(c.n).split('').map((d) => '<span>' + d + '</span>').join('') + '</div>' +
     '<div class="l" data-qa="kl-' + c.id + '" data-qa-grupo="k-' + c.id + '">' + c.l + '</div></div>').join('');
 
-  const entra = (el, t, a, dy = 20) => {
-    const p = prog(t, a, 0.45);
-    el.style.opacity = prog(t, a, 0.25, E.lineal);
-    el.style.transform = 'translateY(' + (1 - p) * dy + 'px)';
-  };
-
   function render(t) {
-    entra($('titulo'), t, 0);
-    entra($('dias'), t, 0.2);
+    entra($('cab'), t, 0, { dy: 8 });
     const enciende = { personas: T.personas, orquestador: T.dirigiendo, agentes: T.agentes, pruebas: T.probo, produccion: T.produccion };
     NODOS.forEach((n, i) => {
-      entra($('n-' + n.id), t, T.base + i * 0.12);
+      entra($('n-' + n.id), t, T.base + i * 0.06, { dy: 14 });
       $('n-' + n.id).classList.toggle('encendido', t >= enciende[n.id]);
-      if (i < NODOS.length - 1) {
-        $('f-' + i).style.opacity = prog(t, enciende[NODOS[i + 1].id] - 0.2, 0.25, E.lineal);
-      }
     });
-    entra($('vigia'), t, T.vigilo - 0.2);
-    $('vigia-flecha').style.opacity = prog(t, T.vigilo, 0.25, E.lineal);
+    // la traza Maíz avanza de nodo en nodo, en el beat de cada palabra
+    const hitos = NODOS.map((n) => enciende[n.id]);
+    let x = xc(0);
+    for (let i = 1; i < NODOS.length; i++) x = lerp(x, xc(i), prog(t, hitos[i] - 0.45, 0.45, E.expo));
+    const largo = xc(4) - xc(0);
+    const traza = $('traza');
+    traza.style.strokeDasharray = largo;
+    traza.style.strokeDashoffset = largo - (x - xc(0));
+    traza.style.opacity = prog(t, hitos[0], 0.3, E.lineal);
+    $('pulso').setAttribute('cx', x);
+    $('pulso').setAttribute('cy', YC);
+    $('pulso').style.opacity = prog(t, hitos[0], 0.3, E.lineal);
+    RL.luz($('luz'), t, { alfa: 0.35 + 0.2 * prog(t, T.produccion, 0.6, E.lineal), escala: 0.9 });
 
-    // las cifras entran mientras la voz dice que los agentes programaron y probaron. Se dibujan siempre completas
-    // (sin contador que suba): cualquier cuadro pausado muestra exactamente las de docs/cifras-repositorio.json.
+    entra($('vigia'), t, T.vigilo - 0.2, { dy: -10 });
+    $('rama').style.opacity = prog(t, T.vigilo - 0.1, 0.3, E.lineal);
+
+    // tipografía cinética: cada dígito sube con 40 ms de escalonado; el número está completo desde que entra
     CIFRAS.forEach((c, i) => {
-      entra($('k-' + c.id), t, T.agentes + i * 0.2);
+      const a0 = T.agentes + i * 0.22;
+      entra($('k-' + c.id), t, a0, { dy: 0, blur: 0 });
+      $('kn-' + c.id).querySelectorAll('span').forEach((s, j) => {
+        const p = prog(t, a0 + j * 0.04, 0.56, E.expo);
+        s.style.transform = 'translateY(' + (1 - p) * 0.4 * 112 + 'px)';
+        s.style.filter = p < 1 ? 'blur(' + (1 - p) * 8 + 'px)' : 'none';
+      });
     });
-    entra($('fuente'), t, T.agentes + 0.8, 0);
+    entra($('fuente'), t, T.agentes + 0.8, { dy: 0 });
   }
 
   RL.registrar({ id: 'G', dur: 8, render });

@@ -5,39 +5,42 @@
 <title>C3 · Aprobar</title>
 <link rel="stylesheet" href="comun.css">
 <style>
-  /* Fondo de C3: la mitad izquierda (x < 780) queda libre para el teléfono, que montaje.py acerca sobre la carta;
-     la columna derecha (x 780–1824) destaca el artículo que cita la carta y su fuente oficial. */
-  #ley { left: 780px; top: 190px; width: 1044px; height: 510px; background: var(--surface); border: 3px solid var(--line);
-         border-radius: 28px; padding: 36px 44px; }
-  #ley .etq { display: flex; gap: 12px; align-items: center; font-size: 26px; line-height: 1; font-weight: 700; color: var(--muted); }
-  #ley .etq .icono { color: var(--primary); }
-  #ley .art { margin-top: 24px; font-size: 60px; line-height: 1; }
-  #ley .norma { margin-top: 10px; font-size: 32px; line-height: 1.15; color: var(--muted); }
-  #ley .resumen { margin-top: 22px; font-family: var(--serif); font-size: 28px; line-height: 1.35; color: var(--text); }
-  #ley .pie { position: absolute; left: 44px; right: 44px; bottom: 30px; display: flex; gap: 16px; align-items: center; }
-  .chip { height: 56px; border-radius: 14px; background: var(--primary-soft); display: flex; align-items: center; gap: 12px;
-          padding: 0 20px; font-size: 28px; font-weight: 700; line-height: 1; color: var(--text); white-space: nowrap; }
-  .chip .icono { color: var(--primary); }
-  #tambien { margin-top: 14px; font-size: 26px; line-height: 1.1; color: var(--muted); }
-  #turno { left: 780px; top: 716px; height: 76px; border-radius: 20px; border: 4px solid var(--accent); background: var(--surface);
-           display: flex; align-items: center; gap: 16px; padding: 0 28px; font-size: 34px; font-weight: 700; line-height: 1; }
-  #turno .icono { color: var(--primary); }
+  /* La «tarjeta en perspectiva que entra girando» de la referencia: el teléfono con la pantalla de aprobación entra en
+     3D y se endereza; la cámara se acerca a la carta y vuelve antes del botón. A la derecha, el artículo que cita la carta
+     con su fuente oficial y «Tú decides»: el anillo Maíz late una vez y el visto se dibuja (el único rebote del video). */
+  #ley { left: 840px; top: 176px; width: 984px; height: 454px; padding: 34px 44px; }
+  #ley .etq { display: flex; gap: 12px; align-items: center; }
+  #ley .art { margin-top: 22px; font-size: 64px; line-height: 1; }
+  #ley .norma { margin-top: 10px; font-size: 30px; line-height: 1.15; color: var(--muted); }
+  #ley .resumen { margin-top: 20px; font-family: var(--serif); font-size: 28px; line-height: 1.36; color: var(--text); }
+  #tambien { margin-top: 12px; font-size: 26px; line-height: 1.1; color: var(--muted); }
+  #fuente { left: 840px; top: 646px; height: 62px; font-size: 26px; padding: 0 22px; }
+  #fuente .mono { font-size: 26px; }
+  #turno-luz { left: 780px; top: 560px; width: 620px; height: 400px; }
+  #turno { left: 840px; top: 728px; height: 62px; font-size: 28px; padding: 0 24px; }
+  #turno .check { color: var(--maiz); }
+  #anillo { position: absolute; inset: -4px; border-radius: 999px; border: 3px solid var(--maiz); pointer-events: none; }
 </style>
 </head>
 <body>
 <div id="escena">
-  <div id="ley" class="abs" data-qa="ley" data-qa-forma></div>
-  <div id="turno" class="abs" data-qa="turno"></div>
+  <div id="ley" class="abs glass" data-qa="ley" data-qa-forma></div>
+  <div id="fuente" class="abs ficha glass" data-qa="l-fuente"></div>
+  <div id="turno-luz" class="luz"></div>
+  <div id="turno" class="abs ficha glass" data-qa="turno"></div>
 </div>
 <script src="iconos.js"></script>
 <script src="comun.js"></script>
+<script src="telefono.js"></script>
 <script>
   // Guion C3: «Tú revisas y decides una sola cosa: enviarla.» El artículo, su resumen y su fuente son los del caso de
   // demostración (demo/mx/caso-esperado.json: derecho.normaPrincipal mx-art82 y normas[].fuenteUrl), los mismos que la
   // pantalla de aprobación muestra en «Lo que dice la ley». tests/video/contrato-video.test.ts comprueba que coincidan.
-  const { E, prog, icono, tiempos } = RL;
-  const T = tiempos({ ley: 0.1, turno: 1.15 });
+  // Las cifras legales aparecen quietas (§3.2): aquí no se teclea ni se anima ningún texto de la ley.
+  const { E, prog, icono, tiempos, entra, lerp } = RL;
+  const T = tiempos({ ley: 0.6, turno: 1.9 });
   const $ = (id) => document.getElementById(id);
+  const tel = RL.escenaTel({ entrada: 'giro' });
 
   const LEY = {
     articulo: 'Artículo 82',
@@ -48,25 +51,35 @@
   };
 
   $('ley').innerHTML =
-    '<div class="etq" data-qa="l-etq" data-qa-grupo="ley">' + icono('book-open', 30) + '<span>La ley que cita tu carta</span></div>' +
+    '<div class="etq eyebrow" data-qa="l-etq" data-qa-grupo="ley">' + icono('book-open', 26, 'var(--primary)') + '<span>La ley que cita tu carta</span></div>' +
     '<div class="art display" data-qa="l-art" data-qa-grupo="ley">' + LEY.articulo + '</div>' +
     '<div class="norma" data-qa="l-norma" data-qa-grupo="ley">' + LEY.norma + '</div>' +
     '<div class="resumen" data-qa="l-resumen" data-qa-grupo="ley">' + LEY.resumen + '</div>' +
-    '<div id="tambien" data-qa="l-tambien" data-qa-grupo="ley-tambien">' + LEY.tambien + '</div>' +
-    '<div class="pie"><div class="chip" id="fuente" data-qa="l-fuente" data-qa-grupo="ley-fuente">' + icono('globe', 30) +
-      '<span>Fuente oficial: ' + LEY.fuente + '</span></div></div>';
-  $('turno').innerHTML = icono('send', 34) + '<span>Tú decides: Aprobar y enviar</span>';
+    '<div id="tambien" data-qa="l-tambien" data-qa-grupo="ley">' + LEY.tambien + '</div>';
+  $('fuente').innerHTML = icono('globe', 28) + '<span class="mono">' + LEY.fuente + '</span>';
+  $('turno').innerHTML = '<span class="check">' + '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+    'stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path id="visto" d="M4 12.5l5 5L20 6.5"/></svg></span>' +
+    '<span>Tú decides: Aprobar y enviar</span><div id="anillo"></div>';
+  const visto = $('visto');
+  const LARGO = visto.getTotalLength();
 
   function render(t) {
-    const pl = prog(t, T.ley, 0.45);
-    $('ley').style.opacity = prog(t, T.ley, 0.3, E.lineal);
-    $('ley').style.transform = 'translateY(' + (1 - pl) * 12 + 'px)';
-    const pf = prog(t, T.ley + 0.5, 0.35);
-    $('fuente').style.opacity = pf;
-    $('tambien').style.opacity = prog(t, T.ley + 0.8, 0.35);
-    const pt = prog(t, T.turno, 0.4);
-    $('turno').style.opacity = prog(t, T.turno, 0.25, E.lineal);
-    $('turno').style.transform = 'translateY(' + (1 - pt) * 8 + 'px)';
+    tel(t);
+    entra($('ley'), t, T.ley, { dy: 16 });
+    entra($('fuente'), t, T.ley + 0.35, { dx: -14, dy: 0 });
+    entra($('turno'), t, T.turno, { dy: 14, escala: 0.96 });
+    // el anillo Maíz late una vez y el visto se dibuja con el único rebote del video (§3.1, 420 ms)
+    const pl = prog(t, T.turno + 0.45, 0.7, E.expo);
+    const anillo = $('anillo');
+    anillo.style.opacity = t >= T.turno + 0.45 ? 1 - pl * 0.65 : 0;
+    anillo.style.transform = 'scale(' + lerp(1, 1.12, pl) + ')';
+    const pv = prog(t, T.turno + 0.6, 0.42, E.press);
+    visto.style.strokeDasharray = LARGO;
+    visto.style.strokeDashoffset = LARGO * (1 - Math.min(pv, 1));
+    $('turno').querySelector('.check').style.display = 'inline-flex';
+    $('turno').querySelector('.check').style.transform = 'scale(' + (0.8 + 0.2 * pv) + ')';
+    $('turno').classList.toggle('luzon', t >= T.turno + 0.45);
+    RL.luz($('turno-luz'), t, { alfa: 0.4 * prog(t, T.turno + 0.45, 0.6, E.lineal), escala: 0.7, desfase: 4 });
   }
 
   RL.registrar({ id: 'C3', dur: 7, render });

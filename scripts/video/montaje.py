@@ -5,12 +5,14 @@ Uso: python -I scripts/video/montaje.py [--salida DIR] [--tomas DIR] [--voz DIR]
 Entradas (todas dentro de <salida>, que es --salida, RECLAMO_VIDEO_DIR o video-salida/):
 - docs/video/guion.md: bloques, tiempos y el texto de la voz (subtítulos).
 - scripts/video/tomas.json: qué toma va en cada bloque. Las tomas se buscan en --tomas (por defecto <salida>/tomas).
-  Si falta una, entra una tarjeta «TOMA PENDIENTE: <bloque>» con la duración correcta.
-- animaciones/<bloque>-*.mp4 y <bloque>.tiempos.json (de render.py), con los huecos de E.
+  Si falta una toma a pantalla completa, entra una tarjeta «Toma pendiente» con la duración correcta (o se omite, si la
+  pieza es opcional).
+- animaciones/<bloque>-*.mp4 y <bloque>.tiempos.json (de render.py). Las escenas con teléfono (C1 a C4 y E) ya traen
+  las tomas de la app compuestas en el marco 3D; de ellas el montaje solo toma el sonido y la caja de la pantalla.
 - voz/voz_<bloque>.mp3 y .palabras.json (de voz.py o la narración final con el mismo nombre). Sin voz, el corte va
   sin narración y con subtítulos repartidos en el bloque.
-Capas: video base por bloque → animaciones y tomas en los huecos → aviso fijo, rótulos, subtítulos y tarjeta final
-(capa.html, transparente) → audio (voz a −14 LUFS integrados, sonido de las tomas, música opcional 18 dB debajo).
+Capas: video base por bloque (cortes secos entre bloques) → aviso fijo, rótulos y subtítulos (capa.html, transparente)
+→ audio (voz a −14 LUFS integrados, sonido de las tomas, música opcional 18 dB debajo).
 Salida en <salida>/corte/: <nombre>.mp4 (H.264 + AAC 192 kb/s), reclamo-listo.srt, montaje.json y capa.registro.json.
 """
 import argparse
@@ -28,15 +30,9 @@ from guion import bloques as leer_bloques  # noqa: E402
 from render import ANIM_DIR, FPS, W, H, abrir, salida_base  # noqa: E402
 from cifras import leer as leer_cifras, para_video as cifras_para_video  # noqa: E402
 
-PAPEL = "0xF7F5F0"
-SUPERFICIE_2 = "0xEFECE4"
+TINTA = "0x0B1312"                          # fondo del video v3
 ZONA = 96
-# Teléfono a la izquierda, al 92 % del alto del cuadro (994 px, y 43–1037, x ≈ 190–650). La columna derecha
-# (x 780–1824) queda para la tarjeta de C2, la toma del buzón en C4 y los subtítulos; el aviso va abajo a la derecha.
-TEL = {"cx": 420, "alto": 994}
-COLUMNA = {"x": 780, "w": 1044}
-DERECHA = {"x": COLUMNA["x"], "y": 190, "w": COLUMNA["w"], "h": 600}
-CHARS = {"abajo": 80, "derecha": 70}       # caracteres por subtítulo (dos renglones)
+CHARS = {"abajo": 80, "derecha": 62}       # caracteres por subtítulo (dos renglones)
 VOZ_LUFS, APP_LUFS, MUSICA_LUFS = -14, -24, -32
 
 
@@ -90,62 +86,16 @@ def tarjeta_pendiente(bloque, archivo, tmp):
 def filtro_encaje(encaje, ancho=W, alto=H):
     if encaje == "llenar":
         return f"scale={ancho}:{alto}:force_original_aspect_ratio=increase,crop={ancho}:{alto},setsar=1"
-    if encaje == "telefono":
-        return (f"scale=800:{TEL['alto']}:force_original_aspect_ratio=decrease,setsar=1,"
-                f"pad={W}:{H}:{TEL['cx']}-iw/2:({H}-{TEL['alto']})/2+({TEL['alto']}-ih)/2:color={PAPEL}")
-    if encaje == "telefono_solo":   # solo el teléfono escalado, para ponerlo sobre un fondo animado
-        return f"scale=800:{TEL['alto']}:force_original_aspect_ratio=decrease,setsar=1"
-    if encaje == "derecha":
-        return (f"scale={DERECHA['w']}:{DERECHA['h']}:force_original_aspect_ratio=decrease,setsar=1,"
-                f"pad={DERECHA['w']}:{DERECHA['h']}:(ow-iw)/2:(oh-ih)/2:color={PAPEL}")
-    # contener
+    # contener: entra completo sobre Tinta, dentro de la zona segura
     return (f"scale={W - 2 * ZONA}:{H - 2 * ZONA}:force_original_aspect_ratio=decrease,setsar=1,"
-            f"pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:color={PAPEL}")
+            f"pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:color={TINTA}")
 
 
-def rect_telefono(archivo):
-    """Caja del teléfono en el cuadro (x, y, w, h), según el tamaño de la toma (o 780 × 1688 si falta)."""
-    try:
-        r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
-                            "-of", "csv=p=0", str(archivo)], capture_output=True, text=True)
-        w0, h0 = (int(x) for x in r.stdout.strip().split(","))
-    except (ValueError, OSError):
-        w0, h0 = 780, 1688
-    esc = min(800 / w0, TEL["alto"] / h0)
-    w, h = round(w0 * esc), round(h0 * esc)
-    return {"x": TEL["cx"] - w // 2, "y": (H - TEL["alto"]) // 2 + (TEL["alto"] - h) // 2, "w": w, "h": h}
-
-
-def expr_camara(claves, eje):
-    """Expresión de ffmpeg (variable `on`, cuadro de salida) que interpola con suavidad el eje de las claves de cámara."""
-    t = f"(on/{FPS})"
-    ks = sorted(claves, key=lambda k: k["t"])
-    e = f"{ks[-1][eje]}"
-    for a, b in reversed(list(zip(ks, ks[1:]))):
-        d = max(b["t"] - a["t"], 1e-3)
-        p = f"min(max(({t}-{a['t']})/{d},0),1)"
-        tramo = f"({a[eje]}+({b[eje]}-{a[eje]})*{p}*{p}*(3-2*{p}))"
-        e = f"if(lt({t},{b['t']}),{tramo},{e})"
-    return f"if(lt({t},{ks[0]['t']}),{ks[0][eje]},{e})"
-
-
-def filtro_camara(claves, ancho=W, alto=H):
-    """Acercamiento de cámara sobre el cuadro ya compuesto: cada clave da el rectángulo visible {t, x, y, w} (16:9).
-
-    perspective (sense=source, eval=frame) lleva ese rectángulo a las esquinas del cuadro con interpolación subpíxel,
-    así el movimiento no tiembla como zoompan. El contenido de la app no se toca: solo se ve más grande."""
-    for k in claves:
-        k["h"] = round(k["w"] * alto / ancho, 3)
-    x, y, w, h = (expr_camara(claves, e) for e in ("x", "y", "w", "h"))
-    pts = [(x, y), (f"{x}+{w}", y), (x, f"{y}+{h}"), (f"{x}+{w}", f"{y}+{h}")]
-    return "perspective=" + ":".join(f"x{i}='{px}':y{i}='{py}'" for i, (px, py) in enumerate(pts)) + ":interpolation=cubic:eval=frame"
-
-
-def caja_vista(caja, k, ancho=W):
-    """Dónde queda una caja del lienzo (de `ancho` px, en el origen del cuadro) con la cámara en la clave k."""
-    z = ancho / k["w"]
-    return {"x": round((caja["x"] - k["x"]) * z, 1), "y": round((caja["y"] - k["y"]) * z, 1),
-            "w": round(caja["w"] * z, 1), "h": round(caja["h"] * z, 1)}
+def animacion_mp4(ctx, bloque):
+    mp4 = next((ctx["salida"] / "animaciones").glob(f"{bloque}-*.mp4"), None)
+    if not mp4:
+        sys.exit(f"falta la animación {bloque}: corre render.py primero")
+    return mp4, json.loads((ctx["salida"] / "animaciones" / f"{bloque}.tiempos.json").read_text(encoding="utf-8"))
 
 
 def entrada_pieza(archivo, tomas, desde, dur, vel, encaje, bloque, tmp, pendientes):
@@ -162,113 +112,73 @@ def entrada_pieza(archivo, tomas, desde, dur, vel, encaje, bloque, tmp, pendient
 
 
 def segmento(bloque, conf, ctx):
-    """Video sin audio de un bloque, con su duración exacta. Registra el audio de sus tomas en ctx['audio']."""
+    """Video sin audio de un bloque, con su duración exacta. Registra el audio de sus tomas en ctx['audio'] y la caja de
+    cada pantalla de teléfono en ctx['telefonos'] (qa.py comprueba que la capa no la tape)."""
     tmp, tomas = ctx["tmp"], ctx["tomas"]
     tmp_seg = tmp / f"seg_{bloque['id']}.mp4"
     n = round(bloque["dur"] * FPS)
     args, filtros, etiquetas = [], [], []
-    if "animacion" in conf:
-        mp4 = next((ctx["salida"] / "animaciones").glob(f"{conf['animacion']}-*.mp4"), None)
-        if not mp4:
-            sys.exit(f"falta la animación {conf['animacion']}: corre render.py primero")
-        args += ["-i", str(mp4)]
-        base = "[0:v]"
-        info = json.loads((ctx["salida"] / "animaciones" / f"{conf['animacion']}.tiempos.json").read_text(encoding="utf-8"))
-        if conf["animacion"] == "G" and info.get("cifras") != cifras_para_video(leer_cifras()):
-            sys.exit("G se renderizó con otras cifras que docs/cifras-repositorio.json: vuelve a correr render.py G")
-        k = 1
-        for h in info.get("huecos", []):
-            hc = conf.get("huecos", {}).get(h["id"])
-            if not hc:
-                continue
-            archivo, desde_h = (hc, 0) if isinstance(hc, str) else (hc["archivo"], hc.get("desde", 0))
-            if not (tomas / archivo).exists():
-                ctx["pendientes"].append({"bloque": bloque["id"], "archivo": archivo, "duracion": round(h["hasta"] - h["desde"], 2),
-                                          "nota": "hueco de la animación: queda el marcador «Pantalla real»"})
-                continue
-            d = h["hasta"] - h["desde"]
-            args += ["-ss", f"{desde_h:.3f}", "-i", str(tomas / archivo)]
-            filtros.append(f"[{k}:v]trim=duration={d:.3f},setpts=PTS-STARTPTS+{h['desde']:.3f}/TB,"
-                           f"scale={h['w']}:{h['h']}:force_original_aspect_ratio=decrease,setsar=1,"
-                           f"pad={h['w']}:{h['h']}:(ow-iw)/2:(oh-ih)/2:color={SUPERFICIE_2}[h{k}]")
-            filtros.append(f"{base}[h{k}]overlay={h['x']}:{h['y']}:enable='between(t,{h['desde']:.3f},{h['hasta']:.3f})':eof_action=pass[b{k}]")
-            base = f"[b{k}]"
-            ctx["presentes"].append(archivo)
-            k += 1
-        filtros.append(f"{base}fps={FPS},format=yuv420p[v]")
-    else:
-        t = 0.0
-        piezas = conf["piezas"]
-        for i, p in enumerate(piezas):
-            resto = bloque["dur"] - t
-            dur = min(p.get("duracion", resto), resto) if i < len(piezas) - 1 else resto
+    piezas = [{"escena": conf["animacion"]}] if "animacion" in conf else conf["piezas"]
+    # las piezas opcionales cuya toma falta se omiten: la siguiente ocupa su lugar
+    piezas = [p for p in piezas if not (p.get("opcional") and not (tomas / p.get("archivo", "")).is_file())]
+    t = 0.0
+    for i, p in enumerate(piezas):
+        resto = bloque["dur"] - t
+        dur = min(p.get("duracion", resto), resto) if i < len(piezas) - 1 else resto
+        ii = sum(1 for x in args if x == "-i")
+        if "escena" in p:
+            mp4, info = animacion_mp4(ctx, p["escena"])
+            if p["escena"] == "G" and info.get("cifras") != cifras_para_video(leer_cifras()):
+                sys.exit("G se renderizó con otras cifras que docs/cifras-repositorio.json: vuelve a correr render.py G")
+            args += ["-i", str(mp4)]
+            filtros.append(f"[{ii}:v]trim=duration={dur:.3f},setpts=PTS-STARTPTS,fps={FPS},"
+                           f"tpad=stop_mode=clone:stop_duration={dur:.3f},trim=duration={dur:.3f},format=yuv420p[p{i}]")
+            if info.get("velocidad", 1) != 1:
+                ctx["velocidades"][bloque["id"]] = info["velocidad"]
+            for clave, tm in p.get("tomas", {}).items():
+                if (tomas / tm["archivo"]).is_file():
+                    ctx["presentes"].append(tm["archivo"])
+                else:
+                    ctx["pendientes"].append({"bloque": bloque["id"], "archivo": tm["archivo"], "duracion": round(dur, 2),
+                                              "nota": ("camino sin toma: queda su animación (plan B del guion)" if p["escena"] == "E"
+                                                       else f"«Toma pendiente» dentro de la escena ({clave})")})
+            for pt in info.get("pantallas", []):
+                a, b = max(pt["desde"], 0), min(pt["hasta"], dur)
+                if b > a:
+                    ctx["telefonos"].append({"bloque": bloque["id"], "desde": round(bloque["inicio"] + t + a, 3),
+                                             "hasta": round(bloque["inicio"] + t + b, 3),
+                                             "cajas": [{k: pt[k] for k in ("x", "y", "w", "h")}]})
+            # sonido de una toma de la escena (por ejemplo, la nota de voz en C1), a su velocidad
+            clave = p.get("audio")
+            tm = p.get("tomas", {}).get(clave) if clave else None
+            src = tomas / tm["archivo"] if tm else None
+            if src and src.is_file() and tiene_audio(src):
+                vel = info.get("tomas", {}).get(clave, {}).get("velocidad", 1)
+                ctx["audio"].append({"archivo": str(src), "desde": tm.get("desde", 0), "en": bloque["inicio"] + t,
+                                     "dur": dur, "vel": vel, "pista": "app"})
+        else:
+            src = tomas / p["archivo"]
             vel = p.get("velocidad", 1)
             if vel == "ajustar":
-                src = tomas / p.get("archivo", "")
                 largo = dur_media(src) - p.get("desde", 0) if src.is_file() else dur
                 vel = max(1.0, math.ceil(largo / dur * 10 - 1e-6) / 10)
             if vel != 1:
                 ctx["velocidades"][bloque["id"]] = vel
-            if "dividida" in p:
-                izq, der = p["dividida"]
-                ii = sum(1 for x in args if x == "-i")
-                ai, fi = entrada_pieza(izq, tomas, p.get("desde", 0), dur, vel, "telefono", bloque, tmp, ctx["pendientes"])
-                ad, fd = entrada_pieza(der, tomas, p.get("desde_derecha", 0), dur, vel, "derecha", bloque, tmp, ctx["pendientes"])
-                args += ai + ad
-                filtros.append(f"[{ii}:v]{fi}[p{i}a]")
-                filtros.append(f"[{ii + 1}:v]{fd}[p{i}b]")
-                filtros.append(f"[p{i}a][p{i}b]overlay={DERECHA['x']}:{DERECHA['y']}[p{i}]")
-                ctx["presentes"] += [x for x in (izq, der) if (tomas / x).exists()]
-                if (tomas / izq).exists():
-                    ctx["telefonos"].append({"bloque": bloque["id"], "desde": round(bloque["inicio"] + t, 3),
-                                             "hasta": round(bloque["inicio"] + t + dur, 3), "cajas": [rect_telefono(tomas / izq)]})
-            else:
-                ii = sum(1 for x in args if x == "-i")
-                src = tomas / p["archivo"]
-                encaje = p.get("encaje", "llenar")
-                fondo = p.get("fondo") if src.exists() else None
-                if fondo:   # una animación (render.py) como fondo, con el teléfono encima a la izquierda
-                    mp4 = next((ctx["salida"] / "animaciones").glob(f"{fondo}-*.mp4"), None)
-                    if not mp4:
-                        sys.exit(f"falta la animación {fondo}: corre render.py primero")
-                    encaje = "telefono_solo"
-                a, f = entrada_pieza(p["archivo"], tomas, p.get("desde", 0), dur, vel, encaje, bloque, tmp, ctx["pendientes"])
-                args += a
-                camara = [dict(k) for k in p.get("camara", [])]
-                cam = ("," + filtro_camara(camara)) if camara else ""
-                if fondo:
-                    r = rect_telefono(src)
-                    args += ["-i", str(mp4)]
-                    filtros.append(f"[{ii + 1}:v]trim=start={t:.3f}:duration={dur:.3f},setpts=PTS-STARTPTS,fps={FPS}[f{i}]")
-                    if camara:
-                        # la cámara se mueve solo sobre el lienzo del teléfono (la mitad izquierda, x < COLUMNA): el fondo
-                        # animado de la derecha no se agranda y el teléfono acercado queda centrado en su mitad
-                        lienzo = COLUMNA["x"]
-                        filtros.append(f"[{ii}:v]{f},pad={lienzo}:{H}:{r['x']}:{r['y']}:color={PAPEL},"
-                                       f"{filtro_camara(camara, lienzo, H)}[t{i}]")
-                        filtros.append(f"[f{i}][t{i}]overlay=0:0:shortest=1[p{i}]")
-                    else:
-                        filtros.append(f"[{ii}:v]{f}[t{i}]")
-                        filtros.append(f"[f{i}][t{i}]overlay={r['x']}:{r['y']}:shortest=1[p{i}]")
-                else:
-                    filtros.append(f"[{ii}:v]{f}{cam}[p{i}]")
-                if encaje.startswith("telefono") and src.exists():
-                    r = rect_telefono(src)
-                    lienzo = COLUMNA["x"] if fondo else W
-                    vistas = [caja_vista(r, k, lienzo) for k in camara] if camara else [r]
-                    ctx["telefonos"].append({"bloque": bloque["id"], "desde": round(bloque["inicio"] + t, 3),
-                                             "hasta": round(bloque["inicio"] + t + dur, 3), "cajas": vistas})
-                if src.exists():
-                    ctx["presentes"].append(p["archivo"])
-                    if p.get("audio") and tiene_audio(src):
-                        pista = "voz" if conf.get("voz_en_toma") else "app"
-                        ctx["audio"].append({"archivo": str(src), "desde": p.get("desde", 0), "en": bloque["inicio"] + t,
-                                             "dur": dur, "vel": vel, "pista": pista})
-                        if pista == "voz":
-                            ctx["voz_en_toma"].add(bloque["id"])
-            etiquetas.append(f"[p{i}]")
-            t += dur
-        filtros.append("".join(etiquetas) + f"concat=n={len(etiquetas)}:v=1:a=0,fps={FPS},format=yuv420p[v]")
+            a, f = entrada_pieza(p["archivo"], tomas, p.get("desde", 0), dur, vel, p.get("encaje", "llenar"), bloque, tmp,
+                                 ctx["pendientes"])
+            args += a
+            filtros.append(f"[{ii}:v]{f}[p{i}]")
+            if src.exists():
+                ctx["presentes"].append(p["archivo"])
+                if p.get("audio") and tiene_audio(src):
+                    pista = "voz" if conf.get("voz_en_toma") else "app"
+                    ctx["audio"].append({"archivo": str(src), "desde": p.get("desde", 0), "en": bloque["inicio"] + t,
+                                         "dur": dur, "vel": vel, "pista": pista})
+                    if pista == "voz":
+                        ctx["voz_en_toma"].add(bloque["id"])
+        etiquetas.append(f"[p{i}]")
+        t += dur
+    filtros.append("".join(etiquetas) + f"concat=n={len(etiquetas)}:v=1:a=0,fps={FPS},format=yuv420p[v]")
     ff(args + ["-filter_complex", ";".join(filtros), "-map", "[v]", "-frames:v", str(n), "-r", str(FPS),
                "-c:v", "libx264", "-preset", "medium", "-crf", "16", "-pix_fmt", "yuv420p", "-an", str(tmp_seg)])
     return tmp_seg
@@ -362,21 +272,18 @@ def srt(subs, destino):
                        encoding="utf-8")
 
 
-# ---------- capa (aviso, rótulos, subtítulos, tarjeta final) ----------
+# ---------- capa (aviso, rótulos y subtítulos) ----------
 def capa(bloques, conf, subs, total, tmp, velocidades):
     rotulos = []
-    final = None
     for b in bloques:
         c = conf["bloques"].get(b["id"], {})
         for r in c.get("rotulos", []):
             vel = velocidades.get(b["id"], 1)
             texto = r["texto"].replace("{velocidad}", "×" + f"{vel:g}".replace(".", ","))
             rotulos.append({"desde": b["inicio"] + r["desde"], "hasta": min(b["fin"], b["inicio"] + r["hasta"]), "texto": texto})
-        if c.get("tarjeta_final"):
-            final = dict(conf["final"], desde=b["inicio"], hasta=b["fin"])
-    datos = {"dur": total, "subtitulos": subs, "rotulos": rotulos, "final": final}
+    datos = {"dur": total, "subtitulos": subs, "rotulos": rotulos}
     cortes = {0.0, total}
-    for x in subs + rotulos + ([final] if final else []):
+    for x in subs + rotulos:
         cortes |= {x["desde"], x["hasta"]}
     cortes = sorted(c for c in cortes if 0 <= c <= total)
     # cada tramo entre cortes tiene un estado constante: un PNG por tramo, tomado en su punto medio

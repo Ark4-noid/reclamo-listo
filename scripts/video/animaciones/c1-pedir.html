@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>C1 · Pedir</title>
+<link rel="stylesheet" href="comun.css">
+<style>
+  /* La app en el marco 3D a la izquierda. A la derecha, el «prompt que se escribe en vivo» de la referencia: con la
+     nota de voz, su onda viva; con el plan B (relato escrito), el relato del caso de demostración tecleado. */
+  #foto { left: 840px; top: 200px; }
+  #prompt { left: 840px; top: 300px; width: 984px; min-height: 330px; padding: 34px 40px 40px; }
+  #prompt .etq { display: flex; align-items: center; gap: 12px; }
+  #texto { margin-top: 22px; font-size: 36px; line-height: 1.32; font-weight: 600; color: var(--text); }
+  #onda { margin-top: 30px; height: 120px; display: flex; align-items: center; gap: 7px; }
+  #onda i { display: block; width: 9px; border-radius: 5px; background: var(--maiz); box-shadow: 0 0 14px rgb(244 192 78 / 0.5); }
+</style>
+</head>
+<body>
+<div id="escena">
+  <div id="foto" class="abs ficha glass" data-qa="foto"></div>
+  <div id="prompt" class="abs glass" data-qa="prompt" data-qa-forma>
+    <div class="etq eyebrow" data-qa="p-etq" data-qa-grupo="prompt"></div>
+    <div id="texto" data-qa="p-texto" data-qa-grupo="prompt"></div>
+    <div id="onda"></div>
+  </div>
+</div>
+<script src="iconos.js"></script>
+<script src="comun.js"></script>
+<script src="telefono.js"></script>
+<script>
+  // C1 · Pedir (9 s). Voz: «Le sacas una foto a tu ticket y cuentas qué pasó.» [Se oye un trozo de la nota de voz]
+  // window.PROMPT = { modo: 'voz' | 'relato', relato } lo inyecta render.py (relato: demo/mx/relato.txt, el mismo que
+  // escribe la grabación). La onda de la nota es ilustrativa: el sonido real es el de la toma.
+  const T = RL.tiempos({ foto: 0.9, cuentas: 2.2 });
+  const { prog, E, entra, icono } = RL;
+  const $ = (id) => document.getElementById(id);
+  const P = window.PROMPT || { modo: 'relato', relato: '' };
+  const tel = RL.escenaTel({ accion: 0.35 });
+  const voz = P.modo === 'voz';
+
+  $('foto').innerHTML = icono('camera', 32) + '<span>Foto del ticket</span>' + icono('check', 30, 'var(--done-fg)', 3);
+  $('prompt').querySelector('.etq').innerHTML = icono(voz ? 'mic' : 'pen-line', 26, 'var(--primary)') +
+    '<span>' + (voz ? 'Tu nota de voz' : 'Cuéntanos qué pasó') + '</span>';
+  $('texto').style.display = voz ? 'none' : 'block';
+  $('onda').style.display = voz ? 'flex' : 'none';
+  const BARRAS = 64;
+  $('onda').innerHTML = Array.from({ length: BARRAS }, () => '<i></i>').join('');
+
+  function render(t) {
+    tel(t);
+    entra($('foto'), t, T.foto, { dy: 14, escala: 0.96 });
+    entra($('prompt'), t, T.cuentas - 0.35, { dy: 16 });
+    const fin = T.cuentas + 4.2;
+    if (voz) {
+      // onda viva: barras que se mueven mientras dura la nota (función de t, sin azar)
+      $('onda').querySelectorAll('i').forEach((b, i) => {
+        const vivo = t >= T.cuentas && t < fin + 1.5;
+        const a = vivo ? 0.25 + 0.75 * Math.abs(Math.sin(i * 0.7 + t * 9.1) * Math.sin(i * 0.23 + t * 3.7)) : 0.08;
+        b.style.height = Math.round(10 + 100 * a) + 'px';
+        b.style.opacity = vivo ? 1 : 0.35;
+      });
+    } else {
+      RL.teclear($('texto'), P.relato, prog(t, T.cuentas, fin - T.cuentas, E.lineal), t);
+    }
+  }
+
+  RL.registrar({ id: 'C1', dur: 9, render });
+</script>
+</body>
+</html>
