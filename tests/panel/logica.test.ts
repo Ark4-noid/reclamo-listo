@@ -189,6 +189,14 @@ describe('fila de un caso', () => {
     expect(panel.tono('resuelto')).toBe('ok');
     expect(panel.tono('escalado')).toBe('curso');
     expect(panel.tono('error')).toBe('error');
+    // R6 (docs/spec/v2/10-cambios-de-revision.md): solo plazos guardados, nada pendiente.
+    expect(panel.tono('plazos_guardados')).toBe('curso');
+  });
+
+  it('R6: un caso con pais null y estado plazos_guardados se muestra con su texto', () => {
+    const leido = panel.leerResumen({ ...RESUMEN, pais: null, estado: 'plazos_guardados', estadoTexto: 'Plazos guardados' });
+    expect(leido).not.toBeNull();
+    expect(panel.vistaFila({ tipo: 'ok', resumen: leido! }, false)).toMatchObject({ texto: 'Plazos guardados', tono: 'curso', espera: false });
   });
 
   it('un estado desconocido se pinta neutro, sin romper', () => {

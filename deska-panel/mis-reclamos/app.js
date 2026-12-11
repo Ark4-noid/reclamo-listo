@@ -36,7 +36,10 @@ export const TEXTOS = {
 const ID_CASO = /^[A-Za-z0-9_-]{21}$/;
 const RUTA_CASO = /^\/caso\/([^/]+)\/?$/;
 
-const ESTADOS = ['recibido', 'procesando', 'listo_para_aprobar', 'enviado', 'toca_seguimiento', 'resuelto', 'escalado', 'error'];
+const ESTADOS = [
+  'recibido', 'procesando', 'listo_para_aprobar', 'enviado', 'toca_seguimiento', 'resuelto', 'escalado', 'error',
+  'plazos_guardados',
+];
 
 // Qué punto de color lleva cada estado.
 const TONOS = {
@@ -48,6 +51,8 @@ const TONOS = {
   resuelto: 'ok',
   escalado: 'curso',
   error: 'error',
+  // Solo se guardaron los plazos de garantía: no hay nada que hacer hasta el aviso.
+  plazos_guardados: 'curso',
 };
 
 /**
