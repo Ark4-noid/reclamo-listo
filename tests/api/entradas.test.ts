@@ -469,11 +469,12 @@ describe('R17: acumulación de datos por ruta', () => {
   });
 
   it('un módulo sin implementación responde 409 antes de adquirir una corrida', async () => {
-    vi.stubEnv('VUELOS', '1'); instalar();
-    registrarModuloTipo(modulosOriginales.find(m => m.tipo === 'vuelo')!);
-    const id = await entrada('pase-abordar.png');
+    // vuelo ya tiene módulo (C8); cobro sigue pendiente hasta que entre C9.
+    vi.stubEnv('COBROS', '1'); instalar();
+    registrarModuloTipo(modulosOriginales.find(m => m.tipo === 'cobro')!);
+    const id = await entrada('estado-cuenta.png');
     const iniciarCorrida = vi.spyOn(contenedor.servicios.casos, 'iniciarCorrida');
-    const r = await empezar(id, { relato: 'Mi vuelo se retrasó y quiero solicitar una compensación.' });
+    const r = await empezar(id, { relato: 'Me cobraron algo que no reconozco y quiero que me lo devuelvan.' });
     expect(r.status).toBe(409); expect(await codigo(r)).toBe('CAMINO_NO_DISPONIBLE');
     expect(iniciarCorrida).not.toHaveBeenCalled(); expect(tareas).toHaveLength(0);
   });

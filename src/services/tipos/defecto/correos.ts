@@ -1,15 +1,23 @@
-import { ErrorReclamo, type Caso } from '@/contracts';
+import { cierreCarta, ErrorReclamo, type Caso, type PlazoRespuestaCarta } from '@/contracts';
 import { fechaLarga, hoyEn } from '@/lib/fechas';
 const ORGANISMO = { MX: 'Profeco', CL: 'el SERNAC' } as const;
 const escapar = (t: string) => t
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** An in-flight retry uses the same version's frozen letter, including its requested reply time. */
+export function plazoRespuestaAviso(caso: Caso): PlazoRespuestaCarta | undefined {
+  const carta = caso.envio?.cartaVersion === caso.carta?.version ? caso.envio?.carta ?? caso.carta : caso.carta;
+  return carta?.plazoRespuesta;
+}
 
 /** Recordatorio a la persona. Solo depende del caso y de la fecha de envío ya guardada. */
 export function cuerpoAviso(caso: Caso, enviadoEn: string, urlBase: string): { asunto: string; texto: string; html: string } {
   if (!caso.persona || !caso.pais) throw new ErrorReclamo('DATOS_INVALIDOS');
   const tienda = caso.hechos?.tienda ?? 'la tienda';
   const enlace = `${urlBase}/caso/${caso.id}`;
-  const saludo = `Hola, ${caso.persona.nombre}. El ${fechaLarga(hoyEn(caso.pais ?? 'MX', new Date(enviadoEn)))} enviamos tu reclamo a ${tienda}. Revisa tu correo: ¿te respondieron?`;
+  const plazo = plazoRespuestaAviso(caso);
+  const pedido = plazo ? ` En la carta pediste: «${cierreCarta(plazo.dias, plazo.unidad)}»` : '';
+  const saludo = `Hola, ${caso.persona.nombre}. El ${fechaLarga(hoyEn(caso.pais ?? 'MX', new Date(enviadoEn)))} enviamos tu reclamo a ${tienda}. Revisa tu correo: ¿te respondieron?${pedido}`;
   const cierre = `Si no te respondieron, ya tenemos listo tu reclamo ante ${ORGANISMO[caso.pais]}.`;
   return {
     asunto: `Hoy toca revisar tu reclamo a ${tienda}`,

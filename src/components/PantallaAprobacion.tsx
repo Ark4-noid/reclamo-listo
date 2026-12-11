@@ -43,6 +43,8 @@ type Props = {
   contenidoTipo?: ReactNode;
   /** Contenido de «Lo que entendimos» para un tipo de caso. Por defecto, el resumen de la compra. */
   hechosTipo?: ReactNode;
+  /** El documento del tipo de caso («pase de abordar») en el sello de la carta y en la nota. Por defecto, ticket o boleta. */
+  documentoTipo?: string;
   /**
    * «Editar la carta». Apagada por defecto: PUT /api/casos/:id/carta aún no está en main. Con false no se dibuja el
    * botón ni se monta el editor. Cuando la ruta llegue, PantallaCaso la enciende.
@@ -54,7 +56,7 @@ type Props = {
 };
 
 export function PantallaAprobacion({
-  caso, seguimientoPrevisto, envio, onAprobar, onCasoActualizado, contenidoTipo, hechosTipo, edicionCarta = false,
+  caso, seguimientoPrevisto, envio, onAprobar, onCasoActualizado, contenidoTipo, hechosTipo, documentoTipo, edicionCarta = false,
   borrador, onBorrador: setBorrador,
 }: Props) {
   const escritorio = useEsEscritorio();
@@ -113,7 +115,7 @@ export function PantallaAprobacion({
   const textoBoton = fallo ? 'Intentar de nuevo' : porCorreo ? 'Aprobar y enviar' : 'Guardar mi reclamo y descargar la carta';
   const nota = falta
     ?? (editando ? 'Guarda o cancela tus cambios para enviar.' : null)
-    ?? `Enviaremos la carta con ${tuComprobante(pais)} adjunto. El ${fechaRecordatorio} te recordamos revisar si te respondieron.`;
+    ?? `Enviaremos la carta con ${documentoTipo ? `tu ${documentoTipo}` : tuComprobante(pais)} adjunto. El ${fechaRecordatorio} te recordamos revisar si te respondieron.`;
 
   // Único camino de aprobación (botón y Enter en «Tu correo»): respeta la misma guarda que el botón.
   function aprobar() {
@@ -263,7 +265,7 @@ export function PantallaAprobacion({
       <div className="grid gap-5 lg:grid-cols-12 lg:items-start lg:gap-8">
         <div className="flex min-w-0 flex-col gap-4 lg:col-span-7">
           {!escritorio && contenidoTipo}
-          <HojaCarta carta={carta} firma={firmaDe(caso, borrador)} pais={pais} />
+          <HojaCarta carta={carta} firma={firmaDe(caso, borrador)} pais={pais} documento={documentoTipo} />
           <div className="flex flex-wrap gap-2">
             {edicionCarta && (
               <Boton variante="fantasma" onClick={() => setEditando(true)} disabled={editando || ocupado} aria-expanded={editando}>

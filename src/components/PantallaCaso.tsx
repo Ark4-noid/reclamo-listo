@@ -15,18 +15,26 @@ import { PantallaError } from './PantallaError';
 import { PantallaEscalado } from './PantallaEscalado';
 import { PantallaResuelto } from './PantallaResuelto';
 import { PantallaSeguimiento } from './PantallaSeguimiento';
+import { contenidoPlazos } from './plazos/contenidoPlazos';
 import { VistaPlazosCaso } from './plazos/VistaPlazosCaso';
 import { TableroEquipo } from './TableroEquipo';
 import { olvidarRelato } from './borrador';
 import { useCaso } from './useCaso';
+import { preguntasVuelo } from '@/services/vuelos/datos';
+import { AprobacionVuelo } from './vuelo/AprobacionVuelo';
+import { PreguntasVuelo } from './vuelo/PreguntasVuelo';
 
-type Props = { id: string };
+type Props = {
+  id: string;
+  /** Bandera PLAZOS (corte C7), leída en el servidor. Apagada, la aprobación queda como siempre. */
+  plazos?: boolean;
+};
 
 // Contenido a lo ancho del marco: máximo 1120 px y margen de 16, 24 o 32 px (docs/spec/v2/02-ui-responsiva.md §1).
 const CONTENEDOR = 'mx-auto flex w-full max-w-[1120px] flex-col gap-5 px-4 pt-3 pb-12 md:px-6 lg:gap-8 lg:px-8 lg:pt-4 lg:pb-16';
 
 /** `/caso/[id]`: una sola página que cambia según el estado del caso. */
-export function PantallaCaso({ id }: Props) {
+export function PantallaCaso({ id, plazos = false }: Props) {
   const { caso, eventos, estadoConexion, seguimientoPrevisto, error, envio, aprobar, aplicarCaso, responder, reintentar } = useCaso(id);
   // «¿Ya te respondieron?»: pasa a la pregunta de seguimiento sin esperar la fecha.
   const [quiereResponder, setQuiereResponder] = useState(false);
@@ -39,10 +47,12 @@ export function PantallaCaso({ id }: Props) {
     if (yaEnviado) olvidarRelato();
   }, [yaEnviado]);
 
-  const vista = vistaDelCaso({ caso, hayError: error !== null, quiereResponder });
+  // C8 · Vuelos: mientras faltan datos, el FALTAN_DATOS del motor no es un problema para la persona.
+  const faltanDatosVuelo = caso?.tipo === 'vuelo' && caso.estado === 'recibido' && preguntasVuelo(caso).length > 0;
+  const vista = vistaDelCaso({ caso, hayError: error !== null && !faltanDatosVuelo, quiereResponder });
 
   // Cada pantalla nueva empieza arriba.
-  const pantalla = error ? 'error' : caso === null ? 'cargando' : caso.estado === 'recibido' ? 'procesando' : caso.estado;
+  const pantalla = error && !faltanDatosVuelo ? 'error' : caso === null ? 'cargando' : caso.estado === 'recibido' ? 'procesando' : caso.estado;
   useEffect(() => {
     window.scrollTo({ top: 0 });
   }, [pantalla, quiereResponder]);
@@ -79,7 +89,10 @@ export function PantallaCaso({ id }: Props) {
   }
 
   let contenido;
-  if (error) {
+  // C8 · Vuelos: datos que faltan antes de la corrida (el motor ve FALTAN_DATOS mientras tanto).
+  if (faltanDatosVuelo) {
+    contenido = <PreguntasVuelo caso={caso} onRespondido={() => void reintentar()} />;
+  } else if (error) {
     contenido = (
       <PantallaError error={error} onReintentar={reintentar}>
         {eventos.length > 0 && (
@@ -99,13 +112,17 @@ export function PantallaCaso({ id }: Props) {
   } else if (vista === 'enviado') {
     contenido = <PantallaEnviado caso={caso} onYaRespondieron={() => setQuiereResponder(true)} />;
   } else if (vista === 'aprobacion') {
+    // C8 · Vuelos: la misma aprobación, con la cifra y los datos del vuelo en los huecos de C3.
+    const Aprobacion = caso.tipo === 'vuelo' ? AprobacionVuelo : PantallaAprobacion;
     contenido = (
-      <PantallaAprobacion
+      <Aprobacion
         caso={caso}
         seguimientoPrevisto={seguimientoPrevisto}
         envio={envio}
         onAprobar={persona => void aprobar(persona)}
         onCasoActualizado={aplicarCaso}
+        // Cada tipo con su hueco: plazos (C7) aquí; el vuelo (C8) arma el suyo dentro de AprobacionVuelo.
+        contenidoTipo={caso.tipo === 'vuelo' ? undefined : contenidoPlazos(caso, plazos)}
         // Apagada en producción hasta que PUT /carta esté en main; solo las pruebas e2e de edición la encienden.
         edicionCarta={edicionCartaEnPrueba()}
         borrador={borradorPersona}
