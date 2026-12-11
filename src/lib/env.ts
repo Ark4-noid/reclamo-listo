@@ -38,6 +38,9 @@ const Comunes = {
   PLAZOS: bandera,
   VUELOS: bandera,
   COBROS: bandera,
+  // Clasificador rápido (Jev) de la entrada única, antes de Claude. Sin TYPESAFE_API_KEY no se llama nunca.
+  JEV_CLASIFICADOR: bandera,
+  TYPESAFE_API_KEY: opcional,
   // v2/09 §3 manda: sin secretos, las funciones correspondientes se ocultan; el arranque sigue.
   ACTION_TOKEN_SECRET: secretoOpcional,
   CORREO_PEPPER: secretoOpcional,
@@ -134,6 +137,12 @@ export function vuelosActivos(fuente: Record<string, string | undefined> = proce
 
 export function cobrosActivos(fuente: Record<string, string | undefined> = process.env): boolean {
   return fuente.COBROS === '1' || fuente.COBROS === 'true';
+}
+
+/** Clasificador rápido: bandera encendida y clave presente. Sin la clave la función no existe y nada falla. */
+export function jevClasificadorActivo(fuente: Record<string, string | undefined> = process.env): boolean {
+  return (fuente.JEV_CLASIFICADOR === '1' || fuente.JEV_CLASIFICADOR === 'true')
+    && (fuente.TYPESAFE_API_KEY?.trim().length ?? 0) > 0;
 }
 
 export function accionesCorreoActivas(fuente: Record<string, string | undefined> = process.env): boolean {
