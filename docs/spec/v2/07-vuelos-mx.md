@@ -15,16 +15,16 @@ Bandera: `VUELOS=1`. Estimado: 8 a 12 h. Prioridad 2. Es la mejor escena para el
 
 ## 2. Base legal
 
-**Ley de Aviación Civil, artículo 47 Bis.** Fuente oficial: https://www.diputados.gob.mx/LeyesBiblio/pdf/LAC.pdf
+**Ley de Aviación Civil, artículo 47 Bis.** Fuente oficial: https://www.diputados.gob.mx/LeyesBiblio/pdf/LAC.pdf (no aceptó conexiones el 11-12-2026). Texto leído: Orden Jurídico Nacional, https://www.ordenjuridico.gob.mx/Documentos/Federal/wo83106.doc
 
-Estado al 11-12-2026: ◐ contenido confirmado en una reproducción del artículo (https://sdv.com.mx/compendio/ley-de-aviacion-civil/articulo-47-bis/, que indica última reforma de la ley DOF 14-11-2025). **El PDF oficial no respondió**: la tarea L0 del plan lo coteja antes de escribir la base. Si el texto oficial difiere, manda el oficial y se ajusta esta tabla.
+Estado: **✔ cotejado con el texto oficial el 11-12-2026 (corte L0)**. Las cuatro filas son iguales al texto oficial; solo se corrige la ubicación del plazo de pago (está dentro de la fracción X). El artículo 47 Bis se adicionó en DOF 26-06-2017 y su última reforma es DOF 03-05-2023. La reforma de la ley DOF 14-11-2025 tocó solo el artículo 4, fracción IV (homologación al Código Nacional de Procedimientos Civiles y Familiares): se leyó el decreto en dof.gob.mx. Detalle en [`L0-verificacion.md`](L0-verificacion.md); datos en `src/legal/vuelos.mx.ts`.
 
 | id | Parte | Qué establece (paráfrasis fiel) |
 |---|---|---|
 | `mx-lac47bis-v-a` | Fracción V, inciso a) | Retraso atribuible a la aerolínea **mayor a una hora y menor a cuatro**: compensación conforme a las políticas de la aerolínea, que deben incluir como mínimo descuentos para vuelos posteriores al mismo destino, alimentos y bebidas, o ambos. Si la demora es **mayor a dos horas y menor a cuatro**, los **descuentos** no pueden ser menores al **7,5 % del precio del boleto** |
 | `mx-lac47bis-v-b` | Fracción V, inciso b) | Retraso **mayor a cuatro horas**: además de la compensación, el pasajero accede a las opciones y a la indemnización de la cancelación |
 | `mx-lac47bis-vi` | Fracción VI | Cancelación atribuible a la aerolínea. A elección del pasajero: **a)** reintegro del precio del boleto o de la parte no realizada; **b)** transporte sustituto en el primer vuelo disponible, con comunicaciones, alimentos y, si hace falta, alojamiento y traslados; **c)** transporte en una fecha posterior que le convenga. En los casos **a) y c)**, además, una **indemnización no inferior al 25 %** del precio del boleto o de la parte no realizada |
-| `mx-lac47bis-pago` | Párrafo posterior a la fracción X | Las indemnizaciones se pagan dentro de un máximo de **diez días naturales** desde la reclamación del pasajero. Alimentos y hospedaje se cubren en el momento |
+| `mx-lac47bis-pago` | Fracción X, segundo párrafo | Las indemnizaciones se pagan dentro de un máximo de **diez días naturales** desde la reclamación del pasajero. Alimentos y hospedaje se cubren en el momento |
 
 Cuidados de redacción (obligatorios):
 
@@ -73,6 +73,7 @@ export const CompensacionVuelo = z.object({
 
 - Base del porcentaje: `parteNoRealizada` si existe; si no, `precioBoleto`.
 - Bordes exactos: 120 min cae en `de_1_a_2h`; 121, en `de_2_a_4h`; 240, en `de_2_a_4h`; 241, en `mas_de_4h` (la ley dice «mayor a»).
+  Nota de L0: el inciso a) dice «inferior a cuatro» y «menor a cuatro», y el b) «mayor a cuatro horas»; la demora de **exactamente 240 min** no cae en ninguno de los dos. El texto oficial confirma el vacío que anota R12: con 240 min exactos no se calcula cifra y la carta cita el artículo (EV-123). Con 60 min, el inciso a) exige «superior a una hora»: no hay compensación legal. Con 120 min, el 7.5 % exige «mayor a dos horas»: no aplica.
 - Causa `no_informada`: se calcula como atribuible y se agrega el aviso «La aerolínea no te informó la causa. Si alega clima u otra causa ajena, la compensación puede no aplicar.»
 - `eleccion = 'no_eligio'` en más de 4 h o cancelación: se muestran las tres opciones con su consecuencia y la persona elige antes de la carta.
 
