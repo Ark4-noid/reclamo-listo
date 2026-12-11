@@ -35,6 +35,7 @@ W, H = 1920, 1080
 ANIMACIONES = {
     "B": "b-promesa",
     "C2": "c2-agentes",
+    "C3": "c3-ley",
     "D": "d-por-dentro",
     "E": "e-cinco-caminos",
     "G": "g-como-lo-hicimos",
@@ -148,6 +149,9 @@ def renderizar(bloque, a, cifras):
         dur = pg.evaluate("window.ANIM_DUR")
         b.close()
     n = round(dur * FPS)
+    # lo anterior se borra antes de empezar: si este render falla, montaje.py y qa.py no usan un video o un registro viejos
+    for viejo in [*base.glob(f"{bloque}-*.mp4"), base / f"{bloque}.registro.jsonl", base / f"{bloque}.tiempos.json"]:
+        viejo.unlink(missing_ok=True)
     cuadros = base / f"_cuadros_{bloque}"
     shutil.rmtree(cuadros, ignore_errors=True)
     cuadros.mkdir()
@@ -174,6 +178,8 @@ def renderizar(bloque, a, cifras):
     info = {"bloque": bloque, "html": html.name, "dur": dur, "cuadros": n, "tiempos": tiempos, "fuente_tiempos": fuente,
             "render_s": round(seg, 1), "workers": a.workers, "s_por_cuadro_por_worker": round(seg * a.workers / n, 3),
             "huecos": huecos_de(registros)}
+    if bloque == "G":   # con qué cifras se dibujó G: montaje.py y qa.py lo comparan con docs/cifras-repositorio.json
+        info["cifras"] = cifras
     (base / f"{bloque}.tiempos.json").write_text(json.dumps(info, ensure_ascii=False, indent=1), encoding="utf-8")
     # se conservan algunos cuadros para la hoja de QA; el resto se borra
     if not a.conservar_cuadros:

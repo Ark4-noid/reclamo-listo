@@ -11,6 +11,10 @@
     "revisor": { "palabra": "otro", "vez": 2, "desfase": -0.1 },
     "fin": { "palabra": "dato", "vez": 2, "desfase": 0.6 }
   },
+  "C3": {
+    "ley": { "palabra": "revisas", "desfase": -0.1 },
+    "turno": { "palabra": "decides", "desfase": -0.1 }
+  },
   "D": {
     "escribe": { "palabra": "escribe", "desfase": -0.1 },
     "codigo": { "palabra": "cuentas", "desfase": -0.2 },

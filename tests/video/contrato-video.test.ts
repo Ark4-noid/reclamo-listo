@@ -47,8 +47,8 @@ const tomas = JSON.parse(readFileSync(join(VIDEO, 'tomas.json'), 'utf8')) as {
   bloques: Record<string, Conf>;
 };
 const anclas = JSON.parse(readFileSync(join(VIDEO, 'anclas.json'), 'utf8')) as Record<string, Record<string, { palabra: string }>>;
-const PAGINAS: Record<string, string> = { B: 'b-promesa', C2: 'c2-agentes', D: 'd-por-dentro', E: 'e-cinco-caminos', G: 'g-como-lo-hicimos' };
-const DURACIONES: Record<string, number> = { B: 5, C2: 20, D: 20, E: 14, G: 8 };
+const PAGINAS: Record<string, string> = { B: 'b-promesa', C2: 'c2-agentes', C3: 'c3-ley', D: 'd-por-dentro', E: 'e-cinco-caminos', G: 'g-como-lo-hicimos' };
+const DURACIONES: Record<string, number> = { B: 5, C2: 20, C3: 7, D: 20, E: 14, G: 8 };
 
 describe('contrato del video', () => {
   const bloques = bloquesDelGuion();
@@ -69,7 +69,7 @@ describe('contrato del video', () => {
 
   it('las animaciones tienen página y duran lo que dice el guion', () => {
     for (const [id, pagina] of Object.entries(PAGINAS)) {
-      // B, D, E y G son el bloque entero; C2 es el fondo de la toma del teléfono
+      // B, D, E y G son el bloque entero; C2 y C3 son el fondo de la toma del teléfono
       const fondos = (conf(id).piezas ?? []).map(p => p.fondo);
       expect(conf(id).animacion === id || fondos.includes(id)).toBe(true);
       const html = readFileSync(join(VIDEO, 'animaciones', `${pagina}.html`), 'utf8');
@@ -101,15 +101,32 @@ describe('contrato del video', () => {
     const c2 = en(conf('C2').piezas ?? [], 0);
     expect(c2.archivo).toBe('c2.mp4');
     expect(c2.encaje).toBe('telefono');
-    const claves = en(conf('C3').piezas ?? [], 0).camara ?? [];
+    const c3 = en(conf('C3').piezas ?? [], 0);
+    const claves = c3.camara ?? [];
+    // con fondo, la cámara se mueve solo sobre la mitad del teléfono (780 × 1080); sin fondo, sobre el cuadro entero
+    const lienzo = c3.fondo ? 780 : 1920;
     expect(claves.length).toBeGreaterThanOrEqual(2);
     for (const k of claves) {
       expect(k.w).toBeGreaterThan(0);
       expect(k.x).toBeGreaterThanOrEqual(0);
       expect(k.y).toBeGreaterThanOrEqual(0);
-      expect(k.x + k.w).toBeLessThanOrEqual(1920);
-      expect(k.y + (k.w * 1080) / 1920).toBeLessThanOrEqual(1080);
+      expect(k.x + k.w).toBeLessThanOrEqual(lienzo);
+      expect(k.y + (k.w * 1080) / lienzo).toBeLessThanOrEqual(1080);
     }
+  });
+
+  it('la tarjeta de C3 cita el artículo principal del caso de demostración con su resumen y su fuente', () => {
+    const caso = JSON.parse(readFileSync(join(RAIZ, 'demo', 'mx', 'caso-esperado.json'), 'utf8')) as {
+      derecho: { normaPrincipal: string };
+      normas: { id: string; cita: string; resumen: string; fuenteUrl: string }[];
+    };
+    const norma = caso.normas.find(n => n.id === caso.derecho.normaPrincipal);
+    if (!norma) throw new Error('el caso no tiene su norma principal');
+    const html = readFileSync(join(VIDEO, 'animaciones', 'c3-ley.html'), 'utf8');
+    const numero = /artículo (\d+)/.exec(norma.cita)?.[1] ?? '';
+    expect(html).toContain(`Artículo ${numero}`);
+    expect(html).toContain(norma.resumen);
+    expect(html).toContain(new URL(norma.fuenteUrl).hostname.replace(/^www\./, ''));
   });
 
   it('las cifras de la metodología son las del último cálculo', () => {

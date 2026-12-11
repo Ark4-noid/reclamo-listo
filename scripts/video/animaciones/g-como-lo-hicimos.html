@@ -78,9 +78,11 @@
     { id: 'prs', n: C.prs, prefijo: '', l: 'pull requests fusionados' },
     { id: 'pruebas', n: C.pruebas, prefijo: '', l: 'pruebas automáticas' },
   ];
+  const miles = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   $('cifras').innerHTML = CIFRAS.map((c, i) =>
     '<div class="cifra abs" id="k-' + c.id + '" style="left:' + (135 + i * 565) + 'px" data-qa="k-' + c.id + '" data-qa-forma>' +
-    '<div class="n" id="kn-' + c.id + '" data-qa="kn-' + c.id + '" data-qa-grupo="k-' + c.id + '"></div>' +
+    '<div class="n" id="kn-' + c.id + '" data-qa="kn-' + c.id + '" data-qa-grupo="k-' + c.id + '" data-qa-valor>' +
+      c.prefijo + miles(c.n) + '</div>' +
     '<div class="l" data-qa="kl-' + c.id + '" data-qa-grupo="k-' + c.id + '">' + c.l + '</div></div>').join('');
 
   const entra = (el, t, a, dy = 20) => {
@@ -88,7 +90,6 @@
     el.style.opacity = prog(t, a, 0.25, E.lineal);
     el.style.transform = 'translateY(' + (1 - p) * dy + 'px)';
   };
-  const miles = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
   function render(t) {
     entra($('titulo'), t, 0);
@@ -104,12 +105,10 @@
     entra($('vigia'), t, T.vigilo - 0.2);
     $('vigia-flecha').style.opacity = prog(t, T.vigilo, 0.25, E.lineal);
 
-    // las cifras se cuentan mientras la voz dice que los agentes programaron y probaron
+    // las cifras entran mientras la voz dice que los agentes programaron y probaron. Se dibujan siempre completas
+    // (sin contador que suba): cualquier cuadro pausado muestra exactamente las de docs/cifras-repositorio.json.
     CIFRAS.forEach((c, i) => {
-      const a = T.agentes + i * 0.2;
-      entra($('k-' + c.id), t, a);
-      const p = prog(t, a, 2.4, E.out);
-      $('kn-' + c.id).textContent = c.prefijo + miles(Math.round(c.n * p));
+      entra($('k-' + c.id), t, T.agentes + i * 0.2);
     });
     entra($('fuente'), t, T.agentes + 0.8, 0);
   }

@@ -26,6 +26,7 @@ AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI))
 from guion import bloques as leer_bloques  # noqa: E402
 from render import ANIM_DIR, FPS, W, H, abrir, salida_base  # noqa: E402
+from cifras import leer as leer_cifras, para_video as cifras_para_video  # noqa: E402
 
 PAPEL = "0xF7F5F0"
 SUPERFICIE_2 = "0xEFECE4"
@@ -128,21 +129,21 @@ def expr_camara(claves, eje):
     return f"if(lt({t},{ks[0]['t']}),{ks[0][eje]},{e})"
 
 
-def filtro_camara(claves):
+def filtro_camara(claves, ancho=W, alto=H):
     """Acercamiento de cámara sobre el cuadro ya compuesto: cada clave da el rectángulo visible {t, x, y, w} (16:9).
 
     perspective (sense=source, eval=frame) lleva ese rectángulo a las esquinas del cuadro con interpolación subpíxel,
     así el movimiento no tiembla como zoompan. El contenido de la app no se toca: solo se ve más grande."""
     for k in claves:
-        k["h"] = round(k["w"] * H / W, 3)
+        k["h"] = round(k["w"] * alto / ancho, 3)
     x, y, w, h = (expr_camara(claves, e) for e in ("x", "y", "w", "h"))
     pts = [(x, y), (f"{x}+{w}", y), (x, f"{y}+{h}"), (f"{x}+{w}", f"{y}+{h}")]
     return "perspective=" + ":".join(f"x{i}='{px}':y{i}='{py}'" for i, (px, py) in enumerate(pts)) + ":interpolation=cubic:eval=frame"
 
 
-def caja_vista(caja, k):
-    """Dónde queda una caja del cuadro original con la cámara en la clave k."""
-    z = W / k["w"]
+def caja_vista(caja, k, ancho=W):
+    """Dónde queda una caja del lienzo (de `ancho` px, en el origen del cuadro) con la cámara en la clave k."""
+    z = ancho / k["w"]
     return {"x": round((caja["x"] - k["x"]) * z, 1), "y": round((caja["y"] - k["y"]) * z, 1),
             "w": round(caja["w"] * z, 1), "h": round(caja["h"] * z, 1)}
 
@@ -173,6 +174,8 @@ def segmento(bloque, conf, ctx):
         args += ["-i", str(mp4)]
         base = "[0:v]"
         info = json.loads((ctx["salida"] / "animaciones" / f"{conf['animacion']}.tiempos.json").read_text(encoding="utf-8"))
+        if conf["animacion"] == "G" and info.get("cifras") != cifras_para_video(leer_cifras()):
+            sys.exit("G se renderizó con otras cifras que docs/cifras-repositorio.json: vuelve a correr render.py G")
         k = 1
         for h in info.get("huecos", []):
             hc = conf.get("huecos", {}).get(h["id"])
@@ -236,14 +239,23 @@ def segmento(bloque, conf, ctx):
                 if fondo:
                     r = rect_telefono(src)
                     args += ["-i", str(mp4)]
-                    filtros.append(f"[{ii}:v]{f}[t{i}]")
                     filtros.append(f"[{ii + 1}:v]trim=start={t:.3f}:duration={dur:.3f},setpts=PTS-STARTPTS,fps={FPS}[f{i}]")
-                    filtros.append(f"[f{i}][t{i}]overlay={r['x']}:{r['y']}:shortest=1{cam}[p{i}]")
+                    if camara:
+                        # la cámara se mueve solo sobre el lienzo del teléfono (la mitad izquierda, x < COLUMNA): el fondo
+                        # animado de la derecha no se agranda y el teléfono acercado queda centrado en su mitad
+                        lienzo = COLUMNA["x"]
+                        filtros.append(f"[{ii}:v]{f},pad={lienzo}:{H}:{r['x']}:{r['y']}:color={PAPEL},"
+                                       f"{filtro_camara(camara, lienzo, H)}[t{i}]")
+                        filtros.append(f"[f{i}][t{i}]overlay=0:0:shortest=1[p{i}]")
+                    else:
+                        filtros.append(f"[{ii}:v]{f}[t{i}]")
+                        filtros.append(f"[f{i}][t{i}]overlay={r['x']}:{r['y']}:shortest=1[p{i}]")
                 else:
                     filtros.append(f"[{ii}:v]{f}{cam}[p{i}]")
                 if encaje.startswith("telefono") and src.exists():
                     r = rect_telefono(src)
-                    vistas = [caja_vista(r, k) for k in camara] if camara else [r]
+                    lienzo = COLUMNA["x"] if fondo else W
+                    vistas = [caja_vista(r, k, lienzo) for k in camara] if camara else [r]
                     ctx["telefonos"].append({"bloque": bloque["id"], "desde": round(bloque["inicio"] + t, 3),
                                              "hasta": round(bloque["inicio"] + t + dur, 3), "cajas": vistas})
                 if src.exists():

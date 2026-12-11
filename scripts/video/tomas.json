@@ -8,7 +8,7 @@
     "velocidad: factor de aceleración, o 'ajustar' para que la toma entera quepa en el bloque (redondeado hacia arriba a 0,1). El rótulo {velocidad} muestra el factor real (por ejemplo «×1,5»). audio: true conserva el sonido de la toma; voz_en_toma: true indica que esa toma ya trae la narración (Daniel a cámara) y entonces no se usa la voz sintética del bloque.",
     "huecos (solo E): la toma de cada camino entra en el hueco que deja la animación, en la ventana que exporta render.py. Cada hueco es un nombre de archivo o {archivo, desde}. «Falla» usa por defecto la pantalla de revisión de c3 (es el camino del reclamo por falla).",
     "fondo (con encaje 'telefono'): animación de render.py que va detrás del teléfono, por ejemplo C2 (la tarjeta con el agente que nombra la voz y su herramienta). Si la toma falta, queda la tarjeta de toma pendiente.",
-    "camara: claves {t, x, y, w} en segundos desde el inicio de la pieza; cada una es el rectángulo 16:9 del cuadro que se ve (w = 1920 es el cuadro entero). Entre claves la cámara se mueve con suavidad. Sirve para acercarse a texto chico de la app sin cambiarlo ni taparlo."
+    "camara: claves {t, x, y, w} en segundos desde el inicio de la pieza; cada una es el rectángulo que se ve, con la proporción del lienzo. Sin fondo, el lienzo es el cuadro entero (1920 × 1080); con fondo, es solo la mitad del teléfono (780 × 1080, x < 780) y la columna derecha no se mueve. Entre claves la cámara se mueve con suavidad. Sirve para acercarse a texto chico de la app sin cambiarlo ni taparlo."
   ],
   "bloques": {
     "A": {
@@ -68,27 +68,28 @@
               "t": 0.5,
               "x": 0,
               "y": 0,
-              "w": 1920
+              "w": 780
             },
             {
               "t": 1.6,
-              "x": 168.75,
-              "y": 202.5,
-              "w": 1200
+              "x": 160,
+              "y": 180,
+              "w": 520
             },
             {
               "t": 4.6,
-              "x": 168.75,
-              "y": 202.5,
-              "w": 1200
+              "x": 160,
+              "y": 180,
+              "w": 520
             },
             {
               "t": 5.7,
               "x": 0,
               "y": 0,
-              "w": 1920
+              "w": 780
             }
-          ]
+          ],
+          "fondo": "C3"
         }
       ],
       "subtitulos": "derecha"

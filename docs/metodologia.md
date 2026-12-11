@@ -3,7 +3,7 @@
 Reclamo Listo se construyó en la Deskathon 2026, del jueves 10 al sábado 12 de diciembre. El primer commit es del jueves 10 a las 17:35 (hora de Santiago). Somos dos personas del equipo Shinsekai. **Las personas decidimos qué hacer y aprobamos cada paso importante; agentes de IA hicieron casi todo el trabajo.** Este documento cuenta cómo, sin ocultar lo que falló.
 
 <!-- cifras:inicio -->
-Cifras al viernes 11 de diciembre de 2026 a las 14:27 (hora de Santiago), calculadas por `scripts/video/cifras.py` y guardadas en [`cifras-repositorio.json`](cifras-repositorio.json): 191 commits en `main`, 74 pull requests fusionados y 1,523 pruebas automáticas que pasan (Vitest). Se recalculan con cada render del video.
+Cifras al viernes 11 de diciembre de 2026 a las 14:49 (hora de Santiago), calculadas por `scripts/video/cifras.py` y guardadas en [`cifras-repositorio.json`](cifras-repositorio.json): 213 commits en `main`, 76 pull requests fusionados y 1,664 pruebas automáticas que pasan en la CI de `main` ([corrida 48838959111](https://github.com/Ark4-noid/reclamo-listo/actions/runs/48838959111)). Se recalculan con cada render del video.
 <!-- cifras:fin -->
 
 ## 1. El flujo

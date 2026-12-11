@@ -10,6 +10,7 @@ montaje.py (corte/capa.registro.json, uno por tramo de la capa) y el corte termi
 - solapes: ningún texto visible (alfa > 0,5) toca otra caja de otro grupo, ni dentro de una animación ni entre la
   capa (subtítulos, aviso, rótulos) y la animación que está debajo en ese momento;
 - lectura: tamaño de letra efectivo ≥ 24 px en 1080p;
+- cifras de G: en cada cuadro en que se ven, los números dibujados son los de docs/cifras-repositorio.json;
 - el corte: duración ≤ 118 s, 1920 × 1080 a 30 fps, H.264 + AAC, sonoridad integrada cerca de −14 LUFS.
 Escribe <salida>/qa/qa.json, qa/hoja.jpg (un cuadro por bloque del corte, con la zona segura marcada) y
 qa/hoja-animaciones.jpg (cinco cuadros por animación).
@@ -27,6 +28,7 @@ AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI))
 from guion import bloques as leer_bloques  # noqa: E402
 from render import ANIMACIONES, FPS, W, H, salida_base  # noqa: E402
+from cifras import leer as leer_cifras, para_video as cifras_para_video  # noqa: E402
 
 ZONA = 96
 FRANJA_SUB = 805
@@ -56,6 +58,10 @@ def contiene(a, b):
     return a["x"] <= b["x"] + 0.5 and a["y"] <= b["y"] + 0.5 and a["x"] + a["w"] >= b["x"] + b["w"] - 0.5 and a["y"] + a["h"] >= b["y"] + b["h"] - 0.5
 
 
+def propio(contenedor, caja):
+    return caja["g"] == contenedor["id"] or caja["g"].startswith(contenedor["id"] + "-")
+
+
 def solapes(cajas, alfa=0.5):
     out = []
     vis = [c for c in cajas if c["a"] > alfa]
@@ -63,8 +69,8 @@ def solapes(cajas, alfa=0.5):
         for b in vis[i + 1:]:
             if a["g"] == b["g"] or not (a["texto"] or b["texto"]):
                 continue
-            # un contenedor (forma) que encierra un texto de su propio bloque no es un solape
-            if contiene(a, b) and not a["texto"] and a["id"] == b["g"] or contiene(b, a) and not b["texto"] and b["id"] == a["g"]:
+            # un contenedor (forma) que encierra un texto de su propio bloque (grupo igual a su id, o «<id>-algo») no es un solape
+            if contiene(a, b) and not a["texto"] and propio(a, b) or contiene(b, a) and not b["texto"] and propio(b, a):
                 continue
             if cruce(a, b):
                 out.append(f"{a['id']} × {b['id']}")
@@ -103,6 +109,32 @@ def qa_animaciones(salida):
             acumular(total, revisar(f["cajas"], franja=True), f"{f['t']:.2f} s")
         res[bloque] = {"cuadros": len(filas), "ms_por_cuadro_max": max(f["ms"] for f in filas),
                        **{k: v for k, v in total.items()}, "ok": not any(total.values())}
+    return res
+
+
+def qa_cifras(salida):
+    """G dibuja exactamente las cifras de docs/cifras-repositorio.json, en cada cuadro en que se ven."""
+    c = leer_cifras()
+    esperado = {"kn-commits": f"{c['commits_main']:,}", "kn-prs": f"{c['prs_fusionados']:,}", "kn-pruebas": f"{c['pruebas']['pasan']:,}"}
+    res = {"json": {"calculado": c["calculado"], **esperado}, "distintos": {}, "cuadros_con_cifras": 0}
+    info = salida / "animaciones" / "G.tiempos.json"
+    reg = salida / "animaciones" / "G.registro.jsonl"
+    if not reg.exists() or not info.exists():
+        return dict(res, ok=False, error="sin render de G")
+    if json.loads(info.read_text(encoding="utf-8")).get("cifras") != cifras_para_video(c):
+        res["distintos"]["render"] = "G.tiempos.json no tiene las cifras del JSON: vuelve a correr render.py G"
+    for line in reg.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        f = json.loads(line)
+        vistos = {x["id"]: x.get("valor") for x in f["cajas"] if x["id"] in esperado}
+        if vistos:
+            res["cuadros_con_cifras"] += 1
+        for k, v in vistos.items():
+            if v != esperado[k]:
+                e = res["distintos"].setdefault(k, {"dibujado": v, "esperado": esperado[k], "primero": f"{f['t']:.2f} s", "cuadros": 0})
+                e["cuadros"] += 1
+    res["ok"] = res["cuadros_con_cifras"] > 0 and not res["distintos"]
     return res
 
 
@@ -228,7 +260,7 @@ def main():
     qa = salida / "qa"
     qa.mkdir(parents=True, exist_ok=True)
     bloques = leer_bloques()
-    res = {"animaciones": qa_animaciones(salida)}
+    res = {"animaciones": qa_animaciones(salida), "cifras_g": qa_cifras(salida)}
     corte = qa_corte(salida, bloques)
     if isinstance(corte, tuple):
         res["corte"], mp4 = corte
@@ -236,7 +268,7 @@ def main():
     else:
         res["corte"] = corte
     hoja_animaciones(salida, qa / "hoja-animaciones.jpg")
-    res["ok"] = all(v.get("ok") for v in res["animaciones"].values()) and res["corte"].get("dur_ok", False) \
+    res["ok"] = all(v.get("ok") for v in res["animaciones"].values()) and res["cifras_g"]["ok"] and res["corte"].get("dur_ok", False) \
         and res["corte"].get("capa_ok", False) and res["corte"].get("sonoridad_ok", False)
     (qa / "qa.json").write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
     print(json.dumps(res, ensure_ascii=False, indent=1))
