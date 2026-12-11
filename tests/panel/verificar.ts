@@ -195,6 +195,57 @@ async function main(): Promise<void> {
   comprobar(await pagina.getByText('Cafetera — Walmart').isVisible(), 'agregar: la fila nueva aparece con su estado');
   await captura(pagina, '7-agregado');
 
+  // 8. Deska no puede guardar (almacenamiento lleno): nada queda a medias
+  type Simulador = { guardado(): { casos: string[] }; fallarAlGuardar(falla: boolean): void; cambiarDesdeOtraCopia(clave: string, valor: unknown): void; verse(visible: boolean): void };
+  const simulador = {
+    guardado: () => pagina.evaluate(() => (window as unknown as { __simulador: Simulador }).__simulador.guardado().casos),
+    fallarAlGuardar: (falla: boolean) => pagina.evaluate((valor) => (window as unknown as { __simulador: Simulador }).__simulador.fallarAlGuardar(valor), falla),
+    cambiarDesdeOtraCopia: (valor: string[]) => pagina.evaluate((lista) => (window as unknown as { __simulador: Simulador }).__simulador.cambiarDesdeOtraCopia('casos', lista), valor),
+    verse: (visible: boolean) => pagina.evaluate((valor) => (window as unknown as { __simulador: Simulador }).__simulador.verse(valor), visible),
+  };
+  const apiGuardar = { [TELE]: conCasos[TELE], [NUEVO]: resumen(NUEVO, 'enviado', 'Enviado. Te recordamos revisar el 18 de diciembre', 'Cafetera', 'Walmart') };
+  const enlaceNuevo = `https://reclamo-listo-omega.vercel.app/caso/${NUEVO}`;
+  await abrir(pagina, { guardado: [TELE], api: apiGuardar, fallaAlGuardar: true });
+  await pagina.getByText('Pantalla 55" — Coppel').waitFor();
+  const campoGuardar = pagina.getByLabel('Agregar reclamo');
+  await campoGuardar.fill(enlaceNuevo);
+  await campoGuardar.press('Enter');
+  await pagina.getByText('No pudimos guardar tu lista. Intenta de nuevo.').waitFor();
+  comprobar((await pagina.locator('.fila').count()) === 1 && (await campoGuardar.inputValue()) === enlaceNuevo && (await simulador.guardado()).join() === TELE, 'falla al guardar: no aparece ninguna fila fantasma y el enlace queda en el campo');
+  await campoGuardar.press('Enter');
+  await pagina.waitForTimeout(300);
+  comprobar((await pagina.locator('#mensaje').textContent()) === 'No pudimos guardar tu lista. Intenta de nuevo.' && (await pagina.locator('.fila').count()) === 1, 'falla al guardar: el reintento vuelve a intentar guardar, no dice «ya está en tu lista»');
+  await pagina.getByRole('button', { name: 'Quitar: Pantalla 55" — Coppel' }).click();
+  await pagina.waitForTimeout(300);
+  comprobar((await pagina.locator('.fila').count()) === 1 && (await simulador.guardado()).join() === TELE, 'falla al guardar: quitar tampoco cambia la lista si no se pudo guardar');
+  const trasFalla = await simulador.guardado();
+  await abrir(pagina, { guardado: trasFalla, api: apiGuardar });
+  await pagina.getByText('Pantalla 55" — Coppel').waitFor();
+  comprobar((await pagina.locator('.fila').count()) === 1, 'falla al guardar: tras recargar, la lista es la misma que se veía');
+  await simulador.fallarAlGuardar(true);
+  await pagina.getByLabel('Agregar reclamo').fill(enlaceNuevo);
+  await pagina.getByLabel('Agregar reclamo').press('Enter');
+  await pagina.getByText('No pudimos guardar tu lista. Intenta de nuevo.').waitFor();
+  await simulador.fallarAlGuardar(false);
+  await pagina.getByLabel('Agregar reclamo').press('Enter');
+  await pagina.getByText('Reclamo agregado.').waitFor();
+  const trasReintento = await simulador.guardado();
+  await abrir(pagina, { guardado: trasReintento, api: apiGuardar });
+  await pagina.getByText('Cafetera — Walmart').waitFor();
+  comprobar(trasReintento.join() === `${NUEVO},${TELE}` && (await pagina.locator('.fila').count()) === 2, 'falla al guardar: cuando Deska vuelve a guardar, el reintento agrega el reclamo y sobrevive a la recarga');
+
+  // 9. Otra copia del panel cambia la lista mientras esta está oculta
+  const oculto = await abrir(pagina, { guardado: [TELE], api: conCasos });
+  await pagina.getByText('Pantalla 55" — Coppel').waitFor();
+  await simulador.verse(false);
+  await simulador.cambiarDesdeOtraCopia([TELE, LICUADORA]);
+  await pagina.getByText('Reclamo guardado').waitFor();
+  await pagina.waitForTimeout(500);
+  comprobar((await pagina.locator('.fila').count()) === 2 && oculto.pedidos.length === 1, 'oculto: un cambio de la lista repinta las filas sin consultar la red');
+  await simulador.verse(true);
+  await pagina.getByText('Licuadora — Liverpool').waitFor();
+  comprobar(oculto.pedidos.length === 3, 'oculto: al volver a verse consulta los dos casos');
+
   comprobar(errores.length === 0, `sin errores en la consola${errores.length ? `: ${errores.join(' · ')}` : ''}`);
   await navegador.close();
 }

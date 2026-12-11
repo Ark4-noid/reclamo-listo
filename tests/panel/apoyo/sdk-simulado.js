@@ -48,6 +48,7 @@
   const oyentes = new Map();
   const visibilidad = { visible: config.visible !== false, idle: false };
   let listo = null;
+  let fallaAlGuardar = config.fallaAlGuardar === true;
 
   function emitir(nombre, dato) {
     for (const fn of oyentes.get(nombre) ?? []) fn(dato);
@@ -81,7 +82,7 @@
         return guardado.has(clave) ? structuredClone(guardado.get(clave)) : null;
       },
       async set(clave, valor) {
-        if (config.fallaAlGuardar) throw Object.assign(new Error('storage_full'), { code: 'storage_full' });
+        if (fallaAlGuardar) throw Object.assign(new Error('storage_full'), { code: 'storage_full' });
         guardado.set(clave, structuredClone(valor));
         return true;
       },
@@ -103,6 +104,14 @@
   // Palancas para la prueba.
   window.__simulador = {
     guardado: () => Object.fromEntries(guardado),
+    fallarAlGuardar(falla) {
+      fallaAlGuardar = falla;
+    },
+    // Otra copia del panel cambió lo guardado: Deska avisa con el evento «storage».
+    cambiarDesdeOtraCopia(clave, valor) {
+      guardado.set(clave, structuredClone(valor));
+      emitir('storage', { key: clave, value: structuredClone(valor) });
+    },
     verse(visible) {
       visibilidad.visible = visible;
       emitir('visibility', { ...visibilidad });

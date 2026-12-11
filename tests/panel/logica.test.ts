@@ -42,6 +42,28 @@ describe('extraerId', () => {
     expect(panel.extraerId(ID)).toBe(ID);
   });
 
+  it('rechaza enlaces con forma de caso que no son de Reclamo Listo', () => {
+    for (const texto of [
+      `https://evil.example/caso/${ID}`,
+      `https://reclamo-listo-omega.vercel.app.evil.example/caso/${ID}`,
+      `https://usuario@reclamo-listo-omega.vercel.app/caso/${ID}`,
+      `https://usuario:clave@reclamo-listo-omega.vercel.app/caso/${ID}`,
+      `https://reclamo-listo-omega.vercel.app@evil.example/caso/${ID}`,
+      `usuario@reclamo-listo-omega.vercel.app/caso/${ID}`,
+      `evil.example/caso/${ID}`,
+      `http://reclamo-listo-omega.vercel.app/caso/${ID}`,
+      `https://reclamo-listo-omega.vercel.app:8443/caso/${ID}`,
+      `https://otro.reclamo-listo-omega.vercel.app/caso/${ID}`,
+      `ftp://reclamo-listo-omega.vercel.app/caso/${ID}`,
+    ]) {
+      expect(panel.extraerId(texto), texto).toBeNull();
+    }
+  });
+
+  it('acepta el host en mayúsculas y el puerto por defecto', () => {
+    expect(panel.extraerId(`HTTPS://Reclamo-Listo-Omega.Vercel.App:443/caso/${ID}`)).toBe(ID);
+  });
+
   it('rechaza lo que no es un enlace de caso', () => {
     for (const texto of [
       '',

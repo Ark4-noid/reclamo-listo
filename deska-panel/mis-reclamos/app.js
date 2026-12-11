@@ -50,20 +50,25 @@ const TONOS = {
   error: 'error',
 };
 
-/** Saca el id del caso de lo que la persona pegó: el enlace del caso o el id solo. */
+/**
+ * Saca el id del caso de lo que la persona pegó: el id solo, o el enlace del caso.
+ * El enlace tiene que ser de Reclamo Listo (https://HOST exacto, sin usuario ni contraseña):
+ * un enlace de otro sitio con la misma forma no se acepta.
+ */
 export function extraerId(texto) {
   if (typeof texto !== 'string') return null;
   const limpio = texto.trim();
   if (limpio === '' || limpio.length > 2048) return null;
   if (ID_CASO.test(limpio)) return limpio;
 
-  const conProtocolo = /^https?:\/\//i.test(limpio) ? limpio : `https://${limpio}`;
+  const conProtocolo = limpio.includes('://') ? limpio : `https://${limpio}`;
   let url;
   try {
     url = new URL(conProtocolo);
   } catch {
     return null;
   }
+  if (url.origin !== `https://${HOST}` || url.username !== '' || url.password !== '') return null;
   const partes = RUTA_CASO.exec(url.pathname);
   if (!partes) return null;
   let id;
@@ -297,9 +302,10 @@ async function arrancar() {
     programar();
   }
 
-  async function guardar() {
+  // La lista solo cambia en pantalla después de que Deska confirma que la guardó.
+  async function guardar(lista) {
     try {
-      await deska.storage.set(CLAVE_CASOS, ids);
+      await deska.storage.set(CLAVE_CASOS, lista);
       return true;
     } catch {
       return false;
@@ -316,39 +322,40 @@ async function arrancar() {
     el.boton.disabled = true;
     decir(TEXTOS.comprobando);
     const resultado = await consultar(revision.id, (url, opciones) => fetch(url, opciones));
+    const mensaje = await agregar(revision.id, resultado);
     el.boton.disabled = false;
+    decir(mensaje.texto, mensaje.esError);
+  });
 
-    if (resultado.tipo === 'no_existe') {
-      decir(TEXTOS.noEncontrado, true);
-      return;
-    }
-    if (resultado.tipo === 'sin_conexion') {
-      decir(TEXTOS.agregarSinConexion, true);
-      return;
-    }
+  async function agregar(id, resultado) {
+    if (resultado.tipo === 'no_existe') return { texto: TEXTOS.noEncontrado, esError: true };
+    if (resultado.tipo === 'sin_conexion') return { texto: TEXTOS.agregarSinConexion, esError: true };
     // La lista pudo cambiar mientras se comprobaba.
-    const otraVez = revisarEnlace(revision.id, ids);
-    if (!otraVez.ok) {
-      decir(otraVez.mensaje, true);
-      return;
-    }
-    ids = [revision.id, ...ids];
-    datos.set(revision.id, resultado);
+    const otraVez = revisarEnlace(id, ids);
+    if (!otraVez.ok) return { texto: otraVez.mensaje, esError: true };
+    // Si Deska no guarda, no se agrega nada y el enlace queda en el campo para reintentar.
+    if (!(await guardar([id, ...ids]))) return { texto: TEXTOS.noSeGuardo, esError: true };
+    ids = [id, ...ids.filter((otro) => otro !== id)];
+    datos.set(id, resultado);
     el.enlace.value = '';
     pintar();
     programar();
-    decir((await guardar()) ? TEXTOS.agregado : TEXTOS.noSeGuardo, false);
-  });
+    return { texto: TEXTOS.agregado, esError: false };
+  }
 
   el.lista.addEventListener('click', async (evento) => {
     const id = evento.target instanceof HTMLElement ? evento.target.dataset.id : undefined;
     if (!id) return;
+    if (!(await guardar(ids.filter((otro) => otro !== id)))) {
+      decir(TEXTOS.noSeGuardo, true);
+      return;
+    }
     ids = ids.filter((otro) => otro !== id);
     datos.delete(id);
     if (ids.length === 0) sinConexion = false;
+    decir('');
     pintar();
     programar();
-    if (!(await guardar())) decir(TEXTOS.noSeGuardo, true);
     el.enlace.focus();
   });
 
@@ -370,7 +377,9 @@ async function arrancar() {
     for (const id of datos.keys()) {
       if (!ids.includes(id)) datos.delete(id);
     }
-    refrescar();
+    // Oculto, solo se repinta: la consulta sale cuando el panel vuelva a verse.
+    if (visible) refrescar();
+    else pintar();
   });
 
   try {
