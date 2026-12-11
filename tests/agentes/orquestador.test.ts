@@ -371,6 +371,16 @@ describe('orquestador con agentes simulados', () => {
       datos: [{ etiqueta: 'Correo', valor: 'atencion@coppel.com' }, { etiqueta: 'Fuente', valor: 'nuestro directorio, verificado el 10 de diciembre de 2026' }],
     });
 
+    // El resultado cuenta la decisión completa cuando el sitio oficial no sirvió.
+    const textoCon = async (descartados: { valor: string; motivo: string }[]) => {
+      const { eventos } = await correr(simulados({}, { detective: async () => ({ ...CANAL, verificado: false, descartados }) }).agentes);
+      return eventos.find(e => e.tipo === 'agente.resultado' && e.agente === 'detective');
+    };
+    expect(await textoCon([{ valor: 'https://centrodeayuda.coppel.com/s/?language=es_MX', motivo: 'Respondió 403.' }]))
+      .toMatchObject({ texto: 'La página oficial no se dejó leer; usé el canal que verificamos el 10 de diciembre' });
+    expect(await textoCon([{ valor: 'quejas@coppel.com', motivo: 'No está escrito en el sitio.' }]))
+      .toMatchObject({ texto: 'No pude confirmar el canal en el sitio oficial; usé el que verificamos el 10 de diciembre' });
+
     // Un correo «encontrado» fuera del dominio oficial, o sin verificar, se descarta.
     for (const canal of [{ ...CANAL, correo: 'quejas@otro-sitio.com', fuenteUrl: 'https://otro-sitio.com/coppel' }, { ...CANAL, correo: 'ventas@coppel.com', verificado: false }]) {
       const { caso } = await correr(simulados({}, { detective: async () => canal }).agentes);
