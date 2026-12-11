@@ -12,8 +12,8 @@ export function Logo({ glifo = 'visto', className }: Props) {
   return (
     <span className={['inline-flex min-w-24 items-center gap-2', className].filter(Boolean).join(' ')}>
       <Simbolo glifo={glifo} alto={32} />
-      <span className="whitespace-nowrap font-display text-xl leading-none font-extrabold tracking-[-0.02em] text-text">
-        reclamo <span className="text-primary">listo</span>
+      <span className="font-display text-xl leading-none font-extrabold tracking-[-0.02em] text-text">
+        reclamo <span className="whitespace-nowrap text-primary">listo</span>
       </span>
     </span>
   );
