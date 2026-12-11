@@ -74,6 +74,7 @@ export function crearMotorSuscripcion(id: string, api: ApiSuscripcion, alCambiar
   // Sube cada vez que el registro llega por otra ruta (decidir): una lectura pedida antes ya no vale.
   let generacion = 0;
   let enVuelo: Promise<void> | null = null;
+  let generacionEnVuelo = 0;
   let tSondeo: Temporizador | undefined;
   let tVence: Temporizador | undefined;
 
@@ -240,10 +241,16 @@ export function crearMotorSuscripcion(id: string, api: ApiSuscripcion, alCambiar
     drenar();
   }
 
-  /** Lee el registro. Si ya hay una lectura en curso, devuelve esa misma: quien espera sabe cuándo terminó. */
+  /**
+   * Lee el registro. Si ya hay una lectura en curso de esta misma generación, devuelve esa: quien espera
+   * sabe cuándo terminó. Si la en curso es anterior a un `aplicar` (quedó abortada y su respuesta se
+   * descarta), se espera a que termine y se hace una lectura nueva: así el registro aplicado siempre
+   * recibe la hora del servidor y el despertar se arma.
+   */
   function leer(): Promise<void> {
     if (!vivo) return Promise.resolve();
-    if (enVuelo) return enVuelo;
+    if (enVuelo) return generacionEnVuelo === generacion ? enVuelo : enVuelo.then(() => leer());
+    generacionEnVuelo = generacion;
     const lectura: Promise<void> = leerUnaVez().finally(() => {
       if (enVuelo === lectura) enVuelo = null;
     });

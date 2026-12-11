@@ -25,10 +25,12 @@ const preparada = (): Suscripcion => suscripcionEjemploPreparada({ runId: 'run_s
  * (idempotente con los mismos datos, 409 con datos distintos tras el primer éxito).
  */
 function servidor(inicial: Suscripcion, avisoEnSegundos = 30) {
-  const s = { registro: inicial, lecturas: 0, procesar: 0, contactos: 0 };
+  const s = { registro: inicial, lecturas: 0, procesar: 0, contactos: 0, colgarLecturas: false };
   const api: ApiSuscripcion = {
     leer() {
       s.lecturas += 1;
+      // Lectura que no responde: el motor la corta con su propio aborto.
+      if (s.colgarLecturas) return new Promise(() => {});
       const r = s.registro;
       if (r.estado === 'vigilando' && r.aviso && Date.parse(r.aviso.instante) <= Date.parse(ahoraServidor())) {
         s.registro = { ...r, estado: 'toca_decidir' };
@@ -118,6 +120,28 @@ describe('EV-116 · «Avísame aquí»', () => {
 
     await avanzar(31_000);
     expect(ultimo().suscripcion?.estado).toBe('toca_decidir');
+  });
+
+  it('si el contacto termina con una lectura de foco en curso, igual lee de nuevo y el aviso llega solo', async () => {
+    const { s, motor, contacto, ultimo } = arrancar(preparada(), 30);
+    await avanzar(0);
+    expect(s.lecturas).toBe(1);
+
+    // La página recupera el foco: sale un GET que todavía no responde.
+    s.colgarLecturas = true;
+    motor.alVolver();
+    await avanzar(0);
+    expect(s.lecturas).toBe(2);
+
+    // «Avísame aquí» termina mientras ese GET sigue pendiente: `aplicar` lo aborta.
+    s.colgarLecturas = false;
+    expect(await enviarContactoSuscripcion('sus_1', CONTACTO, motor, contacto)).toEqual({ ok: true });
+    await avanzar(0);
+    expect(s.lecturas, 'una lectura nueva tras la abortada, con la hora del servidor').toBe(3);
+    expect(ultimo().suscripcion?.estado).toBe('vigilando');
+
+    await avanzar(60_000);
+    expect(ultimo().suscripcion?.estado, 'el despertar quedó armado').toBe('toca_decidir');
   });
 
   it('con los mismos datos es idempotente; con otros, 409 y se relee el registro', async () => {
