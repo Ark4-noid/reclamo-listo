@@ -59,7 +59,8 @@ label.casilla {
   color: var(--deska-text);
 }
 
-.opcional { color: var(--deska-text-tertiary); }
+/* El token terciario no alcanza contraste AA de texto en temas claros: se usa el secundario. */
+.opcional { color: var(--deska-text-secondary); }
 
 input, select, button {
   font: inherit;
@@ -169,6 +170,6 @@ button { cursor: pointer; }
 .pie {
   padding: 8px 12px;
   border-top: 1px solid var(--deska-border);
-  color: var(--deska-text-tertiary);
+  color: var(--deska-text);
   font-size: 12px;
 }
