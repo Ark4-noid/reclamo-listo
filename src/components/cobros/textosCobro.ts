@@ -10,7 +10,8 @@ export const OPCIONES_RECONOCE = [
 
 export const AVISO_PRIVACIDAD = 'No guardamos tu número de cuenta ni tu saldo. La captura se borra al terminar.';
 export const AVISO_DEMO = 'Banco Demo y este estado de cuenta son de demostración.';
-export const AVISO_BUZON = 'Modo demostración: la carta va a un buzón de prueba, no al comercio.';
+export const avisoBuzon = (banco: boolean) =>
+  `Modo demostración: la carta va a un buzón de prueba, no ${banco ? 'a tu banco' : 'al comercio'}.`;
 /** R14: la suspensión del pago es condicional. Nunca «deja de pagar». */
 export const SUSPENSION = 'Mientras tu banco resuelve la aclaración, la ley prevé que no te exija ese pago en los cargos que determine la Condusef. Confírmalo al presentar tu solicitud.';
 

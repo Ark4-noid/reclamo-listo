@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Caso, Cobro } from '@/contracts';
 import { cobroPideAlgo } from '@/components/cobros/pideAlgo';
-import { SUSPENSION, loQueVimos, textoVia, tituloCobro } from '@/components/cobros/textosCobro';
+import { SUSPENSION, avisoBuzon, loQueVimos, textoVia, tituloCobro } from '@/components/cobros/textosCobro';
 import { casoV2Ejemplo } from '@/fakes/casosV2Ejemplo';
 
 const fila = (n: number, comercio = 'Tienda Centro', monto = 1299) =>
@@ -23,6 +23,10 @@ describe('textos de la interfaz de cobros', () => {
     const banco = textoVia({ ...COBRO, via: 'banco', viaOrigen: 'por_defecto' });
     expect(banco.titulo).toBe('Va a tu banco');
     expect(banco.texto).toMatch(/no estás seguro/);
+  });
+  it('el aviso del buzón de prueba nombra el destino real de cada vía', () => {
+    expect(avisoBuzon(false)).toMatch(/no al comercio/);
+    expect(avisoBuzon(true)).toMatch(/no a tu banco/);
   });
   it('R14: la suspensión del pago es condicional y nunca dice «deja de pagar»', () => {
     expect(SUSPENSION).toMatch(/Confírmalo al presentar tu solicitud/);

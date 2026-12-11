@@ -14,7 +14,7 @@ import { ListaMovimientos } from './ListaMovimientos';
 import { PasosBanco } from './PasosBanco';
 import { PlazoBanco } from './PlazoBanco';
 import { TarjetaVia } from './TarjetaVia';
-import { AVISO_BUZON, AVISO_DEMO, AVISO_PRIVACIDAD, loQueVimos, tituloCobro } from './textosCobro';
+import { AVISO_DEMO, AVISO_PRIVACIDAD, avisoBuzon, loQueVimos, tituloCobro } from './textosCobro';
 
 type Props = { caso: Caso; hoy: Fecha; alCambiar: () => void };
 
@@ -88,7 +88,7 @@ export function AprobacionCobro({ caso, hoy, alCambiar }: Props) {
           <Boton bloque disabled={ocupado} onClick={() => void aprobar()}>
             <Send aria-hidden className="size-5" />{banco ? 'Aprobar y guardar mi solicitud' : 'Aprobar y enviar'}
           </Boton>
-          <p className="text-center text-[15px] text-muted">{AVISO_BUZON} No adjuntamos tu captura.</p>
+          <p className="text-center text-[15px] text-muted">{avisoBuzon(banco)} No adjuntamos tu captura.</p>
           <p className="text-[15px] text-muted">{AVISO_DEMO}</p>
         </div>
       </div>

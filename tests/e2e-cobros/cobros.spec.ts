@@ -90,6 +90,7 @@ test('revísalo tú: sin señal clara, la persona elige el cobro y la vía del b
   await expect(page.getByRole('heading', { name: 'Va a tu banco' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Esto lo presentas tú en tu banco' })).toBeVisible();
   await expect(page.getByText(/la ley prevé que no te exija ese pago/)).toBeVisible();
+  await expect(page.getByText(/buzón de prueba, no a tu banco/)).toBeVisible();
   await expect(page.locator('main')).not.toContainText(/profeco/i);
   await sinInfraccionesSerias(page);
 
