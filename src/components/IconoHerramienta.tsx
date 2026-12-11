@@ -15,6 +15,8 @@ const ICONOS: Readonly<Record<Herramienta, LucideIcon>> = {
   escribir: PenLine,
   validar: ListChecks,
   revisar: Eye,
+  calcular_compensacion: CalendarClock,
+  detectar_anomalias: ListChecks,
 };
 
 export function IconoHerramienta({ herramienta }: { herramienta: Herramienta }) {

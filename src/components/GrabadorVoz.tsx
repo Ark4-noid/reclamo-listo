@@ -160,7 +160,7 @@ export function GrabadorVoz({ nota, onCambio, deshabilitado = false }: Props) {
           <p role="timer" className="flex-1 text-lg font-bold tabular-nums text-rojo">Grabando… {duracionTexto(segundos)}</p>
           <button
             type="button"
-            className="boton-icono border-rojo bg-rojo text-white hover:not-disabled:bg-rojo"
+            className="boton-icono border-rec bg-rec text-on-primary hover:not-disabled:bg-rec"
             aria-label="Detener"
             title="Detener la grabación"
             onClick={detener}

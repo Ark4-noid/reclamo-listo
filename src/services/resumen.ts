@@ -11,12 +11,13 @@ const TEXTO: Record<Exclude<EstadoCaso, 'enviado'>, string> = {
   resuelto: 'Resuelto',
   escalado: 'Sin respuesta. Siguiente paso preparado',
   error: 'No pudimos prepararlo. Vuelve a intentarlo',
+  plazos_guardados: 'Plazos guardados',
 };
 
 export function resumenDeCaso(caso: Caso, urlBase: string): ResumenCaso {
   const seguimientoEl = caso.seguimiento?.programadoPara ?? null;
   const estadoTexto = caso.estado === 'enviado'
-    ? (seguimientoEl ? `Enviado. Te recordamos revisar el ${fechaSinAnio(hoyEn(caso.pais, new Date(seguimientoEl)))}` : 'Enviado')
+    ? (seguimientoEl ? `Enviado. Te recordamos revisar el ${fechaSinAnio(hoyEn(caso.pais ?? 'MX', new Date(seguimientoEl)))}` : 'Enviado')
     : TEXTO[caso.estado];
   return {
     id: caso.id,

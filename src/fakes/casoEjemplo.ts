@@ -168,6 +168,8 @@ export function casoEjemplo(cambios: Partial<Caso> = {}): Caso {
     estado: 'listo_para_aprobar',
     runId: 'run_ejemplo',
     corridas: 1,
+    tipo: 'defecto',
+    plazos: [], vuelo: null, cobro: null, clasificacion: null,
     pais: 'MX',
     persona: PERSONA_EJEMPLO,
     relatoEscrito: RELATO_EJEMPLO,
@@ -195,6 +197,7 @@ export function casoEjemploEnviado(cambios: Partial<Caso> = {}): Caso {
       pdfSha256: '0'.repeat(64),
       correo: { estado: 'hecho', clave: 'correo:caso_ejemplo_mx_000001:v1', idProveedor: 'falso_1', en: '2026-12-12T15:02:00.000Z' },
       enviadoEn: '2026-12-12T15:02:00.000Z',
+      persona: PERSONA_EJEMPLO, pais: 'MX', carta: CARTA, pdfBase64: null,
     },
     seguimiento: {
       programadoPara: '2026-12-18T15:02:00.000Z',

@@ -1,8 +1,10 @@
 // Contenedor falso (USE_FAKES=1): orquestador y servicios en memoria. Solo desarrollo local y pruebas.
-import type { Contenedor } from '@/contracts';
+import type { ClasificarDocumento, Contenedor } from '@/contracts';
 import { crearMensajeroFalso, type OpcionesMensajeroFalso } from './mensajeroFalso';
 import { crearOrquestadorFalso, type OpcionesOrquestadorFalso } from './orquestadorFalso';
 import { crearRepositorioMemoria } from './repositorioMemoria';
+import { crearClasificadorFalso, type BanderasClasificacion } from './clasificadorFalso';
+import { cobrosActivos, suscripcionesActivas, vuelosActivos } from '@/lib/env';
 import { crearCorreoConsola, crearLimitesAbiertos, crearPdfSimple, crearTranscripcionFija, type CorreoFalso } from './serviciosFalsos';
 
 export * from './casoEjemplo';
@@ -11,6 +13,8 @@ export * from './mensajeroFalso';
 export * from './orquestadorFalso';
 export * from './repositorioMemoria';
 export * from './serviciosFalsos';
+export * from './clasificadorFalso';
+export * from './casosV2Ejemplo';
 // Módulo «Cancela a tiempo». El contenedor (src/lib/container.ts) arma `suscripciones` con estas piezas.
 export * from './suscripcionEjemplo';
 export * from './eventosSuscripcion';
@@ -20,9 +24,10 @@ export * from './repositorioSuscripcionesMemoria';
 export type OpcionesContenedorFalso = OpcionesOrquestadorFalso & Partial<OpcionesMensajeroFalso> & {
   ahora?: () => Date;
   correoSilencioso?: boolean;
+  banderasClasificacion?: BanderasClasificacion;
 };
 
-export type ContenedorFalso = Contenedor & { correo: CorreoFalso };
+export type ContenedorFalso = Contenedor & { correo: CorreoFalso; clasificarDocumento: ClasificarDocumento };
 
 export function crearContenedorFalso(o: OpcionesContenedorFalso = {}): ContenedorFalso {
   const ahora = o.ahora ?? (() => new Date());
@@ -37,6 +42,9 @@ export function crearContenedorFalso(o: OpcionesContenedorFalso = {}): Contenedo
   });
   return {
     correo,
+    clasificarDocumento: crearClasificadorFalso(o.banderasClasificacion ?? {
+      suscripciones: suscripcionesActivas(), vuelos: vuelosActivos(), cobros: cobrosActivos(),
+    }),
     servicios: {
       casos: crearRepositorioMemoria({ ahora }),
       transcripcion: crearTranscripcionFija(),

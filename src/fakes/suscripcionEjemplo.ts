@@ -76,7 +76,7 @@ export const CANAL_CANCELACION: CanalCancelacion = {
 };
 
 /** La misma solicitud que arma la plantilla (02-agentes-y-contratos.md, sección 4). */
-export function solicitudEjemplo(datos: DatosSuscripcion, persona: Persona = PERSONA_EJEMPLO, hoy: Fecha = HOY_DEMO): SolicitudCancelacion {
+export function solicitudEjemplo(datos: DatosSuscripcion, persona: Persona | null = PERSONA_EJEMPLO, hoy: Fecha = HOY_DEMO): SolicitudCancelacion {
   const plan = datos.plan ? `, plan ${datos.plan}` : '';
   const importe = datos.monto !== null ? ` de ${monto(datos.monto, 'MXN')}` : '';
   return {
@@ -84,7 +84,7 @@ export function solicitudEjemplo(datos: DatosSuscripcion, persona: Persona = PER
     destinatario: `Atención a clientes de ${datos.servicio}`,
     bloqueDatos: `Tengo una suscripción a ${datos.servicio}${plan}. Su cobro automático${importe} tiene fecha ${fechaLarga(datos.fechaCobro)}.`,
     parrafoSolicitud: PARRAFO_SOLICITUD,
-    correoContacto: persona.correo,
+    correoContacto: persona?.correo ?? null,
     fecha: hoy,
     origen: 'plantilla',
   };
@@ -131,19 +131,19 @@ export function avisoEjemplo(o: OpcionesAvisoEjemplo): Aviso {
   };
 }
 
-export type OpcionesResultadoEjemplo = Partial<Omit<OpcionesAvisoEjemplo, 'datos'>> & { fechaCobroManual?: Fecha | null };
+export type OpcionesResultadoEjemplo = Partial<Omit<OpcionesAvisoEjemplo, 'datos' | 'persona'>> & { persona?: Persona | null; fechaCobroManual?: Fecha | null };
 
 /** Todo lo que la corrida deja en el registro al terminar bien. */
 export function resultadoSuscripcionEjemplo(o: OpcionesResultadoEjemplo = {}) {
   const hoy = o.hoy ?? HOY_DEMO;
-  const persona = o.persona ?? PERSONA_EJEMPLO;
+  const persona = o.persona === undefined ? PERSONA_EJEMPLO : o.persona;
   const datos = datosEjemplo(hoy, o.fechaCobroManual ?? null);
   return {
     lectura: lecturaEjemplo(hoy),
     datos,
     canal: CANAL_CANCELACION,
     solicitud: solicitudEjemplo(datos, persona, hoy),
-    aviso: avisoEjemplo({
+    aviso: persona ? avisoEjemplo({
       id: o.id ?? ID_SUSCRIPCION_EJEMPLO,
       datos,
       persona,
@@ -151,7 +151,7 @@ export function resultadoSuscripcionEjemplo(o: OpcionesResultadoEjemplo = {}) {
       cierre: o.cierre ?? new Date('2026-12-12T15:00:40.000Z'),
       segundosAviso: o.segundosAviso,
       correoPermitido: o.correoPermitido,
-    }),
+    }) : null,
   } satisfies Partial<Suscripcion>;
 }
 
@@ -180,6 +180,13 @@ export function suscripcionEjemplo(cambios: Partial<Suscripcion> = {}): Suscripc
 /** El mismo registro con el tiempo adelantado para la demo (FOLLOWUP_SECONDS = 60). */
 export function suscripcionEjemploAdelantada(cambios: Partial<Suscripcion> = {}): Suscripcion {
   return suscripcionEjemplo({ ...resultadoSuscripcionEjemplo({ segundosAviso: 60 }), ...cambios });
+}
+
+export function suscripcionEjemploPreparada(cambios: Partial<Suscripcion> = {}): Suscripcion {
+  return suscripcionEjemplo({
+    ...resultadoSuscripcionEjemplo({ persona: null }),
+    estado: 'preparada', persona: null, aviso: null, ...cambios,
+  });
 }
 
 /** Ya llegó el instante: el aviso salió y la persona tiene que decidir. */

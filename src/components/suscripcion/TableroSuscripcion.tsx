@@ -16,7 +16,7 @@ type Props = {
 };
 
 function Numero({ numero, estado }: { numero: number; estado: EstadoEtapa }) {
-  const color = estado === 'pendiente' ? 'bg-borde text-tinta-suave' : 'bg-acento text-white';
+  const color = estado === 'pendiente' ? 'bg-borde text-tinta-suave' : 'bg-acento text-on-primary';
   return (
     <span aria-hidden className={`grid size-8 shrink-0 place-items-center rounded-full text-base font-bold ${color}`}>
       {estado === 'cerrada' ? <Check className="size-4.5" strokeWidth={3} /> : numero}

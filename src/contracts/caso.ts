@@ -5,10 +5,14 @@ import {
   NormaId, Pais, Relato, RevisionCarta, paisDeNorma,
 } from './agentes';
 import { CodigoError } from './errores';
+import { Clasificacion, Cobro, Plazo, Vuelo } from './documentos';
+
+export const TipoCaso = z.enum(['defecto', 'retracto', 'plazos', 'vuelo', 'cobro']);
+export type TipoCaso = z.infer<typeof TipoCaso>;
 
 export const EstadoCaso = z.enum([
   'recibido', 'procesando', 'listo_para_aprobar',
-  'enviado', 'toca_seguimiento', 'resuelto', 'escalado', 'error',
+  'enviado', 'toca_seguimiento', 'resuelto', 'escalado', 'error', 'plazos_guardados',
 ]);
 export type EstadoCaso = z.infer<typeof EstadoCaso>;
 
@@ -23,13 +27,15 @@ export const MIMES_AUDIO = ['audio/webm', 'audio/mp4', 'audio/mpeg', 'audio/wav'
 
 // Lo que recibe RepositorioCasos.crear
 export const NuevoCaso = z.object({
-  persona: Persona,
-  pais: Pais,
+  tipo: TipoCaso.default('defecto'),
+  persona: Persona.nullable(),
+  pais: Pais.nullable(),
   relatoEscrito: z.string().min(15).max(4000).nullable(),
   boleta: z.object({ mime: z.enum(MIMES_BOLETA), bytes: z.instanceof(Uint8Array) }),
   audio: z.object({ mime: z.string(), bytes: z.instanceof(Uint8Array) }).nullable(),
-}).refine(c => c.relatoEscrito !== null || c.audio !== null, 'Falta el relato');
-export type NuevoCaso = z.infer<typeof NuevoCaso>;
+}).refine(c => c.tipo === 'plazos' || c.relatoEscrito !== null || c.audio !== null, 'Falta el relato');
+// Es una entrada: los productores antiguos pueden omitir los valores por defecto.
+export type NuevoCaso = z.input<typeof NuevoCaso>;
 
 // Registro durable de un efecto externo. Se escribe 'pendiente' ANTES de ejecutar el efecto.
 export const Efecto = z.object({
@@ -50,6 +56,11 @@ export const Envio = z.object({
   pdfSha256: z.string(),                   // huella del PDF enviado
   correo: Efecto,                          // clave: `correo:{casoId}:v{cartaVersion}`
   enviadoEn: z.iso.datetime().nullable(),
+  // Foto del envío: nunca cambia entre intentos, aunque cambie el cuerpo de la petición.
+  persona: Persona.nullable().default(null),
+  pais: Pais.nullable().default(null),
+  carta: Carta.nullable().default(null),
+  pdfBase64: z.string().nullable().default(null),
 });
 export type Envio = z.infer<typeof Envio>;
 
@@ -87,8 +98,13 @@ export const CasoBase = z.object({
   estado: EstadoCaso,
   runId: z.string().nullable(),            // corrida vigente; las escrituras de otra corrida se rechazan
   corridas: z.number().int(),              // máximo 3 por caso
-  pais: Pais,
-  persona: Persona,
+  tipo: TipoCaso.default('defecto'),
+  pais: Pais.nullable().default(null),
+  persona: Persona.nullable().default(null),
+  clasificacion: Clasificacion.nullable().default(null),
+  plazos: z.array(Plazo).max(4).default([]),
+  vuelo: Vuelo.nullable().default(null),
+  cobro: Cobro.nullable().default(null),
   relatoEscrito: z.string().max(4000).nullable(),
   tieneAudio: z.boolean(),
   relato: Relato.nullable(),
@@ -128,9 +144,19 @@ export const Caso = CasoBase.superRefine((caso, ctx) => {
   }
   caso.carta?.normasCitadas.forEach((id, i) => normasUsadas.push({ id, path: ['carta', 'normasCitadas', i] }));
   caso.normas.forEach((n, i) => normasUsadas.push({ id: n.id, path: ['normas', i, 'id'] }));
+  caso.plazos.forEach((p, i) => normasUsadas.push({ id: p.norma, path: ['plazos', i, 'norma'] }));
+  caso.derecho?.plazos?.forEach((p, i) => normasUsadas.push({ id: p.norma, path: ['derecho', 'plazos', i, 'norma'] }));
+  caso.vuelo?.compensacion?.normas.forEach((id, i) => normasUsadas.push({ id, path: ['vuelo', 'compensacion', 'normas', i] }));
   for (const { id, path } of normasUsadas) {
-    if (paisDeNorma(id) !== caso.pais) {
+    if (caso.pais !== null && paisDeNorma(id) !== caso.pais) {
       ctx.addIssue({ code: 'custom', path, message: `La norma ${id} no pertenece a ${caso.pais}` });
+    }
+    if (caso.tipo === 'vuelo' && !id.startsWith('mx-lac')) {
+      ctx.addIssue({ code: 'custom', path, message: 'Un vuelo solo cita normas de aviación de México' });
+    }
+    if (caso.tipo === 'cobro' && caso.cobro?.via === 'banco'
+      && !id.startsWith('cl-ley20009') && !id.startsWith('mx-ltosf')) {
+      ctx.addIssue({ code: 'custom', path, message: 'La vía banco solo cita normas de aclaración bancaria del país' });
     }
   }
 
@@ -147,6 +173,8 @@ export const Caso = CasoBase.superRefine((caso, ctx) => {
 
   // estado ∈ {enviado, toca_seguimiento, resuelto, escalado} ⇒ envio y seguimiento no nulos y correo hecho
   if (ESTADOS_ENVIADOS.includes(caso.estado)) {
+    exigir('persona', `en estado ${caso.estado}`);
+    exigir('pais', `en estado ${caso.estado}`);
     exigir('envio', `en estado ${caso.estado}`);
     exigir('seguimiento', `en estado ${caso.estado}`);
     if (caso.envio && caso.envio.correo.estado !== 'hecho') {
@@ -163,7 +191,7 @@ export const Caso = CasoBase.superRefine((caso, ctx) => {
   }
 
   // hechos.moneda corresponde al país
-  if (caso.hechos) {
+  if (caso.hechos && caso.pais !== null) {
     if (caso.hechos.pais !== caso.pais) {
       ctx.addIssue({ code: 'custom', path: ['hechos', 'pais'], message: 'hechos.pais no coincide con el país del caso' });
     }
@@ -171,15 +199,30 @@ export const Caso = CasoBase.superRefine((caso, ctx) => {
       ctx.addIssue({ code: 'custom', path: ['hechos', 'moneda'], message: `La moneda de ${caso.pais} es ${MONEDA_DE_PAIS[caso.pais]}` });
     }
   }
+  if (caso.estado === 'plazos_guardados' && caso.tipo !== 'plazos') {
+    ctx.addIssue({ code: 'custom', path: ['tipo'], message: 'plazos_guardados exige tipo plazos' });
+  }
 });
 export type Caso = z.infer<typeof Caso>;
+
+/** Único punto de entrada de un registro persistido, tanto JSON como objeto ya leído. */
+export function decodificarCaso(json: unknown): Caso {
+  const datos: unknown = typeof json === 'string' ? JSON.parse(json) : json;
+  if (datos === null || typeof datos !== 'object' || Array.isArray(datos)) return Caso.parse(datos);
+  return Caso.parse({
+    runId: null, pais: null, persona: null, clasificacion: null, relatoEscrito: null,
+    relato: null, boleta: null, hechos: null, derecho: null, canal: null, carta: null,
+    revision: null, escalamiento: null, envio: null, seguimiento: null, error: null,
+    ...datos,
+  });
+}
 
 // Para el panel de Deska. Sin datos personales ni carta.
 export const ResumenCaso = z.object({
   id: z.string(),
   estado: EstadoCaso,
   estadoTexto: z.string(),                 // 'Enviado. Te recordamos revisar el 18 de diciembre'
-  pais: Pais,
+  pais: Pais.nullable(),
   tienda: z.string().nullable(),
   producto: z.string().nullable(),
   creadoEn: z.iso.datetime(),
@@ -202,7 +245,8 @@ export type ResumenCaso = z.infer<typeof ResumenCaso>;
  */
 export const TRANSICIONES: Readonly<Record<EstadoCaso, readonly EstadoCaso[]>> = {
   recibido: ['procesando'],
-  procesando: ['listo_para_aprobar', 'error'],
+  procesando: ['listo_para_aprobar', 'plazos_guardados', 'error'],
+  plazos_guardados: ['procesando'],
   error: ['procesando'],
   listo_para_aprobar: ['enviado'],
   enviado: ['toca_seguimiento', 'resuelto', 'escalado'],

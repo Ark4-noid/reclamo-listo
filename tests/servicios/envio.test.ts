@@ -52,6 +52,8 @@ describe('aprobarYEnviar', () => {
       modo: 'demo', cartaVersion: 1, para: BUZON, asunto: listo.carta!.asunto, canalMostrado: 'atencion@coppel.com',
       copiaALaPersona: true, pdfSha256: huella(pdfAdjunto),
       correo: { estado: 'hecho', clave: `correo:${listo.id}:v1`, idProveedor: 're_1', en }, enviadoEn: en,
+      persona: listo.persona, pais: listo.pais, carta: listo.carta,
+      pdfBase64: Buffer.from(pdfAdjunto).toString('base64'),
     });
     b.avanzar(86_400);
     expect(huella(await b.deps.pdf.generar((await b.repo.leer(listo.id))!))).toBe(caso.envio!.pdfSha256);
@@ -248,14 +250,15 @@ describe('aprobarYEnviar', () => {
     expect(caso).toMatchObject({ estado: 'enviado', envio: { correo: { estado: 'hecho', idProveedor: null } } });
   });
 
-  it('si el PDF regenerado en un reintento no tiene la huella registrada, no se envía ni se cambia la huella', async () => {
+  it('si un registro anterior sin PDF congelado regenera otra huella, no se envía ni se cambia la huella', async () => {
     const b = crearBanco();
     const { id } = await b.casoListo();
     b.fallarGuardar(c => c.envio?.correo.estado === 'hecho');
     await expect(mensajero()(id, 1, b.deps)).rejects.toThrow('la función murió');
-    const registrado = (await b.repo.leer(id))!.envio!;
+    const registrado = { ...(await b.repo.leer(id))!.envio!, pdfBase64: null };
+    await b.repo.guardar(id, { envio: registrado });
 
-    // Un despliegue cambió el PDF entre intentos.
+    // Un despliegue cambió el PDF entre intentos de un envío anterior a v2.
     const pdfReal = b.deps.pdf;
     b.deps.pdf = { generar: async caso => new Uint8Array([...(await pdfReal.generar(caso)), 10]) };
     const error = await mensajero()(id, 1, b.deps).catch((e: unknown) => e);

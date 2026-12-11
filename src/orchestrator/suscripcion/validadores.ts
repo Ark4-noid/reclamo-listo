@@ -113,7 +113,7 @@ export const validarSolicitud: ValidarSolicitud = (solicitud, datos, hoy) => {
   problemas.push(...revisarFechas(texto, datos.fechaCobro));
   // Datos personales: sin 13 a 19 dígitos seguidos, CURP ni RFC; el único correo permitido es el de contacto.
   problemas.push(...revisarDatosPersonales(texto));
-  problemas.push(...revisarCorreos(texto, solicitud.correoContacto));
+  problemas.push(...revisarCorreos(texto, solicitud.correoContacto ?? ''));
   // Lista negra, instrucciones y enlaces.
   problemas.push(...revisarListaNegra(texto), ...revisarVetadas(texto));
   problemas.push(...revisarEnlaces(texto), ...revisarInstrucciones(texto));

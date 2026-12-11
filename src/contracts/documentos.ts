@@ -1,0 +1,134 @@
+// Contratos v2. Fuentes: docs/spec/v2/01, 06, 07 y 08.
+import { z } from 'zod';
+import { Moneda, NormaId, Pais } from './comunes';
+
+export const TipoDocumento = z.enum(['boleta', 'suscripcion', 'pase_abordar', 'estado_cuenta', 'otro']);
+export type TipoDocumento = z.infer<typeof TipoDocumento>;
+
+export const Clasificacion = z.object({
+  tipo: TipoDocumento,
+  confianza: z.number().min(0).max(1),
+  pais: Pais.nullable(),
+  paisOrigen: z.enum(['documento', 'zona_horaria', 'supuesto']),
+  senales: z.array(z.string().max(80)).max(4),
+  resumen: z.string().max(120),
+});
+export type Clasificacion = z.infer<typeof Clasificacion>;
+
+export const PlazoId = z.enum(['retracto', 'reclamo_directo', 'garantia_legal', 'garantia_ofrecida']);
+export type PlazoId = z.infer<typeof PlazoId>;
+
+export const Plazo = z.object({
+  id: PlazoId,
+  titulo: z.string().max(60),
+  vence: z.iso.date().nullable(),
+  desde: z.iso.date().nullable(),
+  baseUsada: z.enum(['entrega', 'compra', 'firma']),
+  certeza: z.enum(['confirmada', 'estimada', 'minimo_legal']),
+  base: z.iso.date().nullable(),
+  estado: z.enum(['vigente', 'por_vencer', 'vencido', 'no_aplica', 'falta_dato']),
+  diasRestantes: z.number().int().nullable(),
+  norma: NormaId,
+  supuestos: z.array(z.string().max(160)).max(3),
+  avisoEl: z.iso.datetime().nullable(),
+});
+export type Plazo = z.infer<typeof Plazo>;
+
+export const CausaVuelo = z.enum(['tecnica', 'operacion', 'no_informada', 'clima', 'autoridad']);
+export type CausaVuelo = z.infer<typeof CausaVuelo>;
+export const EleccionVuelo = z.enum(['reembolso', 'vuelo_sustituto', 'fecha_posterior', 'no_eligio']);
+export type EleccionVuelo = z.infer<typeof EleccionVuelo>;
+
+export const SituacionVuelo = z.object({
+  tipo: z.enum(['retraso', 'cancelacion']),
+  minutosRetraso: z.number().int().nonnegative().nullable(),
+  causa: CausaVuelo,
+  eleccion: EleccionVuelo,
+  precioBoleto: z.number().positive(),
+  parteNoRealizada: z.number().positive().nullable(),
+});
+export type SituacionVuelo = z.infer<typeof SituacionVuelo>;
+
+export const ConceptoCompensacion = z.object({
+  tipo: z.enum(['descuento_minimo', 'indemnizacion_minima', 'reintegro', 'asistencia']),
+  porcentaje: z.number().nullable(),
+  monto: z.number().nullable(),
+  base: z.number().positive().nullable().optional(),
+  texto: z.string().max(200),
+});
+export type ConceptoCompensacion = z.infer<typeof ConceptoCompensacion>;
+
+export const CompensacionVuelo = z.object({
+  tramo: z.enum(['menos_de_1h', 'de_1_a_2h', 'de_2_a_4h', 'exactamente_4h', 'mas_de_4h', 'cancelacion', 'causa_no_atribuible']),
+  normas: z.array(NormaId).min(1).max(3),
+  conceptos: z.array(ConceptoCompensacion).max(4),
+  formula: z.string().max(120),
+  avisos: z.array(z.string().max(200)).max(3),
+  condicionada: z.boolean().optional(),
+});
+export type CompensacionVuelo = z.infer<typeof CompensacionVuelo>;
+
+export const Vuelo = z.object({
+  aerolinea: z.string().max(80),
+  numero: z.string().max(10),
+  fecha: z.iso.date(),
+  origen: z.string().max(60),
+  destino: z.string().max(60),
+  precioBoleto: z.number().positive().nullable(),
+  precioOrigen: z.enum(['documento', 'persona']).nullable(),
+  situacion: SituacionVuelo.nullable(),
+  compensacion: CompensacionVuelo.nullable(),
+});
+export type Vuelo = z.infer<typeof Vuelo>;
+
+export const Movimiento = z.object({
+  n: z.number().int(),
+  fecha: z.iso.date(),
+  comercio: z.string().max(80),
+  comercioNormalizado: z.string().max(80),
+  monto: z.number(),
+  moneda: Moneda,
+  fechaCorte: z.iso.date().optional(),
+});
+export type Movimiento = z.infer<typeof Movimiento>;
+
+export const Anomalia = z.object({
+  tipo: z.enum(['duplicado', 'recurrente', 'senalado']),
+  movimientos: z.array(z.number().int()).min(1),
+  texto: z.string().max(160),
+  confianza: z.enum(['alta', 'media']),
+});
+export type Anomalia = z.infer<typeof Anomalia>;
+
+export const Cobro = z.object({
+  movimientos: z.array(Movimiento).max(40),
+  anomalias: z.array(Anomalia).max(5),
+  senalados: z.array(z.number().int()).min(1).max(5),
+  via: z.enum(['comercio', 'banco']),
+  viaOrigen: z.enum(['relato', 'persona', 'por_defecto']),
+  montoReclamado: z.number().positive(),
+  limite: z.iso.date().nullable(),
+  fechaCorte: z.iso.date().optional(),
+}).superRefine((cobro, ctx) => {
+  const filas = new Map(cobro.movimientos.map(m => [m.n, m]));
+  if (filas.size !== cobro.movimientos.length) {
+    ctx.addIssue({ code: 'custom', path: ['movimientos'], message: 'Las posiciones deben ser únicas' });
+  }
+  if (new Set(cobro.senalados).size !== cobro.senalados.length) {
+    ctx.addIssue({ code: 'custom', path: ['senalados'], message: 'Un cobro se reclama una sola vez' });
+  }
+  const seleccion = cobro.senalados.map(n => filas.get(n));
+  if (seleccion.some(m => !m || m.monto <= 0)) {
+    ctx.addIssue({ code: 'custom', path: ['senalados'], message: 'Solo se pueden señalar cargos presentes y positivos' });
+  }
+  const centavos = seleccion.reduce((suma, m) => suma + Math.round((m?.monto ?? 0) * 100), 0);
+  if (centavos !== Math.round(cobro.montoReclamado * 100)) {
+    ctx.addIssue({ code: 'custom', path: ['montoReclamado'], message: 'El monto debe ser la suma de las filas señaladas' });
+  }
+  cobro.anomalias.forEach((a, i) => {
+    if (a.movimientos.some(n => !filas.has(n))) {
+      ctx.addIssue({ code: 'custom', path: ['anomalias', i, 'movimientos'], message: 'La anomalía debe referir a filas presentes' });
+    }
+  });
+});
+export type Cobro = z.infer<typeof Cobro>;

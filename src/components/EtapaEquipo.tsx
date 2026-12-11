@@ -18,7 +18,7 @@ type Props = {
 };
 
 function Numero({ numero, estado }: { numero: number; estado: EstadoEtapa }) {
-  const color = estado === 'pendiente' ? 'bg-borde text-tinta-suave' : 'bg-acento text-white';
+  const color = estado === 'pendiente' ? 'bg-borde text-tinta-suave' : 'bg-acento text-on-primary';
   return (
     <span aria-hidden className={`grid size-8 shrink-0 place-items-center rounded-full text-base font-bold ${color}`}>
       {estado === 'cerrada' ? <Check className="size-4.5" strokeWidth={3} /> : numero}
@@ -55,10 +55,10 @@ export function EtapaEquipo({ numero, id, estado, tarjetas, aLaVez, pais }: Prop
           <Numero numero={numero} estado={estado} />
           <h3 className="text-lg font-semibold">{nombre}</h3>
           {aLaVez && (
-            <p className="ml-auto inline-flex items-center gap-2 rounded-full bg-acento px-3 py-1 text-sm font-semibold text-white">
+            <p className="ml-auto inline-flex items-center gap-2 rounded-full bg-acento px-3 py-1 text-sm font-semibold text-on-primary">
               <span aria-hidden className="flex gap-0.5">
-                <span className="size-1.5 animate-pulse rounded-full bg-white" />
-                <span className="size-1.5 animate-pulse rounded-full bg-white [animation-delay:300ms]" />
+                <span className="size-1.5 animate-pulse rounded-full bg-on-primary" />
+                <span className="size-1.5 animate-pulse rounded-full bg-on-primary [animation-delay:300ms]" />
               </span>
               Trabajan a la vez
             </p>

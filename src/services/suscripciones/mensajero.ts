@@ -48,6 +48,7 @@ export type MensajeroSuscripciones = {
 
 /** Cuerpo del correo de aviso. Sale solo de campos ya guardados: un reintento envía exactamente lo mismo. */
 export function cuerpoAvisoSuscripcion(s: Suscripcion, urlBase: string): string {
+  if (!s.persona) throw new ErrorReclamo('FALTA_PERSONA');
   const servicio = s.datos?.servicio ?? 'tu suscripción';
   const fecha = s.datos ? fechaLarga(s.datos.fechaCobro) : 'la fecha del cobro';
   return [
@@ -59,7 +60,7 @@ export function cuerpoAvisoSuscripcion(s: Suscripcion, urlBase: string): string 
 
 /** Cuerpo del correo de solicitud: aviso de demostración, `textoSolicitud` y firma. */
 export function cuerpoSolicitudCancelacion(s: Suscripcion): string {
-  if (!s.solicitud) throw new ErrorReclamo('ESTADO_INVALIDO');
+  if (!s.solicitud || !s.persona) throw new ErrorReclamo('ESTADO_INVALIDO');
   const ficticio = s.canal?.demostracion && s.datos ? ` ${s.datos.servicio} es un servicio ficticio.` : '';
   return [
     `[Demostración de Reclamo Listo.${ficticio} Este correo se envió a un buzón de prueba.]`,
@@ -282,7 +283,8 @@ export function crearMensajeroSuscripciones(o: OpcionesMensajeroSuscripciones): 
   async function enviarSolicitud(s: Suscripcion, token: string, deps: ServiciosSuscripcion): Promise<Suscripcion> {
     const repo = deps.suscripciones;
     const decision = s.decision;
-    if (!decision?.correo || !s.solicitud || !s.datos) throw new ErrorReclamo('ESTADO_INVALIDO');
+    if (!decision?.correo || !s.solicitud || !s.datos || !s.persona) throw new ErrorReclamo('ESTADO_INVALIDO');
+    const persona = s.persona;
     const solicitud = s.solicitud;
     let correo: Efecto = decision.correo;
     const guardarCorreo = (nuevo: Efecto, estado?: 'solicitud_enviada') =>
@@ -310,8 +312,8 @@ export function crearMensajeroSuscripciones(o: OpcionesMensajeroSuscripciones): 
         try {
           const { id: idProveedor } = await enVuelo(repo, s.id, token, () => deps.correo.enviar({
             para: decision.para ?? o.buzonDemo,
-            cc: permitido(s.persona.correo) ? s.persona.correo : undefined,
-            responderA: s.persona.correo,
+            cc: permitido(persona.correo) ? persona.correo : undefined,
+            responderA: persona.correo,
             asunto: decision.asunto ?? solicitud.asunto,
             texto: cuerpoSolicitudCancelacion(s),
             claveIdempotencia: intento.clave,

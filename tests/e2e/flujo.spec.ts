@@ -85,7 +85,8 @@ test.describe('Navegador · caso de México en 390 px', () => {
     await expect(page.getByRole('heading', { name: '3. ¿A nombre de quién va el reclamo?' })).toBeVisible();
     await expect(page.getByText('La tienda te responderá a este correo. No pedimos CURP ni otros datos.')).toBeVisible();
     await expect(page.getByText('No se envía nada sin que tú lo apruebes.')).toBeVisible();
-    await expect(page.getByText('Reclamo Listo no es un estudio de abogados y esto no es asesoría legal.')).toBeVisible();
+    // El aviso corto vive en el pie común (MarcoSitio), en todas las páginas.
+    await expect(page.getByRole('contentinfo').getByText('Reclamo Listo no es un estudio de abogados y esto no es asesoría legal.')).toBeVisible();
     // Con un solo país activo no se pregunta dónde compró.
     await expect(page.getByText('¿Dónde compraste?')).toHaveCount(0);
 

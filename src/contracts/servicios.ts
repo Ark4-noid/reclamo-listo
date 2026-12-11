@@ -1,8 +1,16 @@
 // Interfaces de servicios y del contenedor. Fuente: docs/spec/06-api-y-contratos.md, sección 4.
 import type { AprobarRespuesta } from './api';
-import type { Caso, ErrorCaso, NuevoCaso } from './caso';
+import type { Caso, ErrorCaso, NuevoCaso, Persona } from './caso';
 import type { EventoCaso, EventoNuevo } from './eventos';
 import type { Fecha, ProblemaCarta } from './agentes';
+import type { Imagen } from './agentes';
+import type { Clasificacion } from './documentos';
+
+export type ClasificarDocumento = (entrada: {
+  imagen: Imagen;
+  nombreArchivo?: string;
+  zonaHoraria?: string;
+}) => Promise<Clasificacion>;
 import type {
   DatosSuscripcion, DecidirRespuesta, ErrorSuscripcion, NuevaSuscripcion, OpcionDecision, SolicitudCancelacion, Suscripcion,
 } from './suscripcion';
@@ -16,6 +24,7 @@ export type ResultadoIniciarCorrida =
 /** Cómo termina una corrida. Ver `RepositorioCasos.cerrarCorrida`. */
 export type CierreCorrida =
   | { estado: 'listo_para_aprobar'; cambios: Partial<Caso> }
+  | { estado: 'plazos_guardados'; cambios: Partial<Caso> }
   | { estado: 'error'; error: ErrorCaso; cambios?: Partial<Caso> };
 
 export interface RepositorioCasos {
@@ -119,7 +128,7 @@ export type ProcesarCaso = (casoId: string, runId: string, deps: Servicios) => P
 // Paquete 3. Lanzan ErrorReclamo con el código de la ruta (ESTADO_INVALIDO, ENVIO_EN_CURSO,
 // CARTA_NO_VALIDA con `problemas`, CORREO_FALLO, CASO_NO_EXISTE).
 export type AprobarYEnviar = (
-  casoId: string, cartaVersion: number, deps: Servicios,
+  casoId: string, cartaVersion: number, deps: Servicios, persona?: Persona,
 ) => Promise<AprobarRespuesta>;
 
 export type ResponderSeguimiento = (
@@ -128,6 +137,8 @@ export type ResponderSeguimiento = (
 
 // Lo que devuelve lib/container.ts (dueño: el integrador)
 export interface Contenedor {
+  /** Clasificador de entrada única. C2a conecta la implementación real. */
+  clasificarDocumento?: ClasificarDocumento;
   servicios: Servicios;
   procesarCaso: ProcesarCaso;
   aprobarYEnviar: AprobarYEnviar;
@@ -142,6 +153,7 @@ export type ObtenerContenedor = () => Contenedor;
 /** Cómo termina una corrida de suscripción. Ver `RepositorioSuscripciones.cerrarCorrida`. */
 export type CierreCorridaSuscripcion =
   | { estado: 'vigilando'; cambios: Partial<Suscripcion> }
+  | { estado: 'preparada'; cambios: Partial<Suscripcion> }
   | { estado: 'error'; error: ErrorSuscripcion; cambios?: Partial<Suscripcion> };
 
 export interface RepositorioSuscripciones {

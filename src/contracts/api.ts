@@ -1,7 +1,8 @@
 // Peticiones y respuestas de las rutas. Fuente: docs/spec/06-api-y-contratos.md, sección 3.
 import { z } from 'zod';
 import { Pais, ProblemaCarta } from './agentes';
-import { Caso, MIMES_AUDIO, MIMES_BOLETA } from './caso';
+import { Caso, MIMES_AUDIO, MIMES_BOLETA, Persona, TipoCaso } from './caso';
+import { CausaVuelo, Clasificacion, EleccionVuelo, TipoDocumento } from './documentos';
 import { CodigoError } from './errores';
 import { EventoCaso } from './eventos';
 
@@ -35,6 +36,17 @@ export type CrearCasoCampos = z.infer<typeof CrearCasoCampos>;
 export const MimeBoleta = z.enum(MIMES_BOLETA);
 export const MimeAudio = z.enum(MIMES_AUDIO);
 
+export const ArchivoFoto = z.object({
+  mime: MimeBoleta,
+  bytes: z.instanceof(Uint8Array).refine(b => b.byteLength > 0 && b.byteLength <= MAX_BYTES_BOLETA),
+});
+export type ArchivoFoto = z.infer<typeof ArchivoFoto>;
+export const ArchivoAudio = z.object({
+  mime: MimeAudio,
+  bytes: z.instanceof(Uint8Array).refine(b => b.byteLength > 0 && b.byteLength <= MAX_BYTES_AUDIO),
+});
+export type ArchivoAudio = z.infer<typeof ArchivoAudio>;
+
 export const CrearCasoRespuesta = z.object({ id: z.string() });          // 201
 export type CrearCasoRespuesta = z.infer<typeof CrearCasoRespuesta>;
 
@@ -59,6 +71,8 @@ export type CasoConEventos = z.infer<typeof CasoConEventos>;
 
 export const AprobarPeticion = z.object({
   cartaVersion: z.number().int(),    // la versión que la persona vio en pantalla
+  // Opcional solo para clientes anteriores: la ruta nueva exige persona si el caso no la tiene.
+  persona: Persona.optional(),
 });
 export type AprobarPeticion = z.infer<typeof AprobarPeticion>;
 
@@ -79,3 +93,82 @@ export type SeguimientoPeticion = z.infer<typeof SeguimientoPeticion>;
 
 export const SeguimientoRespuesta = z.object({ caso: Caso });
 export type SeguimientoRespuesta = z.infer<typeof SeguimientoRespuesta>;
+
+// --- Entrada única (multipart; el tipo y peso de los archivos se validan aparte) ---
+export const CrearEntradaPeticion = z.object({ foto: ArchivoFoto });
+export type CrearEntradaPeticion = z.infer<typeof CrearEntradaPeticion>;
+export const CrearEntradaRespuesta = z.object({ id: z.string(), clasificacion: Clasificacion });
+export type CrearEntradaRespuesta = z.infer<typeof CrearEntradaRespuesta>;
+
+export const IniciarEntradaCampos = z.object({
+  relato: z.string().trim().min(RELATO_MIN).max(RELATO_MAX).optional(),
+  tipoElegido: TipoDocumento.exclude(['otro']).optional(),
+  modo: z.literal('plazos').optional(),
+});
+export type IniciarEntradaCampos = z.infer<typeof IniciarEntradaCampos>;
+export const IniciarEntradaPeticion = IniciarEntradaCampos.extend({ audio: ArchivoAudio.optional() });
+export type IniciarEntradaPeticion = z.infer<typeof IniciarEntradaPeticion>;
+export const IniciarEntradaRespuesta = z.object({
+  tipo: z.enum(['reclamo', 'retracto', 'plazos', 'vuelo', 'cobro', 'suscripcion']),
+  id: z.string(),
+  url: z.string().min(1),
+});
+export type IniciarEntradaRespuesta = z.infer<typeof IniciarEntradaRespuesta>;
+
+export const DatosProcesar = z.object({
+  canalCompra: z.enum(['a_distancia', 'tienda', 'desconocido']).optional(),
+  fechaEntrega: z.iso.date().optional(),
+  sinConfirmacionEscrita: z.boolean().optional(),
+  relato: z.string().trim().min(RELATO_MIN).max(RELATO_MAX).optional(),
+  audio: ArchivoAudio.optional(),
+  precioBoleto: z.number().positive().optional(),
+  minutosRetraso: z.number().int().nonnegative().optional(),
+  causa: CausaVuelo.optional(),
+  eleccion: EleccionVuelo.optional(),
+});
+export type DatosProcesar = z.infer<typeof DatosProcesar>;
+export const ProcesarPeticion = z.object({ datos: DatosProcesar.optional() });
+export type ProcesarPeticion = z.infer<typeof ProcesarPeticion>;
+
+export const RespuestasDatos = DatosProcesar.extend({
+  pais: Pais.optional(),
+  fechaFirma: z.iso.date().optional(),
+  duracionGarantiaMeses: z.number().int().positive().optional(),
+  reconoceComercio: z.enum(['si', 'no', 'no_seguro']).optional(),
+  senalados: z.array(z.number().int()).min(1).max(5).optional(),
+});
+export type RespuestasDatos = z.infer<typeof RespuestasDatos>;
+export const CompletarDatosPeticion = z.object({
+  respuestas: RespuestasDatos,
+  versionEsperada: z.number().int().nonnegative(),
+});
+export type CompletarDatosPeticion = z.infer<typeof CompletarDatosPeticion>;
+export const CompletarDatosRespuesta = z.object({ caso: Caso });
+export type CompletarDatosRespuesta = z.infer<typeof CompletarDatosRespuesta>;
+export const EditarCartaPeticion = z.object({
+  hechos: z.string().trim().min(1).max(500),
+  peticion: z.string().trim().min(1).max(400),
+  cartaVersion: z.number().int().positive(),
+});
+export type EditarCartaPeticion = z.infer<typeof EditarCartaPeticion>;
+export const EditarCartaRespuesta = z.object({ caso: Caso });
+export type EditarCartaRespuesta = z.infer<typeof EditarCartaRespuesta>;
+
+export const AvisosPeticion = z.object({ correo: z.email() });
+export type AvisosPeticion = z.infer<typeof AvisosPeticion>;
+
+// La ruta responde igual aunque el correo esté mal escrito o no tenga casos (EV-44).
+export const MisEnlacesPeticion = z.object({ correo: z.string().max(320) });
+export type MisEnlacesPeticion = z.infer<typeof MisEnlacesPeticion>;
+export const MisEnlacesRespuesta = z.object({ ok: z.literal(true) });
+export type MisEnlacesRespuesta = z.infer<typeof MisEnlacesRespuesta>;
+
+// Lista local mínima: rechaza datos personales y cualquier otro campo extra.
+export const CasoGuardado = z.strictObject({
+  tipo: z.enum(['reclamo', 'suscripcion']),
+  id: z.string().min(21),
+  titulo: z.string().max(120),
+  subtipo: TipoCaso.nullable(),
+  guardadoEn: z.iso.datetime(),
+});
+export type CasoGuardado = z.infer<typeof CasoGuardado>;

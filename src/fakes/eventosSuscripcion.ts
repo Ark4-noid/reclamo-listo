@@ -12,7 +12,7 @@ export type OpcionesEventosSuscripcion = {
   hoy?: Fecha;
   datos?: DatosSuscripcion;
   /** Para decir el día del aviso que de verdad quedó guardado. Sin él, el día anterior al cobro. */
-  aviso?: Pick<Aviso, 'instante'>;
+  aviso?: Pick<Aviso, 'instante'> | null;
 };
 
 export function eventosSuscripcionEjemplo(o: OpcionesEventosSuscripcion = {}): EventoNuevo[] {
