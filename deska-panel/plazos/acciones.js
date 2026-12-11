@@ -10,6 +10,8 @@ export const ZONAS = { MX: 'America/Mexico_City', CL: 'America/Santiago' };
 export const MAX_CONSULTAS = 10;
 
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
+/** Compras más antiguas que esto no tienen plazos vivos: casi siempre son un error al escribir la fecha. */
+export const FECHA_MINIMA = '2000-01-01';
 const PAISES = ['MX', 'CL'];
 
 /** Fecha de calendario de un instante en la zona del país. */
@@ -41,6 +43,7 @@ function revisarEntrada(input, hoy) {
   if (!PAISES.includes(input?.pais)) return 'El país debe ser MX o CL.';
   if (!fechaValida(input.fechaCompra)) return 'La fecha de compra debe tener la forma AAAA-MM-DD.';
   if (input.fechaCompra > hoy) return 'La fecha de compra no puede ser posterior a hoy.';
+  if (input.fechaCompra < FECHA_MINIMA) return 'La fecha de compra es anterior al año 2000: revísala.';
   for (const campo of ['fechaEntrega', 'fechaFirma']) {
     if (input[campo] == null || input[campo] === '') continue;
     if (!fechaValida(input[campo])) return `${campo} debe tener la forma AAAA-MM-DD.`;
@@ -184,7 +187,8 @@ export function accionArmarBorrador(input, hoy) {
   const producto = texto(input.producto, 120);
   const problema = texto(input.problema, 1000);
   if (!tienda || !producto || !problema) return { ...base, error: 'Faltan la tienda, el producto o el problema.' };
-  const f = FUNDAMENTOS[pais][input.peticion];
+  const porPais = FUNDAMENTOS[pais];
+  const f = typeof input.peticion === 'string' && Object.hasOwn(porPais, input.peticion) ? porPais[input.peticion] : null;
   if (!f) return { ...base, error: 'La petición debe ser cambio, devolucion, reparacion o arrepentirme.' };
   if (f.soloEnLinea && input.enLinea !== true) {
     return {

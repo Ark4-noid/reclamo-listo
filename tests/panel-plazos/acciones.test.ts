@@ -112,6 +112,7 @@ describe('calcular_plazos', () => {
     [{ pais: 'MX', fechaCompra: '2026-02-30', tipo: 'producto', enLinea: true }, /AAAA-MM-DD/],
     [{ pais: 'MX', fechaCompra: '2026-12-12', tipo: 'producto', enLinea: true }, /posterior a hoy/],
     [{ pais: 'MX', fechaCompra: '2026-12-10', fechaEntrega: '2026-12-01', tipo: 'producto', enLinea: true }, /anterior/],
+    [{ pais: 'MX', fechaCompra: '1700-01-01', tipo: 'producto', enLinea: true }, /anterior al año 2000/],
   ])('entrada inválida → error legible y respuesta válida (%o)', (input, mensaje) => {
     const s = a.accionCalcularPlazos(input, '2026-12-11');
     expect(s.error).toMatch(mensaje);
@@ -185,6 +186,12 @@ describe('armar_borrador_reclamo', () => {
     }
   });
 
+  it.each(['toString', 'constructor', '__proto__', 'hasOwnProperty'])('petición heredada %s → error legible, sin excepción', peticion => {
+    const s = a.accionArmarBorrador({ ...base, peticion }, '2026-12-11');
+    expect(s.error).toMatch(/La petición debe ser/);
+    cumple('armar_borrador_reclamo', s);
+  });
+
   it('textos largos se recortan al esquema y faltantes dan error', () => {
     const largo = a.accionArmarBorrador({ ...base, peticion: 'cambio', problema: 'x'.repeat(5000), tienda: 't'.repeat(500) }, '2026-12-11');
     cumple('armar_borrador_reclamo', largo);
@@ -233,5 +240,13 @@ describe('despacho y consultas guardadas', () => {
     expect(final).toHaveLength(a.MAX_CONSULTAS);
     expect(final[0]?.resultado).toBe(`r${a.MAX_CONSULTAS + 2}`);
     expect(a.normalizarConsultas('nada')).toEqual([]);
+  });
+});
+
+describe('días restantes sin límites artificiales (revisión #66, hallazgo 2)', () => {
+  it('una compra muy antigua pero admitida cumple el esquema de salida', () => {
+    const s = a.accionCalcularPlazos({ pais: 'MX', fechaCompra: '2000-01-01', tipo: 'producto', enLinea: true, garantiaMeses: 240 }, '2026-12-11');
+    expect(s.error).toBeUndefined();
+    cumple('calcular_plazos', s);
   });
 });
