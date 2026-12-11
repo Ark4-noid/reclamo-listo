@@ -108,6 +108,11 @@ async function sinInfraccionesSerias(page: Page, donde: string): Promise<void> {
   expect(serias, `axe sin infracciones serias en ${donde}`).toEqual([]);
 }
 
+/** El botón flotante de `next dev` no es parte de la página: fuera de las capturas. */
+async function ocultarIndicadorDesarrollo(page: Page): Promise<void> {
+  await page.addStyleTag({ content: 'nextjs-portal { display: none !important; }' });
+}
+
 /** Abre las secciones plegadas para que axe y la captura vean todo. */
 async function abrirPlegados(page: Page): Promise<void> {
   await page.locator('main details:not([open]) > summary').evaluateAll(resumenes => {
@@ -143,6 +148,7 @@ test.describe('Suscripción · C4b · pantallas con la marca', () => {
             await sinInfraccionesSerias(page, `${p.nombre} a ${ancho} px en ${esquema}`);
 
             if (CAPTURAS) {
+              await ocultarIndicadorDesarrollo(page);
               await page.screenshot({
                 path: `docs/capturas/v2-c4b/${p.nombre}-${ancho}-${NOMBRE_ESQUEMA[esquema]}.jpg`,
                 fullPage: true, type: 'jpeg', quality: 70, animations: 'disabled',
@@ -271,6 +277,7 @@ test.describe('Suscripción · C4b · pantallas con la marca', () => {
       await page.emulateMedia({ colorScheme: esquema });
       await sinInfraccionesSerias(page, `/suscripcion en ${esquema}`);
       if (CAPTURAS) {
+        await ocultarIndicadorDesarrollo(page);
         for (const ancho of ANCHOS) {
           await page.setViewportSize({ width: ancho, height: ancho === 375 ? 812 : 900 });
           await page.screenshot({ path: `docs/capturas/v2-c4b/registro-${ancho}-${NOMBRE_ESQUEMA[esquema]}.jpg`, fullPage: true, type: 'jpeg', quality: 70 });

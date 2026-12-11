@@ -111,7 +111,7 @@ export function PantallaDecision({ suscripcion, hoy, decision, onDecidir }: Prop
           <HojaSolicitud solicitud={solicitud} persona={suscripcion.persona} />
         </Plegable>
         <Plegable titulo="Dónde se cancela">
-          <DondeSeCancela canal={canal} servicio={datos.servicio} sinMarco />
+          <DondeSeCancela canal={canal} servicio={datos.servicio} sinMarco sinTitulo />
         </Plegable>
         <NotaDemo>
           <b className="text-text">Modo demostración:</b> la solicitud se envía a un buzón de prueba, no al servicio.

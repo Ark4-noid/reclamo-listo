@@ -12,15 +12,17 @@ type Props = {
   servicio: string;
   /** Dentro de un bloque plegado: sin tarjeta propia. */
   sinMarco?: boolean;
+  /** El bloque plegado ya se titula «Dónde se cancela»: no se repite. */
+  sinTitulo?: boolean;
 };
 
 /** Dónde se cancela y los pasos. Dice de dónde salió cada cosa y, si no se confirmó, lo dice. */
-export function DondeSeCancela({ canal, servicio, sinMarco = false }: Props) {
+export function DondeSeCancela({ canal, servicio, sinMarco = false, sinTitulo = false }: Props) {
   const titulo = useId();
   const encontrado = canal.tipo === 'pagina' && canal.urlCancelacion !== null;
   const contenido = (
     <>
-      <TituloBloque id={titulo} icono={MapPin}>Dónde se cancela</TituloBloque>
+      {!sinTitulo && <TituloBloque id={titulo} icono={MapPin}>Dónde se cancela</TituloBloque>}
 
       {encontrado && canal.urlCancelacion ? (
         <>
@@ -69,7 +71,7 @@ export function DondeSeCancela({ canal, servicio, sinMarco = false }: Props) {
   );
 
   if (sinMarco) {
-    return <section className="grid gap-3 break-words" aria-labelledby={titulo}>{contenido}</section>;
+    return <section className="grid gap-3 break-words" aria-labelledby={sinTitulo ? undefined : titulo}>{contenido}</section>;
   }
   return <Tarjeta como="section" className="grid gap-3 break-words" aria-labelledby={titulo}>{contenido}</Tarjeta>;
 }
