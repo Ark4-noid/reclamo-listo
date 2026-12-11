@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>G · Cómo lo hicimos</title>
+<link rel="stylesheet" href="comun.css">
+<style>
+  #titulo { left: 135px; top: 104px; font-size: 48px; line-height: 1; }
+  #dias { right: 135px; top: 110px; font-size: 30px; font-weight: 700; line-height: 1; color: var(--primary);
+          display: flex; gap: 12px; align-items: center; }
+  .nodo { top: 200px; width: 282px; height: 160px; border-radius: 20px; border: 3px solid var(--line); background: var(--surface);
+          padding: 20px 22px; }
+  .nodo .cab { display: flex; gap: 12px; align-items: center; font-size: 30px; font-weight: 700; line-height: 1.1; }
+  .nodo .cab .icono { color: var(--primary); }
+  .nodo .sub { margin-top: 14px; font-size: 28px; line-height: 1.15; color: var(--muted); }
+  .nodo.encendido { border-color: var(--primary); background: var(--primary-soft); }
+  .flecha { top: 262px; width: 60px; height: 36px; overflow: visible; }
+  #vigia { left: 477px; top: 420px; width: 318px; height: 104px; border-radius: 20px; border: 3px dashed var(--control); background: var(--surface);
+           padding: 14px 20px; display: flex; gap: 14px; align-items: center; font-size: 28px; line-height: 1.15; font-weight: 700; }
+  #vigia .icono { color: var(--primary); }
+  #vigia-flecha { left: 620px; top: 364px; width: 30px; height: 54px; overflow: visible; }
+  .cifra { top: 590px; width: 520px; }
+  .cifra .n { font-family: var(--display); font-weight: 800; font-size: 104px; line-height: 1; color: var(--primary);
+              letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .cifra .l { margin-top: 12px; font-size: 30px; line-height: 1; color: var(--text); font-weight: 700; }
+  #fuente { left: 135px; top: 770px; font-size: 28px; line-height: 1; color: var(--muted); }
+</style>
+</head>
+<body>
+<div id="escena">
+  <div id="titulo" class="abs display" data-qa="titulo">Cómo lo hicimos</div>
+  <div id="dias" class="abs" data-qa="dias"></div>
+  <div id="cadena"></div>
+  <div id="vigia" class="abs" data-qa="vigia"></div>
+  <svg id="vigia-flecha" class="abs" viewBox="0 0 30 54">
+    <path d="M15 52 V6 M5 16 L15 4 L25 16" stroke="#7c8a87" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+  <div id="cifras"></div>
+  <div id="fuente" class="abs" data-qa="fuente"></div>
+</div>
+<script src="iconos.js"></script>
+<script src="comun.js"></script>
+<script>
+  // G · Cómo lo hicimos (8 s). Voz: «Lo hicimos en tres días: dos personas dirigiendo un equipo de agentes que programó,
+  // probó y hasta vigiló las bases de la hackathon.» El método es el de docs/metodologia.md y las cifras las lee
+  // render.py de ese archivo (window.CIFRAS): aquí no se escribe ningún número a mano.
+  const T = RL.tiempos({ base: 0.1, personas: 1.0, dirigiendo: 1.7, agentes: 2.6, programo: 3.5, probo: 4.3, produccion: 4.9, vigilo: 5.4 });
+  const C = window.CIFRAS || { commits: 0, prs: 0, pruebas: 0, fecha: '', evento: '' };
+  const { prog, E, icono } = RL;
+  const $ = (id) => document.getElementById(id);
+
+  const NODOS = [
+    { id: 'personas', icono: 'users', titulo: '2 personas', sub: 'Deciden y aprueban' },
+    { id: 'orquestador', icono: 'workflow', titulo: 'Orquestador', sub: 'Spec y plan por cortes' },
+    { id: 'agentes', icono: 'git-pull-request', titulo: 'Agentes', sub: 'En paralelo, un PR cada uno' },
+    { id: 'pruebas', icono: 'flask-conical', titulo: 'Pruebas', sub: 'Tipos, lint y pruebas en verde' },
+    { id: 'produccion', icono: 'rocket', titulo: 'Producción', sub: 'Fusión y despliegue' },
+  ];
+  const X0 = 135, ANCHO = 282, SEP = 60;
+  let html = '';
+  NODOS.forEach((n, i) => {
+    const x = X0 + i * (ANCHO + SEP);
+    html += '<div class="nodo abs" id="n-' + n.id + '" style="left:' + x + 'px" data-qa="n-' + n.id + '" data-qa-forma>' +
+      '<div class="cab" data-qa="n-' + n.id + '-t" data-qa-grupo="n-' + n.id + '">' + icono(n.icono, 34) + '<span>' + n.titulo + '</span></div>' +
+      '<div class="sub" data-qa="n-' + n.id + '-s" data-qa-grupo="n-' + n.id + '">' + n.sub + '</div></div>';
+    if (i < NODOS.length - 1) {
+      html += '<svg class="flecha abs" id="f-' + i + '" style="left:' + (x + ANCHO) + 'px" viewBox="0 0 60 36">' +
+        '<path d="M8 18 H48 M38 8 L50 18 L38 28" stroke="#0e6b63" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    }
+  });
+  $('cadena').innerHTML = html;
+  $('vigia').innerHTML = icono('eye', 40) + '<span data-qa="vigia-t" data-qa-grupo="vigia">Vigía: las bases<br>de la hackathon</span>';
+  $('dias').innerHTML = icono('clock', 32) + '<span>Tres días · ' + (C.evento || '') + '</span>';
+  $('fuente').textContent = 'Cifras del repositorio al ' + C.fecha + ' (docs/metodologia.md)';
+
+  const CIFRAS = [
+    { id: 'commits', n: C.commits, prefijo: '', l: 'commits en main' },
+    { id: 'prs', n: C.prs, prefijo: '', l: 'pull requests fusionados' },
+    { id: 'pruebas', n: C.pruebas, prefijo: '≈ ', l: 'pruebas automáticas' },
+  ];
+  $('cifras').innerHTML = CIFRAS.map((c, i) =>
+    '<div class="cifra abs" id="k-' + c.id + '" style="left:' + (135 + i * 565) + 'px" data-qa="k-' + c.id + '" data-qa-forma>' +
+    '<div class="n" id="kn-' + c.id + '" data-qa="kn-' + c.id + '" data-qa-grupo="k-' + c.id + '"></div>' +
+    '<div class="l" data-qa="kl-' + c.id + '" data-qa-grupo="k-' + c.id + '">' + c.l + '</div></div>').join('');
+
+  const entra = (el, t, a, dy = 20) => {
+    const p = prog(t, a, 0.45);
+    el.style.opacity = prog(t, a, 0.25, E.lineal);
+    el.style.transform = 'translateY(' + (1 - p) * dy + 'px)';
+  };
+  const miles = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+
+  function render(t) {
+    entra($('titulo'), t, 0);
+    entra($('dias'), t, 0.2);
+    const enciende = { personas: T.personas, orquestador: T.dirigiendo, agentes: T.agentes, pruebas: T.probo, produccion: T.produccion };
+    NODOS.forEach((n, i) => {
+      entra($('n-' + n.id), t, T.base + i * 0.12);
+      $('n-' + n.id).classList.toggle('encendido', t >= enciende[n.id]);
+      if (i < NODOS.length - 1) {
+        $('f-' + i).style.opacity = prog(t, enciende[NODOS[i + 1].id] - 0.2, 0.25, E.lineal);
+      }
+    });
+    entra($('vigia'), t, T.vigilo - 0.2);
+    $('vigia-flecha').style.opacity = prog(t, T.vigilo, 0.25, E.lineal);
+
+    // las cifras se cuentan mientras la voz dice que los agentes programaron y probaron
+    CIFRAS.forEach((c, i) => {
+      const a = T.agentes + i * 0.2;
+      entra($('k-' + c.id), t, a);
+      const p = prog(t, a, 2.4, E.out);
+      $('kn-' + c.id).textContent = c.prefijo + miles(Math.round(c.n * p));
+    });
+    entra($('fuente'), t, T.agentes + 0.8, 0);
+  }
+
+  RL.registrar({ id: 'G', dur: 8, render });
+</script>
+</body>
+</html>

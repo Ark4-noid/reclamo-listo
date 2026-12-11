@@ -1,0 +1,73 @@
+/* Base común de las animaciones del video: lienzo de 1920 × 1080, tokens del libro de marca
+   (docs/spec/v2/03-marca-en-app.md) y las fuentes OFL que ya están en el repositorio. */
+
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  src: url('../../../src/app/fuentes/bricolage-grotesque.woff2') format('woff2');
+  font-weight: 200 800;
+}
+@font-face {
+  font-family: 'Atkinson Hyperlegible Next';
+  src: url('../../../src/app/fuentes/atkinson-hyperlegible-next.woff2') format('woff2');
+  font-weight: 200 800;
+}
+@font-face {
+  font-family: 'Atkinson Hyperlegible Mono';
+  src: url('../../../src/app/fuentes/atkinson-hyperlegible-mono.woff2') format('woff2');
+  font-weight: 200 800;
+}
+@font-face {
+  font-family: 'Source Serif 4';
+  src: url('../../../src/app/fuentes/source-serif-4.woff2') format('woff2');
+  font-weight: 200 900;
+}
+
+:root {
+  --bg: #f7f5f0;
+  --surface: #ffffff;
+  --surface-2: #efece4;
+  --line: #dad5c9;
+  --control: #7c8a87;
+  --text: #13201f;
+  --muted: #4c5a58;
+  --primary: #0e6b63;
+  --primary-soft: #ddf0ec;
+  --on-primary: #ffffff;
+  --accent: #f4c04e;
+  --on-accent: #13201f;
+  --paper: #ffffff;
+  --ok-fg: #18733d;
+  --ok-bg: #ddf3e4;
+  --error-fg: #b4232a;
+  --error-bg: #fde4e3;
+  --display: 'Bricolage Grotesque', system-ui, sans-serif;
+  --ui: 'Atkinson Hyperlegible Next', system-ui, sans-serif;
+  --mono: 'Atkinson Hyperlegible Mono', ui-monospace, monospace;
+  --serif: 'Source Serif 4', Georgia, serif;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  width: 1920px;
+  height: 1080px;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--ui);
+  -webkit-font-smoothing: antialiased;
+}
+
+html.transparente, html.transparente body { background: transparent; }
+
+#escena {
+  position: relative;
+  width: 1920px;
+  height: 1080px;
+  overflow: hidden;
+}
+
+.abs { position: absolute; }
+.display { font-family: var(--display); font-weight: 800; letter-spacing: -0.02em; }
+.mono { font-family: var(--mono); }
+.icono { display: inline-block; flex: none; }
