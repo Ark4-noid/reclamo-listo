@@ -2,13 +2,14 @@
 // (cada uno corre sin `await`, así que es atómico igual que en Redis) y los vencimientos con un reloj propio.
 import type { AlmacenRedis, NombreGuion } from './almacen';
 
-type Entrada = { valor: string | string[]; vence: number | null };
+type Entrada = { valor: string | string[] | Map<string, number>; vence: number | null };
 
 export type AlmacenMemoria = AlmacenRedis & {
   /** Claves vivas, para inspeccionar en las pruebas. */
   claves(): string[];
   /** Milisegundos que le quedan a una clave; null si no vence o no existe. */
   restante(clave: string): number | null;
+  miembros(clave: string): { miembro: string; puntaje: number }[];
 };
 
 export function crearAlmacenMemoria(ahora: () => Date = () => new Date()): AlmacenMemoria {
@@ -56,6 +57,39 @@ export function crearAlmacenMemoria(ahora: () => Date = () => new Date()): Almac
   };
 
   const guiones: Record<NombreGuion, (claves: string[], args: string[]) => string> = {
+    crearIdempotente(claves, args) {
+      const referencia = leer(arg(claves, 0));
+      const existente = referencia ? leer(referencia) : null;
+      if (existente) return existente;
+      claves.forEach((clave, i) => {
+        const vence = Number(arg(args, i * 2 + 1));
+        if (vence <= reloj()) datos.delete(clave);
+        else datos.set(clave, { valor: arg(args, i * 2), vence });
+      });
+      return arg(args, 2);
+    },
+    indexarCorreo(claves, args) {
+      const clave = arg(claves, 0);
+      const e = entrada(clave);
+      if (e && !(e.valor instanceof Map)) throw new Error('WRONGTYPE');
+      const miembros = e?.valor instanceof Map ? new Map(e.valor) : new Map<string, number>();
+      const vence = Number(arg(args, 1));
+      const ahora = Number(arg(args, 2));
+      if (vence > ahora) miembros.set(arg(args, 0), vence);
+      else miembros.delete(arg(args, 0));
+      for (const [miembro, puntaje] of miembros) if (puntaje <= ahora) miembros.delete(miembro);
+      if (miembros.size === 0) datos.delete(clave);
+      else datos.set(clave, { valor: miembros, vence: Math.max(...miembros.values()) });
+      return 'ok';
+    },
+    datos(claves, args) {
+      const [caso, corrida, envio, eventos] = claves.map((_, i) => arg(claves, i));
+      if (leer(caso!) !== arg(args, 0)) return 'conflicto';
+      if (entrada(corrida!) || entrada(envio!)) return 'ocupado';
+      reescribir(caso!, arg(args, 1));
+      datos.delete(eventos!);
+      return 'ok';
+    },
     iniciar(claves, args) {
       const [caso, candado, eventos] = [arg(claves, 0), arg(claves, 1), arg(claves, 2)];
       if (leer(caso) !== arg(args, 0)) return 'conflicto';
@@ -138,6 +172,10 @@ export function crearAlmacenMemoria(ahora: () => Date = () => new Date()): Almac
     restante(clave) {
       const e = entrada(clave);
       return e && e.vence !== null ? e.vence - reloj() : null;
+    },
+    miembros(clave) {
+      const e = entrada(clave);
+      return e?.valor instanceof Map ? [...e.valor].map(([miembro, puntaje]) => ({ miembro, puntaje })).sort((a, b) => b.puntaje - a.puntaje) : [];
     },
   };
 }

@@ -7,6 +7,8 @@ import {
   type Archivo, type CierreCorrida, type EventoNuevo, type RepositorioCasos, type ResultadoIniciarCorrida,
 } from '@/contracts';
 import { nuevoCasoId, nuevoRunId } from '@/lib/ids';
+import { aplicarDatos, esRecalculoPorDatos } from '@/services/datosCaso';
+import { huellaEntrada } from '@/services/entradaIdempotente';
 
 export const VENCE_CANDADO_CORRIDA_MS = 150_000;
 export const VENCE_CANDADO_ENVIO_MS = 60_000;
@@ -31,6 +33,7 @@ export function crearRepositorioMemoria(opciones: OpcionesRepositorioMemoria = {
   const idCaso = opciones.nuevoId ?? nuevoCasoId;
   const idCorrida = opciones.nuevoRunId ?? nuevoRunId;
   const registros = new Map<string, Registro>();
+  const recibos = new Map<string, string>();
 
   const iso = () => ahora().toISOString();
   const copia = <T>(v: T): T => structuredClone(v);
@@ -61,8 +64,11 @@ export function crearRepositorioMemoria(opciones: OpcionesRepositorioMemoria = {
   }
 
   return {
-    async crear(datos) {
+    async crear(datos, opcionesCrear) {
       const d = NuevoCaso.parse(datos);
+      const huella = opcionesCrear?.claveIdempotencia !== undefined ? huellaEntrada(opcionesCrear.claveIdempotencia) : null;
+      const existente = huella ? registros.get(recibos.get(huella) ?? '') : undefined;
+      if (existente) return decodificarCaso(copia(existente.caso));
       const marca = iso();
       const caso = Caso.parse({
         id: idCaso(),
@@ -73,6 +79,7 @@ export function crearRepositorioMemoria(opciones: OpcionesRepositorioMemoria = {
         corridas: 0,
         tipo: d.tipo,
         plazos: [], vuelo: null, cobro: null, clasificacion: null,
+        respuestas: {}, versionDatos: 0, enviosDatos: 0, versionDatosProcesada: 0,
         pais: d.pais,
         persona: d.persona,
         relatoEscrito: d.relatoEscrito,
@@ -89,7 +96,13 @@ export function crearRepositorioMemoria(opciones: OpcionesRepositorioMemoria = {
         candadoCorrida: null,
         candadoEnvio: null,
       });
+      if (huella) recibos.set(huella, caso.id);
       return copia(caso);
+    },
+
+    async leerSinEfectos(id) {
+      const r = registros.get(id);
+      return r ? decodificarCaso(copia(r.caso)) : null;
     },
 
     async leer(id) {
@@ -103,18 +116,29 @@ export function crearRepositorioMemoria(opciones: OpcionesRepositorioMemoria = {
       return decodificarCaso(copia(r.caso));
     },
 
+    async guardarDatos(id, peticion) {
+      const r = registro(id);
+      const nuevo = aplicarDatos(r.caso, peticion, ahora());
+      if (corridaViva(r) || (r.candadoEnvio && r.candadoEnvio.vence > ahora().getTime())) throw new ErrorReclamo('ENVIO_EN_CURSO');
+      r.caso = nuevo;
+      r.eventos = [];
+      return copia(nuevo);
+    },
+
     async iniciarCorrida(id): Promise<ResultadoIniciarCorrida> {
       const r = registro(id);
       if (ESTADOS_CON_CARTA.includes(r.caso.estado)) return { resultado: 'ya_lista' };
       const viva = corridaViva(r);
       if (viva) return { resultado: 'en_curso', runId: viva };
-      if (r.caso.corridas >= MAX_CORRIDAS) return { resultado: 'sin_reintentos' };
+      const recalculo = esRecalculoPorDatos(r.caso);
+      if (!recalculo && r.caso.corridas >= MAX_CORRIDAS) return { resultado: 'sin_reintentos' };
 
       const runId = idCorrida();
       r.candadoCorrida = { runId, vence: ahora().getTime() + VENCE_CANDADO_CORRIDA_MS };
       r.eventos = [];
       r.caso = Caso.parse({
-        ...r.caso, estado: 'procesando', runId, corridas: r.caso.corridas + 1, error: null, actualizadoEn: iso(),
+        ...r.caso, estado: 'procesando', runId, corridas: r.caso.corridas + (recalculo ? 0 : 1),
+        versionDatosProcesada: r.caso.versionDatos, error: null, actualizadoEn: iso(),
       });
       return { resultado: 'iniciada', runId };
     },

@@ -22,6 +22,8 @@ import {
 } from '@/contracts';
 import { nuevoCasoId, nuevoRunId } from '@/lib/ids';
 import type { AlmacenRedis } from './redis/almacen';
+import { aplicarDatos, esRecalculoPorDatos } from './datosCaso';
+import { huellaEntrada } from './entradaIdempotente';
 
 export const VENCE_CASO_S = 14 * 24 * 3600;
 export const VENCE_AUDIO_S = 3600;
@@ -128,7 +130,7 @@ export function crearRepositorioRedis(almacen: AlmacenRedis, opciones: OpcionesR
   }
 
   return {
-    async crear(datos) {
+    async crear(datos, opcionesCrear) {
       const d = NuevoCaso.parse(datos);
       const marca = iso();
       const caso = Caso.parse({
@@ -140,6 +142,7 @@ export function crearRepositorioRedis(almacen: AlmacenRedis, opciones: OpcionesR
         corridas: 0,
         tipo: d.tipo,
         plazos: [], vuelo: null, cobro: null, clasificacion: null,
+        respuestas: {}, versionDatos: 0, enviosDatos: 0, versionDatosProcesada: 0,
         pais: d.pais,
         persona: d.persona,
         relatoEscrito: d.relatoEscrito,
@@ -148,11 +151,27 @@ export function crearRepositorioRedis(almacen: AlmacenRedis, opciones: OpcionesR
         canal: null, carta: null, revision: null, escalamiento: null,
         envio: null, seguimiento: null, error: null,
       } satisfies Caso);
+      if (opcionesCrear?.claveIdempotencia !== undefined) {
+        const recibo = `${prefijo}caso:entrada:${huellaEntrada(opcionesCrear.claveIdempotencia)}`;
+        const vence = Date.parse(marca) + VENCE_CASO_S * 1000;
+        const claves = [recibo, clave.caso(caso.id), clave.boleta(caso.id)];
+        const args = [clave.caso(caso.id), String(vence), JSON.stringify(caso), String(vence),
+          JSON.stringify({ mime: d.boleta.mime, base64: Buffer.from(d.boleta.bytes).toString('base64') }), String(vence)];
+        if (d.audio) {
+          claves.push(clave.audio(caso.id));
+          args.push(JSON.stringify({ mime: d.audio.mime, base64: Buffer.from(d.audio.bytes).toString('base64') }), String(Date.parse(marca) + VENCE_AUDIO_S * 1000));
+        }
+        return decodificarCaso(await almacen.ejecutar('crearIdempotente', claves, args));
+      }
       // Primero los archivos: el caso existe recién cuando se escribe `caso:{id}`.
       await guardarArchivo(clave.boleta(caso.id), d.boleta, VENCE_CASO_S);
       if (d.audio) await guardarArchivo(clave.audio(caso.id), d.audio, VENCE_AUDIO_S);
       await almacen.set(clave.caso(caso.id), JSON.stringify(caso), { ex: VENCE_CASO_S });
       return caso;
+    },
+
+    async leerSinEfectos(id) {
+      return (await leerCrudo(id))?.caso ?? null;
     },
 
     async leer(id) {
@@ -165,17 +184,30 @@ export function crearRepositorioRedis(almacen: AlmacenRedis, opciones: OpcionesR
       return actualizar(id, c => (debe(c) ? { caso: fusionar(c, { estado: 'toca_seguimiento' }) } : null));
     },
 
+    async guardarDatos(id, peticion) {
+      for (let intento = 0; intento < MAX_INTENTOS; intento += 1) {
+        const { crudo, caso } = await exigirCrudo(id);
+        const nuevo = aplicarDatos(caso, peticion, ahora());
+        const resultado = await almacen.ejecutar('datos', [clave.caso(id), clave.corrida(id), clave.envio(id), clave.eventos(id)], [crudo, JSON.stringify(nuevo)]);
+        if (resultado === 'ok') return nuevo;
+        if (resultado === 'ocupado') throw new ErrorReclamo('ENVIO_EN_CURSO');
+      }
+      throw new ErrorReclamo('VERSION_DESACTUALIZADA');
+    },
+
     async iniciarCorrida(id): Promise<ResultadoIniciarCorrida> {
       for (let intento = 0; intento < MAX_INTENTOS; intento += 1) {
         const { crudo, caso } = await exigirCrudo(id);
         if (ESTADOS_CON_CARTA.includes(caso.estado)) return { resultado: 'ya_lista' };
         const viva = await almacen.get(clave.corrida(id));
         if (viva !== null) return { resultado: 'en_curso', runId: viva };
-        if (caso.corridas >= MAX_CORRIDAS) return { resultado: 'sin_reintentos' };
+        const recalculo = esRecalculoPorDatos(caso);
+        if (!recalculo && caso.corridas >= MAX_CORRIDAS) return { resultado: 'sin_reintentos' };
 
         const runId = idCorrida();
         const nuevo = Caso.parse({
-          ...caso, estado: 'procesando', runId, corridas: caso.corridas + 1, error: null, actualizadoEn: iso(),
+          ...caso, estado: 'procesando', runId, corridas: caso.corridas + (recalculo ? 0 : 1),
+          versionDatosProcesada: caso.versionDatos, error: null, actualizadoEn: iso(),
         });
         const resultado = await almacen.ejecutar('iniciar', clavesDeCaso(id), [
           crudo, JSON.stringify(nuevo), runId, String(venceCorrida),
