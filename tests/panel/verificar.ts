@@ -43,7 +43,7 @@ const TIPOS: Record<string, string> = {
   html: 'text/html; charset=utf-8', css: 'text/css', js: 'text/javascript', svg: 'image/svg+xml', json: 'application/json',
 };
 
-type Opciones = { guardado?: string[]; modo?: 'dark' | 'light'; api: Record<string, Respuesta>; fallaAlGuardar?: boolean };
+type Opciones = { guardado?: string[]; modo?: 'dark' | 'light'; api: Record<string, Respuesta>; fallaAlGuardar?: boolean; sinLightDark?: boolean };
 
 async function abrir(pagina: Page, opciones: Opciones): Promise<{ pedidos: string[]; api: Record<string, Respuesta> }> {
   const pedidos: string[] = [];
@@ -56,7 +56,10 @@ async function abrir(pagina: Page, opciones: Opciones): Promise<{ pedidos: strin
     }
     if (url.startsWith(`${ORIGEN}/`)) {
       const nombre = url.slice(ORIGEN.length + 1) || 'index.html';
-      return ruta.fulfill({ contentType: TIPOS[nombre.split('.').pop() ?? ''] ?? 'text/plain', body: readFileSync(join(CARPETA_PANEL, nombre)) });
+      let cuerpo: string | Buffer = readFileSync(join(CARPETA_PANEL, nombre));
+      // Motor sin light-dark() (Chromium < 123): la función pasa a ser desconocida, como allí.
+      if (opciones.sinLightDark && nombre.endsWith('.css')) cuerpo = cuerpo.toString('utf8').replaceAll('light-dark(', 'sin-soporte(');
+      return ruta.fulfill({ contentType: TIPOS[nombre.split('.').pop() ?? ''] ?? 'text/plain', body: cuerpo });
     }
     if (url.startsWith(API)) {
       const id = url.slice(API.length);
@@ -78,6 +81,21 @@ async function abrir(pagina: Page, opciones: Opciones): Promise<{ pedidos: strin
   }, { modo: opciones.modo ?? 'dark', guardado: { casos: opciones.guardado ?? [] }, fallaAlGuardar: opciones.fallaAlGuardar ?? false });
   await pagina.goto(`${ORIGEN}/index.html`);
   return { pedidos, api };
+}
+
+/** Contraste WCAG entre dos colores «rgb(r, g, b)». */
+function contraste(a: string, b: string): number {
+  const luz = (rgb: string): number => {
+    const canales = (rgb.match(/\d+(\.\d+)?/g) ?? []).slice(0, 3).map((v) => {
+      const c = Number(v) / 255;
+      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    const [r = 0, g = 0, bl = 0] = canales;
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const la = luz(a);
+  const lb = luz(b);
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
 }
 
 function comprobar(condicion: boolean, mensaje: string): void {
@@ -121,6 +139,20 @@ async function main(): Promise<void> {
   comprobar((await pagina.locator('.fila').count()) === 3, 'cargando: una fila por caso guardado, en espera');
   await captura(pagina, '2-cargando');
 
+  // 3b. Motor sin light-dark(): el botón y el punto en curso no pueden quedar sin color, y el
+  // placeholder del campo tiene que leerse (AA, 4,5:1), en los dos temas.
+  for (const modo of ['dark', 'light'] as const) {
+    await abrir(pagina, { guardado: tres, api: conCasos, modo, sinLightDark: true });
+    await pagina.getByText('Pantalla 55" — Coppel').waitFor();
+    const boton = await pagina.locator('#boton').evaluate((b) => ({ fondo: getComputedStyle(b).backgroundColor, texto: getComputedStyle(b).color }));
+    const punto = await pagina.locator('.punto.curso').first().evaluate((p) => getComputedStyle(p).backgroundColor);
+    const borde = await pagina.locator('.punto.accion').first().evaluate((p) => getComputedStyle(p).boxShadow);
+    const transparente = (c: string) => c === 'rgba(0, 0, 0, 0)' || c === 'transparent' || c === '';
+    comprobar(!transparente(boton.fondo) && !transparente(punto), `sin light-dark() (${modo}): botón y punto en curso conservan color (${boton.fondo}, ${punto})`);
+    comprobar(contraste(boton.fondo, boton.texto) >= 4.5, `sin light-dark() (${modo}): texto del botón legible (${contraste(boton.fondo, boton.texto).toFixed(2)}:1)`);
+    comprobar(borde !== 'none' && borde !== '', `sin light-dark() (${modo}): el punto de acción conserva su borde`);
+  }
+
   // 3. Con casos, en los dos temas
   for (const modo of ['dark', 'light'] as const) {
     const { pedidos } = await abrir(pagina, { guardado: tres, api: conCasos, modo });
@@ -128,6 +160,16 @@ async function main(): Promise<void> {
     comprobar((await pagina.locator('.estado').allTextContents()).join('|') === 'Enviado. Te recordamos revisar el 18 de diciembre|Toca revisar: ¿te respondieron?|Resuelto', `con casos (${modo}): cada fila trae su estadoTexto`);
     comprobar((await pagina.locator('.punto').evaluateAll((puntos) => puntos.map((p) => p.className))).join('|') === 'punto curso|punto accion|punto ok', `con casos (${modo}): punto de color según el estado`);
     comprobar(pedidos.length === 3 && (await pagina.locator('#aviso').isHidden()), `con casos (${modo}): una consulta por caso y sin aviso`);
+    // Marca v2: petróleo (claro #0E6B63, oscuro #4FC7B8) en el botón y en el punto de «enviado»,
+    // con su texto legible (contraste de 4,5:1 o más).
+    const boton = await pagina.locator('#boton').evaluate((b) => ({ fondo: getComputedStyle(b).backgroundColor, texto: getComputedStyle(b).color }));
+    const punto = await pagina.locator('.punto.curso').first().evaluate((p) => getComputedStyle(p).backgroundColor);
+    const marca = { boton: boton.fondo, texto: boton.texto, punto };
+    const campo = await pagina.locator('#enlace').evaluate((i) => ({ fondo: getComputedStyle(i).backgroundColor, placeholder: getComputedStyle(i, '::placeholder').color }));
+    comprobar(contraste(campo.fondo, campo.placeholder) >= 4.5, `con casos (${modo}): placeholder legible (${contraste(campo.fondo, campo.placeholder).toFixed(2)}:1)`);
+    const petroleo = modo === 'light' ? 'rgb(14, 107, 99)' : 'rgb(79, 199, 184)';
+    comprobar(marca.boton === petroleo && marca.punto === petroleo, `con casos (${modo}): botón y punto en petróleo (${marca.boton}, ${marca.punto})`);
+    comprobar(contraste(marca.boton, marca.texto) >= 4.5, `con casos (${modo}): texto del botón legible (${contraste(marca.boton, marca.texto).toFixed(2)}:1)`);
     await captura(pagina, modo === 'dark' ? '3-con-casos-oscuro' : '3-con-casos-claro');
     if (modo === 'dark') await captura(pagina, 'screenshot', join(CARPETA_PANEL, 'screenshots', '1.png'));
   }

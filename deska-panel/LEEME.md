@@ -37,7 +37,7 @@ Requiere la aplicación de escritorio de Deska y una cuenta.
 6. Cambia Deska entre tema claro y oscuro: el panel debe seguir legible en ambos (Deska exige que pase «en los dos temas»).
 7. Opcional: pega un enlace inventado. Debe decir «No encontramos ese reclamo. Revisa el enlace.» y no guardar nada.
 
-Puntos de color: gris = en preparación · ámbar = te toca a ti (aprobar o revisar) · color de acento de Deska = enviado o escalado · verde = resuelto · rojo = error.
+Puntos de color (desde la versión 0.1.1, con la marca nueva): gris = en preparación · maíz, con borde y la fila marcada = te toca a ti (aprobar o revisar) · petróleo = enviado, escalado o solo plazos guardados · verde = resuelto · rojo = error. El botón «Agregar» va en petróleo. Petróleo y maíz siguen el tema de Deska (claro u oscuro) con `light-dark()`; fondo, texto y bordes siguen siendo las variables de Deska.
 
 ## La captura
 
@@ -55,11 +55,16 @@ Es la misma toma que pide el guion del video (1:42 a 1:46).
 
 1. En *Loaded folders*, la carpeta debe estar en **Ready**.
 2. **Submit…** en la carpeta, o **Submit for review** en su página (en versiones antiguas de Deska el botón dice *Publish*).
-3. Escribe qué cambió (hasta 1.000 caracteres). Texto sugerido:
+3. Escribe qué cambió (hasta 1.000 caracteres). Texto sugerido para la **0.1.1**:
+
+   > Marca nueva de Reclamo Listo: ícono del ticket con visto y colores petróleo y maíz, legibles en los temas claro y oscuro. Muestra el estado «Plazos guardados» y acepta casos sin país. Sin cambios de permisos, sitios ni datos: solo lee el resumen público de cada reclamo.
+
+   Texto que se usó para la 0.1.0:
 
    > Primera versión. Muestra el estado de los reclamos de consumo hechos con Reclamo Listo: la persona pega el enlace de su reclamo y el panel consulta su estado cada minuto. Solo lee un resumen público sin datos personales. Trabajo futuro: acciones para agentes.
 
-4. Revisa lo que muestra Deska antes de confirmar: versión `0.1.0`, autor `Shinsekai`, permisos: ninguno, sitios: `reclamo-listo-omega.vercel.app`, y la captura.
+   Antes de enviar la 0.1.1, **vuelve a tomar `screenshots/1.png` en Deska**: la actual es real pero de la 0.1.0 (botón y punto con el acento de Deska, no en petróleo). Con la carpeta cargada, usa **Add screenshots**. No corras `verificar.ts` sin descartar después su cambio en ese archivo.
+4. Revisa lo que muestra Deska antes de confirmar: versión `0.1.1`, autor `Shinsekai`, color `#0e6b63`, permisos: ninguno, sitios: `reclamo-listo-omega.vercel.app`, y la captura.
 5. Confirma.
 
 Cosas que conviene saber:
