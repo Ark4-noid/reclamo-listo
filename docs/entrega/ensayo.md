@@ -46,6 +46,7 @@ Lo que las pruebas automáticas no cubren. `npm run e2e` corre con servicios fal
 - [ ] `npm run humo` con todos los puntos en ✓ (servicios reales).
 - [ ] El despliegue de Vercel corresponde al último commit de `main`.
 - [ ] En Vercel: `EMAIL_MODE=demo`, `FOLLOWUP_SECONDS=60`, `MAINTENANCE` vacío, `USE_FAKES` y `USE_FAKE_ORCHESTRATOR` vacíos.
+  - El 10 de diciembre `FOLLOWUP_SECONDS` no estaba definido en producción: el recordatorio quedó a 7 días y la pantalla de seguimiento solo se alcanza con «¿Ya te respondieron?» ([`recorrido-real.md`](recorrido-real.md)).
 - [ ] El correo de «Mariana» está en `ALLOWED_RECIPIENTS` (recibe copia y recordatorio).
 - [ ] El buzón de demostración (`DEMO_INBOX`) está abierto en otra ventana, con la bandeja limpia.
 - [ ] Materiales a mano: el relato de `demo/mx/relato.txt`, la foto real del ticket y, si se usa voz, la nota grabada.

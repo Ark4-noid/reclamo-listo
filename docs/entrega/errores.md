@@ -8,6 +8,8 @@ Estado al 10-12-2026 (jueves en la noche): revisado contra `main` con `USE_FAKES
 
 **`npm run e2e` hoy: 15 de 15** (diez por la API y cinco de navegador), en tres corridas seguidas. No queda ningún defecto abierto de los encontrados con servicios falsos.
 
+**Recorrido en producción con servicios reales (10 de diciembre):** dos corridas completas en el navegador a 390 px, sin defectos críticos. Los defectos de ese recorrido (R-1 a R-6, dos importantes en cómo se lee el canal del Detective) están en [`recorrido-real.md`](recorrido-real.md), con la pantalla y el paquete dueño de cada uno.
+
 ## Director (contratos, `lib`, falsos, configuración)
 
 | # | Gravedad | Qué | Cómo se vio | Qué se espera |
