@@ -74,9 +74,17 @@ describe('el aviso', () => {
   it('la línea de tiempo: hoy, el día del aviso y el día del cobro', () => {
     expect(lineaDeTiempo(suscripcionEjemplo())).toEqual([
       { estado: 'hecho', cuando: 'Hoy', texto: 'Registrada' },
-      { estado: 'pendiente', cuando: '18 de diciembre', texto: 'Te avisamos, con la cancelación lista' },
+      { estado: 'pendiente', cuando: '18 de diciembre', texto: 'Te avisamos por correo. Decides desde el correo: Cancelar o Mantener.' },
       { estado: 'eventual', cuando: '19 de diciembre', texto: 'Cine Demo cobra $149.00' },
     ]);
+  });
+
+  it('sin correo de aviso programado no promete decidir desde el correo', () => {
+    const base = suscripcionEjemplo();
+    const sinCorreo = lineaDeTiempo({ ...base, aviso: { ...base.aviso!, correo: null } });
+    expect(sinCorreo[1]?.texto).toBe('Te avisamos, con la cancelación lista');
+    const conFallo = lineaDeTiempo({ ...base, aviso: { ...base.aviso!, correo: { estado: 'fallo', clave: 'k', idProveedor: null, en: null } } });
+    expect(conFallo[1]?.texto).toBe('Te avisamos, con la cancelación lista');
   });
 });
 

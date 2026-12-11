@@ -13,7 +13,8 @@ export const PASOS_BARRA_SUSCRIPCION = ['Registrar', 'El equipo trabaja', 'Te av
 export function pasoDeLaBarra(estado: EstadoSuscripcion, decidiendo: boolean): { actual: number; completo: boolean } {
   if (estado === 'solicitud_enviada' || estado === 'mantenida') return { actual: 3, completo: true };
   if (estado === 'toca_decidir' || (estado === 'vigilando' && decidiendo)) return { actual: 3, completo: false };
-  if (estado === 'vigilando') return { actual: 2, completo: false };
+  // `preparada`: el equipo terminó; falta que la persona diga a quién avisar.
+  if (estado === 'vigilando' || estado === 'preparada') return { actual: 2, completo: false };
   return { actual: 1, completo: false };
 }
 
@@ -91,12 +92,32 @@ export function origenDeLaFecha(datos: Pick<DatosSuscripcion, 'fechaCobroOrigen'
 
 export type HitoSuscripcion = { estado: 'hecho' | 'pendiente' | 'eventual'; cuando: string; texto: string };
 
-export function lineaDeTiempo(s: Pick<Suscripcion, 'datos' | 'aviso'>): HitoSuscripcion[] {
-  if (!s.datos || !s.aviso) return [];
+export const TEXTO_AVISO_POR_CORREO = 'Te avisamos por correo. Decides desde el correo: Cancelar o Mantener.';
+export const TEXTO_AVISO_SIN_CORREO = 'Te avisamos, con la cancelación lista';
+
+// R7: una suscripción `preparada` no tiene aviso programado. Nada de su pantalla sugiere que lo tenga:
+// el día del aviso solo se dice en `vigilando`, cuando el servidor lo programó.
+export const TITULO_PREPARADA = 'Ya leímos tu captura. ¿A quién le avisamos?';
+export const BAJADA_PREPARADA = 'Dejamos lista la cancelación. Todavía no hay ningún aviso programado: falta tu nombre y tu correo. No cancelamos nada sin que tú lo decidas.';
+export const HITO_PREPARADA_FALTA = { cuando: 'Falta tu correo', texto: 'Sin correo no hay aviso. Cuando nos lo des, te decimos qué día te avisamos.' } as const;
+
+export function lineaDeTiempo(s: Pick<Suscripcion, 'datos' | 'aviso' | 'estado'>): HitoSuscripcion[] {
+  if (!s.datos) return [];
+  const cobro: HitoSuscripcion = { estado: 'eventual', cuando: fechaSinAnio(s.datos.fechaCobro), texto: `${s.datos.servicio} cobra${importe(s.datos)}` };
+  if (s.estado === 'preparada') {
+    return [
+      { estado: 'hecho', cuando: 'Hoy', texto: 'Leímos tu captura y dejamos lista la cancelación' },
+      { estado: 'pendiente', ...HITO_PREPARADA_FALTA },
+      cobro,
+    ];
+  }
+  if (!s.aviso) return [];
+  // Solo se promete decidir desde el correo si el correo de aviso quedó programado.
+  const conCorreo = s.aviso.correo !== null && s.aviso.correo.estado !== 'fallo';
   return [
     { estado: 'hecho', cuando: 'Hoy', texto: 'Registrada' },
-    { estado: 'pendiente', cuando: diaDelAviso(s.aviso), texto: 'Te avisamos, con la cancelación lista' },
-    { estado: 'eventual', cuando: fechaSinAnio(s.datos.fechaCobro), texto: `${s.datos.servicio} cobra${importe(s.datos)}` },
+    { estado: 'pendiente', cuando: diaDelAviso(s.aviso), texto: conCorreo ? TEXTO_AVISO_POR_CORREO : TEXTO_AVISO_SIN_CORREO },
+    cobro,
   ];
 }
 

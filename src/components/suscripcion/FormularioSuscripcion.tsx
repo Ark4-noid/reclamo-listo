@@ -7,6 +7,9 @@ import { guardarPersona, leerPersona } from '../borrador';
 import { ErrorApi } from '../clienteApi';
 import { SIN_CONEXION } from '../textos';
 import { enLista } from '../validarInicio';
+import { Boton } from '../ui/Boton';
+import { Campo } from '../ui/Campo';
+import { Tarjeta } from '../ui/Tarjeta';
 import { SelectorCaptura } from './SelectorCaptura';
 import { crearSuscripcion } from './clienteSuscripcion';
 import { loQueFaltaParaRegistrar } from './textosSuscripcion';
@@ -55,52 +58,44 @@ export function FormularioSuscripcion() {
     }
   };
 
-  const campo = 'min-h-12 w-full rounded-xl border border-borde bg-papel px-3 py-2.5 placeholder:text-tinta-suave/80';
-
   return (
-    <form onSubmit={e => void enviar(e)} noValidate className="flex flex-col gap-7">
-      <section className="flex flex-col gap-2.5" aria-labelledby="paso-captura">
+    <form onSubmit={e => void enviar(e)} noValidate className="grid gap-5">
+      <Tarjeta como="section" className="grid gap-3" aria-labelledby="paso-captura">
         <h2 id="paso-captura" className="text-xl font-bold">1. Sube la captura del correo</h2>
         <SelectorCaptura onCambio={setCaptura} deshabilitado={enviando} />
-      </section>
+      </Tarjeta>
 
-      <section className="flex flex-col gap-3" aria-labelledby="paso-aviso">
+      <Tarjeta como="section" className="grid gap-3" aria-labelledby="paso-aviso">
         <h2 id="paso-aviso" className="text-xl font-bold">2. ¿A quién le avisamos?</h2>
-        <label className="flex flex-col gap-1">
-          <span className="font-semibold">Tu nombre</span>
-          <input
-            type="text"
-            value={nombre}
-            onChange={e => setNombre(e.target.value)}
-            autoComplete="name"
-            maxLength={80}
-            disabled={bloqueado}
-            className={campo}
-          />
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="font-semibold">Tu correo</span>
-          <input
-            type="email"
-            inputMode="email"
-            value={correo}
-            onChange={e => setCorreo(e.target.value)}
-            autoComplete="email"
-            autoCapitalize="none"
-            spellCheck={false}
-            disabled={bloqueado}
-            className={campo}
-          />
-        </label>
-      </section>
+        <Campo
+          etiqueta="Tu nombre"
+          type="text"
+          value={nombre}
+          onChange={e => setNombre(e.target.value)}
+          autoComplete="name"
+          maxLength={80}
+          disabled={bloqueado}
+        />
+        <Campo
+          etiqueta="Tu correo"
+          type="email"
+          inputMode="email"
+          value={correo}
+          onChange={e => setCorreo(e.target.value)}
+          autoComplete="email"
+          autoCapitalize="none"
+          spellCheck={false}
+          disabled={bloqueado}
+        />
+      </Tarjeta>
 
-      <div className="flex flex-col gap-2.5">
+      <div className="grid gap-2.5">
         {error && <p role="alert" className="aviso-rojo">{error}</p>}
-        <button type="submit" className="boton" disabled={!listo || enviando}>
-          {enviando ? 'Enviando…' : <><BellRing aria-hidden className="size-5" /> Avísame a tiempo</>}
-        </button>
-        {!listo && !enviando && <p className="text-center text-tinta-suave">Te falta: {enLista(falta)}.</p>}
-        <p className="text-center text-tinta-suave">No cancelamos nada sin que tú lo decidas. Por ahora, solo cobros de los próximos 30 días.</p>
+        <Boton type="submit" bloque disabled={!listo || enviando}>
+          {enviando ? 'Enviando…' : <><BellRing aria-hidden /> Avísame a tiempo</>}
+        </Boton>
+        {!listo && !enviando && <p className="text-center text-muted">Te falta: {enLista(falta)}.</p>}
+        <p className="text-center text-muted">No cancelamos nada sin que tú lo decidas. Por ahora, solo cobros de los próximos 30 días.</p>
       </div>
     </form>
   );

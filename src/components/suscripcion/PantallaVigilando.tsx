@@ -1,11 +1,17 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { Check, Circle, Hourglass, Zap } from 'lucide-react';
 import type { Suscripcion } from '@/contracts';
+
+import { useEffect, useState } from 'react';
+import { Zap } from 'lucide-react';
 import { BotonCopiar } from '../BotonCopiar';
+import { Boton } from '../ui/Boton';
+import { clasesBoton } from '../ui/clasesBoton';
 import { DondeSeCancela } from './DondeSeCancela';
 import { HojaSolicitud } from './HojaSolicitud';
+import { LineaTiempoSuscripcion } from './LineaTiempoSuscripcion';
+import { NotaDemo } from './NotaDemo';
+import { Plegable } from './Plegable';
 import { ResumenSuscripcion } from './ResumenSuscripcion';
 import { RotuloAdelanto } from './RotuloAdelanto';
 import { diaDelAviso, lineaDeTiempo, notaDelAviso } from './textosSuscripcion';
@@ -16,6 +22,7 @@ type Props = {
   onDecidirAhora: () => void;
 };
 
+/** `vigilando`: dos columnas 7/5 en escritorio. Izquierda, el aviso; derecha, lo entendido y «Decidir ahora». */
 export function PantallaVigilando({ suscripcion, onDecidirAhora }: Props) {
   const [url, setUrl] = useState('');
   useEffect(() => setUrl(window.location.href), []);
@@ -24,52 +31,42 @@ export function PantallaVigilando({ suscripcion, onDecidirAhora }: Props) {
   if (!datos || !canal || !solicitud || !aviso || !suscripcion.persona) return null;
 
   return (
-    <div className="flex animate-aparecer flex-col gap-4">
-      <h1 className="text-2xl font-bold leading-tight">Listo. Te avisamos el {diaDelAviso(aviso)}.</h1>
-
-      <RotuloAdelanto aviso={aviso} conFechaReal />
-      <ResumenSuscripcion datos={datos} />
-
-      <ol className="bloque flex flex-col gap-4">
-        {lineaDeTiempo(suscripcion).map((hito, i) => (
-          <li key={i} className="flex items-start gap-3">
-            <span
-              aria-hidden
-              className={`mt-0.5 grid size-8 shrink-0 place-items-center rounded-full ${hito.estado === 'hecho' ? 'bg-acento text-on-primary' : hito.estado === 'pendiente' ? 'bg-ambar-suave text-ambar' : 'bg-fondo text-tinta-suave'}`}
-            >
-              {hito.estado === 'hecho' && <Check className="size-4.5" strokeWidth={3} />}
-              {hito.estado === 'pendiente' && <Hourglass className="size-4" />}
-              {hito.estado === 'eventual' && <Circle className="size-4" />}
-            </span>
-            <p className="min-w-0 break-words">
-              <span className="block font-semibold">{hito.cuando}</span>
-              <span className={hito.estado === 'eventual' ? 'text-tinta-suave' : ''}>{hito.texto}</span>
-            </p>
-          </li>
-        ))}
-      </ol>
-
-      <p className="break-words">{notaDelAviso(aviso)}</p>
-
-      <details className="rounded-2xl border border-borde bg-papel">
-        <summary className="flex min-h-13 cursor-pointer items-center px-4 py-3 font-semibold text-acento-fuerte">Lo que dejamos preparado</summary>
-        <div className="flex flex-col gap-4 px-3 pb-4">
-          <DondeSeCancela canal={canal} servicio={datos.servicio} />
-          <HojaSolicitud solicitud={solicitud} persona={suscripcion.persona} />
+    <div className="grid animate-aparecer items-start gap-5 lg:grid-cols-[7fr_5fr] lg:gap-8">
+      <div className="grid gap-4">
+        <div className="grid gap-2">
+          <h1 className="text-[28px] leading-[1.2] font-bold tracking-[-0.02em] text-balance lg:text-[34px] lg:leading-[1.15]">
+            Listo. Te avisamos el {diaDelAviso(aviso)}.
+          </h1>
+          <p className="max-w-[60ch] text-lg text-muted">
+            Un día antes del cobro, con la cancelación lista. No cancelamos nada sin que tú lo decidas.
+          </p>
         </div>
-      </details>
 
-      <button type="button" className="boton-secundario" onClick={onDecidirAhora}>
-        <Zap aria-hidden className="size-5" /> Decidir ahora
-      </button>
+        <RotuloAdelanto aviso={aviso} conFechaReal />
+        <LineaTiempoSuscripcion hitos={lineaDeTiempo(suscripcion)} />
+        <p className="break-words">{notaDelAviso(aviso)}</p>
 
-      <footer className="flex flex-col gap-2 border-t border-borde pt-4">
-        <p className="text-tinta-suave">
-          Guarda este enlace:
-          <span className="block break-all">{url}</span>
-        </p>
-        <BotonCopiar texto={url} etiqueta="Copiar enlace" />
-      </footer>
+        <footer className="grid gap-2 border-t border-line pt-4">
+          <p className="text-muted">
+            Guarda este enlace:
+            <span className="block break-all text-text">{url}</span>
+          </p>
+          <BotonCopiar texto={url} etiqueta="Copiar enlace" className={clasesBoton({ variante: 'secundario', className: 'lg:justify-self-start' })} />
+        </footer>
+      </div>
+
+      <div className="grid gap-4 lg:sticky lg:top-6">
+        <ResumenSuscripcion datos={datos} />
+        <Plegable titulo="Lo que dejamos preparado">
+          <DondeSeCancela canal={canal} servicio={datos.servicio} sinMarco />
+          <HojaSolicitud solicitud={solicitud} persona={suscripcion.persona} />
+        </Plegable>
+        <Boton variante="secundario" bloque onClick={onDecidirAhora}>
+          <Zap aria-hidden />
+          Decidir ahora
+        </Boton>
+        {canal.demostracion && <NotaDemo>{datos.servicio} es un servicio de demostración. No existe.</NotaDemo>}
+      </div>
     </div>
   );
 }
