@@ -73,6 +73,8 @@ El video de la entrega se hizo con el mismo método que la app: un guion escrito
 | Cámara y voz | Daniel | Lo único que no se delega: la cara y la voz de quien presenta |
 | Control de calidad | Orquestador y una revisión independiente | Un cuadro por bloque, la duración, los subtítulos y que cada afirmación de la voz se vea en una grabación real |
 
+La voz de Mariana en la nota de voz es sintética (ElevenLabs) y su caso es ficticio: la persona, el ticket y la compra son datos de demostración.
+
 La regla de honestidad del video: **las animaciones explican, pero nunca reemplazan una pantalla de la app.** Todo lo que el video dice que Reclamo Listo hace aparece también en una grabación real.
 
 `⚠ actualizar el sábado`: herramienta de animación elegida y tiempo por cuadro, número de tomas grabadas y qué cambió entre el corte de respaldo y el final.
