@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { BellRing, ChevronRight } from 'lucide-react';
 import { FormularioRelato } from '@/components/FormularioRelato';
 import { EntradaUnica } from '@/components/entrada/EntradaUnica';
+import { Landing } from '@/components/landing/Landing';
 import type { ConfigEntrada } from '@/components/entrada/motorEntrada';
 import type { Pais } from '@/contracts';
 import {
@@ -46,7 +47,9 @@ export default function Inicio() {
     const config = configEntrada();
     return (
       <main className="mx-auto w-full max-w-[1120px] overflow-x-clip px-4 pt-6 pb-10 md:px-6 lg:px-8 lg:pt-10">
-        <EntradaUnica config={config} />
+        <EntradaUnica config={config}>
+          <Landing config={config} />
+        </EntradaUnica>
       </main>
     );
   }
