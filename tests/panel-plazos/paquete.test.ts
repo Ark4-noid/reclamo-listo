@@ -1,7 +1,7 @@
 // Reglas del paquete «Plazos del consumidor» (https://deska.dev/docs/panel-manifest, panel-mcp y
 // panel-sandbox, leídas el 11-12-2026). Un paquete con permiso `agent` no puede declarar red y
 // esa regla queda fijada para su id: por eso es un paquete aparte de «Mis reclamos».
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CARPETA_PLAZOS } from './apoyo/cargar';
@@ -88,10 +88,9 @@ describe('panel.json', () => {
     }
   });
 
-  it('publica calcular_plazos y armar_borrador_reclamo; vuelos no, mientras no exista su núcleo', () => {
+  it('publica solo las dos acciones de plazos (la de vuelos llega en otra versión del panel)', () => {
     const nombres = manifiesto.agent.actions.map(a => a.name).sort();
     expect(nombres).toEqual(['armar_borrador_reclamo', 'calcular_plazos']);
-    expect(existsSync(join(CARPETA_PLAZOS, '..', '..', 'src', 'services', 'vuelos'))).toBe(false);
   });
 
   it('el panel abre en un tamaño admitido', () => {

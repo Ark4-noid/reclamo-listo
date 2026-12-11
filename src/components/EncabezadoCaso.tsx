@@ -1,18 +1,29 @@
+import { ChipEstado, type EstadoChip } from '@/components/ui/ChipEstado';
 import { BarraPasos } from './BarraPasos';
 
 type Props = {
   tienda: string | null;
+  /** Sin dato (todavía no se lee el caso), sin chip. */
+  chip: EstadoChip | null;
   paso: number;
   completo?: boolean;
 };
 
-export function EncabezadoCaso({ tienda, paso, completo }: Props) {
+/**
+ * Subencabezado de una página de caso, bajo el encabezado común (MarcoSitio): título del caso, chip de estado
+ * y barra de cuatro pasos. En escritorio, título y chip a la izquierda y la barra a la derecha, en una línea.
+ * No es un segundo <header>: el banner de la página es el del marco.
+ */
+export function EncabezadoCaso({ tienda, chip, paso, completo }: Props) {
   return (
-    <header className="sticky top-0 z-10 border-b border-borde bg-papel/95 backdrop-blur">
-      <div className="mx-auto flex w-full max-w-[640px] flex-col gap-2.5 px-4 pb-2.5 pt-3">
-        <p className="truncate text-lg font-semibold">{tienda ? `Reclamo a ${tienda}` : 'Tu reclamo'}</p>
-        <BarraPasos actual={paso} completo={completo} />
+    <div className="grid gap-2.5 lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)] lg:items-center lg:gap-6">
+      <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+        <p className="mr-auto min-w-0 font-display text-lg leading-tight font-bold tracking-[-0.01em] break-words">
+          {tienda ? `Reclamo a ${tienda}` : 'Tu reclamo'}
+        </p>
+        {chip && <ChipEstado estado={chip} />}
       </div>
-    </header>
+      <BarraPasos actual={paso} completo={completo} />
+    </div>
   );
 }
