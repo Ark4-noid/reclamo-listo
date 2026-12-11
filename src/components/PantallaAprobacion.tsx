@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ClipboardList, FileText, FlaskConical, PenLine, Scale, Send } from 'lucide-react';
 import { AVISO_LEGAL, type Caso, type Pais, type Persona } from '@/contracts';
 import { fechaSinAnio, monto } from '@/lib/fechas';
@@ -9,14 +9,14 @@ import { CARTA_CAMBIO, EditorCarta } from './aprobacion/EditorCarta';
 import { PaisSinCerteza } from './aprobacion/PaisSinCerteza';
 import { Plegable } from './aprobacion/Plegable';
 import {
-  BORRADOR_VACIO, faltantesPersona, firmaDe, paisDelCaso, paisSinCerteza, personaDe, pidePersona,
+  BORRADOR_VACIO, bloqueoAprobar, faltantesPersona, firmaDe, paisDelCaso, paisSinCerteza, personaDe, pidePersona,
   textoFalta, versionEsperadaDatos, type BorradorPersona,
 } from './aprobacion/reglasAprobacion';
 import { TarjetaTuTurno } from './aprobacion/TarjetaTuTurno';
 import { useEsEscritorio } from './caso/useEsEscritorio';
 import { BloqueCanal } from './BloqueCanal';
 import { BloqueLey } from './BloqueLey';
-import { guardarPersona, leerPersona } from './borrador';
+import { guardarPersona, leerPersona, olvidarPersona } from './borrador';
 import { ErrorApi, completarDatos, editarCarta, leerCaso, urlPdf } from './clienteApi';
 import { HojaCarta } from './HojaCarta';
 import { fechaRecordatorio as diaRecordatorio } from './recordatorio';
@@ -54,6 +54,38 @@ export function PantallaAprobacion({ caso, seguimientoPrevisto, envio, onAprobar
   const [borrador, setBorrador] = useState<BorradorPersona>(borradorInicial);
   const [cambiandoPais, setCambiandoPais] = useState(false);
   const [editando, setEditando] = useState(false);
+  // Hay nombre o correo recordados en este navegador: se ofrece olvidarlos.
+  const [recordados, setRecordados] = useState(() => borradorInicial().nombre !== '' || borradorInicial().correo !== '');
+  const [aviso, setAviso] = useState<string | null>(null);
+  const barra = useRef<HTMLDivElement>(null);
+
+  // Celular: la barra fija no tapa el control enfocado, tampoco con el texto ampliado (WCAG 2.4.11).
+  // Se reserva su altura real como margen de desplazamiento y, al enfocar algo que queda debajo, se sube la página.
+  useEffect(() => {
+    const el = barra.current;
+    if (escritorio || !el) return;
+    const raiz = document.documentElement;
+    const previo = raiz.style.scrollPaddingBottom;
+    const ajustar = () => { raiz.style.scrollPaddingBottom = `${el.offsetHeight + 16}px`; };
+    ajustar();
+    const observador = new ResizeObserver(ajustar);
+    observador.observe(el);
+    const alEnfocar = (evento: FocusEvent) => {
+      const destino = evento.target;
+      if (!(destino instanceof HTMLElement) || el.contains(destino)) return;
+      requestAnimationFrame(() => {
+        const tope = el.getBoundingClientRect().top - 8;
+        const abajo = destino.getBoundingClientRect().bottom;
+        if (abajo > tope) window.scrollBy({ top: abajo - tope });
+      });
+    };
+    document.addEventListener('focusin', alEnfocar);
+    return () => {
+      observador.disconnect();
+      document.removeEventListener('focusin', alEnfocar);
+      raiz.style.scrollPaddingBottom = previo;
+    };
+  }, [escritorio]);
 
   const { hechos, derecho, canal, carta } = caso;
   if (!hechos || !derecho || !canal || !carta) return null;
@@ -66,6 +98,7 @@ export function PantallaAprobacion({ caso, seguimientoPrevisto, envio, onAprobar
   const fallo = envio.fase === 'fallo' && envio.codigo !== 'ENVIO_EN_CURSO' && envio.codigo !== 'FALTA_PERSONA';
   const errorPersona = envio.fase === 'fallo' && envio.codigo === 'FALTA_PERSONA' ? envio.mensaje : null;
   const ocupado = envio.fase === 'enviando' || envio.fase === 'hecho' || cambiandoPais;
+  const bloqueo = bloqueoAprobar({ faltan, editando, ocupado });
   const fechaRecordatorio = fechaSinAnio(diaRecordatorio(pais, seguimientoPrevisto, new Date()));
 
   const textoBoton = fallo ? 'Intentar de nuevo' : porCorreo ? 'Aprobar y enviar' : 'Guardar mi reclamo y descargar la carta';
@@ -73,8 +106,9 @@ export function PantallaAprobacion({ caso, seguimientoPrevisto, envio, onAprobar
     ?? (editando ? 'Guarda o cancela tus cambios para enviar.' : null)
     ?? `Enviaremos la carta con ${tuComprobante(pais)} adjunto. El ${fechaRecordatorio} te recordamos revisar si te respondieron.`;
 
+  // Único camino de aprobación (botón y Enter en «Tu correo»): respeta la misma guarda que el botón.
   function aprobar() {
-    if (ocupado) return;
+    if (bloqueo !== null) return;
     if (!pide) {
       onAprobar();
       return;
@@ -95,7 +129,16 @@ export function PantallaAprobacion({ caso, seguimientoPrevisto, envio, onAprobar
       onCasoActualizado(cambiado);
       return null;
     } catch (e) {
-      return e instanceof ErrorApi ? e.message : SIN_CONEXION;
+      if (!(e instanceof ErrorApi)) return SIN_CONEXION;
+      if (e.codigo !== 'VERSION_DESACTUALIZADA' && e.codigo !== 'ESTADO_INVALIDO') return e.message;
+      // Los datos del caso cambiaron (versión vieja). Se relee el caso, sin tocar lo escrito, y la persona decide.
+      try {
+        const { caso: actual } = await leerCaso(caso.id, 0);
+        onCasoActualizado(actual);
+        return 'Tu caso cambió mientras lo revisabas y ya está al día. Si aún quieres cambiar el país, vuelve a tocar el botón.';
+      } catch (lectura) {
+        return lectura instanceof ErrorApi ? lectura.message : SIN_CONEXION;
+      }
     } finally {
       setCambiandoPais(false);
     }
@@ -114,20 +157,31 @@ export function PantallaAprobacion({ caso, seguimientoPrevisto, envio, onAprobar
     }
   }
 
-  async function recargarCarta() {
+  /** El editor se cierra solo si la lectura sale bien: si falla, el borrador de la carta se conserva. */
+  async function recargarCarta(): Promise<string | null> {
     try {
       const { caso: actual } = await leerCaso(caso.id, 0);
       onCasoActualizado(actual);
-    } finally {
       setEditando(false);
+      return null;
+    } catch (e) {
+      return e instanceof ErrorApi ? e.message : SIN_CONEXION;
     }
+  }
+
+  function olvidarDatos() {
+    olvidarPersona();
+    setBorrador(BORRADOR_VACIO);
+    setRecordados(false);
+    setAviso('Borramos tu nombre y tu correo de este navegador.');
+    document.getElementById('campo-nombre')?.focus();
   }
 
   const accion = (
     <AccionAprobar
       envio={envio}
       texto={textoBoton}
-      deshabilitado={falta !== null || cambiandoPais || editando}
+      deshabilitado={bloqueo !== null}
       nota={nota}
       onAprobar={aprobar}
     />
@@ -146,10 +200,13 @@ export function PantallaAprobacion({ caso, seguimientoPrevisto, envio, onAprobar
       pais={pais}
       quienResponde="La tienda te responde aquí"
       errorPersona={errorPersona}
-      onCambiar={setBorrador}
-      onListo={() => {
-        if (falta === null) aprobar();
+      onCambiar={b => {
+        setBorrador(b);
+        setAviso(null);
       }}
+      onListo={aprobar}
+      onOlvidar={recordados ? olvidarDatos : undefined}
+      aviso={aviso}
     >
       {escritorio && accion}
     </TarjetaTuTurno>
@@ -209,7 +266,7 @@ export function PantallaAprobacion({ caso, seguimientoPrevisto, envio, onAprobar
             </a>
           </div>
           {editando && (
-            <EditorCarta carta={carta} onGuardar={guardarCarta} onCancelar={() => setEditando(false)} onRecargar={() => void recargarCarta()} />
+            <EditorCarta carta={carta} onGuardar={guardarCarta} onCancelar={() => setEditando(false)} onRecargar={recargarCarta} />
           )}
           {!escritorio && panel}
         </div>
@@ -223,7 +280,7 @@ export function PantallaAprobacion({ caso, seguimientoPrevisto, envio, onAprobar
       </div>
 
       {!escritorio && (
-        <div className="sticky bottom-0 z-10 -mx-4 border-t border-line bg-surface px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] md:-mx-6 md:px-6">
+        <div ref={barra} className="sticky bottom-0 z-10 -mx-4 border-t border-line bg-surface px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] md:-mx-6 md:px-6">
           {accion}
         </div>
       )}

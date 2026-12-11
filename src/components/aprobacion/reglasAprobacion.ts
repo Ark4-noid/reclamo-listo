@@ -80,3 +80,16 @@ export function firmaDe(caso: Pick<Caso, 'persona'>, borrador: BorradorPersona):
   const correo = borrador.correo.trim();
   return { nombre: nombre === '' ? null : nombre, correo: correo === '' ? null : correo };
 }
+
+export type BloqueoAprobar = 'falta' | 'editando' | 'ocupado';
+
+/**
+ * Única guarda de la aprobación: la usan el botón y el Enter del correo. Con el editor de la carta abierto
+ * no se aprueba (se enviaría una versión distinta de la que la persona está cambiando). null = se puede.
+ */
+export function bloqueoAprobar(estado: { faltan: readonly Faltante[]; editando: boolean; ocupado: boolean }): BloqueoAprobar | null {
+  if (estado.ocupado) return 'ocupado';
+  if (estado.editando) return 'editando';
+  if (estado.faltan.length > 0) return 'falta';
+  return null;
+}

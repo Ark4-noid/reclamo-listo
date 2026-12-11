@@ -1,11 +1,12 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import type { Pais, Persona } from '@/contracts';
+import { Boton } from '../ui/Boton';
 import { Campo } from '../ui/Campo';
 import { ChipEstado } from '../ui/ChipEstado';
 import { Tarjeta } from '../ui/Tarjeta';
-import { NOMBRE_MAX, type BorradorPersona } from './reglasAprobacion';
+import { NOMBRE_MAX, faltantesPersona, type BorradorPersona } from './reglasAprobacion';
 
 type Props = {
   /** null: el caso ya trae persona y no se pide (casos anteriores a la v2). */
@@ -19,13 +20,31 @@ type Props = {
   onCambiar: (borrador: BorradorPersona) => void;
   /** Enter en «Tu correo» con todo completo. */
   onListo: () => void;
+  /** Hay nombre o correo recordados en este navegador: «Olvidar mis datos». */
+  onOlvidar?: () => void;
+  /** Confirmación tras olvidar los datos. */
+  aviso: string | null;
   /** El botón principal, cuando va dentro de la tarjeta (escritorio). */
   children?: ReactNode;
 };
 
 /** «Te toca a ti»: nombre y correo se piden aquí, con la carta a la vista. */
-export function TarjetaTuTurno({ borrador, personaDelCaso, pais, quienResponde, errorPersona, onCambiar, onListo, children }: Props) {
+export function TarjetaTuTurno({
+  borrador, personaDelCaso, pais, quienResponde, errorPersona, onCambiar, onListo, onOlvidar, aviso, children,
+}: Props) {
   const documentos = pais === 'CL' ? 'RUT' : 'CURP';
+
+  // 422 FALTA_PERSONA: se marcan los campos que el servidor no aceptó y el foco va al primero.
+  const faltan = borrador ? faltantesPersona(borrador) : [];
+  const localCompleto = faltan.length === 0;
+  const nombreMal = errorPersona !== null && (localCompleto || faltan.includes('nombre'));
+  const correoMal = errorPersona !== null && (localCompleto || faltan.some(f => f !== 'nombre'));
+  useEffect(() => {
+    if (errorPersona === null) return;
+    document.getElementById(nombreMal || !correoMal ? 'campo-nombre' : 'campo-correo')?.focus();
+    // Solo cuando llega un error nuevo del servidor, no a cada tecla.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [errorPersona]);
 
   return (
     <Tarjeta como="section" turno aria-labelledby="titulo-tu-turno" className="flex flex-col gap-3">
@@ -44,7 +63,7 @@ export function TarjetaTuTurno({ borrador, personaDelCaso, pais, quienResponde, 
             placeholder="Como va en la carta"
             maxLength={NOMBRE_MAX}
             value={borrador.nombre}
-            error={errorPersona && borrador.nombre.trim().length < 2 ? 'Escribe tu nombre.' : undefined}
+            error={nombreMal ? 'Revisa tu nombre.' : undefined}
             onChange={e => onCambiar({ ...borrador, nombre: e.target.value })}
             onKeyDown={e => {
               if (e.key === 'Enter') {
@@ -67,6 +86,7 @@ export function TarjetaTuTurno({ borrador, personaDelCaso, pais, quienResponde, 
             maxLength={254}
             value={borrador.correo}
             ayuda={`Lo guardamos en este navegador para la próxima vez. No pedimos ${documentos} ni otros datos.`}
+            error={correoMal ? 'Revisa tu correo.' : undefined}
             onChange={e => onCambiar({ ...borrador, correo: e.target.value })}
             onKeyDown={e => {
               if (e.key === 'Enter') {
@@ -76,6 +96,12 @@ export function TarjetaTuTurno({ borrador, personaDelCaso, pais, quienResponde, 
             }}
           />
           {errorPersona && <p role="alert" className="aviso-rojo">{errorPersona}</p>}
+          {onOlvidar && (
+            <Boton variante="fantasma" pequeno className="self-start" onClick={onOlvidar}>
+              Olvidar mis datos en este navegador
+            </Boton>
+          )}
+          <p role="status" className="rl-help empty:hidden">{aviso}</p>
         </>
       ) : personaDelCaso ? (
         <p className="break-words">

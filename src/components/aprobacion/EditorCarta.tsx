@@ -15,8 +15,8 @@ type Props = {
   /** Devuelve el texto del error, o null si se guardó. */
   onGuardar: (cambios: { hechos: string; peticion: string }) => Promise<string | null>;
   onCancelar: () => void;
-  /** Con un 409 (la carta cambió) se ofrece recargar. */
-  onRecargar: () => void;
+  /** Con un 409 (la carta cambió) se ofrece recargar. Devuelve el texto del error si la lectura falla. */
+  onRecargar: () => Promise<string | null>;
 };
 
 export const CARTA_CAMBIO = 'La carta cambió. Recárgala.';
@@ -27,6 +27,8 @@ export function EditorCarta({ carta, onGuardar, onCancelar, onRecargar }: Props)
   const [peticion, setPeticion] = useState(carta.parrafoPeticion);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // La carta cambió en el servidor (409): se ofrece recargar hasta lograrlo, sin perder lo escrito.
+  const [cambio, setCambio] = useState(false);
 
   const vacio = hechos.trim() === '' || peticion.trim() === '';
   const sinCambios = hechos.trim() === carta.parrafoFalla.trim() && peticion.trim() === carta.parrafoPeticion.trim();
@@ -42,6 +44,15 @@ export function EditorCarta({ carta, onGuardar, onCancelar, onRecargar }: Props)
     const mensaje = await onGuardar({ hechos: hechos.trim(), peticion: peticion.trim() });
     setGuardando(false);
     setError(mensaje);
+    if (mensaje === CARTA_CAMBIO) setCambio(true);
+  }
+
+  async function recargar() {
+    if (guardando) return;
+    setGuardando(true);
+    const mensaje = await onRecargar();
+    setGuardando(false);
+    if (mensaje !== null) setError(`${CARTA_CAMBIO} ${mensaje}`);
   }
 
   return (
@@ -71,7 +82,11 @@ export function EditorCarta({ carta, onGuardar, onCancelar, onRecargar }: Props)
       {error && (
         <div role="alert" className="aviso-rojo flex flex-col gap-2">
           <p>{error}</p>
-          {error === CARTA_CAMBIO && <Boton variante="secundario" pequeno className="self-start" onClick={onRecargar}>Recargar la carta</Boton>}
+          {cambio && (
+            <Boton variante="secundario" pequeno className="self-start" onClick={() => void recargar()} disabled={guardando}>
+              Recargar la carta
+            </Boton>
+          )}
         </div>
       )}
       <div className="flex flex-wrap gap-2">

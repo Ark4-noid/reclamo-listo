@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Clasificacion } from '@/contracts';
 import {
-  faltantesPersona, firmaDe, otroPais, paisDelCaso, paisSinCerteza, personaDe, pidePersona,
+  bloqueoAprobar, faltantesPersona, firmaDe, otroPais, paisDelCaso, paisSinCerteza, personaDe, pidePersona,
   textoFalta, versionEsperadaDatos,
 } from '@/components/aprobacion/reglasAprobacion';
 
@@ -90,5 +90,20 @@ describe('país sin certeza (01 §3, R17)', () => {
   it('versionEsperada es la versión de los datos del caso', () => {
     expect(versionEsperadaDatos({ versionDatos: 0 })).toBe(0);
     expect(versionEsperadaDatos({ versionDatos: 3 })).toBe(3);
+  });
+});
+
+describe('guarda única de la aprobación (revisión del PR #68)', () => {
+  it('con el editor de la carta abierto no se aprueba, aunque nombre y correo estén completos', () => {
+    expect(bloqueoAprobar({ faltan: [], editando: true, ocupado: false })).toBe('editando');
+  });
+
+  it('mientras se envía o se cambia el país, tampoco', () => {
+    expect(bloqueoAprobar({ faltan: [], editando: false, ocupado: true })).toBe('ocupado');
+  });
+
+  it('si falta un dato, lo dice; con todo listo, se puede', () => {
+    expect(bloqueoAprobar({ faltan: ['correo'], editando: false, ocupado: false })).toBe('falta');
+    expect(bloqueoAprobar({ faltan: [], editando: false, ocupado: false })).toBeNull();
   });
 });
