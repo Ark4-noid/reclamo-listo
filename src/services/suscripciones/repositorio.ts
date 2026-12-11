@@ -1,17 +1,19 @@
 // Repositorio de suscripciones en Redis (docs/spec/suscripciones/02-agentes-y-contratos.md, sección 8).
 //
 // Claves:
-//   sus:{id}                  JSON del registro                          45 días desde la creación
-//   sus:{id}:captura          { mime, base64 }                           45 días desde la creación
+//   sus:{id}                  JSON del registro                          hasta `venceEn` (creación + 45 días)
+//   sus:{id}:captura          { mime, base64 }                           hasta `venceEn`
 //   sus:{id}:eventos          eventos de la corrida vigente              lo que le quede a sus:{id}
 //   sus:{id}:candado:corrida  runId                                      150 s
 //   sus:{id}:candado:envio    token de quien lo tomó                     60 s
 //   sus:avisos:seq            contador del índice de avisos programados  45 días
 //   sus:avisos:{n}            id de un registro con aviso programado     45 días
 //
-// El vencimiento es ABSOLUTO y se fija una sola vez, al crear. Ninguna escritura lo extiende: se usan el
-// almacén y los guiones de reclamos sin modificarlos (`iniciar`, `confirmar`, `evento`, `soltar`, `contar`),
-// y todos conservan el vencimiento de la clave (KEEPTTL) o copian el que le queda al registro.
+// El vencimiento es ABSOLUTO y se fija una sola vez, al crear: registro y captura se escriben en un solo
+// guion (`crearJuntas`) con PXAT = `venceEn`, así que vencen en ese instante exacto, tarde lo que tarde la
+// petición. Ninguna escritura posterior lo cambia: los guiones de reclamos se usan sin modificarlos
+// (`iniciar`, `confirmar`, `evento`, `soltar`, `contar`) y todos conservan el vencimiento de la clave
+// (KEEPTTL) o le dan a los eventos lo que le queda al registro, dentro del mismo guion.
 //
 // Cómo se escribe: igual que en reclamos. Se lee el texto del registro, se calcula y valida el nuevo en
 // JavaScript y se confirma con un guion que solo escribe si el texto guardado sigue siendo el que se leyó
@@ -138,11 +140,14 @@ export function crearRepositorioSuscripciones(almacen: AlmacenRedis, opciones: O
         fechaCobroManual: null,
         lectura: null, datos: null, canal: null, solicitud: null, aviso: null, decision: null, error: null,
       } satisfies Suscripcion);
-      // Registro y captura nacen con el mismo vencimiento. Primero la captura: el registro
-      // existe recién cuando se escribe `sus:{id}`.
+      // Registro y captura nacen juntos, en un solo guion, con el vencimiento absoluto `venceEn`:
+      // no puede existir uno sin la otra, ni vencer en instantes distintos por la latencia de la red.
       const captura: ArchivoGuardado = { mime: d.captura.mime, base64: Buffer.from(d.captura.bytes).toString('base64') };
-      await almacen.set(clave.captura(suscripcion.id), JSON.stringify(captura), { px: VENCE_SUSCRIPCION_MS });
-      await almacen.set(clave.registro(suscripcion.id), JSON.stringify(suscripcion), { px: VENCE_SUSCRIPCION_MS });
+      await almacen.ejecutar(
+        'crearJuntas',
+        [clave.registro(suscripcion.id), clave.captura(suscripcion.id)],
+        [String(Date.parse(suscripcion.venceEn)), JSON.stringify(suscripcion), JSON.stringify(captura)],
+      );
       return suscripcion;
     },
 

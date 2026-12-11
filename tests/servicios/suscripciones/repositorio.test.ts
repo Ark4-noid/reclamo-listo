@@ -98,6 +98,61 @@ describe('repositorio de suscripciones en Redis', () => {
     expect(b.almacen.claves().filter(c => c.startsWith(`sus:${id}`))).toEqual([]);
   });
 
+  it('con latencia en cada operación de Redis, registro, captura y eventos desaparecen juntos exactamente en venceEn', async () => {
+    const b = crearBancoSuscripciones();
+    // Cada orden a Redis tarda 250 ms: el reloj avanza ANTES de que la orden se ejecute, también durante `crear`.
+    const LATENCIA_MS = 250;
+    for (const operacion of ['get', 'set', 'del', 'lrange', 'ejecutar'] as const) {
+      const real = b.almacen[operacion].bind(b.almacen) as (...a: unknown[]) => Promise<unknown>;
+      (b.almacen as unknown as Record<string, unknown>)[operacion] = async (...a: unknown[]) => {
+        b.avanzar(LATENCIA_MS / 1000);
+        return real(...a);
+      };
+    }
+    const vence = T0 + MS_45_DIAS; // creadoEn + 45 días: el reloj marcaba T0 cuando empezó `crear`
+
+    const s = await b.crear();
+    expect(s.venceEn).toBe(new Date(vence).toISOString());
+    expect(b.ahora().getTime()).toBeGreaterThan(T0); // el reloj avanzó durante crear
+    const fin = (c: string) => b.ahora().getTime() + (b.almacen.restante(c) ?? Number.NaN);
+    expect(fin(`sus:${s.id}`)).toBe(vence);
+    expect(fin(`sus:${s.id}:captura`)).toBe(vence);
+
+    // Una corrida completa, con eventos, también con latencia en cada paso.
+    const corrida = await b.repo.iniciarCorrida(s.id);
+    if (corrida.resultado !== 'iniciada') throw new Error('no inició');
+    await b.repo.agregarEvento(s.id, corrida.runId, PASO);
+    await b.repo.cerrarCorrida(s.id, corrida.runId, {
+      estado: 'vigilando', cambios: resultadoSuscripcionEjemplo({ id: s.id, cierre: b.ahora(), segundosAviso: 60 }),
+    });
+    b.avanzar(3600);
+    expect(await b.repo.leer(s.id)).toMatchObject({ estado: 'toca_decidir' });
+    for (const c of [`sus:${s.id}`, `sus:${s.id}:captura`, `sus:${s.id}:eventos`]) expect(fin(c)).toBe(vence);
+
+    // Un milisegundo antes de venceEn existe todo; en venceEn, nada. (Aquí se mira el almacén sin latencia.)
+    const claves = () => b.almacen.claves().filter(c => c.startsWith(`sus:${s.id}`)).sort();
+    b.avanzar((vence - 1 - b.ahora().getTime()) / 1000);
+    expect(b.ahora().getTime()).toBe(vence - 1);
+    expect(claves()).toEqual([`sus:${s.id}`, `sus:${s.id}:captura`, `sus:${s.id}:eventos`]);
+    b.avanzar(0.001);
+    expect(b.ahora().getTime()).toBe(vence);
+    expect(claves()).toEqual([]);
+    expect(await b.repo.leer(s.id)).toBeNull();
+    expect(await b.repo.leerCaptura(s.id)).toBeNull();
+    expect(await b.repo.leerEventos(s.id)).toEqual([]);
+  });
+
+  it('crear es atómico: si el guion falla no queda ni registro ni captura', async () => {
+    const b = crearBancoSuscripciones();
+    const real = b.almacen.ejecutar.bind(b.almacen);
+    b.almacen.ejecutar = async (guion, claves, args) => {
+      if (guion === 'crearJuntas') throw new Error('Redis no respondió');
+      return real(guion, claves, args);
+    };
+    await expect(b.crear()).rejects.toThrow('Redis no respondió');
+    expect(b.almacen.claves()).toEqual([]);
+  });
+
   it('una escritura no puede cambiar id, runId, corridas, creadoEn ni venceEn', async () => {
     const b = crearBancoSuscripciones();
     const s = await b.vigilando();
@@ -254,5 +309,44 @@ describe('repositorio de suscripciones en Redis', () => {
     expect((await b.repo.listarAvisosProgramados()).slice(0, 2)).toEqual(['a', 'b']);
     expect(b.almacen.restante('sus:avisos:seq')).toBe(MS_45_DIAS);
     expect(b.almacen.restante('sus:avisos:6')).toBe(MS_45_DIAS);
+  });
+});
+
+// Con PRUEBA_REDIS_REAL=1 el guion `crearJuntas` (PXAT) corre en un Redis de verdad.
+describe.runIf(process.env.PRUEBA_REDIS_REAL === '1')('repositorio de suscripciones · Redis real', () => {
+  it('registro y captura quedan con el mismo vencimiento absoluto, y una corrida completa no lo cambia', async () => {
+    const { crearAlmacenUpstash } = await import('@/services');
+    const { crearRepositorioSuscripciones } = await import('@/services/suscripciones');
+    try {
+      process.loadEnvFile('.env.local');
+    } catch { /* las variables pueden venir del entorno */ }
+    const almacen = crearAlmacenUpstash({ url: process.env.KV_REST_API_URL ?? '', token: process.env.KV_REST_API_TOKEN ?? '' });
+    const prefijo = `prueba:${Date.now().toString(36)}:`;
+    const repo = crearRepositorioSuscripciones(almacen, { prefijo });
+    const s = await repo.crear({ persona: PERSONA_EJEMPLO, captura: CAPTURA });
+    const claves = [`${prefijo}sus:${s.id}`, `${prefijo}sus:${s.id}:captura`, `${prefijo}sus:${s.id}:eventos`];
+    try {
+      expect(await repo.leer(s.id)).toEqual(s);
+      expect(await repo.leerCaptura(s.id)).toEqual(CAPTURA);
+      const corrida = await repo.iniciarCorrida(s.id);
+      if (corrida.resultado !== 'iniciada') throw new Error('no inició');
+      await repo.agregarEvento(s.id, corrida.runId, PASO);
+      const cerrada = await repo.cerrarCorrida(s.id, corrida.runId, {
+        estado: 'vigilando', cambios: resultadoSuscripcionEjemplo({ id: s.id, cierre: new Date(), segundosAviso: 3600, hoy: '2026-12-12' }),
+      });
+      expect(cerrada.estado).toBe('vigilando');
+      expect((await repo.leerEventos(s.id)).map(e => e.tipo)).toEqual(['agente.inicio', 'caso.listo']);
+
+      // PEXPIRETIME (Redis 7) de las tres claves: el instante exacto de venceEn, con 2 ms de tolerancia
+      // para los eventos, que copian el tiempo restante del registro dentro del guion.
+      const { Redis } = await import('@upstash/redis');
+      const redis = new Redis({ url: process.env.KV_REST_API_URL ?? '', token: process.env.KV_REST_API_TOKEN ?? '' });
+      const [registro, captura, eventos] = await Promise.all(claves.map(c => redis.eval<string[], number>("return redis.call('PEXPIRETIME', KEYS[1])", [c], [])));
+      expect(registro).toBe(Date.parse(s.venceEn));
+      expect(captura).toBe(Date.parse(s.venceEn));
+      expect(Math.abs(Number(eventos) - Date.parse(s.venceEn))).toBeLessThanOrEqual(2);
+    } finally {
+      await almacen.del(...claves, `${prefijo}sus:${s.id}:candado:corrida`);
+    }
   });
 });
