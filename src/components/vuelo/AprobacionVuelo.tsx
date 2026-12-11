@@ -45,9 +45,6 @@ export function AprobacionVuelo({ caso, seguimientoPrevisto, envio, onAprobar }:
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)] lg:items-start lg:gap-8">
       <div className="grid gap-4 lg:col-start-2 lg:row-start-1 lg:sticky lg:top-4">
-        <p className="text-2xl font-bold text-balance lg:text-3xl">
-          {vista?.cifra ? `Tu reclamo a ${aerolinea} está listo` : `Tu carta a ${aerolinea} está lista`}
-        </p>
         {lateral}
       </div>
       <div className="min-w-0 lg:col-start-1 lg:row-start-1">

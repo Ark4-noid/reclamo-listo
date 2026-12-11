@@ -37,10 +37,12 @@ export function PantallaCaso({ id }: Props) {
     if (yaEnviado) olvidarRelato();
   }, [yaEnviado]);
 
-  const vista = vistaDelCaso({ caso, hayError: error !== null, quiereResponder });
+  // C8 · Vuelos: mientras faltan datos, el FALTAN_DATOS del motor no es un problema para la persona.
+  const faltanDatosVuelo = caso?.tipo === 'vuelo' && caso.estado === 'recibido' && preguntasVuelo(caso).length > 0;
+  const vista = vistaDelCaso({ caso, hayError: error !== null && !faltanDatosVuelo, quiereResponder });
 
   // Cada pantalla nueva empieza arriba.
-  const pantalla = error ? 'error' : caso === null ? 'cargando' : caso.estado === 'recibido' ? 'procesando' : caso.estado;
+  const pantalla = error && !faltanDatosVuelo ? 'error' : caso === null ? 'cargando' : caso.estado === 'recibido' ? 'procesando' : caso.estado;
   useEffect(() => {
     window.scrollTo({ top: 0 });
   }, [pantalla, quiereResponder]);
@@ -73,7 +75,7 @@ export function PantallaCaso({ id }: Props) {
 
   let contenido;
   // C8 · Vuelos: datos que faltan antes de la corrida (el motor ve FALTAN_DATOS mientras tanto).
-  if (caso.tipo === 'vuelo' && caso.estado === 'recibido' && preguntasVuelo(caso).length > 0) {
+  if (faltanDatosVuelo) {
     contenido = <PreguntasVuelo caso={caso} onRespondido={() => void reintentar()} />;
   } else if (error) {
     contenido = (

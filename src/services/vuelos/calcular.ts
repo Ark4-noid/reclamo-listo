@@ -196,7 +196,7 @@ export function calcularCompensacionVuelo(
   }
   const tramo = cancelacion ? 'cancelacion' : 'mas_de_4h';
   const normas: FundamentoVuelo['id'][] = cancelacion ? [NORMA.cancelacion] : [NORMA.largo, NORMA.cancelacion];
-  const avisos = cancelacion ? [] : ['Además corresponde la compensación conforme al artículo 47 Bis; no se inventa un monto adicional.'];
+  const avisos = cancelacion ? [] : ['Con más de 4 horas de demora, la ley da las mismas opciones que ante una cancelación (art. 47 Bis, fracción V, inciso b).'];
   if (eleccion === 'vuelo_sustituto') {
     return resultado(tramo, normas, [asistencia(
       `${condicionada ? `${CONDICION}, p` : 'P'}odrías tener derecho a al menos transporte en el primer vuelo disponible, comunicaciones, alimentos y, si hace falta, hospedaje y traslados.`,
