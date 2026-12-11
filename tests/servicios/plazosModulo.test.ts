@@ -1,11 +1,10 @@
 // Módulo del tipo `plazos` (C7): EV-61 a EV-72 que tocan México y EV-120 a EV-122 (R10).
 import { describe, expect, it } from 'vitest';
 import {
-  Caso, ErrorReclamo, type Boleta, type CanalReclamo, type EventoNuevo, type Fecha, type Servicios,
+  Caso, ErrorReclamo, type AgregadoPlazos, type Boleta, type CanalReclamo, type EventoNuevo, type Fecha, type Imagen,
 } from '@/contracts';
 import { casoV2Ejemplo } from '@/fakes/casosV2Ejemplo';
-import { crearRepositorioMemoria } from '@/fakes/repositorioMemoria';
-import type { ContextoTipo } from '@/services/tipos';
+import type { CambiosCorrida, ContextoTipo } from '@/services/tipos';
 import { obtenerModuloTipo } from '@/services/tipos';
 import {
   crearModuloPlazos, garantiaEscritaMeses, quiereArrepentirse, retractoDisponible, validarCartaRetracto,
@@ -32,26 +31,37 @@ function casoPlazos(cambios: Partial<Caso> = {}, boleta: Partial<Boleta> | null 
   };
 }
 
-function preparar(hoy: Fecha, opciones: { boleta?: Boleta; detective?: () => Promise<CanalReclamo> } = {}) {
-  const reloj = new Date(`${hoy}T18:00:00.000Z`);
-  const casos = crearRepositorioMemoria({ ahora: () => reloj });
+type OpcionesPreparar = {
+  boleta?: Boleta;
+  detective?: () => Promise<CanalReclamo>;
+  imagen?: Imagen | null;
+  previo?: AgregadoPlazos | null;
+};
+
+/** Doble del contexto estrecho del integrador: sin repositorios, con agentes ya ligados de un argumento. */
+function preparar(hoy: Fecha, opciones: OpcionesPreparar = {}) {
   const eventos: EventoNuevo[] = [];
-  const parciales: Partial<Caso>[] = [];
+  const parciales: CambiosCorrida[] = [];
   let lecturas = 0;
-  const deps = { casos, ahora: () => reloj } as unknown as Servicios;
+  const agentes = {
+    lector: async () => { lecturas += 1; return opciones.boleta ?? BOLETA; },
+    detective: opciones.detective ?? (async () => CANAL),
+  };
   const contexto = {
-    deps, hoy, signal: new AbortController().signal,
+    hoy, signal: new AbortController().signal,
     emitir: async (e: EventoNuevo) => { eventos.push(e); },
-    agentes: {
-      lector: async () => { lecturas += 1; return opciones.boleta ?? BOLETA; },
-      detective: opciones.detective ?? (async () => CANAL),
+    agentes,
+    insumos: {
+      imagen: opciones.imagen ?? null, audio: null, plazosGuardados: opciones.previo ?? null,
+      transcripcionRecuperada: () => null,
     },
+    descartarAudio: async () => undefined,
     seguir: () => undefined,
     restante: () => 90_000,
-    guardarParcial: (c: Partial<Caso>) => { parciales.push(c); },
-    llamar: (_etapa: string, _t: unknown, fn: (c: unknown) => Promise<unknown>) => fn({ deps, hoy }),
+    guardarParcial: (c: CambiosCorrida) => { parciales.push(c); },
+    llamar: (_etapa: string, _t: unknown, fn: (equipo: typeof agentes) => Promise<unknown>) => fn(agentes),
   } as unknown as ContextoTipo;
-  return { contexto, casos, eventos, parciales, lecturas: () => lecturas };
+  return { contexto, eventos, parciales, lecturas: () => lecturas };
 }
 
 const modulo = crearModuloPlazos({ activo: () => true, paisesConFechas: () => ['MX'], segundosDemo: () => undefined });
@@ -66,7 +76,7 @@ describe('registro', () => {
 
 describe('procesar: solo guardar los plazos', () => {
   it('EV-62 y EV-66: ticket a distancia entregado el viernes 11-12 → revocación al viernes 18-12 y reclamación al 11-02', async () => {
-    const { contexto, casos, eventos } = preparar('2026-12-11');
+    const { contexto, eventos } = preparar('2026-12-11');
     const r = await modulo.procesar(casoPlazos(), contexto);
     expect(r.estado).toBe('plazos_guardados');
     const plazos = r.cambios.plazos ?? [];
@@ -76,10 +86,11 @@ describe('procesar: solo guardar los plazos', () => {
     expect(plazos.find(p => p.id === 'reclamo_directo')).toMatchObject({ vence: '2027-02-11', certeza: 'confirmada' });
     // Sin carta, sin canal y sin persona.
     expect(r.cambios.carta).toBeUndefined();
-    expect(r.cambios.persona).toBeUndefined();
+    expect(r.cambios).not.toHaveProperty('persona');
     expect(eventos.some(e => e.tipo === 'agente.paso' && e.herramienta === 'calcular_plazo')).toBe(true);
-    // R8: el agregado durable, sin foto, relato ni carta, hasta 7 días después del último plazo.
-    const agregado = await casos.leerPlazos(ID);
+    // R8: el agregado durable vuelve al integrador (el módulo no escribe): sin foto, relato ni carta.
+    const agregado = r.plazos?.agregado;
+    expect(r.plazos?.proximoAviso).toBeNull(); // sin correo todavía, no hay aviso que programar
     expect(agregado).toMatchObject({ tienda: 'Casa Norte', producto: 'Cafetera Aroma 12', correo: null });
     expect(agregado?.venceEn).toBe('2027-02-18T23:59:59.999Z');
     expect(agregado).not.toHaveProperty('carta');
@@ -128,13 +139,36 @@ describe('procesar: solo guardar los plazos', () => {
   });
 
   it('sin ticket leído, llama al Lector una vez y guarda el avance', async () => {
-    const p = preparar('2026-12-11');
-    const creado = await p.casos.crear({ tipo: 'plazos', persona: null, pais: 'MX', relatoEscrito: null,
-      boleta: { mime: 'image/png', bytes: new Uint8Array([1, 2, 3]) }, audio: null });
-    const r = await modulo.procesar({ ...creado, boleta: null }, p.contexto);
+    const p = preparar('2026-12-11', { imagen: { mime: 'image/png', bytes: new Uint8Array([1, 2, 3]) } });
+    const r = await modulo.procesar(casoPlazos({}, null), p.contexto);
     expect(p.lecturas()).toBe(1);
     expect(p.parciales[0]?.boleta?.tienda).toBe('Casa Norte');
     expect(r.estado).toBe('plazos_guardados');
+  });
+
+  it('sin ticket leído y sin imagen en los insumos: datos inválidos, sin llamar al Lector', async () => {
+    const p = preparar('2026-12-11');
+    await expect(modulo.procesar(casoPlazos({}, null), p.contexto)).rejects.toMatchObject({ codigo: 'DATOS_INVALIDOS' });
+    expect(p.lecturas()).toBe(0);
+  });
+
+  it('el cálculo conserva el correo, los cambios y los avisos de los plazos ya guardados', async () => {
+    const primero = await modulo.procesar(casoPlazos(), preparar('2026-12-11').contexto);
+    const efecto = { estado: 'hecho' as const, clave: 'correo:x:1', idProveedor: null, en: '2026-12-11T18:00:00.000Z' };
+    const previo: AgregadoPlazos = {
+      ...(primero.plazos?.agregado as AgregadoPlazos), correo: 'mariana@example.com', cambiosCorreo: 2, avisos: { correo: efecto },
+    };
+    const r = await modulo.procesar(casoPlazos({ respuestas: { fechaEntrega: '2026-12-12' } }), preparar('2026-12-12', { previo }).contexto);
+    expect(r.plazos?.agregado).toMatchObject({ correo: 'mariana@example.com', cambiosCorreo: 2, avisos: { correo: efecto } });
+    expect(r.plazos?.proximoAviso).toBeInstanceOf(Date);
+  });
+
+  it('los cambios solo usan claves de la lista blanca del integrador', async () => {
+    const permitidas = new Set(['pais', 'relato', 'boleta', 'hechos', 'derecho', 'normas', 'canal', 'carta', 'revision',
+      'escalamiento', 'plazos', 'clasificacion', 'vuelo', 'cobro']);
+    const guardar = await modulo.procesar(casoPlazos(), preparar('2026-12-11').contexto);
+    const arrepentirse = await modulo.procesar(casoPlazos({ respuestas: { intencion: 'arrepentirse' } }), preparar('2026-12-14').contexto);
+    for (const r of [guardar, arrepentirse]) for (const clave of Object.keys(r.cambios)) expect(permitidas.has(clave), clave).toBe(true);
   });
 });
 
@@ -225,7 +259,6 @@ describe('R11 y bandera', () => {
     const p = preparar('2026-12-11');
     await expect(apagado.procesar(casoPlazos(), p.contexto)).rejects.toBeInstanceOf(ErrorReclamo);
     expect(p.eventos).toEqual([]);
-    expect(await p.casos.leerPlazos(ID)).toBeNull();
   });
 });
 

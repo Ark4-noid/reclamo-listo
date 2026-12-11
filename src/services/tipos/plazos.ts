@@ -11,7 +11,6 @@
 import {
   ErrorReclamo, type AnalisisDerecho, type Boleta, type CanalReclamo, type Carta, type Caso, type Escalamiento,
   type AgregadoPlazos, type Fecha, type Hechos, type NormaVista, type Pais, type Plazo, type ProblemaCarta, type ResumenCaso,
-  type Servicios,
 } from '@/contracts';
 import { plazosActivos } from '@/lib/env';
 import { PROFECO } from '@/legal/escalamiento.mx';
@@ -301,6 +300,8 @@ export type OpcionesModuloPlazos = {
   activo?: () => boolean;
   /** PLAZOS_DEMO_SECONDS: adelanta el aviso de retracto. Por defecto, el entorno al usarlo. */
   segundosDemo?: () => number | undefined;
+  /** Reloj del agregado (`actualizadoEn` y el primer aviso). El integrador lo reescribe al guardar. */
+  ahora?: () => Date;
 };
 
 export function segundosDemoDesdeEntorno(fuente: Record<string, string | undefined> = process.env): number | undefined {
@@ -312,26 +313,23 @@ export function segundosDemoDesdeEntorno(fuente: Record<string, string | undefin
  * R8: el agregado durable sobrevive al caso. Conserva correo y avisos de la versión anterior y
  * reprograma el próximo aviso. Un fallo del almacén no pierde los plazos del caso: se registra.
  */
-export async function guardarAgregadoDeCaso(
-  caso: Caso, plazos: Plazo[], deps: Pick<Servicios, 'casos' | 'ahora'>, segundosDemo?: number,
-): Promise<AgregadoPlazos | null> {
-  if (!tienePlazosConFecha(plazos)) return null;
-  try {
-    const ahora = deps.ahora();
-    const previo = await deps.casos.leerPlazos(caso.id);
-    const agregado = agregadoDesdeCaso(caso, plazos, ahora, previo);
-    const proximo = proximoAviso(agregado, { urlBase: '', segundosDemo, desde: desdeAvisos(agregado) });
-    return await deps.casos.guardarPlazos(agregado, proximo);
-  } catch (e) {
-    console.error('[plazos] no se pudo guardar el agregado', e instanceof Error ? e.message : e);
-    return null;
-  }
+/**
+ * Agregado durable (R8) para que el integrador lo guarde al cerrar la corrida. El módulo no escribe:
+ * correo, cambios y avisos se conservan tal como vienen en `insumos.plazosGuardados` (son de las rutas y del cron).
+ */
+export function planAgregadoDeCaso(
+  caso: Caso, plazos: Plazo[], o: { ahora: Date; previo: AgregadoPlazos | null; segundosDemo?: number },
+): NonNullable<ResultadoTipo['plazos']> | undefined {
+  if (!tienePlazosConFecha(plazos)) return undefined;
+  const agregado = agregadoDesdeCaso(caso, plazos, o.ahora, o.previo);
+  return { agregado, proximoAviso: proximoAviso(agregado, { urlBase: '', segundosDemo: o.segundosDemo, desde: desdeAvisos(agregado) }) };
 }
 
 export function crearModuloPlazos(opciones: OpcionesModuloPlazos = {}): ModuloTipo {
   const paises = opciones.paisesConFechas ?? (() => paisesConFechasDesdeEntorno());
   const segundosDemo = opciones.segundosDemo ?? (() => segundosDemoDesdeEntorno());
   const activo = opciones.activo ?? (() => plazosActivos());
+  const reloj = opciones.ahora ?? (() => new Date());
 
   const modulo: ModuloTipo = {
     tipo: 'plazos',
@@ -353,10 +351,10 @@ export function crearModuloPlazos(opciones: OpcionesModuloPlazos = {}): ModuloTi
       // 1. El ticket. Una corrida nueva (por ejemplo «Arrepentirme») reutiliza lo ya leído.
       if (!actual.boleta) {
         contexto.seguir();
-        const imagen = await contexto.deps.casos.leerBoleta(actual.id);
+        const imagen = contexto.insumos.imagen;
         if (!imagen) throw new ErrorReclamo('DATOS_INVALIDOS');
         const boleta = await contexto.llamar('lector', TIEMPOS_PLAZOS.lector,
-          c => contexto.agentes.lector({ imagen, pais: pais0 }, c));
+          equipo => equipo.lector({ imagen, pais: pais0 }));
         contexto.guardarParcial({ boleta });
         actual = { ...actual, boleta };
       }
@@ -377,12 +375,14 @@ export function crearModuloPlazos(opciones: OpcionesModuloPlazos = {}): ModuloTi
         datos: plazos.filter(p => p.vence).slice(0, 6).map(p => ({ etiqueta: p.titulo.slice(0, 40), valor: (p.textoFecha ?? '').slice(0, 160) })),
       });
       actual = { ...actual, pais, plazos };
-      await guardarAgregadoDeCaso(actual, plazos, contexto.deps, segundosDemo());
+      const durable = planAgregadoDeCaso(actual, plazos, {
+        ahora: reloj(), previo: contexto.insumos.plazosGuardados, segundosDemo: segundosDemo(),
+      });
 
       // 3. Solo guardar, o un retracto que ya no está disponible (EV-68): sin carta.
       const retracto = plazoRetracto(actual);
       if (!quiereArrepentirse(actual) || !retractoDisponible(retracto) || pais !== 'MX') {
-        return { estado: 'plazos_guardados', cambios: { pais, boleta: actual.boleta, plazos } };
+        return { estado: 'plazos_guardados', cambios: { pais, boleta: actual.boleta, plazos }, plazos: durable };
       }
 
       // 4. «Arrepentirme»: canal de devoluciones, carta de plantilla y escalamiento.
@@ -392,7 +392,7 @@ export function crearModuloPlazos(opciones: OpcionesModuloPlazos = {}): ModuloTi
       try {
         contexto.seguir();
         canal = await contexto.llamar('detective', TIEMPOS_PLAZOS.detective,
-          c => contexto.agentes.detective({ tienda: hechos.tienda, razonSocial: actual.boleta?.razonSocial ?? null, pais }, c));
+          equipo => equipo.detective({ tienda: hechos.tienda, razonSocial: actual.boleta?.razonSocial ?? null, pais }));
       } catch (e) {
         if (e instanceof ErrorReclamo) throw e;
         canal = CANAL_NO_ENCONTRADO;
@@ -413,6 +413,7 @@ export function crearModuloPlazos(opciones: OpcionesModuloPlazos = {}): ModuloTi
           revision: { aprobada: true, problemas: [], indicaciones: null },
           escalamiento: modulo.escalamiento(conCarta, contexto.hoy),
         },
+        plazos: durable,
       };
     },
 
