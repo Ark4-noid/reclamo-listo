@@ -39,6 +39,19 @@ export const POR_TIPO: Readonly<Record<TipoElegible, { titulo: string; bajada: s
   },
 };
 
+/** Ejemplo del relato según el tipo ya elegido o clasificado; neutro mientras aún no se sabe. Datos ficticios. */
+export const EJEMPLO_RELATO: Readonly<Record<TipoElegible, string>> = {
+  boleta: 'Ejemplo: El 21 de noviembre compré una pantalla. A las dos semanas dejó de encender. Quiero que me la cambien.',
+  suscripcion: 'Ejemplo: Me inscribí a una prueba gratis y no quiero que me cobren cuando termine.',
+  pase_abordar: 'Ejemplo: Mi vuelo del 21 de noviembre salió con cinco horas de retraso y no nos dieron alimentos. Quiero que me compensen.',
+  estado_cuenta: 'Ejemplo: En mi estado de cuenta aparece dos veces un cargo del 21 de noviembre, pero compré una sola vez. Quiero que me devuelvan el cargo repetido.',
+};
+export const EJEMPLO_RELATO_NEUTRO = 'Ejemplo: Qué pasó, cuándo fue y qué quieres que hagan.';
+
+export function ejemploRelato(tipo: TipoElegible | null): string {
+  return tipo ? EJEMPLO_RELATO[tipo] : EJEMPLO_RELATO_NEUTRO;
+}
+
 /** Opciones de «¿Qué es esta foto?» y la lista «Qué puedes traer». */
 export const TIPOS: Readonly<Record<TipoElegible, { opcion: string; detalle: string; traer: string; para: string; Icono: LucideIcon }>> = {
   boleta: { opcion: 'Un ticket o boleta', detalle: 'Algo que compré', traer: 'Ticket o boleta', para: 'Reclamo, garantía y retracto', Icono: ReceiptText },

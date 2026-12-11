@@ -27,6 +27,7 @@ const DEMOS: { ancho: number; alto: number; tipo: TipoDocumento; sinFecha?: true
   { ancho: 764, alto: 316, tipo: 'pase_abordar', sinFecha: true }, // demo/vuelo/pase-abordar-aero-demo-sin-fecha.png
   { ancho: 780, alto: 1120, tipo: 'suscripcion' }, // demo/suscripcion/bienvenida-cine-demo.png
   { ancho: 900, alto: 640, tipo: 'boleta' }, // demo/mx/ticket-*.png
+  { ancho: 560, alto: 420, tipo: 'estado_cuenta' }, // demo/mx/estado-cuenta-banco-demo.png
 ];
 
 function demoDe(bytes: Uint8Array) {

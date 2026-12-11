@@ -20,6 +20,10 @@ import { VistaPlazosCaso } from './plazos/VistaPlazosCaso';
 import { TableroEquipo } from './TableroEquipo';
 import { olvidarRelato } from './borrador';
 import { useCaso } from './useCaso';
+import { cobroPideAlgo } from './cobros/pideAlgo';
+import { VistaCobro } from './cobros/VistaCobro';
+import { EnviadoCobro } from './cobros/EnviadoCobro';
+import { hoyEn } from '@/lib/fechas';
 import { pideFechaVuelo, preguntasVuelo } from '@/services/vuelos/datos';
 import { AerolineaNoDisponible } from './vuelo/AerolineaNoDisponible';
 import { AprobacionVuelo } from './vuelo/AprobacionVuelo';
@@ -95,6 +99,24 @@ export function PantallaCaso({ id, plazos = false }: Props) {
   // Corte C7: «Solo guardar mis plazos» termina aquí, sin carta ni pasos de reclamo.
   if (caso.estado === 'plazos_guardados') {
     return <main className={CONTENEDOR}><VistaPlazosCaso caso={caso} /></main>;
+  }
+
+  // Corte C9 · cobros: las preguntas y la aprobación del tipo `cobro` son propias. Lo demás es común.
+  if (cobroPideAlgo(caso) && (caso.estado === 'error' || !error)) {
+    return (
+      <main className={CONTENEDOR}>
+        {encabezado}
+        <VistaCobro caso={caso} hoy={hoyEn(caso.pais ?? 'MX', new Date())} alCambiar={() => void reintentar()} />
+      </main>
+    );
+  }
+  if (caso.tipo === 'cobro' && vista === 'enviado' && !error) {
+    return (
+      <main className={CONTENEDOR}>
+        {encabezado}
+        <EnviadoCobro caso={caso} onYaRespondieron={() => setQuiereResponder(true)} />
+      </main>
+    );
   }
 
   let contenido;
