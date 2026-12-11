@@ -379,7 +379,7 @@ test.describe('Suscripciones · «Cancela a tiempo» con servicios falsos', () =
       const id = await registrar(page);
 
       await expect(page.getByRole('heading', { name: /^Listo\. Te avisamos el .+\.$/ })).toBeVisible({ timeout: 60_000 });
-      await page.getByText('Decidir ahora').click();
+      await page.getByRole('button', { name: 'Decidir ahora' }).click();
       await expect(page.getByRole('heading', { name: /Cine Demo te cobra \$149\.00\.$/ })).toBeVisible();
 
       await page.getByRole('button', { name: 'Mantener', exact: true }).click();
