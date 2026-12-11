@@ -104,9 +104,10 @@ export function FormularioConfirmar({ token, opciones, marcada, fija, leyenda, t
       <p role="status" aria-live="polite" className={estado === 'en_curso' ? 'text-[15px] text-muted' : 'sr-only'}>
         {estado === 'en_curso' ? textos.enCurso : ''}
       </p>
-      <noscript>
+      {!hidratado && (
+        // Solo sin JavaScript (o antes de hidratar): «Confirmar» está deshabilitado y la salida es el caso.
         <p className="rounded-[10px] bg-surface-2 px-4 py-3 text-[15px] text-muted">{textos.sinJavaScript}</p>
-      </noscript>
+      )}
       <Boton type="submit" variante="primario" bloque disabled={ocupado || !hidratado}>
         {ocupado ? <LoaderCircle aria-hidden className="animate-spin" /> : <Check aria-hidden />}
         {fija ? 'Terminar' : 'Confirmar'}
