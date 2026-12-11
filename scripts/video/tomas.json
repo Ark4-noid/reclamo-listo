@@ -3,10 +3,12 @@
     "Contrato entre la grabación y el montaje (montaje.py). Los archivos van en <salida>/tomas/ (por defecto, la carpeta reclamo-listo-video/tomas).",
     "Quien graba deja cada archivo con el nombre de 'archivo' y, si hace falta, ajusta 'desde' (segundo de inicio dentro del archivo) y 'duracion'. Los nombres c1, c2, c3 y e-* son los que ya usa el script de grabación con Playwright (marcas.json).",
     "Si un archivo no existe, el montaje pone una tarjeta «TOMA PENDIENTE: <bloque>» con la duración correcta.",
-    "encaje: 'llenar' (cubre el cuadro 16:9, recorta lo que sobra), 'contener' (entra completo sobre fondo papel) o 'telefono' (grabación vertical de la app: alto completo de la zona segura, a la izquierda; los subtítulos van a la derecha).",
-    "dividida: [izquierda, derecha]: la app en teléfono a la izquierda y la otra toma (el buzón) a la derecha.",
+    "encaje: 'llenar' (cubre el cuadro 16:9, recorta lo que sobra), 'contener' (entra completo sobre fondo papel) o 'telefono' (grabación vertical de la app al 92 % del alto del cuadro, a la izquierda; la columna derecha queda para los subtítulos y lo que acompaña a la toma).",
+    "dividida: [izquierda, derecha]: la app en teléfono a la izquierda y la otra toma (el buzón) en la columna derecha.",
     "velocidad: factor de aceleración, o 'ajustar' para que la toma entera quepa en el bloque (redondeado hacia arriba a 0,1). El rótulo {velocidad} muestra el factor real (por ejemplo «×1,5»). audio: true conserva el sonido de la toma; voz_en_toma: true indica que esa toma ya trae la narración (Daniel a cámara) y entonces no se usa la voz sintética del bloque.",
-    "huecos (solo E): la toma de cada camino entra en el hueco que deja la animación, en la ventana que exporta render.py. Cada hueco es un nombre de archivo o {archivo, desde}. «Falla» usa por defecto la pantalla de revisión de c3 (es el camino del reclamo por falla)."
+    "huecos (solo E): la toma de cada camino entra en el hueco que deja la animación, en la ventana que exporta render.py. Cada hueco es un nombre de archivo o {archivo, desde}. «Falla» usa por defecto la pantalla de revisión de c3 (es el camino del reclamo por falla).",
+    "fondo (con encaje 'telefono'): animación de render.py que va detrás del teléfono, por ejemplo C2 (la tarjeta con el agente que nombra la voz y su herramienta). Si la toma falta, queda la tarjeta de toma pendiente.",
+    "camara: claves {t, x, y, w} en segundos desde el inicio de la pieza; cada una es el rectángulo que se ve, con la proporción del lienzo. Sin fondo, el lienzo es el cuadro entero (1920 × 1080); con fondo, es solo la mitad del teléfono (780 × 1080, x < 780) y la columna derecha no se mueve. Entre claves la cámara se mueve con suavidad. Sirve para acercarse a texto chico de la app sin cambiarlo ni taparlo."
   ],
   "bloques": {
     "A": {
@@ -42,7 +44,8 @@
         {
           "archivo": "c2.mp4",
           "encaje": "telefono",
-          "velocidad": "ajustar"
+          "velocidad": "ajustar",
+          "fondo": "C2"
         }
       ],
       "subtitulos": "derecha",
@@ -59,7 +62,34 @@
         {
           "archivo": "c3.mp4",
           "encaje": "telefono",
-          "desde": 3.0
+          "desde": 3.0,
+          "camara": [
+            {
+              "t": 0.5,
+              "x": 0,
+              "y": 0,
+              "w": 780
+            },
+            {
+              "t": 1.6,
+              "x": 160,
+              "y": 180,
+              "w": 520
+            },
+            {
+              "t": 4.6,
+              "x": 160,
+              "y": 180,
+              "w": 520
+            },
+            {
+              "t": 5.7,
+              "x": 0,
+              "y": 0,
+              "w": 780
+            }
+          ],
+          "fondo": "C3"
         }
       ],
       "subtitulos": "derecha"

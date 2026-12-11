@@ -3,7 +3,8 @@
 // Contrato con scripts/video/render.py:
 // - Cada animación llama a RL.registrar({ id, dur, render(t), huecos?(t) }).
 // - window.__frame(t) dibuja el cuadro del instante t (en segundos) y devuelve el registro de QA:
-//   la caja de cada elemento con data-qa visible (alfa > 0,05), su tamaño de letra efectivo y,
+//   la caja de cada elemento con data-qa visible (alfa > 0,05), su tamaño de letra efectivo, su texto si lleva
+//   data-qa-valor y,
 //   si la animación los tiene, los huecos donde el montaje pone después una toma real.
 // - La imagen es una función pura de t y de window.ANIM_T (tiempos que inyecta render.py a partir de
 //   la alineación de la voz). No hay Date.now(), azar ni temporizadores.
@@ -72,6 +73,8 @@
         x: r1(r.left), y: r1(r.top), w: r1(r.width), h: r1(r.height),
         a: Math.round(a * 100) / 100,
         fs: r1(fs * escala),
+        // data-qa-valor: el texto exacto que se dibuja (qa.py lo compara con su fuente, p. ej. las cifras de G)
+        ...(el.dataset.qaValor !== undefined ? { valor: el.textContent } : {}),
       });
     });
     return out;
