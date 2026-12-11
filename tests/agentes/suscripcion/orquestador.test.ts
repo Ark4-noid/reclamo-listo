@@ -1,6 +1,6 @@
 // «Cancela a tiempo», paso 2 de N1: el orquestador con agentes simulados.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { AgentesSuscripcion, DetectiveSuscripcion, LectorSuscripcion } from '@/agents/suscripcion/tipos';
+import type { AgentesSuscripcion, ContextoSuscripcion, DetectiveSuscripcion, LectorSuscripcion } from '@/agents/suscripcion/tipos';
 import { Suscripcion, type CanalCancelacion, type EventoCaso, type Fecha, type LecturaSuscripcion, type ServiciosSuscripcion } from '@/contracts';
 import {
   CANAL_CANCELACION, crearCorreoConsola, crearRepositorioSuscripcionesMemoria,
@@ -269,16 +269,140 @@ describe('orquestador de suscripciones con agentes simulados', () => {
     expect(await p.memoria.leer(id)).toMatchObject({ estado: 'error', error: { codigo: 'TIEMPO_AGOTADO' } });
   });
 
-  it('un cierre que no responde no pasa del tope duro', async () => {
+  it('un cierre que no se confirma no termina como normal: a los 100 s hay error terminal y el cierre tardío se rechaza', async () => {
+    vi.useFakeTimers();
+    const cierres: string[] = [];
+    let tardio: Promise<unknown> | null = null;
+    const p = preparar({
+      repositorio: r => ({
+        ...r,
+        cerrarCorrida: async (id, runId, cierre) => {
+          cierres.push(cierre.estado);
+          if (cierres.length === 1) {
+            // El primer cierre (vigilando) tarda 101 s en llegar al repositorio.
+            tardio = new Promise(resolve => setTimeout(resolve, 101_000)).then(() => r.cerrarCorrida(id, runId, cierre));
+            return tardio as ReturnType<typeof r.cerrarCorrida>;
+          }
+          return r.cerrarCorrida(id, runId, cierre);
+        },
+      }),
+    });
+    const { id, runId } = await p.iniciar();
+    let termino: 'bien' | 'lanzó' | null = null;
+    const corrida = p.procesar()(id, runId, p.deps, {}).then(() => { termino = 'bien'; }, () => { termino = 'lanzó'; });
+
+    // Mientras quede presupuesto se sigue esperando el cierre: no se da por terminada a los 5 s.
+    await vi.advanceTimersByTimeAsync(98_000);
+    expect(termino).toBeNull();
+    expect(await p.memoria.leer(id)).toMatchObject({ estado: 'procesando' });
+
+    await vi.advanceTimersByTimeAsync(2_000); // 100 s
+    await corrida;
+    expect(termino).toBe('bien');
+    expect(cierres).toEqual(['vigilando', 'error']);
+    expect(await p.memoria.leer(id)).toMatchObject({ estado: 'error', error: { codigo: 'TIEMPO_AGOTADO' }, aviso: null });
+    const eventos = await p.memoria.leerEventos(id);
+    expect(eventos.at(-1)).toMatchObject({ tipo: 'caso.error', codigo: 'TIEMPO_AGOTADO', runId });
+
+    // A los 101 s llega el cierre viejo: el repositorio lo rechaza y nada cambia.
+    await vi.advanceTimersByTimeAsync(1_500);
+    await expect(tardio).rejects.toThrow();
+    expect(await p.memoria.leer(id)).toMatchObject({ estado: 'error', error: { codigo: 'TIEMPO_AGOTADO' }, aviso: null });
+    expect(await p.memoria.leerEventos(id)).toEqual(eventos);
+  });
+
+  it('si ningún cierre responde, la corrida lanza al llegar al tope duro, nunca antes ni después', async () => {
     vi.useFakeTimers();
     const p = preparar({ repositorio: r => ({ ...r, cerrarCorrida: () => new Promise<never>(() => {}) }) });
     const { id, runId } = await p.iniciar();
-    let lista = false;
-    const corrida = p.procesar()(id, runId, p.deps, {}).then(() => { lista = true; });
-    await vi.advanceTimersByTimeAsync(5_100);
+    let termino: 'bien' | 'lanzó' | null = null;
+    const desde = Date.now();
+    let en = 0;
+    const corrida = p.procesar()(id, runId, p.deps, {}).then(() => { termino = 'bien'; }, () => { termino = 'lanzó'; }).finally(() => { en = Date.now() - desde; });
+    await vi.advanceTimersByTimeAsync(99_500);
+    expect(termino).toBeNull();
+    await vi.advanceTimersByTimeAsync(600);
     await corrida;
-    expect(lista).toBe(true);
+    expect(termino).toBe('lanzó');
+    expect(en).toBeLessThanOrEqual(100_000);
     expect(p.lineas.at(-1)).toMatch(/sin cerrar \(vigilando\)$/);
+  });
+
+  it('un cierre que incumple los invariantes del registro se convierte en error, sin datos parciales', async () => {
+    let primero = true;
+    const p = preparar({
+      repositorio: r => ({
+        ...r,
+        cerrarCorrida: async (id, runId, cierre) => {
+          if (primero) { primero = false; throw new Error('invariante incumplido'); }
+          return r.cerrarCorrida(id, runId, cierre);
+        },
+      }),
+    });
+    const { id, runId } = await p.iniciar();
+    await p.procesar()(id, runId, p.deps, {});
+    expect(await p.memoria.leer(id)).toMatchObject({ estado: 'error', error: { codigo: 'ERROR_INTERNO' }, datos: null, aviso: null });
+  });
+
+  it('carrera: un paso del Detective cuya escritura tarda más que su tope se guarda antes del respaldo, no después', async () => {
+    vi.useFakeTimers();
+    const p = preparar({
+      repositorio: r => ({
+        ...r,
+        agregarEvento: async (id, runId, evento) => {
+          if ('texto' in evento && evento.texto === 'Paso lento') await new Promise(resolve => setTimeout(resolve, 31_000));
+          if (evento.tipo === 'agente.inicio' && evento.agente === 'redactor') await new Promise(resolve => setTimeout(resolve, 2_000));
+          return r.agregarEvento(id, runId, evento);
+        },
+      }),
+    });
+    const { id, runId } = await p.iniciar();
+    let despues: (() => Promise<void>) | null = null;
+    const lento: DetectiveSuscripcion = async (_e, c) => {
+      const lentoPrimero = c.emitir({ tipo: 'agente.paso', agente: 'detective', texto: 'Paso lento', herramienta: 'leer_pagina', enlace: null });
+      void c.emitir({ tipo: 'agente.paso', agente: 'detective', texto: 'Paso en cola', herramienta: 'leer_pagina', enlace: null });
+      despues = () => c.emitir({ tipo: 'agente.paso', agente: 'detective', texto: 'Paso encolado', herramienta: 'leer_pagina', enlace: null });
+      await lentoPrimero;
+      return CANAL_CANCELACION;
+    };
+    const corrida = p.procesar({ detective: lento })(id, runId, p.deps, {});
+    await vi.advanceTimersByTimeAsync(30_500); // el tope del Detective venció; su escritura sigue en curso
+    const aMedias = textos(await p.memoria.leerEventos(id));
+    expect(aMedias).not.toContain('Paso lento');
+    expect(aMedias.at(-1)).toBe('Buscando dónde se cancela'); // el respaldo todavía no se publicó
+    await vi.advanceTimersByTimeAsync(1_000);
+    await despues!();
+    await vi.advanceTimersByTimeAsync(5_000);
+    await corrida;
+
+    const finales = textos(await p.memoria.leerEventos(id));
+    const lentoEn = finales.indexOf('Paso lento');
+    const respaldoEn = finales.indexOf('No pude confirmar la página; usé la de nuestro directorio');
+    expect(lentoEn).toBeGreaterThan(-1);
+    expect(respaldoEn).toBeGreaterThan(lentoEn);
+    expect(finales.indexOf('Armando tu solicitud')).toBeGreaterThan(respaldoEn);
+    // Lo que estaba en cola sin empezar, y lo que pidió ya vencido, no se guarda.
+    expect(finales).not.toContain('Paso en cola');
+    expect(finales).not.toContain('Paso encolado');
+    expect(await p.memoria.leer(id)).toMatchObject({ estado: 'vigilando', canal: { origen: 'directorio' } });
+  });
+
+  it('carrera: un Lector que ya terminó no puede emitir mientras trabaja el Detective', async () => {
+    vi.useFakeTimers();
+    const p = preparar();
+    const { id, runId } = await p.iniciar();
+    let delLector: ContextoSuscripcion | null = null;
+    const corrida = p.procesar({
+      lector: async (_e, c) => { delLector = c; return lecturaEjemplo(HOY); },
+      detective: async () => { await new Promise(resolve => setTimeout(resolve, 1_000)); return CANAL_CANCELACION; },
+    })(id, runId, p.deps, {});
+    await vi.advanceTimersByTimeAsync(100);
+    expect(textos(await p.memoria.leerEventos(id))).toContain('Buscando dónde se cancela');
+    await delLector!.emitir({ tipo: 'agente.paso', agente: 'lector', texto: 'Paso tardío del Lector', herramienta: 'ver_imagen', enlace: null });
+    await vi.advanceTimersByTimeAsync(1_000);
+    await corrida;
+    expect(textos(await p.memoria.leerEventos(id))).not.toContain('Paso tardío del Lector');
+    expect(await p.memoria.leer(id)).toMatchObject({ estado: 'vigilando', canal: { origen: 'pagina' } });
   });
 
   it('escritura tardía rechazada: una corrida que ya no es la vigente no cambia nada', async () => {

@@ -24,10 +24,10 @@ export const TIEMPOS_SUSCRIPCION = {
   detective: { tope: 30_000, reserva: 5_000 },
 } as const;
 
-/** Parte del tope duro que se guarda para la escritura final. */
+/** Parte del tope duro que se guarda para la escritura final: el trabajo se corta a los 98 s. */
 export const RESERVA_CIERRE_MS = 2_000;
-/** Lo más que se espera a cada escritura de cierre. */
-export const TOPE_CIERRE_MS = 5_000;
+/** De lo que quede al cerrar, lo que se guarda para un segundo intento, ya en error. */
+export const RESERVA_CIERRE_EN_ERROR_MS = 1_000;
 
 export type OpcionesOrquestadorSuscripcion = {
   /** ¿El correo de la persona puede recibir el aviso? Si no, el cierre guarda `aviso.correo = null`. */
@@ -129,14 +129,24 @@ export function crearOrquestadorSuscripcion(agentes: () => AgentesSuscripcion, o
     // Lo que ya se sabe. Si la corrida termina en error, se guarda lo que haya.
     const parcial: Partial<Pick<Suscripcion, 'lectura' | 'datos'>> = {};
 
-    const emitir = async (evento: EventoNuevo): Promise<void> => {
-      if (terminada) return;
-      try {
-        await deps.suscripciones.agregarEvento(id, runId, evento);
-      } catch (e) {
-        if (!(e instanceof CorridaObsoleta)) registrar(`[suscripción ${runId}] evento ${evento.tipo} no guardado: ${e instanceof Error ? e.message : String(e)}`);
-      }
+    // Los eventos de la corrida se escriben de uno en uno, en el orden en que se pidieron: un evento
+    // nunca adelanta a otro anterior cuya escritura sigue en curso. `vigente` se vuelve a comprobar
+    // cuando al evento le toca escribirse, no solo cuando se pidió.
+    let cola: Promise<void> = Promise.resolve();
+    const escribir = (evento: EventoNuevo, vigente: () => boolean): Promise<void> => {
+      const turno = cola.then(async () => {
+        if (terminada || !vigente()) return;
+        try {
+          await deps.suscripciones.agregarEvento(id, runId, evento);
+        } catch (e) {
+          if (!(e instanceof CorridaObsoleta)) registrar(`[suscripción ${runId}] evento ${evento.tipo} no guardado: ${e instanceof Error ? e.message : String(e)}`);
+        }
+      });
+      cola = turno; // `turno` no rechaza nunca
+      return turno;
     };
+    /** Evento del orquestador. Espera a que se escriban los anteriores, también los de un agente ya vencido. */
+    const emitir = (evento: EventoNuevo): Promise<void> => escribir(evento, () => true);
     const inicio = (agente: AgenteId, texto: string) => emitir({ tipo: 'agente.inicio', agente, texto: corto(texto, 120) });
     const paso = (agente: AgenteId, texto: string, herramienta: 'escribir' | 'validar') =>
       emitir({ tipo: 'agente.paso', agente, texto: corto(texto, 160), herramienta, enlace: null });
@@ -160,7 +170,11 @@ export function crearOrquestadorSuscripcion(agentes: () => AgentesSuscripcion, o
         seguir();
         const signal = presupuesto.paraAgente(tiempos.tope, tiempos.reserva);
         if (signal.aborted) throw signal.reason;
-        const contexto: ContextoSuscripcion = { hoy, signal, emitir: async (e) => { if (!signal.aborted) await emitir(e); } };
+        // El emisor del agente se cierra al terminar su etapa, acabe como acabe: lo que pida después,
+        // o lo que tuviera en cola sin empezar a escribirse, se descarta.
+        let abierto = true;
+        const vigente = () => abierto && !signal.aborted;
+        const contexto: ContextoSuscripcion = { hoy, signal, emitir: async (e) => { if (vigente()) await escribir(e, vigente); } };
         const desde = presupuesto.transcurrido();
         let fin = 'ok';
         vencio = false;
@@ -171,6 +185,7 @@ export function crearOrquestadorSuscripcion(agentes: () => AgentesSuscripcion, o
           fin = signal.aborted ? 'tope agotado' : `falló: ${e instanceof Error ? e.message : String(e)}`;
           throw e;
         } finally {
+          abierto = false;
           registrar(`[suscripción ${runId}] ${etapa.padEnd(10)} ${String(presupuesto.transcurrido() - desde).padStart(6)} ms  ${fin}`);
         }
       }
@@ -274,13 +289,13 @@ export function crearOrquestadorSuscripcion(agentes: () => AgentesSuscripcion, o
     presupuesto.cerrar();
     if (obsoleta) return;
 
-    // El cierre es la única escritura que queda. Su espera está acotada por `TOPE_CIERRE_MS` y por lo
-    // que reste del tope duro: una escritura colgada no retiene la función más allá de él.
-    const cerrar = async (c: CierreCorridaSuscripcion): Promise<'cerrada' | 'obsoleta'> => {
-      const espera = Math.min(TOPE_CIERRE_MS, presupuesto.restante());
+    // El cierre es la única escritura que queda y va dentro del presupuesto: se espera lo que reste del
+    // tope duro, nunca más. Si no se confirma, la corrida NO termina como si hubiera cerrado: se intenta
+    // dejar un error terminal y, si tampoco se confirma, se lanza para que la ruta lo sepa.
+    const cerrar = async (c: CierreCorridaSuscripcion, espera: number): Promise<'cerrada' | 'obsoleta'> => {
       if (espera <= 0) throw new CierreSinRespuesta(0);
       const escritura = deps.suscripciones.cerrarCorrida(id, runId, c);
-      escritura.catch(() => {});
+      escritura.catch(() => {}); // si vence la espera, su resultado tardío no queda sin manejar
       try {
         await conTope(escritura, espera);
         return 'cerrada';
@@ -290,25 +305,36 @@ export function crearOrquestadorSuscripcion(agentes: () => AgentesSuscripcion, o
       }
     };
     const describir = (c: CierreCorridaSuscripcion) => (c.estado === 'error' ? c.error.codigo : c.estado);
+    const total = (final: string) => registrar(`[suscripción ${runId}] total      ${String(presupuesto.transcurrido()).padStart(6)} ms  ${final}`);
+    const enError = (codigo: CodigoError): CierreCorridaSuscripcion => ({ estado: 'error', error: { codigo, mensaje: ERRORES[codigo].texto, agente: null } });
+
     let final: string = describir(cierre);
+    let pendiente: unknown = null;
     try {
-      if (await cerrar(cierre) === 'obsoleta') final = 'corrida obsoleta';
+      // Un cierre bueno deja margen para un segundo intento; uno en error usa todo lo que queda.
+      const reserva = cierre.estado === 'error' ? 0 : Math.min(RESERVA_CIERRE_EN_ERROR_MS, presupuesto.restante() / 2);
+      if (await cerrar(cierre, presupuesto.restante() - reserva) === 'obsoleta') final = 'corrida obsoleta';
     } catch (e) {
       registrar(`[suscripción ${runId}] no se pudo cerrar en ${cierre.estado}: ${e instanceof Error ? e.message : String(e)}`);
-      if (e instanceof CierreSinRespuesta) {
-        // La escritura sigue en curso y puede llegar a completarse: no se intenta otra encima.
-        final = `sin cerrar (${describir(cierre)})`;
-      } else {
-        // El resultado no cumplió los invariantes del registro: se cierra en error, sin datos parciales.
-        const codigo: CodigoError = cierre.estado === 'error' ? cierre.error.codigo : 'ERROR_INTERNO';
+      pendiente = e;
+      if (cierre.estado !== 'error' || !(e instanceof CierreSinRespuesta)) {
+        // Sin respuesta: un error terminal saca el registro de `procesando`, y con eso el repositorio
+        // rechaza el primer cierre si llega después. Invariantes incumplidos: se cierra en error, sin datos.
+        const codigo: CodigoError = cierre.estado === 'error' ? cierre.error.codigo : e instanceof CierreSinRespuesta ? 'TIEMPO_AGOTADO' : 'ERROR_INTERNO';
         try {
-          final = await cerrar({ estado: 'error', error: { codigo, mensaje: ERRORES[codigo].texto, agente: null } }) === 'obsoleta' ? 'corrida obsoleta' : codigo;
+          // Obsoleta aquí = otro cierre de esta corrida (el primero) ya entró: el registro tiene estado terminal.
+          final = await cerrar(enError(codigo), presupuesto.restante()) === 'obsoleta' ? 'corrida obsoleta' : codigo;
+          pendiente = null;
         } catch (e2) {
           registrar(`[suscripción ${runId}] no se pudo cerrar en error: ${e2 instanceof Error ? e2.message : String(e2)}`);
-          final = `sin cerrar (${codigo})`;
+          pendiente = e2;
         }
       }
     }
-    registrar(`[suscripción ${runId}] total      ${String(presupuesto.transcurrido()).padStart(6)} ms  ${final}`);
+    if (pendiente !== null) {
+      total(`sin cerrar (${describir(cierre)})`);
+      throw new ErrorAgente('TIEMPO_AGOTADO', { seRecupera: false, agente: 'coordinador', mensaje: 'La corrida no pudo confirmar su cierre', causa: pendiente });
+    }
+    total(final);
   };
 }
