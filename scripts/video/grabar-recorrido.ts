@@ -170,6 +170,8 @@ async function mainRecording(browser: Browser, wav?: string): Promise<void> {
     if (report.flags.ENTRADA_UNICA?.enabled) {
       const photoResponse = await classification!;
       if (!photoResponse.ok()) throw new Error(`Photo classification returned HTTP ${photoResponse.status()}`);
+      await photoResponse.finished();
+      await page.getByText('Leyendo tu foto…', { exact: true }).first().waitFor({ state: 'hidden', timeout: 60_000 });
       const choice = page.getByRole('button', { name: /Un ticket o boleta/ });
       if (await choice.count()) await choice.click();
     }
