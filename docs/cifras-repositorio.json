@@ -1,0 +1,16 @@
+{
+  "calculado": "2026-12-11T14:27:03-03:00",
+  "zona": "America/Santiago",
+  "commits_main": 191,
+  "prs_fusionados": 74,
+  "pruebas": {
+    "pasan": 1523,
+    "total": 1525,
+    "omitidas": 2
+  },
+  "fuentes": {
+    "commits_main": "git rev-list --count origin/main",
+    "prs_fusionados": "gh pr list --state merged --limit 500",
+    "pruebas": "npx vitest run --reporter=json (numPassedTests)"
+  }
+}

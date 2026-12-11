@@ -43,7 +43,7 @@
 <script>
   // G · Cómo lo hicimos (8 s). Voz: «Lo hicimos en tres días: dos personas dirigiendo un equipo de agentes que programó,
   // probó y hasta vigiló las bases de la hackathon.» El método es el de docs/metodologia.md y las cifras las lee
-  // render.py de ese archivo (window.CIFRAS): aquí no se escribe ningún número a mano.
+  // render.py al momento con cifras.py (window.CIFRAS): aquí no se escribe ningún número a mano.
   const T = RL.tiempos({ base: 0.1, personas: 1.0, dirigiendo: 1.7, agentes: 2.6, programo: 3.5, probo: 4.3, produccion: 4.9, vigilo: 5.4 });
   const C = window.CIFRAS || { commits: 0, prs: 0, pruebas: 0, fecha: '', evento: '' };
   const { prog, E, icono } = RL;
@@ -71,12 +71,12 @@
   $('cadena').innerHTML = html;
   $('vigia').innerHTML = icono('eye', 40) + '<span data-qa="vigia-t" data-qa-grupo="vigia">Vigía: las bases<br>de la hackathon</span>';
   $('dias').innerHTML = icono('clock', 32) + '<span>Tres días · ' + (C.evento || '') + '</span>';
-  $('fuente').textContent = 'Cifras del repositorio al ' + C.fecha + ' (docs/metodologia.md)';
+  $('fuente').textContent = 'Cifras calculadas del repositorio el ' + C.fecha;
 
   const CIFRAS = [
     { id: 'commits', n: C.commits, prefijo: '', l: 'commits en main' },
     { id: 'prs', n: C.prs, prefijo: '', l: 'pull requests fusionados' },
-    { id: 'pruebas', n: C.pruebas, prefijo: '≈ ', l: 'pruebas automáticas' },
+    { id: 'pruebas', n: C.pruebas, prefijo: '', l: 'pruebas automáticas' },
   ];
   $('cifras').innerHTML = CIFRAS.map((c, i) =>
     '<div class="cifra abs" id="k-' + c.id + '" style="left:' + (135 + i * 565) + 'px" data-qa="k-' + c.id + '" data-qa-forma>' +

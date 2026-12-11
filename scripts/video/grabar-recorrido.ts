@@ -6,7 +6,7 @@ import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import manifest from './tomas.json';
-import { protectRecording } from './privacidad';
+import { correosPrivados, protectRecording } from './privacidad';
 
 // Shared contract authored by the animation worker; no separate filename convention.
 const takes = {
@@ -36,6 +36,8 @@ const recipient = process.env.DEMO_RECIPIENT?.trim().toLowerCase();
 // Existing no-send demo identity: docs/spec/01-guion-demo.md and playwright.config.ts.
 const person = { name: 'Mariana Torres', email: recipient ?? 'mariana@example.com' };
 const rawDir = path.join(output, 'raw');
+// People's addresses are always covered; the store's public channel (directory domains) stays visible.
+const privacidad = { privados: correosPrivados(person.email, recipient, process.env.ALLOWED_RECIPIENTS?.split(',')) };
 const timeout = 180_000;
 type Take = keyof typeof takes;
 interface Flag { enabled: boolean | null; evidence: string }
@@ -149,7 +151,7 @@ async function mainRecording(browser: Browser, wav?: string): Promise<void> {
     locale: 'es-MX', timezoneId: 'America/Mexico_City', permissions: ['microphone'],
     recordVideo: { dir: rawDir, size: report.videoSize },
   });
-  await protectRecording(context);
+  await protectRecording(context, privacidad);
   const page = await context.newPage();
   page.setDefaultTimeout(20_000);
   const start = performance.now();
@@ -253,7 +255,7 @@ async function extras(browser: Browser): Promise<void> {
         : option(key === 'e-vuelo' ? '--flight-image' : '--charge-image');
     if (!fixture || !existsSync(fixture)) { clip.reason = 'No genuine demonstration input was supplied for this path'; continue; }
     const context = await browser.newContext({ viewport: report.viewport, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'es-MX', recordVideo: { dir: rawDir, size: report.videoSize } });
-    await protectRecording(context);
+    await protectRecording(context, privacidad);
     const page = await context.newPage();
     page.setDefaultTimeout(20_000);
     try {

@@ -9,7 +9,8 @@ const RAIZ = join(__dirname, '..', '..');
 const VIDEO = join(RAIZ, 'scripts', 'video');
 
 type Bloque = { id: string; inicio: number; fin: number; voz: string };
-type Conf = { animacion?: string; piezas?: unknown[]; huecos?: Record<string, unknown> };
+type Pieza = { archivo?: string; encaje?: string; fondo?: string; camara?: { t: number; x: number; y: number; w: number }[] };
+type Conf = { animacion?: string; piezas?: Pieza[]; huecos?: Record<string, unknown> };
 
 /** El elemento i del arreglo, o falla la prueba. */
 function en<T>(xs: readonly T[], i: number): T {
@@ -46,8 +47,8 @@ const tomas = JSON.parse(readFileSync(join(VIDEO, 'tomas.json'), 'utf8')) as {
   bloques: Record<string, Conf>;
 };
 const anclas = JSON.parse(readFileSync(join(VIDEO, 'anclas.json'), 'utf8')) as Record<string, Record<string, { palabra: string }>>;
-const PAGINAS: Record<string, string> = { B: 'b-promesa', D: 'd-por-dentro', E: 'e-cinco-caminos', G: 'g-como-lo-hicimos' };
-const DURACIONES: Record<string, number> = { B: 5, D: 20, E: 14, G: 8 };
+const PAGINAS: Record<string, string> = { B: 'b-promesa', C2: 'c2-agentes', D: 'd-por-dentro', E: 'e-cinco-caminos', G: 'g-como-lo-hicimos' };
+const DURACIONES: Record<string, number> = { B: 5, C2: 20, D: 20, E: 14, G: 8 };
 
 describe('contrato del video', () => {
   const bloques = bloquesDelGuion();
@@ -66,9 +67,11 @@ describe('contrato del video', () => {
     }
   });
 
-  it('las animaciones B, D, E y G tienen página y duran lo que dice el guion', () => {
+  it('las animaciones tienen página y duran lo que dice el guion', () => {
     for (const [id, pagina] of Object.entries(PAGINAS)) {
-      expect(conf(id).animacion).toBe(id);
+      // B, D, E y G son el bloque entero; C2 es el fondo de la toma del teléfono
+      const fondos = (conf(id).piezas ?? []).map(p => p.fondo);
+      expect(conf(id).animacion === id || fondos.includes(id)).toBe(true);
       const html = readFileSync(join(VIDEO, 'animaciones', `${pagina}.html`), 'utf8');
       expect(html).toContain(`RL.registrar({ id: '${id}', dur: ${DURACIONES[id]}`);
       const b = bloques.find(x => x.id === id);
@@ -92,6 +95,34 @@ describe('contrato del video', () => {
     const huecos = Object.keys(conf('E').huecos ?? {});
     for (const id of huecos) expect(html).toContain(`id: '${id}'`);
     expect(huecos).toHaveLength(5);
+  });
+
+  it('C2 conserva la forma que lee el grabador y C3 acerca la cámara dentro del cuadro', () => {
+    const c2 = en(conf('C2').piezas ?? [], 0);
+    expect(c2.archivo).toBe('c2.mp4');
+    expect(c2.encaje).toBe('telefono');
+    const claves = en(conf('C3').piezas ?? [], 0).camara ?? [];
+    expect(claves.length).toBeGreaterThanOrEqual(2);
+    for (const k of claves) {
+      expect(k.w).toBeGreaterThan(0);
+      expect(k.x).toBeGreaterThanOrEqual(0);
+      expect(k.y).toBeGreaterThanOrEqual(0);
+      expect(k.x + k.w).toBeLessThanOrEqual(1920);
+      expect(k.y + (k.w * 1080) / 1920).toBeLessThanOrEqual(1080);
+    }
+  });
+
+  it('las cifras de la metodología son las del último cálculo', () => {
+    const c = JSON.parse(readFileSync(join(RAIZ, 'docs', 'cifras-repositorio.json'), 'utf8')) as {
+      calculado: string; commits_main: number; prs_fusionados: number; pruebas: { pasan: number };
+    };
+    const md = readFileSync(join(RAIZ, 'docs', 'metodologia.md'), 'utf8');
+    const linea = /<!-- cifras:inicio -->\r?\n(.*?)\r?\n<!-- cifras:fin -->/.exec(md)?.[1] ?? '';
+    const miles = (n: number) => n.toLocaleString('en-US');
+    expect(linea).toContain(`${miles(c.commits_main)} commits en \`main\``);
+    expect(linea).toContain(`${miles(c.prs_fusionados)} pull requests fusionados`);
+    expect(linea).toContain(`${miles(c.pruebas.pasan)} pruebas automáticas`);
+    expect(Number.isNaN(Date.parse(c.calculado))).toBe(false);
   });
 
   it('los textos en pantalla no dicen «abogado» ni «presentamos tu queja»', () => {

@@ -5,6 +5,7 @@ Uso: python -I scripts/video/qa.py [--salida DIR]
 Lee el registro de cajas que dejan render.py (animaciones/<bloque>.registro.jsonl, un registro por cuadro) y
 montaje.py (corte/capa.registro.json, uno por tramo de la capa) y el corte terminado. Comprueba:
 - zona segura: ninguna caja visible sale del recuadro de 96 px por lado;
+- la capa no tapa la app: ningún texto de la capa cruza la caja del teléfono (también con la cámara acercada);
 - franja de subtítulos: las animaciones dejan libre la franja inferior (y > 805) para subtítulos y aviso;
 - solapes: ningún texto visible (alfa > 0,5) toca otra caja de otro grupo, ni dentro de una animación ni entre la
   capa (subtítulos, aviso, rótulos) y la animación que está debajo en ese momento;
@@ -156,6 +157,16 @@ def qa_corte(salida, bloques):
                         if "capa:" in x or any(c["id"] in x for c in tramo["cajas"]):
                             e = total["solapes"].setdefault(f"{bid}: {x}", {"cuadros": 0, "primero": f"{t:.2f} s"})
                             e["cuadros"] += 1
+    # nada de la capa tapa la app: cajas del teléfono (con la cámara, en cada clave) que registra montaje.py
+    tels = json.loads((corte / "montaje.json").read_text(encoding="utf-8")).get("telefonos", [])
+    for tramo in capa:
+        for tel in tels:
+            if min(tramo["hasta"], tel["hasta"]) <= max(tramo["desde"], tel["desde"]):
+                continue
+            for c in tramo["cajas"]:
+                if c["a"] > 0.5 and any(cruce(c, k) for k in tel["cajas"]):
+                    e = total["solapes"].setdefault(f"{tel['bloque']}: {c['id']} tapa el teléfono", {"cuadros": 0, "primero": f"{tramo['desde']:.2f} s"})
+                    e["cuadros"] += 1
     res["capa"] = {k: v for k, v in total.items()}
     res["capa_ok"] = not any(total.values())
     montaje = json.loads((corte / "montaje.json").read_text(encoding="utf-8"))
