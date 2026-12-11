@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   bajadaDecision, bajadaFecha, diaDelAviso, esCodigoDeFecha, fechaEnRango, fechaLeida, limitesDeFecha, lineaDeTiempo,
-  loQueFaltaParaRegistrar, notaDelAviso, origenDeLaFecha, pasoDeLaBarra, rotuloAdelanto, tituloDecision,
+  loQueFaltaParaRegistrar, notaAvisoSinCancelar, notaDelAviso, origenDeLaFecha, pasoDeLaBarra, rotuloAdelanto, tituloDecision,
 } from '@/components/suscripcion/textosSuscripcion';
 import { suscripcionEjemplo, suscripcionEjemploAdelantada, suscripcionEjemploError } from '@/fakes';
 
@@ -62,6 +62,13 @@ describe('el aviso', () => {
     expect(notaDelAviso({ ...aviso, correo: null })).toBe('En la demostración no enviamos el aviso a este correo. Guarda el enlace y vuelve ese día.');
     expect(notaDelAviso({ ...aviso, correo: { estado: 'fallo', clave: 'k', idProveedor: null, en: null } }))
       .toBe('No pudimos programar el correo. Guarda el enlace y vuelve ese día.');
+  });
+
+  it('tras decidir, avisa solo si el recordatorio programado quedó sin cancelar', () => {
+    const aviso = suscripcionEjemplo().aviso!;
+    expect(notaAvisoSinCancelar(aviso)).toBeNull();
+    expect(notaAvisoSinCancelar(null)).toBeNull();
+    expect(notaAvisoSinCancelar({ ...aviso, sinCancelar: true })).toBe('Puede que igual te llegue el recordatorio programado; ignóralo.');
   });
 
   it('la línea de tiempo: hoy, el día del aviso y el día del cobro', () => {

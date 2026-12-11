@@ -73,6 +73,11 @@ export function notaDelAviso(aviso: Pick<Aviso, 'para' | 'correo'>): string {
   return `Te escribimos a ${aviso.para}.`;
 }
 
+/** Tras decidir: existe solo si el aviso programado no se pudo cancelar y puede llegar igual. */
+export function notaAvisoSinCancelar(aviso: Pick<Aviso, 'sinCancelar'> | null): string | null {
+  return aviso?.sinCancelar ? 'Puede que igual te llegue el recordatorio programado; ignóralo.' : null;
+}
+
 // --- Lo que entendimos -----------------------------------------------------------
 
 /** De dónde salió el día del cobro, si hay algo que decir. */

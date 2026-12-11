@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { notaAvisoSinCancelar } from '@/components/suscripcion/textosSuscripcion';
+import { Suscripcion } from '@/contracts';
 import { PERSONA_EJEMPLO } from '@/fakes';
 import { T0 } from './ayudas';
 import { HORA, URL_BASE, avisos, leer, mensajero, preparar } from './bancoMensajero';
@@ -182,6 +184,67 @@ describe('retirarAvisos', () => {
 
     b.avanzar(61); // venció el candado ajeno
     expect(await m.retirarAvisos(b.deps)).toEqual({ cancelados: 2, fallidos: [] });
+  });
+
+  it('si Resend rechaza la cancelación de forma definitiva (401), el id queda en fallidos y el registro no cambia', async () => {
+    const b = preparar();
+    const s = await b.vigilando({ segundosAviso: 7200 });
+    await mensajero().asegurarAviso(s.id, b.deps);
+    const antes = await leer(b, s.id);
+    b.fallarCancelar(401);
+    expect(await mensajero().retirarAvisos(b.deps)).toEqual({ cancelados: 0, fallidos: [s.id] });
+    expect(await leer(b, s.id)).toEqual(antes); // sigue `hecho`, sin marca: no hubo decisión
+  });
+
+  it('decidir con rechazo definitivo y después retirar con éxito: la marca sinCancelar se limpia y la advertencia desaparece', async () => {
+    for (const opcion of ['cancelar', 'mantener'] as const) {
+      const b = preparar();
+      const s = await b.vigilando({ segundosAviso: 7200 });
+      await mensajero().asegurarAviso(s.id, b.deps);
+      b.fallarCancelar(401);
+      const decidida = (await mensajero().decidir(s.id, opcion, b.deps)).suscripcion;
+      expect(decidida.aviso).toMatchObject({ sinCancelar: true, correo: { estado: 'hecho' } });
+      expect(notaAvisoSinCancelar(decidida.aviso)).not.toBeNull();
+
+      // La clave ya tiene permiso: el retroceso cancela el aviso de verdad.
+      expect(await mensajero().retirarAvisos(b.deps)).toEqual({ cancelados: 1, fallidos: [] });
+      const final = await leer(b, s.id);
+      expect(b.resend.cancelados).toEqual(['re_1']);
+      expect(final.aviso!.correo).toMatchObject({ estado: 'cancelado', idProveedor: 're_1' });
+      expect(final.aviso).not.toHaveProperty('sinCancelar');
+      expect(notaAvisoSinCancelar(final.aviso)).toBeNull();
+      // Lo demás no cambia: la decisión y el estado final siguen como estaban.
+      expect(final).toMatchObject({ estado: decidida.estado, decision: decidida.decision });
+      expect(() => Suscripcion.parse(final)).not.toThrow();
+
+      // Repetir la decisión devuelve el registro ya limpio, con el paso del aviso en orden.
+      const { suscripcion, pasos } = await mensajero().decidir(s.id, opcion, b.deps);
+      expect(suscripcion).toEqual(final);
+      expect(pasos[0]).toEqual({ paso: 'aviso', ok: true, texto: 'Aviso retirado' });
+    }
+  });
+
+  it('decidir con rechazo definitivo y después el aviso ya no existe (404): la marca también se limpia', async () => {
+    const b = preparar();
+    const s = await b.vigilando({ segundosAviso: 7200 });
+    await mensajero().asegurarAviso(s.id, b.deps);
+    b.fallarCancelar(401);
+    await mensajero().decidir(s.id, 'mantener', b.deps);
+    b.fallarCancelar(404);
+    expect(await mensajero().retirarAvisos(b.deps)).toEqual({ cancelados: 0, fallidos: [] });
+    const final = await leer(b, s.id);
+    expect(final.aviso!.correo).toMatchObject({ estado: 'hecho' });
+    expect(final.aviso).not.toHaveProperty('sinCancelar');
+  });
+
+  it('decidir con rechazo definitivo y el retroceso vuelve a ser rechazado: la marca sigue y el id queda en fallidos', async () => {
+    const b = preparar();
+    const s = await b.vigilando({ segundosAviso: 7200 });
+    await mensajero().asegurarAviso(s.id, b.deps);
+    b.fallarCancelar(401, 2);
+    await mensajero().decidir(s.id, 'cancelar', b.deps);
+    expect(await mensajero().retirarAvisos(b.deps)).toEqual({ cancelados: 0, fallidos: [s.id] });
+    expect((await leer(b, s.id)).aviso).toMatchObject({ sinCancelar: true, correo: { estado: 'hecho' } });
   });
 
   it('un registro vencido del índice se ignora', async () => {

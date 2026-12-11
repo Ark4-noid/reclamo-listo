@@ -6,19 +6,11 @@
 // tomado (el mismo SET NX del Mensajero; no compiten, porque aprobar solo actúa en `listo_para_aprobar`).
 // Una respuesta duplicada espera a que la primera termine y devuelve el caso vigente, sin escribir nada.
 import { ErrorReclamo, type Caso, type Efecto, type ResponderSeguimiento } from '@/contracts';
-import { ErrorResend } from './correo';
+import { cancelacionRechazada as rechazoDefinitivo } from './correo';
 
 /** Espera de una respuesta duplicada mientras otra tiene el candado. */
 const ESPERA_MS = 100;
 const MAX_ESPERAS = 30;
-
-/**
- * Resend rechazó la cancelación de forma definitiva (el correo ya salió, ya estaba cancelado o no existe):
- * repetirla no cambia nada. Cualquier otra falla (red, límite de peticiones, error del proveedor) es transitoria.
- */
-function rechazoDefinitivo(e: unknown): boolean {
-  return e instanceof ErrorResend && e.estado !== null && e.estado >= 400 && e.estado < 500 && e.estado !== 408 && e.estado !== 429;
-}
 
 export const responderSeguimiento: ResponderSeguimiento = async (casoId, respuesta, deps) => {
   const destino = respuesta === 'resuelto' ? 'resuelto' : 'escalado';
