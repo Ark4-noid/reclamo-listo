@@ -2,7 +2,7 @@
 import { z } from 'zod';
 import { Pais, ProblemaCarta } from './agentes';
 import { Caso, MIMES_AUDIO, MIMES_BOLETA, Persona, TipoCaso } from './caso';
-import { CausaVuelo, Clasificacion, EleccionVuelo, TipoDocumento } from './documentos';
+import { CausaVuelo, Clasificacion, EleccionVuelo, PrecioBoleto, TipoDocumento } from './documentos';
 import { CodigoError } from './errores';
 import { EventoCaso } from './eventos';
 export { RespuestasDatos, CompletarDatosPeticion } from './datos';
@@ -127,7 +127,7 @@ export const DatosProcesar = z.object({
   sinConfirmacionEscrita: z.boolean().optional(),
   relato: z.string().trim().min(RELATO_MIN).max(RELATO_MAX).optional(),
   audio: ArchivoAudio.optional(),
-  precioBoleto: z.number().positive().optional(),
+  precioBoleto: PrecioBoleto.optional(),
   minutosRetraso: z.number().int().nonnegative().optional(),
   causa: CausaVuelo.optional(),
   eleccion: EleccionVuelo.optional(),
