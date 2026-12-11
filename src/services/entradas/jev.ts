@@ -4,7 +4,7 @@
 // API: POST https://api.typesafe.ai/v1/systemone (docs.typesafe.ai: api/system-one, images, primitives/choice).
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import type { Clasificacion, Imagen, TipoDocumento } from '@/contracts';
+import type { Clasificacion, Imagen, RastroRapido, TipoDocumento } from '@/contracts';
 import { jevClasificadorActivo } from '@/lib/env';
 import { paisDeZona } from './clasificador';
 import { prepararImagenJev, type PrepararImagenJev } from './imagenJev';
@@ -113,7 +113,7 @@ export function peticionJev(imagen: { bytes: Uint8Array; formato: 'png' | 'jpg' 
 }
 
 export type MotivoDudaJev =
-  | 'confianza_baja' | 'otro' | 'error_http' | 'error_red' | 'tiempo' | 'respuesta_invalida' | 'imagen_no_admitida';
+  | 'confianza_baja' | 'otro' | 'error_http' | 'error_red' | 'tiempo' | 'respuesta_invalida' | 'redimensionado';
 
 export type DecisionJev =
   | { decision: 'usar'; tipo: TipoRapido; confianza: number; ms: number; modelo: string }
@@ -137,7 +137,7 @@ class ImagenNoAdmitida extends Error {}
 
 function motivoDeFalla(e: unknown): Pick<Extract<DecisionJev, { decision: 'dudar' }>, 'motivo' | 'estado'> {
   if (e instanceof TiempoJev || (e instanceof Error && (e.name === 'AbortError' || e.name === 'TimeoutError'))) return { motivo: 'tiempo' };
-  if (e instanceof ImagenNoAdmitida) return { motivo: 'imagen_no_admitida' };
+  if (e instanceof ImagenNoAdmitida) return { motivo: 'redimensionado' };
   if (e instanceof ErrorHttpJev) return { motivo: 'error_http', estado: e.estado };
   if (e instanceof SyntaxError) return { motivo: 'respuesta_invalida' };
   return { motivo: 'error_red' };
@@ -182,13 +182,6 @@ export async function decidirConJev(imagen: Imagen, {
   }
 }
 
-const NOMBRE_TIPO: Readonly<Record<TipoRapido, string>> = {
-  boleta: 'boleta o ticket',
-  pase_abordar: 'pase de abordar',
-  estado_cuenta: 'estado de cuenta',
-  suscripcion: 'suscripción',
-};
-
 const RESUMEN_TIPO: Readonly<Record<TipoRapido, string>> = {
   boleta: 'Boleta o ticket de compra',
   pase_abordar: 'Pase de abordar',
@@ -207,13 +200,19 @@ export function clasificacionDeJev(decision: Extract<DecisionJev, { decision: 'u
   };
 }
 
-const coma = (n: number) => n.toFixed(2).replace('.', ',');
+const RASTRO: Readonly<Record<MotivoDudaJev, RastroRapido['decision']>> = {
+  confianza_baja: 'duda', otro: 'otro', error_http: 'error', error_red: 'error', redimensionado: 'error',
+  tiempo: 'tiempo', respuesta_invalida: 'invalida',
+};
 
-/** Texto del rastro para el tablero de agentes: decisión, confianza y latencia; nunca datos del documento. */
-export function textoRastroJev(decision: DecisionJev): string {
-  return decision.decision === 'usar'
-    ? `Clasificador rápido: ${NOMBRE_TIPO[decision.tipo]} · ${coma(decision.confianza)} · ${coma(decision.ms / 1000)} s`
-    : 'Clasificador rápido dudó; revisa Claude';
+/** Rastro estructurado para el tablero: decisión, tipo, confianza y latencia. El código HTTP queda solo en el registro. */
+export function rastroDeDecision(decision: DecisionJev): RastroRapido {
+  return {
+    decision: decision.decision === 'usar' ? 'usado' : RASTRO[decision.motivo],
+    ...(decision.tipo ? { tipo: decision.tipo } : {}),
+    ...(decision.confianza !== null ? { confianza: decision.confianza } : {}),
+    ms: decision.ms,
+  };
 }
 
 /** Línea para el registro del servidor: latencia y decisión. Sin imagen, sin texto del documento, sin cuerpos de error. */
@@ -249,11 +248,18 @@ export async function clasificarConRapido(
     registrar?: (linea: string) => void;
   },
 ): Promise<ResultadoRapido> {
-  if (!jev) return { clasificacion: await claude(), decision: null };
+  // Lo que venga de Claude nunca trae rastro: solo este código lo fija.
+  const deClaude = async (): Promise<Clasificacion> => {
+    const clasificacion = { ...(await claude()) };
+    delete clasificacion.rapido;
+    return clasificacion;
+  };
+  if (!jev) return { clasificacion: await deClaude(), decision: null };
   const decision = await decidirConJev(entrada.imagen, jev);
   registrar(lineaRegistroJev(decision));
+  const rapido = rastroDeDecision(decision);
   if (decision.decision === 'usar') {
-    return { clasificacion: { ...clasificacionDeJev(decision), ...paisDeZona(entrada.zonaHoraria) }, decision };
+    return { clasificacion: { ...clasificacionDeJev(decision), ...paisDeZona(entrada.zonaHoraria), rapido }, decision };
   }
-  return { clasificacion: await claude(), decision };
+  return { clasificacion: { ...(await deClaude()), rapido }, decision };
 }

@@ -1,6 +1,24 @@
-import { mensajeError, type Contenedor, type IniciarEntradaRespuesta } from '@/contracts';
+import {
+  mensajeError, type Contenedor, type IniciarEntradaRespuesta, type RastroRapido, type TipoDocumento,
+} from '@/contracts';
 import { obtenerEnv } from '@/lib/env';
 import { datosFaltantes, exigirModuloDisponible } from '@/services/tipos';
+
+const NOMBRE_RAPIDO: Readonly<Record<Exclude<TipoDocumento, 'otro'>, string>> = {
+  boleta: 'boleta o ticket',
+  pase_abordar: 'pase de abordar',
+  estado_cuenta: 'estado de cuenta',
+  suscripcion: 'suscripción',
+};
+
+const coma = (n: number) => n.toFixed(2).replace('.', ',');
+
+/** Frase del tablero para el rastro del clasificador rápido. Se arma aquí, con datos estructurados: nada externo la escribe. */
+export function textoRastroRapido(rastro: RastroRapido): string {
+  return rastro.decision === 'usado' && rastro.tipo && rastro.tipo !== 'otro' && rastro.confianza !== undefined
+    ? `Clasificador rápido: ${NOMBRE_RAPIDO[rastro.tipo]} · ${coma(rastro.confianza)} · ${coma(rastro.ms / 1000)} s`
+    : 'Clasificador rápido dudó; revisa Claude';
+}
 
 /** Claim synchronously; the route schedules only the holder of a newly acquired run. */
 export async function prepararProcesamiento(contenedor: Contenedor, destino: IniciarEntradaRespuesta): Promise<(() => Promise<void>) | null> {
@@ -33,7 +51,14 @@ export async function prepararProcesamiento(contenedor: Contenedor, destino: Ini
   if (datosFaltantes(caso, exigirModuloDisponible(caso.tipo)).length > 0) return null;
   const corrida = await servicios.casos.iniciarCorrida(destino.id);
   if (corrida.resultado !== 'iniciada') return null;
+  const rapido = caso.clasificacion?.rapido;
   return async () => {
+    // Primer paso de la corrida: el rastro del clasificador rápido. Si no se puede escribir, el caso sigue igual.
+    if (rapido) {
+      await servicios.casos.agregarEvento(destino.id, corrida.runId, {
+        tipo: 'agente.paso', agente: 'lector', texto: textoRastroRapido(rapido), herramienta: 'ver_imagen', enlace: null,
+      }).catch(() => undefined);
+    }
     try {
       await procesarCaso(destino.id, corrida.runId, servicios);
     } catch {

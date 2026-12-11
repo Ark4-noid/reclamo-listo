@@ -1,12 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Clasificacion } from '@/contracts';
+import { Clasificacion } from '@/contracts';
 import { crearJevFalso, respuestaJevFalsa, type GuionJev } from '@/fakes/jevFalso';
 import { jevClasificadorActivo, leerEnv } from '@/lib/env';
 import type { PrepararImagenJev } from '@/services/entradas/imagenJev';
 import {
   clasificarConRapido, crearConsultaJev, decidirConJev, ErrorHttpJev, lineaRegistroJev, MODELO_JEV, opcionesJevDeEntorno,
-  peticionJev, textoRastroJev, TOPE_JEV_MS, URL_JEV,
+  peticionJev, rastroDeDecision, TOPE_JEV_MS, URL_JEV,
 } from '@/services/entradas/jev';
+import { textoRastroRapido } from '@/services/entradas/procesar';
 
 const imagen = { mime: 'image/jpeg', bytes: new Uint8Array([0xff, 0xd8, 0xff, 1, 2, 3]) };
 const preparar: PrepararImagenJev = async ({ bytes }) => ({ bytes, formato: 'jpg', ancho: 800, alto: 600 });
@@ -36,6 +37,7 @@ describe('clasificador rápido (Jev) antes de Claude', () => {
     expect(r.decision).toMatchObject({ decision: 'usar', tipo: 'pase_abordar', confianza: 0.92, modelo: 'jev-1.14.0' });
     expect(r.clasificacion).toEqual({
       tipo: 'pase_abordar', confianza: 0.92, pais: 'MX', paisOrigen: 'zona_horaria', senales: [], resumen: 'Pase de abordar',
+      rapido: { decision: 'usado', tipo: 'pase_abordar', confianza: 0.92, ms: expect.any(Number) },
     });
   });
 
@@ -48,21 +50,33 @@ describe('clasificador rápido (Jev) antes de Claude', () => {
     expect(r.clasificacion).toMatchObject({ tipo, pais: 'CL', paisOrigen: 'zona_horaria' });
   });
 
-  it.each<[string, GuionJev, string]>([
-    ['confianza baja', { opcion: 'pase_de_abordar', confianza: 0.79 }, 'confianza_baja'],
-    ['«otro» aunque esté seguro', { opcion: 'otro', confianza: 0.99 }, 'otro'],
-    ['error HTTP', { estado: 500 }, 'error_http'],
-    ['límite de peticiones', { estado: 429 }, 'error_http'],
-    ['error de red', { tipo: 'red' }, 'error_red'],
-    ['respuesta sin la pregunta', { tipo: 'invalida' }, 'respuesta_invalida'],
-    ['opción que no existe', { opcion: 'factura', confianza: 0.99 }, 'respuesta_invalida'],
-    ['confianza fuera de rango', { tipo: 'invalida', cuerpo: respuestaJevFalsa('pase_de_abordar', 1.5) }, 'respuesta_invalida'],
-    ['cuerpo que no es objeto', { tipo: 'invalida', cuerpo: 'hola' }, 'respuesta_invalida'],
-  ])('ante %s clasifica Claude como hoy', async (_, guion, motivo) => {
+  it.each<[string, GuionJev, string, object]>([
+    ['confianza baja', { opcion: 'pase_de_abordar', confianza: 0.79 }, 'confianza_baja',
+      { decision: 'duda', tipo: 'pase_abordar', confianza: 0.79 }],
+    ['«otro» aunque esté seguro', { opcion: 'otro', confianza: 0.99 }, 'otro', { decision: 'otro', tipo: 'otro', confianza: 0.99 }],
+    ['error HTTP', { estado: 500 }, 'error_http', { decision: 'error' }],
+    ['límite de peticiones', { estado: 429 }, 'error_http', { decision: 'error' }],
+    ['error de red', { tipo: 'red' }, 'error_red', { decision: 'error' }],
+    ['respuesta sin la pregunta', { tipo: 'invalida' }, 'respuesta_invalida', { decision: 'invalida' }],
+    ['opción que no existe', { opcion: 'factura', confianza: 0.99 }, 'respuesta_invalida', { decision: 'invalida' }],
+    ['confianza fuera de rango', { tipo: 'invalida', cuerpo: respuestaJevFalsa('pase_de_abordar', 1.5) }, 'respuesta_invalida',
+      { decision: 'invalida' }],
+    ['cuerpo que no es objeto', { tipo: 'invalida', cuerpo: 'hola' }, 'respuesta_invalida', { decision: 'invalida' }],
+  ])('ante %s clasifica Claude como hoy y deja el rastro', async (_, guion, motivo, rastro) => {
     const r = await clasificar(guion);
     expect(r.claude).toHaveBeenCalledOnce();
-    expect(r.clasificacion).toEqual(CLAUDE);
+    expect(r.clasificacion).toEqual({ ...CLAUDE, rapido: { ...rastro, ms: expect.any(Number) } });
+    expect(Clasificacion.parse(r.clasificacion)).toEqual(r.clasificacion);
     expect(r.decision).toMatchObject({ decision: 'dudar', motivo });
+  });
+
+  it('el rastro nunca viene de Claude: solo lo fija este código', async () => {
+    const inventado = { ...CLAUDE, rapido: { decision: 'usado' as const, tipo: 'boleta' as const, confianza: 1, ms: 1 } };
+    const sinJev = await clasificarConRapido({ imagen }, { jev: null, claude: async () => inventado, registrar: () => {} });
+    expect(sinJev.clasificacion).toEqual(CLAUDE);
+    const consultar = crearJevFalso({ estado: 503 });
+    const conJev = await clasificarConRapido({ imagen }, { jev: { consultar, preparar }, claude: async () => inventado, registrar: () => {} });
+    expect(conJev.clasificacion.rapido).toEqual({ decision: 'error', ms: expect.any(Number) });
   });
 
   it('a los 3 s abandona a Jev, cancela la consulta y clasifica Claude', async () => {
@@ -76,7 +90,7 @@ describe('clasificador rápido (Jev) antes de Claude', () => {
     await vi.advanceTimersByTimeAsync(1);
     const r = await resultado;
     expect(r.decision).toMatchObject({ decision: 'dudar', motivo: 'tiempo' });
-    expect(r.clasificacion).toEqual(CLAUDE);
+    expect(r.clasificacion).toEqual({ ...CLAUDE, rapido: { decision: 'tiempo', ms: expect.any(Number) } });
     expect(senal?.aborted).toBe(true);
     expect(vi.getTimerCount()).toBe(0);
   });
@@ -100,8 +114,8 @@ describe('clasificador rápido (Jev) antes de Claude', () => {
     const falla: PrepararImagenJev = async () => { throw new Error('formato'); };
     const r = await clasificarConRapido({ imagen }, { jev: { consultar, preparar: falla }, claude, registrar: () => {} });
     expect(consultar.llamadas).toHaveLength(0);
-    expect(r.decision).toMatchObject({ decision: 'dudar', motivo: 'imagen_no_admitida' });
-    expect(r.clasificacion).toEqual(CLAUDE);
+    expect(r.decision).toMatchObject({ decision: 'dudar', motivo: 'redimensionado' });
+    expect(r.clasificacion).toEqual({ ...CLAUDE, rapido: { decision: 'error', ms: expect.any(Number) } });
   });
 
   it('mide la latencia de la consulta', async () => {
@@ -114,10 +128,15 @@ describe('clasificador rápido (Jev) antes de Claude', () => {
 
 describe('rastro y registro del clasificador rápido', () => {
   it('el tablero muestra decisión, confianza y latencia, o que dudó', () => {
-    expect(textoRastroJev({ decision: 'usar', tipo: 'pase_abordar', confianza: 0.92, ms: 110, modelo: 'jev-1.14.0' }))
-      .toBe('Clasificador rápido: pase de abordar · 0,92 · 0,11 s');
-    expect(textoRastroJev({ decision: 'dudar', motivo: 'confianza_baja', confianza: 0.4, ms: 200, modelo: 'jev-1.14.0' }))
-      .toBe('Clasificador rápido dudó; revisa Claude');
+    const usado = rastroDeDecision({ decision: 'usar', tipo: 'pase_abordar', confianza: 0.92, ms: 110, modelo: 'jev-1.14.0' });
+    expect(usado).toEqual({ decision: 'usado', tipo: 'pase_abordar', confianza: 0.92, ms: 110 });
+    expect(textoRastroRapido(usado)).toBe('Clasificador rápido: pase de abordar · 0,92 · 0,11 s');
+    for (const decision of ['duda', 'otro', 'error', 'tiempo', 'invalida'] as const) {
+      expect(textoRastroRapido({ decision, ms: 200 })).toBe('Clasificador rápido dudó; revisa Claude');
+    }
+    // El código HTTP queda en el registro del servidor, no en el rastro que se guarda.
+    expect(rastroDeDecision({ decision: 'dudar', motivo: 'error_http', estado: 401, confianza: null, ms: 40, modelo: null }))
+      .toEqual({ decision: 'error', ms: 40 });
   });
 
   it('el registro guarda latencia y decisión, nunca la imagen ni la petición', async () => {
