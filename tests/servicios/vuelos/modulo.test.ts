@@ -630,11 +630,52 @@ describe('duración del relato: una cota nunca cae en un borde', () => {
     preguntasVuelo({ respuestas, vuelo: null, relatoEscrito: relato(duracion) }).map(p => p.campo);
 
   it.each([
-    ['más de 4 horas', { minutos: 240, cota: 'mas_de' }], ['mas de cuatro horas', { minutos: 240, cota: 'mas_de' }],
-    ['menos de 2 horas', { minutos: 120, cota: 'menos_de' }], ['casi 4 horas', { minutos: 240, cota: 'menos_de' }],
-    ['4 horas', { minutos: 240, cota: 'exacta' }], ['3 horas y media', { minutos: 210, cota: 'exacta' }], ['muchísimo', null],
+    ['más de 4 horas', { cota: 'mas_de', tramo: 'mas_4h', minutos: 240 }],
+    ['mas de cuatro horas', { cota: 'mas_de', tramo: 'mas_4h', minutos: 240 }],
+    ['más de 4 horas y media', { cota: 'mas_de', tramo: 'mas_4h', minutos: 270 }],
+    ['menos de 1 hora', { cota: 'menos_de', tramo: 'hasta_1h', minutos: 60 }],
+    ['3 horas y media', { cota: 'exacta', tramo: '2_a_4h', minutos: 210 }],
+    ['300 minutos', { cota: 'exacta', tramo: 'mas_4h', minutos: 300 }],
+    ['3,999 horas', { cota: 'exacta', tramo: '2_a_4h', minutos: 239 }],
+    ['4.001 horas', { cota: 'exacta', tramo: 'mas_4h', minutos: 241 }],
+    // El intervalo toca o cruza un corte: el relato no decide el tramo.
+    ['menos de 2 horas', { cota: 'menos_de', tramo: null, minutos: null }],
+    ['casi 4 horas', { cota: 'menos_de', tramo: null, minutos: null }],
+    ['más de 3 horas y 59 minutos', { cota: 'mas_de', tramo: null, minutos: null }],
+    ['menos de 4 horas y 1 minuto', { cota: 'menos_de', tramo: null, minutos: null }],
+    ['más de 3,999 horas', { cota: 'mas_de', tramo: null, minutos: null }],
+    ['más de 3.999 horas', { cota: 'mas_de', tramo: null, minutos: null }],
+    ['4 horas', { cota: 'exacta', tramo: null, minutos: null }],
+    ['muchísimo', null],
   ] as const)('«%s» → %o', (duracion, esperado) => {
     expect(duracionDelRelato(relato(duracion))).toEqual(esperado);
+  });
+
+  // Revisión de #100: una cota que toca o cruza un corte fabricaba el borde o lo cruzaba.
+  it.each([
+    'más de 3 horas y 59 minutos', 'menos de 4 horas y 1 minuto', 'más de 3,999 horas', 'menos de 4 horas', 'más de 2 horas y media',
+    'más de 59 minutos', 'menos de 1 hora y 1 minuto', 'más de 1,999 horas', 'menos de 2 horas y 1 minuto', 'más de 1 hora', 'más de 2 horas',
+  ])('«%s» toca o cruza un corte: se pregunta cuánto se retrasó', duracion => {
+    expect(campos(duracion)).toContain('minutosRetraso');
+  });
+
+  it.each(['más de 3 horas y 59 minutos', 'menos de 4 horas y 1 minuto', 'más de 3,999 horas'])(
+    '«%s» con el orquestador real no corre: ni borde fabricado ni $437.25', async duracion => {
+      await expect(corrida(relato(duracion), { ...BASE, eleccion: 'reembolso' })).rejects.toMatchObject({ codigo: 'FALTAN_DATOS' });
+    });
+
+  it('una cifra exacta de 300 minutos decide el tramo y pide la elección', async () => {
+    expect(campos('300 minutos')).toEqual(['eleccion']);
+    const { caso } = await corrida(relato('300 minutos'), { ...BASE, eleccion: 'reembolso' });
+    expect(caso.vuelo!.situacion).toMatchObject({ minutosRetraso: 300, duracionRetraso: { origen: 'relato', cota: 'exacta' } });
+    expect(caso.vuelo!.compensacion!.tramo).toBe('mas_de_4h');
+    expect(JSON.stringify(caso.vuelo!.compensacion)).toContain('437.25');
+  });
+
+  it('la respuesta explícita de 240 minutos sigue en el borde, sin cifra (EV-123)', async () => {
+    const { caso } = await corrida(relato('menos de 4 horas'), { ...BASE, minutosRetraso: 240 });
+    expect(caso.vuelo!.compensacion!.tramo).toBe('exactamente_4h');
+    expect(JSON.stringify(caso.vuelo!.compensacion)).not.toContain('437.25');
   });
 
   it('«más de 4 horas» no pregunta la duración, pero sí qué prefieres', () => {
@@ -659,9 +700,9 @@ describe('duración del relato: una cota nunca cae en un borde', () => {
     await expect(corrida(relato('más de 4 horas'), BASE)).rejects.toMatchObject({ codigo: 'FALTAN_DATOS' });
   });
 
-  it('«más de 2 horas» queda en el tramo del descuento', async () => {
-    const { caso } = await corrida(relato('más de 2 horas'), BASE);
-    expect(caso.estado).toBe('listo_para_aprobar');
+  it('«más de 2 horas» no corre sin la duración: puede ser más de 4 horas', async () => {
+    await expect(corrida(relato('más de 2 horas'), BASE)).rejects.toMatchObject({ codigo: 'FALTAN_DATOS' });
+    const { caso } = await corrida(relato('más de 2 horas'), { ...BASE, minutosRetraso: 180 });
     expect(caso.vuelo!.compensacion!.tramo).toBe('de_2_a_4h');
   });
 
@@ -676,7 +717,9 @@ describe('duración del relato: una cota nunca cae en un borde', () => {
     const ruta = { paisOrigen: 'MX', paisDestino: 'MX' } as const;
     expect(calcularCompensacionVuelo({ ...situacion, duracionRetraso: { origen: 'relato', cota: 'mas_de' } }, ruta).compensacion!.tramo).toBe('mas_de_4h');
     expect(calcularCompensacionVuelo({ ...situacion, duracionRetraso: { origen: 'respuesta', cota: 'exacta' } }, ruta).compensacion!.tramo).toBe('exactamente_4h');
-    expect(calcularCompensacionVuelo({ ...situacion, duracionRetraso: { origen: 'relato', cota: 'menos_de' } }, ruta).compensacion!.tramo).toBe('de_2_a_4h');
+    // «Menos de 240» cruza tres tramos: no hay cifra, se pide la duración.
+    expect(calcularCompensacionVuelo({ ...situacion, duracionRetraso: { origen: 'relato', cota: 'menos_de' } }, ruta).error!.codigo).toBe('FALTA_DURACION_RETRASO');
+    expect(calcularCompensacionVuelo({ ...situacion, minutosRetraso: 239, duracionRetraso: { origen: 'relato', cota: 'mas_de' } }, ruta).error!.codigo).toBe('FALTA_DURACION_RETRASO');
     // Casos guardados antes, sin la cota: se leen como cifra exacta.
     expect(calcularCompensacionVuelo(situacion, ruta).compensacion!.tramo).toBe('exactamente_4h');
   });
