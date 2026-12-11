@@ -7,7 +7,9 @@ export const TITULO_INICIO = 'Sube una foto. Nosotros hacemos el trámite.';
 export const BAJADA_INICIO =
   'Un ticket de algo que salió malo, una prueba gratis que te van a cobrar, un vuelo cancelado. Lo leemos, lo escribimos y lo enviamos cuando tú lo apruebes.';
 export const FRASE_CONFIANZA = 'Sin cuenta, sin banco, sin contraseñas.';
-export const FRASE_APROBACION = 'No se envía nada sin que tú lo apruebes.';
+export const FRASE_APROBACION = 'No enviamos ningún reclamo sin que tú lo apruebes.';
+/** La foto se sube al elegirla: se dice antes de elegirla. */
+export const AYUDA_SUBIDA = 'Al elegirla, subimos tu foto para leerla.';
 export const AYUDA_ORDEN = 'Leemos tu foto para saber qué es. Puedes subirla antes o después de contarnos.';
 export const FORMATO_NO_LEGIBLE = 'Ese formato no lo podemos leer. Toma una captura de pantalla de la foto.';
 export const LEYENDO = 'Leyendo tu foto…';

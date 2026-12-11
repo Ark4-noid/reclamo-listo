@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Camera, CircleCheck, ImageIcon, LoaderCircle, Upload } from 'lucide-react';
 import type { FotoEntrada } from './motorEntrada';
-import { LEYENDO } from './textosEntrada';
+import { AYUDA_SUBIDA, LEYENDO } from './textosEntrada';
 
 type Props = {
   foto: FotoEntrada;
@@ -184,7 +184,7 @@ export function ZonaFoto({ foto, miniatura, resumen, senales, onArchivo, onNoEsE
           <ImageIcon aria-hidden />
           Elegir archivo
         </button>
-        <p className="rl-help">Ticket, boleta, captura de un correo, pase de abordar o estado de cuenta.</p>
+        <p className="rl-help">Ticket, boleta, captura de un correo, pase de abordar o estado de cuenta. {AYUDA_SUBIDA}</p>
       </div>
       <div className="hidden gap-2 [@media(pointer:coarse)_and_(not_(any-pointer:fine))]:grid" data-zona="camara">
         <button
@@ -200,6 +200,7 @@ export function ZonaFoto({ foto, miniatura, resumen, senales, onArchivo, onNoEsE
           <ImageIcon aria-hidden />
           Elegir de mis fotos
         </button>
+        <p className="rl-help text-center">{AYUDA_SUBIDA}</p>
       </div>
       {foto.fase === 'error' && (
         <p role="alert" className="rounded-md bg-error-bg px-3 py-2.5 font-bold text-error-fg">

@@ -98,6 +98,8 @@ export function EntradaUnica({ config }: Props) {
       audio: nota?.archivo,
       tipoElegido: estado.tipoElegido ?? undefined,
       modo: modo.current,
+      // «Compré en México»: la corrección viaja al servidor, que decide con PAISES_HABILITADOS.
+      pais: estado.paisCorregido ? ('MX' as const) : undefined,
     };
     guardarRelato(estado.relatoEscrito);
     iniciarEntrada(estado.foto.entradaId, datos)
