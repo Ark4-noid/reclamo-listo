@@ -23,6 +23,7 @@ const Comunes = {
   DAILY_CASE_LIMIT: enteroOpcional.transform(v => v ?? 150),
   MAINTENANCE: bandera,
   USE_FAKE_ORCHESTRATOR: bandera,
+  USE_FAKE_EMAIL: bandera,
   USE_FAKES: bandera,
 };
 
@@ -37,6 +38,14 @@ const EnvReal = z.object({
   EMAIL_MODE: z.literal('demo', { error: 'EMAIL_MODE debe ser "demo"' }),
   DEMO_INBOX: z.preprocess(v => (typeof v === 'string' ? v.trim().toLowerCase() : v), z.email()),
   NEXT_PUBLIC_BASE_URL: z.preprocess(v => (typeof v === 'string' ? v.trim().replace(/\/+$/, '') : v), z.url()),
+});
+
+// Con USE_FAKE_EMAIL=1 (solo vistas previas y local, nunca producción) todo es real menos el correo,
+// que se escribe en el registro del servidor: las variables de Resend dejan de ser obligatorias.
+const EnvCorreoSimulado = EnvReal.extend({
+  RESEND_API_KEY: opcional.transform(v => v ?? 're_correo_simulado'),
+  EMAIL_FROM: opcional.transform(v => v ?? 'Reclamo Listo <onboarding@resend.dev>'),
+  DEMO_INBOX: opcional.transform(v => (v ?? 'buzon-demo@reclamolisto.test').toLowerCase()),
 });
 
 // Con USE_FAKES=1 las demás no son obligatorias.
@@ -70,13 +79,29 @@ export function usaFalsos(fuente: Record<string, string | undefined> = process.e
   return fuente.USE_FAKES === '1';
 }
 
+export function usaCorreoSimulado(fuente: Record<string, string | undefined> = process.env): boolean {
+  return fuente.USE_FAKE_EMAIL === '1';
+}
+
+/** En Vercel, si no se fijó NEXT_PUBLIC_BASE_URL, se usa la dirección del propio despliegue. */
+function conUrlBase(fuente: Record<string, string | undefined>): Record<string, string | undefined> {
+  if (fuente.NEXT_PUBLIC_BASE_URL?.trim()) return fuente;
+  const dominio = fuente.VERCEL_ENV === 'production' ? fuente.VERCEL_PROJECT_PRODUCTION_URL : fuente.VERCEL_URL;
+  return dominio ? { ...fuente, NEXT_PUBLIC_BASE_URL: `https://${dominio}` } : fuente;
+}
+
 export function enMantenimiento(fuente: Record<string, string | undefined> = process.env): boolean {
   return fuente.MAINTENANCE === '1';
 }
 
 /** Valida y devuelve el entorno. Lanza ErrorDeEntorno nombrando lo que falta (nunca imprime valores). */
 export function leerEnv(fuente: Record<string, string | undefined> = process.env): Env | EnvFalso {
-  const resultado = (usaFalsos(fuente) ? EnvFalso : EnvReal).safeParse(fuente);
+  // El correo simulado nunca se admite en producción: ahí no se pasa a servicios falsos en silencio.
+  if (!usaFalsos(fuente) && usaCorreoSimulado(fuente) && fuente.VERCEL_ENV === 'production') {
+    throw new ErrorDeEntorno(['USE_FAKE_EMAIL']);
+  }
+  const esquema = usaFalsos(fuente) ? EnvFalso : usaCorreoSimulado(fuente) ? EnvCorreoSimulado : EnvReal;
+  const resultado = esquema.safeParse(conUrlBase(fuente));
   if (!resultado.success) {
     const variables = [...new Set(resultado.error.issues.map(i => String(i.path[0] ?? '?')))];
     throw new ErrorDeEntorno(variables);
