@@ -2,7 +2,7 @@
 import type { Agentes } from '@/agents/tipos';
 import type {
   AgregadoPlazos, Audio, Carta, Caso, Contexto, Escalamiento, EventoNuevo, Fecha, Imagen, ProblemaCarta,
-  RespuestasDatos, ResumenCaso, TipoCaso,
+  PlazoRespuestaCarta, RespuestasDatos, ResumenCaso, TipoCaso,
 } from '@/contracts';
 
 export type DatoFaltante = { campo: keyof RespuestasDatos; pregunta: string };
@@ -59,6 +59,8 @@ export type PlanAvisosTipo = {
 export type EntradaPlantillaTipo = { hoy: Fecha; version: number; nombre: string };
 
 export interface ModuloTipo extends DatosTipo {
+  /** Requested reply time, frozen in the letter at close. Defaults to five business days. */
+  plazoRespuesta?: PlazoRespuestaCarta;
   /** Defaults to true. False deletes the source image in the atomic run close, including errors. */
   conservaImagen?: boolean;
   /** Defaults to true. False prevents the messenger from reading or attaching the source image. */

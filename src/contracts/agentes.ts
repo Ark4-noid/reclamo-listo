@@ -164,6 +164,12 @@ export const CanalReclamo = CanalReclamoBase.superRefine((c, ctx) => {
 });
 export type CanalReclamo = z.infer<typeof CanalReclamo>;
 
+export const PlazoRespuestaCarta = z.object({
+  dias: z.number().int().min(1).max(365),
+  unidad: z.enum(['habiles', 'naturales']),
+});
+export type PlazoRespuestaCarta = z.infer<typeof PlazoRespuestaCarta>;
+
 export const Carta = z.object({
   asunto: z.string().max(120),
   destinatario: z.string().max(160),
@@ -172,6 +178,7 @@ export const Carta = z.object({
   parrafoFalla: z.string().max(500),                     // modelo o plantilla
   parrafoPeticion: z.string().max(400),                  // modelo o plantilla
   plazoRespuestaDiasHabiles: z.literal(5),               // plazo que la persona SOLICITA; no es un plazo legal
+  plazoRespuesta: PlazoRespuestaCarta.optional(),        // declared by the module; absent on legacy letters
   normasCitadas: z.array(NormaId).max(4),
   version: z.number().int().min(1),
   fecha: Fecha,                                          // fecha de la carta: la fija el código al generar esta versión y no cambia

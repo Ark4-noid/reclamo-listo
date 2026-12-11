@@ -13,6 +13,7 @@ export const RespuestaError = z.object({
     codigo: CodigoError,
     mensaje: z.string(),
     problemas: z.array(ProblemaCarta).optional(),   // solo con CARTA_NO_VALIDA
+    campo: z.string().max(80).optional(),           // /datos: field name only, never its value
   }),
 });
 export type RespuestaError = z.infer<typeof RespuestaError>;
