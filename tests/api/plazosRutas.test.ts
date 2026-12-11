@@ -69,6 +69,14 @@ describe('GET /api/plazos/:id', () => {
     expect(await contenedor.servicios.casos.leerPlazos(ID)).toEqual(antes);
   });
 
+  it('noindex y no-referrer en la respuesta y también en el 404', async () => {
+    for (const id of [ID, 'no_existe_este_caso_000000']) {
+      const r = await leerPlazos(new Request(`${BASE}/api/plazos/${id}`), params(id));
+      expect(r.headers.get('x-robots-tag')).toBe('noindex, nofollow');
+      expect(r.headers.get('referrer-policy')).toBe('no-referrer');
+    }
+  });
+
   it('un id inexistente o mal formado es 404', async () => {
     expect((await leerPlazos(new Request(`${BASE}/api/plazos/x`), params('x'))).status).toBe(404);
     expect((await leerPlazos(new Request(`${BASE}/api/plazos/no_existe_este_caso_000000`), params('no_existe_este_caso_000000'))).status).toBe(404);
@@ -93,6 +101,12 @@ describe('POST /api/casos/:id/avisos', () => {
 
 describe('GET /api/cron/avisos', () => {
   const pedir = (cabecera?: string) => cron(new Request(`${BASE}/api/cron/avisos`, cabecera ? { headers: { authorization: cabecera } } : {}));
+
+  it('con PLAZOS apagada la tarea no existe: 404, aunque el secreto sea válido', async () => {
+    entorno({ PLAZOS: undefined });
+    expect((await pedir(`Bearer ${SECRETO}`)).status).toBe(404);
+    expect(contenedor.correo.enviados).toHaveLength(0);
+  });
 
   it('R9: sin CRON_SECRET responde 503 y no envía nada', async () => {
     entorno({ CRON_SECRET: undefined });

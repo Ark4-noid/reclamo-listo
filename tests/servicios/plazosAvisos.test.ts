@@ -111,7 +111,7 @@ describe('«Avísame» (R3)', () => {
     expect(await p.casos.plazosConAvisoHasta(new Date('2026-12-16T15:00:00Z'), 10)).toEqual([ID]);
     expect((await registrarCorreoAvisos(ID, 'persona@example.com', d)).cambiosCorreo).toBe(0);
     for (const n of [1, 2, 3]) expect((await registrarCorreoAvisos(ID, `otra${n}@example.com`, d)).cambiosCorreo).toBe(n);
-    await expect(registrarCorreoAvisos(ID, 'cuarta@example.com', d)).rejects.toMatchObject({ codigo: 'LIMITE_ALCANZADO' });
+    await expect(registrarCorreoAvisos(ID, 'cuarta@example.com', d)).rejects.toMatchObject({ codigo: 'LIMITE_CAMBIOS_CORREO' });
   });
 
   it('sin agregado guardado lo crea desde un caso vivo en plazos_guardados', async () => {
@@ -273,5 +273,40 @@ describe('entrega al menos una vez (sin perder avisos)', () => {
     p.ir('2026-12-17T15:00:00.000Z');
     await p.despachar();
     expect(p.enviados[0]?.asunto).toBe('Te queda 1 día para arrepentirte de tu compra en Casa Norte (estimación)');
+  });
+});
+
+describe('escrituras concurrentes del agregado', () => {
+  it('cuatro cambios simultáneos con dos restantes: entra uno, los demás chocan con el límite y queda el último guardado', async () => {
+    const p = preparar();
+    await p.casos.guardarPlazos({ ...p.agregado, correo: 'a@example.com', cambiosCorreo: 2 }, null);
+    const correos = ['b@example.com', 'c@example.com', 'd@example.com', 'e@example.com'];
+    const r = await Promise.allSettled(correos.map(c => registrarCorreoAvisos(ID, c, { casos: p.casos, ahora: p.ahora() })));
+    const aceptados = r.filter(x => x.status === 'fulfilled');
+    expect(aceptados).toHaveLength(1);
+    for (const x of r.filter(y => y.status === 'rejected')) expect((x as PromiseRejectedResult).reason).toMatchObject({ codigo: 'LIMITE_CAMBIOS_CORREO' });
+    const final = await p.casos.leerPlazos(ID);
+    expect(final?.cambiosCorreo).toBe(3);
+    expect(final?.correo).toBe((aceptados[0] as PromiseFulfilledResult<AgregadoPlazos>).value.correo);
+  });
+
+  it('un cambio de correo mientras el proveedor envía no se pierde con el guardado del despacho', async () => {
+    const p = preparar();
+    await p.casos.guardarPlazos(p.agregado, null);
+    await registrarCorreoAvisos(ID, 'persona@example.com', { casos: p.casos, ahora: p.ahora() });
+    p.ir('2026-12-16T15:00:00.000Z');
+    const casos = p.casos;
+    const correo: ServicioCorreo = {
+      async enviar() {
+        await registrarCorreoAvisos(ID, 'nuevo@example.com', { casos, ahora: p.ahora() });
+        return { id: 'c1' };
+      },
+      async cancelar() { /* sin programados */ },
+    };
+    await despacharAvisos({ casos, correo, ahora: p.ahora(), urlBase: 'https://ejemplo.test', buzonDemo: 'buzon-demo@reclamolisto.test', permitidos: [] });
+    const final = await casos.leerPlazos(ID);
+    expect(final?.correo).toBe('nuevo@example.com');
+    expect(final?.cambiosCorreo).toBe(1);
+    expect(final?.avisos['retracto:antes']?.estado).toBe('hecho');
   });
 });

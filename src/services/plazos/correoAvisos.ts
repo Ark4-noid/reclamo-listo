@@ -2,6 +2,9 @@
 // - El mismo correo otra vez no cuenta como cambio (idempotente).
 // - Hasta 3 cambios de destinatario por caso; el nuevo reemplaza al anterior.
 // - Un aviso que ya salió no vuelve a salir aunque cambie el destinatario (sus marcas se conservan).
+// - Concurrencia: `guardarPlazos` es CAS sobre el agregado vigente. Recalcula el contador desde el
+//   valor guardado, rechaza con LIMITE_CAMBIOS_CORREO el cambio que pasaría de 3 y conserva el correo
+//   más reciente frente a escritores con un agregado viejo (el despacho, un recálculo).
 import { ErrorReclamo, type AgregadoPlazos, type Caso, type RepositorioCasos } from '@/contracts';
 import { MARCA_CORREO, MAX_CAMBIOS_CORREO, agregadoDesdeCaso, desdeAvisos, marcaCorreo, tienePlazosConFecha } from './agregado';
 import { proximoAviso } from './avisos';
@@ -31,7 +34,7 @@ export async function registrarCorreoAvisos(id: string, correo: string, d: DepsC
   if (actual.correo && normalizar(actual.correo) === nuevo) return actual;
 
   const cambios = actual.correo ? actual.cambiosCorreo + 1 : actual.cambiosCorreo;
-  if (cambios > MAX_CAMBIOS_CORREO) throw new ErrorReclamo('LIMITE_ALCANZADO');
+  if (cambios > MAX_CAMBIOS_CORREO) throw new ErrorReclamo('LIMITE_CAMBIOS_CORREO');
   const agregado: AgregadoPlazos = {
     ...actual,
     correo: nuevo,

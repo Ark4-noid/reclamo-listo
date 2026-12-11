@@ -1,58 +1,23 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ArrowRight, Receipt } from 'lucide-react';
 import type { Plazo } from '@/contracts';
 import { EnlaceBoton } from '@/components/ui/EnlaceBoton';
-import { Tarjeta } from '@/components/ui/Tarjeta';
 import { hoyEn } from '@/lib/fechas';
-import { ErrorApi } from '../clienteApi';
 import { FormularioAvisos } from './FormularioAvisos';
 import { PanelPlazos } from './PanelPlazos';
 import { ResumenCompra } from './ResumenCompra';
-import { leerPlazosGuardados, urlReclamoNuevo, type VistaPlazos } from './clientePlazos';
+import { urlReclamoNuevo, type VistaPlazos } from './clientePlazos';
 import { TEXTO_FOTO_NUEVA } from './textosPlazos';
-
-type Estado = { tipo: 'cargando' } | { tipo: 'listo'; vista: VistaPlazos } | { tipo: 'no_existe' } | { tipo: 'error' };
 
 function disponible(p: Plazo): boolean {
   return p.accionDisponible && (p.estado === 'vigente' || p.estado === 'por_vencer' || p.estado === 'pudo_terminar');
 }
 
 /** `/plazos/:id`: los plazos desde el agregado durable (R8), también cuando el caso ya venció (EV-118). */
-export function VistaPlazosGuardados({ id }: { id: string }) {
-  const [estado, setEstado] = useState<Estado>({ tipo: 'cargando' });
-
-  useEffect(() => {
-    const control = new AbortController();
-    leerPlazosGuardados(id, control.signal).then(
-      vista => setEstado({ tipo: 'listo', vista }),
-      e => {
-        if (control.signal.aborted) return;
-        setEstado(e instanceof ErrorApi && e.http === 404 ? { tipo: 'no_existe' } : { tipo: 'error' });
-      },
-    );
-    return () => control.abort();
-  }, [id]);
-
-  if (estado.tipo === 'cargando') {
-    return <p role="status" className="py-10 text-center text-muted">Abriendo tus plazos…</p>;
-  }
-  if (estado.tipo !== 'listo') {
-    return (
-      <Tarjeta className="flex flex-col gap-3">
-        <h1 className="font-display text-2xl font-bold">
-          {estado.tipo === 'no_existe' ? 'Estos plazos ya vencieron' : 'No pudimos abrir tus plazos'}
-        </h1>
-        <p>{estado.tipo === 'no_existe'
-          ? 'Ya no guardamos estos plazos. Si quieres, empieza uno nuevo con la foto de tu ticket.'
-          : 'Revisa tu conexión e inténtalo de nuevo.'}</p>
-        <EnlaceBoton href="/">Empezar uno nuevo</EnlaceBoton>
-      </Tarjeta>
-    );
-  }
-
-  const v = estado.vista;
+export function VistaPlazosGuardados({ inicial }: { inicial: VistaPlazos }) {
+  const [v, setVista] = useState<VistaPlazos>(inicial);
   const hoy = hoyEn(v.pais, new Date());
   const accionDe = (p: Plazo) => {
     if (!disponible(p)) return null;
@@ -93,7 +58,7 @@ export function VistaPlazosGuardados({ id }: { id: string }) {
             pais={v.pais}
             conCorreo={v.conCorreo}
             avisosActivos={v.avisosActivos}
-            onGuardado={vista => setEstado({ tipo: 'listo', vista })}
+            onGuardado={setVista}
           />
         </>
       )}

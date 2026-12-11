@@ -4,6 +4,7 @@ import { obtenerContenedor } from '@/lib/container';
 import { avisosPlazosActivos, plazosActivos } from '@/lib/env';
 import { ipDe, json, manejar } from '@/lib/http';
 import { registrarCorreoAvisos } from '@/services/plazos/correoAvisos';
+import { conCabecerasPrivadas } from '@/services/plazos/lectura';
 import { vistaDeAgregado } from '@/services/plazos/vista';
 import { segundosDemoDesdeEntorno } from '@/services/tipos/plazos';
 
@@ -16,8 +17,8 @@ const Cuerpo = z.object({ correo: z.email().max(254) });
 const ID = /^[A-Za-z0-9_-]{21,128}$/;
 
 // POST /api/casos/:id/avisos { correo } — guarda a dónde avisar y programa los avisos de plazo.
-export function POST(peticion: Request, { params }: Parametros): Promise<Response> {
-  return manejar({ escribe: true }, async () => {
+export async function POST(peticion: Request, { params }: Parametros): Promise<Response> {
+  return conCabecerasPrivadas(await manejar({ escribe: true }, async () => {
     if (!plazosActivos()) throw new ErrorReclamo('CASO_NO_EXISTE');
     const { id } = await params;
     if (!ID.test(id)) throw new ErrorReclamo('CASO_NO_EXISTE');
@@ -33,5 +34,5 @@ export function POST(peticion: Request, { params }: Parametros): Promise<Respons
     const agregado = await registrarCorreoAvisos(id, correo, { casos: servicios.casos, ahora, segundosDemo });
     const caso = await servicios.casos.leerSinEfectos(id);
     return json(vistaDeAgregado(agregado, { ahora, casoVigente: caso !== null, avisosActivos: avisosPlazosActivos(), segundosDemo }));
-  });
+  }));
 }
