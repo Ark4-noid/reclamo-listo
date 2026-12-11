@@ -13,6 +13,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "humo": "tsx scripts/humo.ts",
+    "evaluar-movimientos": "tsx scripts/evaluar-movimientos.ts",
     "caso": "tsx scripts/caso.ts",
     "retirar-avisos": "tsx scripts/retirar-avisos.ts",
     "e2e": "playwright test",

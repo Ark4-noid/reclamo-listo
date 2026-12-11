@@ -1,5 +1,7 @@
 import { generateObject, NoObjectGeneratedError, TypeValidationError, type LanguageModel } from 'ai';
+import { z } from 'zod';
 import { ErrorAgente, ErrorReclamo, LecturaMovimientos, type Contexto, type Imagen, type Pais } from '@/contracts';
+import { diagnosticoError } from '@/orchestrator/diagnosticoError';
 import { ENCABEZADO, NOMBRE_PAIS, deCorrida } from './comun';
 
 /** Normalize compatibility characters and decimal digits from every Unicode block. */
@@ -77,13 +79,24 @@ export function filtrarLecturaMovimientos(valor: unknown): LecturaMovimientos {
   return saneada.data;
 }
 
-export function promptLectorMovimientos(pais: Pais): string {
+/** The currency of a statement from each country: a bare "$" in a Mexican statement is MXN. */
+const MONEDA_PAIS: Readonly<Record<Pais, 'MXN' | 'CLP'>> = { MX: 'MXN', CL: 'CLP' };
+
+export function promptLectorMovimientos(pais: Pais, hoy?: string): string {
+  const moneda = MONEDA_PAIS[pais];
   return [
     'Tarea: lee únicamente las filas de movimientos de este estado de cuenta.',
     `País indicado: ${NOMBRE_PAIS[pais]}.`,
     'Devuelve legible, movimientos (máximo 40) y fechaCorte (AAAA-MM-DD o null).',
-    'Cada fila lleva n, fecha (AAAA-MM-DD), comercio, comercioNormalizado, monto y moneda (MXN o CLP).',
+    'Cada fila lleva n, fecha (AAAA-MM-DD), comercio, comercioNormalizado, monto y moneda.',
     'n es la posición de la fila; comercioNormalizado es el comercio en mayúsculas y sin tildes.',
+    'monto es un número, sin símbolo de moneda ni separador de miles: $1,299.00 es 1299.',
+    'Signo: cada compra, cargo, cobro o comisión va en POSITIVO, aunque el documento lo muestre con signo menos,',
+    'entre paréntesis o en una columna de cargos. Solo un pago, abono, depósito o devolución va en negativo.',
+    `moneda: ${moneda}. En un estado de cuenta de ${NOMBRE_PAIS[pais]}, el signo $ sin otra indicación es ${moneda}.`,
+    'Si una fecha no muestra el año, toma el de la fecha de corte o el del encabezado.',
+    ...(hoy ? [`Si ninguno lo muestra, usa el año más reciente que no deje la fecha después de hoy (${hoy}).`] : []),
+    'legible es false solo si no se distinguen las filas. Un aviso de prueba o de demostración no lo cambia.',
     'No inventes movimientos. Si no puedes leerlos, devuelve legible false y movimientos vacíos.',
     'No extraigas ni incluyas número de cuenta, número de tarjeta, saldo, límite de crédito ni nombre del titular.',
     'Tampoco extraigas RUT, CURP, RFC ni otros identificadores personales, aunque estén dentro de una fila.',
@@ -93,22 +106,118 @@ export function promptLectorMovimientos(pais: Pais): string {
   ].join('\n');
 }
 
+/**
+ * What we ask the model for: the same rows without length, count or range caps, and with a money amount
+ * that may come as text. Unknown fields are dropped, never kept. `acotarLectura` trims and normalizes by
+ * code, so a long or oddly formatted answer is fixed instead of becoming an error (same pattern as PR #92).
+ */
+const SalidaLectorMovimientos = z.object({
+  legible: z.boolean(),
+  movimientos: z.array(z.object({
+    n: z.number().nullish(),
+    fecha: z.string(),
+    comercio: z.string(),
+    comercioNormalizado: z.string().nullish(),
+    monto: z.union([z.number(), z.string()]),
+    moneda: z.string().nullish(),
+    fechaCorte: z.string().nullish(),
+  })),
+  fechaCorte: z.string().nullish(),
+});
+type SalidaLectorMovimientos = z.infer<typeof SalidaLectorMovimientos>;
+
+/** Counts of what the normalization changed. Numbers only: never document content. */
+export type AjustesLectura = {
+  filasModelo: number; recortadas: number; descartadas: number; montosTexto: number; monedaCorregida: number;
+  textosLargos: number;
+};
+
+const FECHA = z.iso.date();
+const fechaValida = (v: unknown): v is string => typeof v === 'string' && FECHA.safeParse(v.trim()).success;
+
+/** "$1,299.00", "-642.50", "(215.90)" or "1 299,00 MXN" → number. null if it is not an amount. */
+export function montoDeTexto(valor: number | string): number | null {
+  if (typeof valor === 'number') return Number.isFinite(valor) ? valor : null;
+  let t = normalizarDigitos(valor).replace(/\s|\$|MXN|CLP|MN/gi, '').replace(/[−–]/g, '-');
+  const negativo = /^\(.*\)$/.test(t) || t.startsWith('-') || t.endsWith('-');
+  t = t.replace(/[()+-]/g, '');
+  // A comma followed by exactly two final digits is a decimal comma; any other comma groups thousands.
+  t = /,\d{2}$/.test(t) && !t.includes('.') ? t.replace(/\./g, '').replace(',', '.') : t.replace(/,/g, '');
+  if (!/^\d+(\.\d+)?$/.test(t)) return null;
+  const n = Number(t);
+  return Number.isFinite(n) ? (negativo ? -n : n) : null;
+}
+
+/** A field over 80 characters is cut; if it carries 8+ digits, they are masked before the cut, so no partial number survives it. */
+function acotarTexto(texto: string): string {
+  const limpio = normalizarDigitos(texto).trim();
+  if (limpio.length <= 80) return limpio;
+  return (digitosDe(limpio).length >= 8 ? limpio.replace(/\d/g, '•') : limpio).slice(0, 80).trim();
+}
+
+/**
+ * Brings the model's answer into the contract: at most 40 rows, numbered by position, texts of up to 80
+ * characters, amounts as numbers and the currency of the statement's country. A row without a valid date or
+ * amount is dropped (it cannot be claimed); everything else is kept. The privacy filter runs afterwards.
+ */
+export function acotarLectura(salida: SalidaLectorMovimientos, pais: Pais): { lectura: unknown; ajustes: AjustesLectura } {
+  const moneda = MONEDA_PAIS[pais];
+  const ajustes: AjustesLectura = { filasModelo: salida.movimientos.length, recortadas: 0, descartadas: 0, montosTexto: 0, monedaCorregida: 0, textosLargos: 0 };
+  const movimientos = [];
+  for (const fila of salida.movimientos) {
+    if (movimientos.length >= 40) { ajustes.recortadas++; continue; }
+    const monto = montoDeTexto(fila.monto);
+    if (typeof fila.monto === 'string') ajustes.montosTexto++;
+    const comercio = acotarTexto(fila.comercio);
+    if (!fechaValida(fila.fecha) || monto === null || Math.abs(monto) > 1e8 || !comercio) { ajustes.descartadas++; continue; }
+    if (fila.comercio.trim().length > 80 || (fila.comercioNormalizado?.trim().length ?? 0) > 80) ajustes.textosLargos++;
+    if (fila.moneda !== moneda) ajustes.monedaCorregida++;
+    const corte = fila.fechaCorte?.trim();
+    movimientos.push({
+      n: movimientos.length + 1, fecha: fila.fecha.trim(), comercio,
+      comercioNormalizado: acotarTexto(fila.comercioNormalizado || fila.comercio), monto, moneda,
+      ...(corte && fechaValida(corte) ? { fechaCorte: corte } : {}),
+    });
+  }
+  const corte = salida.fechaCorte?.trim();
+  return { lectura: { legible: salida.legible, movimientos, fechaCorte: corte && fechaValida(corte) ? corte : null }, ajustes };
+}
+
+/** Failure class without content: cancellation, schema, filter or provider. */
+export function motivoFallaLector(e: unknown): string {
+  if (e instanceof Error && (e.name === 'AbortError' || e.name === 'TimeoutError')) return 'tope de tiempo';
+  if (e instanceof ErrorReclamo) return 'filtro de datos sensibles';
+  if (NoObjectGeneratedError.isInstance(e) || TypeValidationError.isInstance(e)) return 'salida fuera del esquema';
+  return 'proveedor';
+}
+
+const hayAjustes = (a: AjustesLectura) => a.recortadas + a.descartadas + a.montosTexto + a.monedaCorregida + a.textosLargos > 0;
+
 export function crearLectorMovimientos(modelo: LanguageModel) {
   return async ({ imagen, pais }: { imagen: Imagen; pais: Pais }, c: Contexto): Promise<LecturaMovimientos> => {
     c.signal.throwIfAborted();
     await c.emitir({ tipo: 'agente.paso', agente: 'lector', texto: 'Leyendo las fechas, los comercios y los montos', herramienta: 'ver_imagen', enlace: null });
+    const desde = Date.now();
     try {
       const { object } = await generateObject({
-        model: modelo, schema: LecturaMovimientos, system: ENCABEZADO, maxOutputTokens: 4000,
+        // Extraction, not writing: temperature 0 so the same statement reads the same way every time.
+        model: modelo, schema: SalidaLectorMovimientos, system: ENCABEZADO, maxOutputTokens: 4000, temperature: 0,
         messages: [{ role: 'user', content: [
-          { type: 'text', text: promptLectorMovimientos(pais) },
+          { type: 'text', text: promptLectorMovimientos(pais, c.hoy) },
           { type: 'image', image: imagen.bytes, mediaType: imagen.mime },
         ] }],
         ...deCorrida(c.signal),
       });
       c.signal.throwIfAborted();
-      return filtrarLecturaMovimientos(object);
+      const { lectura, ajustes } = acotarLectura(object, pais);
+      if (hayAjustes(ajustes)) {
+        console.warn(`[lector movimientos] salida ajustada · ${Object.entries(ajustes).map(([k, v]) => `${k}=${v}`).join(' · ')}`);
+      }
+      return filtrarLecturaMovimientos(lectura);
     } catch (error) {
+      // Only the failure class, the time and safe metadata: never the document, the model output or its cause.
+      const motivo = c.signal.aborted ? 'tope de tiempo' : motivoFallaLector(error);
+      console.warn(`[lector movimientos] falla · motivo=${motivo} · ${Date.now() - desde} ms · ${diagnosticoError(error)}`);
       c.signal.throwIfAborted();
       if (error instanceof Error && error.name === 'AbortError') throw error;
       // Only schema failures are data errors. Never expose raw provider output or its cause.

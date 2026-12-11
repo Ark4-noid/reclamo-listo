@@ -36,6 +36,8 @@ export const PROMPT_CLASIFICADOR = [
   'Indica confianza de 0 a 1. Una foto que no es un documento es otro.',
   'pais: MX o CL solo si lo respalda el documento; si no, null.',
   'Señales de país: moneda MXN/CLP, RFC/RUT del emisor, IVA 16%/19%, dominio .mx/.cl.',
+  'En un estado de cuenta, el formato de los montos también es señal: $1,299.00 (coma de miles y dos decimales)',
+  'respalda MX con paisOrigen documento; $1.299 (punto de miles, sin decimales) respalda CL.',
   'En un pase de abordar, aeropuertos o ciudades de México (MEX, GDL, CUN, MTY…) respaldan MX con paisOrigen documento.',
   'No copies identificadores personales, números de tarjeta, cuentas, RFC ni RUT.',
   'paisOrigen: documento cuando encuentres respaldo; supuesto cuando no.',

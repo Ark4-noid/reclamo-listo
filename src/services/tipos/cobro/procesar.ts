@@ -2,7 +2,7 @@
 // Preferimos no detectar a reclamar un cobro legítimo: sin una selección inequívoca, se pregunta.
 import {
   ErrorReclamo, Relato, type AgenteId, type AnalisisDerecho, type CanalReclamo, type Caso, type Cobro,
-  type Fecha, type Hechos,
+  type Fecha, type Hechos, type LecturaMovimientos,
 } from '@/contracts';
 import { diasEntre, fechaSinAnio, montoConMoneda, sumarDias } from '@/lib/fechas';
 import { detectarAnomalias, resolverViaCobro, type DeteccionCobros, type MovimientoCentavos, type SenalCobro } from '@/services/cobros';
@@ -24,6 +24,27 @@ export const SIN_CANAL_BANCO: CanalReclamo = {
 };
 
 const corto = (t: string, n: number) => (t.length <= n ? t : `${t.slice(0, n - 1)}…`);
+
+/** The reader only gets a second try if this much is left of its own window after the run's reserve. */
+export const MINIMO_REINTENTO_LECTOR_MS = 10_000;
+
+/**
+ * Why a reading left no charge to claim, or null if it left at least one. Counts and the branch name only:
+ * never a merchant, an amount or a date, so it can go to the logs.
+ */
+export function motivoSinCargos(lectura: LecturaMovimientos, filas: readonly MovimientoCentavos[]): string | null {
+  const positivas = filas.filter(f => f.montoCentavos > 0).length;
+  if (positivas > 0) return null;
+  const negativas = filas.filter(f => f.montoCentavos < 0).length;
+  const otraMoneda = lectura.movimientos.filter(m => m.moneda !== 'MXN').length;
+  const rama = !lectura.legible ? 'ilegible'
+    : !lectura.movimientos.length ? 'sin filas'
+      : negativas > 0 ? 'montos negativos'
+        : otraMoneda > 0 ? 'otra moneda'
+          : 'filas descartadas';
+  return `rama=${rama} · legible=${lectura.legible} · filasLector=${lectura.movimientos.length} · filasSaneadas=${filas.length}`
+    + ` · positivas=${positivas} · negativas=${negativas} · otraMoneda=${otraMoneda}`;
+}
 
 /** Filas que se guardan mientras la persona elige: nunca se reclaman sin su selección (§4, «revísalo tú»). */
 function candidatas(filas: readonly MovimientoCentavos[], deteccion: DeteccionCobros | null, sugeridas: readonly MovimientoCentavos[]): number[] {
@@ -99,13 +120,28 @@ export async function procesarCobro(caso: Caso, contexto: ContextoTipo): Promise
     if (!imagen) throw new ErrorReclamo('CAPTURA_SIN_MOVIMIENTOS');
     await inicio('lector', 'Leyendo tu estado de cuenta');
     await paso('lector', 'Leo solo fecha, comercio y monto. No leemos tu número de cuenta ni tu saldo.', 'ver_imagen');
-    const lectura = await llamar('lector', TIEMPOS.lector, equipo => {
-      const leer = equipo.lectorMovimientos;
-      if (!leer) throw new ErrorReclamo('CAPTURA_SIN_MOVIMIENTOS');
-      return leer({ imagen, pais: 'MX' });
+    const leer = () => llamar('lector', TIEMPOS.lector, equipo => {
+      const lector = equipo.lectorMovimientos;
+      if (!lector) throw new ErrorReclamo('CAPTURA_SIN_MOVIMIENTOS');
+      return lector({ imagen, pais: 'MX' });
     });
-    if (!lectura.legible) throw new ErrorReclamo('CAPTURA_SIN_MOVIMIENTOS');
-    filas = filasSaneadas(lectura.movimientos, lectura.fechaCorte);
+    let lectura = await leer();
+    filas = lectura.legible ? filasSaneadas(lectura.movimientos, lectura.fechaCorte) : [];
+    // A reading without charges used to end here with no trace. Now the branch is logged (counts only, never
+    // content) and, if the run still has time for it, the reader gets one more try before giving up.
+    let motivo = motivoSinCargos(lectura, filas);
+    if (motivo && contexto.restante() - TIEMPOS.lector.reserva >= MINIMO_REINTENTO_LECTOR_MS) {
+      console.warn(`[cobro] lectura sin cargos · intento=1 · reintento · ${motivo}`);
+      seguir();
+      lectura = await leer();
+      filas = lectura.legible ? filasSaneadas(lectura.movimientos, lectura.fechaCorte) : [];
+      motivo = motivoSinCargos(lectura, filas);
+      if (!motivo) console.warn('[cobro] lectura sin cargos · intento=2 · recuperada');
+      else console.warn(`[cobro] lectura sin cargos · intento=2 · ${motivo}`);
+    } else if (motivo) {
+      console.warn(`[cobro] lectura sin cargos · intento=1 · sin tiempo para reintentar · ${motivo}`);
+    }
+    if (motivo) throw new ErrorReclamo('CAPTURA_SIN_MOVIMIENTOS');
     fechaCorte = lectura.fechaCorte && filas.every(f => f.fecha <= lectura.fechaCorte!) && lectura.fechaCorte <= hoy ? lectura.fechaCorte : null;
     await resultado('lector', `Leí ${filas.length} movimientos`, []);
   }
