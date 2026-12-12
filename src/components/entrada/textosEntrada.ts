@@ -15,6 +15,8 @@ export const FRASE_APROBACION = 'No enviamos ningún reclamo sin que tú lo apru
 /** La foto se sube al elegirla: se dice antes de elegirla. */
 export const AYUDA_SUBIDA = 'Al elegirla, subimos tu foto para leerla.';
 export const AYUDA_ORDEN = 'Puedes subir la foto antes o después de contarnos.';
+/** Primer paso con relato y sin foto: el equipo necesita el documento para empezar. */
+export const FALTA_FOTO = 'Ahora sube la foto del ticket, del pase de abordar o del estado de cuenta para empezar.';
 export const FORMATO_NO_LEGIBLE = 'Ese formato no lo podemos leer. Toma una captura de pantalla de la foto.';
 export const LEYENDO = 'Leyendo tu foto…';
 export const PAIS_NO_HABILITADO = 'Por ahora atendemos compras hechas en México';

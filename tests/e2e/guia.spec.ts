@@ -105,6 +105,8 @@ test.describe('Guía de uso', () => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.goto('/guia#kit-pruebas');
     const kit = page.locator('#kit-pruebas');
+    await expect(kit.getByRole('link', { name: 'Descargar todo el kit (.zip)' })).toHaveAttribute('href', '/demo/kit/kit-reclamo-listo.zip');
+    expect((await page.request.get('/demo/kit/kit-reclamo-listo.zip')).status()).toBe(200);
     await expect(kit.getByRole('heading', { level: 2 })).toHaveText('¿No tienes un documento a mano?');
     await expect(kit.getByRole('article')).toHaveCount(6);
     for (const link of await kit.getByRole('link', { name: 'Descargar PNG', exact: true }).all()) {

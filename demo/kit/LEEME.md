@@ -5,7 +5,7 @@ y elige **«Subir una foto»**. Si pide un relato, copia el archivo de texto ind
 También puedes descargar las imágenes y copiar los relatos desde **[la guía](https://reclamo-listo-omega.vercel.app/guia#kit-pruebas)** una vez desplegado este cambio.
 
 Todos los datos de transacciones y personas son inventados. Los documentos no tienen valor fiscal, bancario ni de viaje.
-No apruebes envíos ni registres avisos para este recorrido. La app no necesita datos personales para llegar a las primeras preguntas.
+Si apruebas una carta, llega a un buzón de prueba, nunca a la empresa. Para el recorrido completo, paso a paso, lee **[PASO-A-PASO.md](PASO-A-PASO.md)** o descarga **[todo el kit en un zip](https://reclamo-listo-omega.vercel.app/demo/kit/kit-reclamo-listo.zip)**.
 
 ## Recorrido rápido
 

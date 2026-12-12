@@ -23,7 +23,7 @@ import {
 } from './motorEntrada';
 import {
   AYUDA_ORDEN, BAJADA_INICIO, FORMATO_NO_LEGIBLE, FRASE_APROBACION, FRASE_CONFIANZA, NOMBRE_PAIS, POR_TIPO,
-  TIPOS, TITULO_INICIO, TITULO_INICIO_DESTACADA, FRASE_ESCUCHA, ejemploRelato,
+  TIPOS, TITULO_INICIO, TITULO_INICIO_DESTACADA, FRASE_ESCUCHA, ejemploRelato, FALTA_FOTO,
 } from './textosEntrada';
 import { CONFIANZA_EXTRA, ENLACE_EQUIPO, ROTULO_HEROE, bajadaHeroe, queTraer } from '../landing/textosLanding';
 import css from './EntradaUnica.module.css';

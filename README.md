@@ -15,7 +15,7 @@ Deskathon 2026, «Agentes para todos». Equipo **SHINSEKAI**: Daniel Suares.
 ## Probar en 5 minutos
 
 Sin documentos propios: descarga los PNG y copia los relatos del **[kit para el jurado](demo/kit/LEEME.md)**,
-o hazlo desde la **[guía de la app](https://reclamo-listo-omega.vercel.app/guia#kit-pruebas)**.
+o hazlo desde la **[guía de la app](https://reclamo-listo-omega.vercel.app/guia#kit-pruebas)**. Todo junto, con el **[paso a paso](demo/kit/PASO-A-PASO.md)**: **[kit-reclamo-listo.zip](https://reclamo-listo-omega.vercel.app/demo/kit/kit-reclamo-listo.zip)**.
 Incluye compra con falla, suscripción, vuelo (con y sin fecha), cobro repetido y Plazos. Todos los datos son ficticios;
 puedes llegar a las preguntas o revisar el trabajo del equipo sin aprobar ningún envío.
 

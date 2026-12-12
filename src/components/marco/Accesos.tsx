@@ -17,7 +17,7 @@ const ENLACE =
 export function Accesos({ className }: Props) {
   const ruta = usePathname() ?? '/';
   return (
-    <nav aria-label="Accesos" className={['flex min-w-0 flex-wrap items-center justify-end gap-1 sm:gap-2', className].filter(Boolean).join(' ')}>
+    <nav aria-label="Accesos" className={['flex min-w-0 flex-wrap items-center justify-end gap-0.5 sm:gap-2', className].filter(Boolean).join(' ')}>
       <Link href="/guia" aria-current={paginaActual(ruta, '/guia')} className={ENLACE}>
         Guía
       </Link>
