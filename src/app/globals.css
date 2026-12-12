@@ -523,3 +523,17 @@
     }
   }
 }
+
+/* =========================================================
+   Bloque C · navegación (src/components/marco)
+   En celular hay una sola barra fija abajo. Si la pantalla trae la suya (deshacer, aprobar), la barra
+   de pestañas se esconde y el marco suelta el espacio que le guardaba.
+   Una barra fija de acción nueva se anuncia con el atributo data-barra-accion.
+   ========================================================= */
+@media (width < 64rem) {
+  .rl-marco { padding-bottom: calc(3.5rem + env(safe-area-inset-bottom)); }
+  body:has(:is([data-barra-accion], [data-barra-deshacer], #contenido .sticky.bottom-0, #contenido .fixed.bottom-0)) {
+    .rl-pestanas { display: none; }
+    .rl-marco { padding-bottom: 0; }
+  }
+}
