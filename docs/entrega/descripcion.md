@@ -48,7 +48,7 @@ Cuando una compra sale mal, casi nadie termina el reclamo. En Reclamo Listo sube
 | Campo | Valor |
 |---|---|
 | Repositorio (público) | https://github.com/Ark4-noid/reclamo-listo ⚠ Daniel lo hace público |
-| Video (2:00 o menos, visible sin cuenta) | ⚠ Daniel lo sube como no listado (1:51,9) |
+| Video (2:00 o menos, visible sin cuenta) | https://youtu.be/ikdZcMwqHCc (no listado, 1:51,9) |
 | Enlace para probarlo | https://reclamo-listo-omega.vercel.app |
 | Guía de uso | https://reclamo-listo-omega.vercel.app/guia |
 | Panel de Deska | `deska-panel/mis-reclamos/` y `deska-panel/plazos/` ⚠ cargados y enviados por Daniel |
