@@ -93,6 +93,8 @@ for (const zona of ZONAS) test.describe(zona, () => {
     await page.getByLabel('Tu correo').fill(PERSONA.correo);
     await page.getByRole('button', { name: 'Aprobar y enviar' }).click();
     await expect.poll(async () => (await leerCaso(request, id)).estado, { timeout: 30_000 }).toBe('enviado');
+    // El mismo título de enviado que ticket y vuelo.
+    await expect(page.getByRole('heading', { level: 1, name: 'Tu carta va en camino.' })).toBeVisible({ timeout: 15_000 });
 
     const caso = await leerCaso(request, id);
     expect(caso.cobro).toMatchObject({ via: 'comercio', montoReclamado: 1299, senalados: [4], fechaCorte: CORTE, limite: LIMITE });

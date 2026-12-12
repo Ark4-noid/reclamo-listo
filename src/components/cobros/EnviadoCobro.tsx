@@ -12,6 +12,7 @@ import { cuandoSeEnvio } from '@/components/cuandoSeEnvio';
 import { LineaTiempo } from '@/components/LineaTiempo';
 import { textoCopia, textoRecordatorio } from '@/components/promesaCorreo';
 import { TextoEscalamiento } from '@/components/TextoEscalamiento';
+import { TITULO_ENVIADO, TITULO_ENVIADO_DESTACADA } from '@/components/textos';
 import { PasosBanco } from './PasosBanco';
 
 type Props = { caso: Caso; onYaRespondieron: () => void };
@@ -31,8 +32,9 @@ export function EnviadoCobro({ caso, onYaRespondieron }: Props) {
   return (
     <div className="grid animate-aparecer items-start gap-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-8">
       <div className="flex min-w-0 flex-col gap-5 lg:gap-7">
-        <TituloPantalla destacada={banco ? 'guardada' : 'enviada'} bajada={banco ? 'Ahora preséntala tú en tu banco. Nosotros no la presentamos.' : undefined}>
-          {banco ? 'Listo. Tu solicitud de aclaración está guardada.' : 'Listo. Tu carta fue enviada.'}
+        <TituloPantalla destacada={banco ? 'guardada' : TITULO_ENVIADO_DESTACADA} bajada={banco ? 'Ahora preséntala tú en tu banco. Nosotros no la presentamos.' : undefined}>
+          {/* Al comercio sale una carta: el mismo título que ticket y vuelo. Al banco no sale nada: la presenta la persona. */}
+          {banco ? 'Listo. Tu solicitud de aclaración está guardada.' : TITULO_ENVIADO}
         </TituloPantalla>
         <LineaTiempo
           hitos={[

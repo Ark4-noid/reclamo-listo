@@ -11,6 +11,7 @@ import { plazosVisibles } from './caso/plazosVisibles';
 import { LineaTiempo } from './LineaTiempo';
 import { TextoEscalamiento } from './TextoEscalamiento';
 import { TRAMITE } from './escalamiento/tramite';
+import { TITULO_ENVIADO, TITULO_ENVIADO_DESTACADA } from './textos';
 import { urlPdf } from './clienteApi';
 import { cuandoSeEnvio } from './cuandoSeEnvio';
 import { textoCopia, textoRecordatorio } from './promesaCorreo';
@@ -40,7 +41,7 @@ export function PantallaEnviado({ caso, onYaRespondieron }: Props) {
   return (
     <div className="grid animate-aparecer items-start gap-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-8">
       <div className="flex min-w-0 flex-col gap-5 lg:gap-7">
-        <TituloPantalla destacada="en camino">Tu carta va en camino.</TituloPantalla>
+        <TituloPantalla destacada={TITULO_ENVIADO_DESTACADA}>{TITULO_ENVIADO}</TituloPantalla>
         {enJuego !== null && (
           <section aria-labelledby="titulo-en-juego" className="flex flex-col gap-1.5">
             <h2 id="titulo-en-juego" className="font-sans text-[15px] font-bold tracking-normal text-muted">En juego con {hechos.tienda}</h2>

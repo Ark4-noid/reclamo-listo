@@ -903,7 +903,7 @@ Regla: la cursiva va en la palabra que lleva la respuesta o el resultado. En tí
 | Seguimiento | ¿Ya te respondió Coppel? | el nombre de la tienda | La maqueta no marca ninguna |
 | Mis casos | Mis casos | casos | |
 | Resuelto | ¡Qué bueno! Reclamo resuelto. | resuelto | Título actual |
-| Cobros, enviado | Listo. Tu carta fue enviada. | enviada | Título actual |
+| Cobros, enviado | Tu carta va en camino. | en camino | El mismo de «Enviado» |
 | Cobros, guardado | Listo. Tu solicitud de aclaración está guardada. | guardada | Título actual |
 | Error | No pudimos terminar tu reclamo | ninguna | Regla de errores |
 | Vuelo | Esta aerolínea todavía no está disponible | ninguna | Regla de errores |
