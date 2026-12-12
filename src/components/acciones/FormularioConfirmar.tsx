@@ -97,7 +97,7 @@ export function FormularioConfirmar({ token, opciones, marcada, fija, leyenda, t
         ))}
       </fieldset>
       {estado === 'error' && (
-        <p role="alert" className="rounded-[10px] bg-error-bg px-4 py-3 text-[15px] font-bold text-error-fg">
+        <p role="alert" className="rl-aviso rl-aviso--error text-[15px] font-bold">
           {textos.noPudimos}
         </p>
       )}
@@ -106,10 +106,10 @@ export function FormularioConfirmar({ token, opciones, marcada, fija, leyenda, t
       </p>
       {!hidratado && (
         // Solo sin JavaScript (o antes de hidratar): «Confirmar» está deshabilitado y la salida es el caso.
-        <p className="rounded-[10px] bg-surface-2 px-4 py-3 text-[15px] text-muted">{textos.sinJavaScript}</p>
+        <p className="rounded-md bg-surface-2 px-4 py-3 text-[15px] text-muted">{textos.sinJavaScript}</p>
       )}
       <Boton type="submit" variante="primario" bloque disabled={ocupado || !hidratado}>
-        {ocupado ? <LoaderCircle aria-hidden className="animate-spin" /> : <Check aria-hidden />}
+        {ocupado ? <LoaderCircle aria-hidden className="animate-spin motion-reduce:animate-none" /> : <Check aria-hidden />}
         {fija ? 'Terminar' : 'Confirmar'}
       </Boton>
     </form>
