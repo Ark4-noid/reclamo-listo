@@ -25,7 +25,9 @@ export function crearClasificadorFalso(banderas: BanderasClasificacion = {}): Cl
       || (documento.tipo === 'suscripcion' && banderas.suscripciones)
       || (documento.tipo === 'pase_abordar' && banderas.vuelos)
       || (documento.tipo === 'estado_cuenta' && banderas.cobros));
-    const paisDocumento = documento ? (/chile|\bcl\b|\brut\b/.test(marcador) ? 'CL' : 'MX') : null;
+    // El estado de cuenta de demo trae Ciudad de México y MXN impresos: México por documento, sin mirar bytes sueltos.
+    const paisDocumento = porContenido === 'estado_cuenta' ? 'MX'
+      : documento ? (/chile|\bcl\b|\brut\b/.test(marcador) ? 'CL' : 'MX') : null;
     const paisZona = zonaHoraria === 'America/Santiago' || zonaHoraria === 'America/Punta_Arenas' ? 'CL' : null;
     return Clasificacion.parse({
       tipo: activo ? documento.tipo : 'otro',
