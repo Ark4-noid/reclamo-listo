@@ -1,7 +1,9 @@
 import Link from 'next/link';
-import { ExternalLink, ReceiptText, Send } from 'lucide-react';
+import { ExternalLink, ReceiptText } from 'lucide-react';
 import { textoSolicitud, type Suscripcion } from '@/contracts';
 import { BotonCopiar } from '../BotonCopiar';
+import { Kicker } from '../caso/Kicker';
+import { TituloPantalla } from '../caso/TituloPantalla';
 import { Tarjeta } from '../ui/Tarjeta';
 import { clasesBoton } from '../ui/clasesBoton';
 import { DondeSeCancela } from './DondeSeCancela';
@@ -23,12 +25,12 @@ export function PantallaSolicitudEnviada({ suscripcion }: Props) {
   return (
     <div className="grid animate-aparecer items-start gap-5 lg:grid-cols-[7fr_5fr] lg:gap-8">
       <div className="grid gap-4">
-        <div className="grid gap-2">
-          <h1 className="text-[28px] leading-[1.2] font-bold tracking-[-0.02em] text-balance lg:text-[34px] lg:leading-[1.15]">
-            Solicitud enviada. Falta cancelar en tu cuenta.
-          </h1>
-          {hayPagina && <p className="max-w-[60ch] text-lg text-muted">Nosotros no entramos a tu cuenta. Termina la cancelación aquí:</p>}
-        </div>
+        <TituloPantalla
+          destacada="enviada"
+          bajada={hayPagina ? 'Nosotros no entramos a tu cuenta. Termina la cancelación aquí:' : undefined}
+        >
+          Solicitud enviada. Falta cancelar en tu cuenta.
+        </TituloPantalla>
 
         {hayPagina && canal.urlCancelacion && (
           <a href={canal.urlCancelacion} target="_blank" rel="noopener noreferrer" className={clasesBoton({ bloque: true, className: 'lg:w-auto lg:justify-self-start' })}>
@@ -36,20 +38,18 @@ export function PantallaSolicitudEnviada({ suscripcion }: Props) {
           </a>
         )}
 
-        {sinCancelar && <p role="status" className="aviso-ambar">{sinCancelar}</p>}
+        {sinCancelar && <p role="status" className="rl-aviso rl-aviso--turn">{sinCancelar}</p>}
 
         <DondeSeCancela canal={canal} servicio={datos.servicio} />
 
-        <Link href="/" className="enlace justify-self-start gap-2">
+        <Link href="/" className="rl-enlace justify-self-start gap-2">
           <ReceiptText aria-hidden className="size-5 shrink-0" /> ¿Te cobraron igual? Haz un reclamo
         </Link>
       </div>
 
       <div className="grid gap-4 lg:sticky lg:top-6">
         <Tarjeta como="section" className="grid gap-1.5 text-[15px] break-words" aria-labelledby="titulo-correo">
-          <h2 id="titulo-correo" className="mb-1 flex items-center gap-2 font-sans text-[13px] leading-tight font-bold tracking-[0.06em] text-muted uppercase">
-            <Send aria-hidden className="size-4" /> El correo que enviamos
-          </h2>
+          <Kicker id="titulo-correo" className="mb-1">El correo que enviamos</Kicker>
           {decision?.para && <p><b>Para:</b> {decision.para} <span className="text-muted">(buzón de prueba)</span></p>}
           <p><b>Asunto:</b> {decision?.asunto ?? solicitud.asunto}</p>
           {persona && <p><b>Te responden a:</b> {persona.correo}</p>}

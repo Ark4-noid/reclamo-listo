@@ -1,7 +1,7 @@
 import { useId } from 'react';
-import { MapPin } from 'lucide-react';
 import type { CanalCancelacion } from '@/contracts';
-import { TituloBloque } from '../TituloBloque';
+import { Kicker } from '../caso/Kicker';
+import { Personaje } from '../marca/Personaje';
 import { dominioDe } from '../textos';
 import { Tarjeta } from '../ui/Tarjeta';
 import { NotaDemo } from './NotaDemo';
@@ -22,7 +22,12 @@ export function DondeSeCancela({ canal, servicio, sinMarco = false, sinTitulo = 
   const encontrado = canal.tipo === 'pagina' && canal.urlCancelacion !== null;
   const contenido = (
     <>
-      {!sinTitulo && <TituloBloque id={titulo} icono={MapPin}>Dónde se cancela</TituloBloque>}
+      {!sinTitulo && (
+        <div className="flex items-center gap-2.5">
+          <Personaje agente="detective" tam={32} />
+          <Kicker id={titulo}>Dónde se cancela</Kicker>
+        </div>
+      )}
 
       {encontrado && canal.urlCancelacion ? (
         <>
@@ -33,7 +38,7 @@ export function DondeSeCancela({ canal, servicio, sinMarco = false, sinTitulo = 
           {canal.origen === 'pagina' && canal.fuenteUrl && (
             <p>
               <span className="font-bold">Lo confirmamos en:</span>{' '}
-              <a href={canal.fuenteUrl} target="_blank" rel="noopener noreferrer" className="enlace break-all">
+              <a href={canal.fuenteUrl} target="_blank" rel="noopener noreferrer" className="rl-enlace break-all">
                 {canal.fuenteTitulo ?? dominioDe(canal.fuenteUrl)}
               </a>
             </p>
@@ -48,7 +53,7 @@ export function DondeSeCancela({ canal, servicio, sinMarco = false, sinTitulo = 
       )}
 
       <div className="grid gap-1.5">
-        <h3 className="font-bold">Pasos</h3>
+        <h3 className="font-sans font-bold">Pasos</h3>
         {!canal.pasosVerificados && <p className="text-muted">Pasos generales: no pudimos confirmar los de {servicio}.</p>}
         <ol className="grid list-decimal gap-1.5 pl-5">
           {canal.pasos.map(paso => <li key={paso}>{paso}</li>)}

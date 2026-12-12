@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
+import { TituloPantalla } from '@/components/caso/TituloPantalla';
 import { FormularioSuscripcion } from '@/components/suscripcion/FormularioSuscripcion';
 import { enMantenimiento, suscripcionesActivas } from '@/lib/env';
 
@@ -15,7 +16,7 @@ export default function RegistrarSuscripcion() {
   if (enMantenimiento()) {
     return (
       <main className={PRINCIPAL}>
-        <h1 className="text-[28px] leading-[1.2] font-bold tracking-[-0.02em]">Estamos en mantenimiento. Vuelve en un rato.</h1>
+        <TituloPantalla>Estamos en mantenimiento. Vuelve en un rato.</TituloPantalla>
       </main>
     );
   }
@@ -23,11 +24,10 @@ export default function RegistrarSuscripcion() {
   return (
     <main className={`${PRINCIPAL} grid items-start gap-6 lg:grid-cols-[5fr_7fr] lg:gap-10`}>
       <header className="grid gap-3 lg:sticky lg:top-6">
-        <Link href="/" className="enlace justify-self-start gap-1.5"><ArrowLeft aria-hidden className="size-5 shrink-0" /> Reclamos</Link>
-        <h1 className="text-[28px] leading-[1.2] font-bold tracking-[-0.02em] text-balance lg:text-[40px] lg:leading-[1.1]">
+        <Link href="/" className="rl-enlace justify-self-start gap-1.5"><ArrowLeft aria-hidden className="size-5 shrink-0" /> Reclamos</Link>
+        <TituloPantalla destacada="antes" bajada="Sube el correo de bienvenida. Un día antes del cobro te avisamos, con la cancelación lista.">
           ¿Prueba gratis? Te avisamos antes de que te cobren.
-        </h1>
-        <p className="max-w-[60ch] text-lg text-muted">Sube el correo de bienvenida. Un día antes del cobro te avisamos, con la cancelación lista.</p>
+        </TituloPantalla>
       </header>
 
       <FormularioSuscripcion />
