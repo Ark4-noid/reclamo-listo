@@ -13,6 +13,7 @@ import {
 } from '@/contracts';
 import { fechaSinAnio, hoyEn, montoConMoneda, sumarDias } from '@/lib/fechas';
 import { TOTAL_MS, conSenal, crearPresupuesto } from '../presupuesto';
+import { diagnosticoError } from '../diagnosticoError';
 import { calcularAviso } from './aviso';
 import { cruzarSuscripcion } from './cruce';
 import { solicitudDePlantilla } from './plantilla';
@@ -140,7 +141,7 @@ export function crearOrquestadorSuscripcion(agentes: () => AgentesSuscripcion, o
         try {
           await deps.suscripciones.agregarEvento(id, runId, evento);
         } catch (e) {
-          if (!(e instanceof CorridaObsoleta)) registrar(`[suscripción ${runId}] evento ${evento.tipo} no guardado: ${e instanceof Error ? e.message : String(e)}`);
+          if (!(e instanceof CorridaObsoleta)) registrar(`[suscripción ${runId}] evento ${evento.tipo} no guardado: ${diagnosticoError(e)}`);
         }
       });
       cola = turno; // `turno` no rechaza nunca
@@ -183,7 +184,7 @@ export function crearOrquestadorSuscripcion(agentes: () => AgentesSuscripcion, o
           return await conSenal(Promise.resolve().then(() => f(contexto)), signal);
         } catch (e) {
           vencio = signal.aborted;
-          fin = signal.aborted ? 'tope agotado' : `falló: ${e instanceof Error ? e.message : String(e)}`;
+          fin = signal.aborted ? 'tope agotado' : `falló: ${diagnosticoError(e)}`;
           throw e;
         } finally {
           abierto = false;
@@ -238,7 +239,7 @@ export function crearOrquestadorSuscripcion(agentes: () => AgentesSuscripcion, o
         seguir();
         canal = canalDeRespaldo(datos.servicio);
         await falla('detective', 'No pude revisar la página de ayuda', true);
-        registrar(`[suscripción ${runId}] detective sin resultado: ${e instanceof Error ? e.message : String(e)}`);
+        registrar(`[suscripción ${runId}] detective sin resultado: ${diagnosticoError(e)}`);
       }
       const encontrado = resultadoDelDetective(canal);
       await resultado('detective', encontrado.texto, encontrado.datos);
@@ -283,7 +284,7 @@ export function crearOrquestadorSuscripcion(agentes: () => AgentesSuscripcion, o
       cierre = { estado: cambios.aviso ? 'vigilando' : 'preparada', cambios };
     } catch (e) {
       obsoleta = e instanceof CorridaObsoleta;
-      if (!obsoleta && !(e instanceof ErrorAgente)) registrar(`[suscripción ${runId}] error: ${e instanceof Error ? e.stack ?? e.message : String(e)}`);
+      if (!obsoleta && !(e instanceof ErrorAgente)) registrar(`[suscripción ${runId}] error: ${diagnosticoError(e)}`);
       cierre = { estado: 'error', error: aErrorSuscripcion(e), cambios: { ...parcial } };
     }
     // Desde aquí la corrida no emite nada más: un agente que termine tarde no puede cambiar nada.
@@ -319,7 +320,7 @@ export function crearOrquestadorSuscripcion(agentes: () => AgentesSuscripcion, o
       const reserva = cierre.estado === 'error' ? 0 : Math.min(RESERVA_CIERRE_EN_ERROR_MS, presupuesto.restante() / 2);
       if (await cerrar(cierre, presupuesto.restante() - reserva) === 'obsoleta') final = 'corrida obsoleta';
     } catch (e) {
-      registrar(`[suscripción ${runId}] no se pudo cerrar en ${cierre.estado}: ${e instanceof Error ? e.message : String(e)}`);
+      registrar(`[suscripción ${runId}] no se pudo cerrar en ${cierre.estado}: ${diagnosticoError(e)}`);
       pendiente = e;
       if (cierre.estado !== 'error' || !(e instanceof CierreSinRespuesta)) {
         // Sin respuesta: un error terminal saca el registro de `procesando`, y con eso el repositorio
@@ -330,7 +331,7 @@ export function crearOrquestadorSuscripcion(agentes: () => AgentesSuscripcion, o
           final = await cerrar(enError(codigo), presupuesto.restante()) === 'obsoleta' ? 'corrida obsoleta' : codigo;
           pendiente = null;
         } catch (e2) {
-          registrar(`[suscripción ${runId}] no se pudo cerrar en error: ${e2 instanceof Error ? e2.message : String(e2)}`);
+          registrar(`[suscripción ${runId}] no se pudo cerrar en error: ${diagnosticoError(e2)}`);
           pendiente = e2;
         }
       }

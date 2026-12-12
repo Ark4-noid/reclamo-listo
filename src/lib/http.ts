@@ -5,12 +5,13 @@ import {
   type CodigoError, type ProblemaCarta, type RespuestaError,
 } from '@/contracts';
 import { enMantenimiento } from './env';
+import { diagnosticoError } from '@/orchestrator/diagnosticoError';
 
 export function respuestaError(codigo: CodigoError, problemas?: ProblemaCarta[]): Response {
   const cuerpo: RespuestaError = {
     error: { codigo, mensaje: mensajeError(codigo), ...(problemas ? { problemas } : {}) },
   };
-  return Response.json(cuerpo, { status: httpDeError(codigo), headers: { 'Cache-Control': 'no-store' } });
+  return json(cuerpo, httpDeError(codigo));
 }
 
 export function json(datos: unknown, status = 200): Response {
@@ -36,11 +37,11 @@ export async function manejar(opciones: Opciones, fn: () => Promise<Response>): 
     return await fn();
   } catch (e) {
     if (e instanceof ErrorReclamo) {
-      if (httpDeError(e.codigo) >= 500) console.error(`[api] ${e.codigo}`, e.cause ?? '');
+      if (httpDeError(e.codigo) >= 500) console.error(`[api] ${e.codigo}`, diagnosticoError(e));
       return respuestaError(e.codigo, e.codigo === 'CARTA_NO_VALIDA' ? e.problemas : undefined);
     }
     if (e instanceof ZodError || e instanceof SyntaxError) return respuestaError('DATOS_INVALIDOS');
-    console.error('[api] ERROR_INTERNO', e instanceof Error ? e.message : e);
+    console.error('[api] ERROR_INTERNO', diagnosticoError(e));
     return respuestaError('ERROR_INTERNO');
   }
 }
