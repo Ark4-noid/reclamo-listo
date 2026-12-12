@@ -5,7 +5,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
 /**
- * Marca en <html>: el movimiento ya tomó el control y la espera en CSS del héroe (landing.module.css) se apaga.
+ * Marca en <html>: el movimiento ya tomó el control.
  * Vale «» mientras el héroe entra y «listo» cuando quedó en su estado final (las pruebas miden ese estado).
  */
 const MARCA = 'data-rl-mov';
@@ -18,9 +18,9 @@ const todos = (selector: string, raiz: ParentNode) => Array.from(raiz.querySelec
 const bajoElPliegue = (el: Element) => el.getBoundingClientRect().top > window.innerHeight * 0.92;
 
 /**
- * Entrada del héroe en secuencia: todo menos el rótulo y el título, que se pintan de inmediato (el título es el LCP).
- * En una carga completa la espera en CSS las tiene escondidas hasta aquí; si esa espera ya venció (hidratación lenta)
- * no se vuelven a esconder. En una navegación interna React las acaba de crear y el fundido parte sin salto.
+ * Entrada del héroe en secuencia: todo menos el rótulo y el título (el título es el LCP). Solo ocurre en una
+ * navegación interna, donde React acaba de crear las piezas y el fundido parte sin salto. En una carga completa
+ * el héroe ya está pintado y no se esconde: no espera al script.
  */
 function entradaHeroe(): void {
   const zona = document.getElementById('entrada');
@@ -63,30 +63,29 @@ function revelado(landing: HTMLElement): void {
   });
 }
 
-/** Caminos: cada tarjeta se enciende al entrar: sube, el disco de su ícono se llena y el ícono cae en su sitio. */
-function caminos(landing: HTMLElement): void {
-  const tarjetas = todos('[data-camino]', landing).filter(bajoElPliegue);
-  if (!tarjetas.length) return;
-  gsap.set(tarjetas, { opacity: 0, y: 24 });
-  for (const t of tarjetas) {
-    gsap.set(todos('[data-camino-luz]', t), { scale: 0 });
-    gsap.set(todos('[data-camino-icono]', t), { scale: 0.5, rotate: -14, opacity: 0 });
+/**
+ * Escenas del héroe: el papel de cada viñeta queda meciéndose apenas. En una navegación interna, además, las
+ * viñetas entran en cadena; en una carga completa ya están pintadas y no se esconden.
+ * Va antes de `entradaHeroe`, que es quien marca que el movimiento tomó el control.
+ */
+function escenas(landing: HTMLElement): void {
+  const vinetas = todos('[data-escena]', landing);
+  if (!vinetas.length) return;
+  const cargaCompleta = !document.documentElement.hasAttribute(MARCA);
+  const enEspera = vinetas[0]?.getAnimations().length !== 0;
+  if (!cargaCompleta || enEspera) {
+    gsap.fromTo(
+      vinetas,
+      { opacity: 0, y: 22, scale: 0.94 },
+      { opacity: 1, y: 0, scale: 1, duration: 0.7, ease: 'back.out(1.4)', stagger: 0.1, delay: 0.15, clearProps: 'opacity,transform' },
+    );
   }
-  ScrollTrigger.batch(tarjetas, {
-    start: 'top 88%',
-    once: true,
-    onEnter: lote =>
-      lote.forEach((t, i) => {
-        gsap
-          .timeline({ delay: i * 0.14, defaults: { overwrite: true } })
-          .to(t, { opacity: 1, y: 0, duration: 0.5, ease: SUAVE, clearProps: 'opacity,transform' })
-          .to(todos('[data-camino-luz]', t), { scale: 1, duration: 0.5, ease: 'back.out(1.8)', clearProps: 'transform' }, '-=0.3')
-          .to(
-            todos('[data-camino-icono]', t),
-            { scale: 1, rotate: 0, opacity: 1, duration: 0.45, ease: 'back.out(2.2)', clearProps: 'opacity,transform' },
-            '-=0.4',
-          );
-      }),
+  todos('[data-papel]', landing).forEach((papel, i) => {
+    gsap.fromTo(
+      papel,
+      { rotate: -2, y: 0 },
+      { rotate: 2, y: -5, duration: 3.2 + i * 0.5, ease: 'sine.inOut', repeat: -1, yoyo: true, delay: i * 0.3 },
+    );
   });
 }
 
@@ -105,7 +104,7 @@ function asomados(landing: HTMLElement): void {
 
 /**
  * El movimiento de la landing, en un solo componente cliente que no pinta nada: busca el héroe y los bloques
- * marcados (`data-revela`, `data-camino`, `data-asoma`) y los anima con GSAP. Solo `transform` y `opacity`.
+ * marcados (`data-escena`, `data-papel`, `data-revela`, `data-asoma`) y los anima con GSAP. Solo `transform` y `opacity`.
  * Con `prefers-reduced-motion` no hace nada: la página queda como la mandó el servidor.
  */
 export function MovimientoLanding() {
@@ -115,9 +114,9 @@ export function MovimientoLanding() {
     gsap.registerPlugin(ScrollTrigger);
     const medios = gsap.matchMedia();
     medios.add('(prefers-reduced-motion: no-preference)', () => {
+      escenas(landing);
       entradaHeroe();
       revelado(landing);
-      caminos(landing);
       asomados(landing);
     });
     // Con movimiento reducido no hubo entrada: la página ya está en su estado final.

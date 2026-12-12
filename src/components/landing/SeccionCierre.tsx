@@ -1,9 +1,9 @@
 import { Personaje } from '../marca/Personaje';
 import { BotonSubirFoto } from './BotonSubirFoto';
-import { EQUIPO } from './textosLanding';
+import { EQUIPO, NOTA_LIMITES } from './textosLanding';
 import css from './landing.module.css';
 
-/** Cierre: bloque oscuro con los siete personajes, que se asoman uno a uno, y un solo botón de vuelta a la entrada. */
+/** Cierre: bloque oscuro con los siete personajes, que se asoman uno a uno, un solo botón de vuelta a la entrada y la línea de la demostración. */
 export function SeccionCierre() {
   return (
     <section aria-labelledby="titulo-cierre" className={css.cierreCaja}>
@@ -22,6 +22,7 @@ export function SeccionCierre() {
         </h2>
         <p className={css.bajadaCierre}>Sube tu ticket. Nada se envía sin tu aprobación.</p>
         <BotonSubirFoto />
+        <p className={css.notaCierre}>{NOTA_LIMITES}</p>
       </div>
     </section>
   );
