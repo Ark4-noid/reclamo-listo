@@ -14,6 +14,7 @@ import { textoCopia, textoRecordatorio } from '@/components/promesaCorreo';
 import { TextoEscalamiento } from '@/components/TextoEscalamiento';
 import { TITULO_ENVIADO, TITULO_ENVIADO_DESTACADA } from '@/components/textos';
 import { PasosBanco } from './PasosBanco';
+import { nombreArchivoPdf } from '@/lib/nombrePdf';
 
 type Props = { caso: Caso; onYaRespondieron: () => void };
 
@@ -63,7 +64,7 @@ export function EnviadoCobro({ caso, onYaRespondieron }: Props) {
             <span><b>Modo demostración:</b> el correo se envía a un buzón de prueba, no {banco ? 'a tu banco' : 'al comercio'}.</span>
           </p>
         </section>
-        <a href={urlPdf(caso.id)} download="reclamo.pdf" className={clasesBoton({ variante: 'secundario', bloque: true })}>
+        <a href={urlPdf(caso.id)} download={nombreArchivoPdf(caso.hechos?.tienda)} className={clasesBoton({ variante: 'secundario', bloque: true })}>
           <Download aria-hidden />
           Descargar PDF
         </a>

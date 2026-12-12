@@ -7,6 +7,7 @@ import { Tarjeta } from '@/components/ui/Tarjeta';
 import { TituloPantalla } from './caso/TituloPantalla';
 import { urlPdf } from './clienteApi';
 import { CabezaEstado } from './flujos/CabezaEstado';
+import { nombreArchivoPdf } from '@/lib/nombrePdf';
 
 type Props = { caso: Caso };
 
@@ -17,7 +18,7 @@ export function PantallaResuelto({ caso }: Props) {
       {/* El Revisor cierra el caso: es quien cuidó la carta. */}
       <CabezaEstado agente="revisor"><ChipEstado estado="resuelto" /></CabezaEstado>
       <TituloPantalla destacada="resuelto" bajada="Guardamos tu carta 14 días por si la necesitas.">¡Qué bueno! Reclamo resuelto.</TituloPantalla>
-      <a href={urlPdf(caso.id)} download="reclamo.pdf" className={clasesBoton({ variante: 'secundario', bloque: true })}>
+      <a href={urlPdf(caso.id)} download={nombreArchivoPdf(caso.hechos?.tienda)} className={clasesBoton({ variante: 'secundario', bloque: true })}>
         <Download aria-hidden />
         Descargar PDF
       </a>

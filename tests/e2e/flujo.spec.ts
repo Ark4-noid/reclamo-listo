@@ -241,7 +241,12 @@ test.describe('Navegador · caso de México en 390 px', () => {
     await expect(page.getByText('Profeco cita a la empresa a conciliar en línea. Es gratis. La presentas tú desde tu cuenta de Concilianet; nosotros te dejamos todo escrito.')).toBeVisible();
     await expect(page.getByText(/Mi domicilio: \[TU DOMICILIO\]/)).toBeVisible();
     await expect(page.getByText('Entra a Concilianet y crea tu cuenta.')).toBeVisible();
-    await expect(page.getByText('Carta de reclamo en PDF (reclamo.pdf)')).toBeVisible();
+    // «Qué adjuntar» nombra el PDF como de verdad baja (Content-Disposition), no «reclamo.pdf».
+    const descarga = await page.request.get(`/api/casos/${id}/pdf`);
+    const nombrePdf = /filename="([^"]+)"/.exec(descarga.headers()['content-disposition'] ?? '')?.[1];
+    expect(nombrePdf).toMatch(/^reclamo-[a-z0-9-]+\.pdf$/);
+    await expect(page.getByText(`Carta de reclamo en PDF (${nombrePdf})`)).toBeVisible();
+    await expect(page.getByText('(reclamo.pdf)')).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Copiar texto' }).click();
     await expect(page.getByText('Copiado ✓')).toBeVisible();

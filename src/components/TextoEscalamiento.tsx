@@ -20,7 +20,7 @@ export function TextoEscalamiento({ casoId, escalamiento, tienda }: Props) {
     <div className="flex flex-col gap-4">
       <p className="text-[15px]">{bajadaEscalamiento(escalamiento, tienda)}</p>
       <TextoTramite texto={escalamiento.texto} />
-      <AdjuntosTramite casoId={casoId} documentos={escalamiento.documentos} titulo="h3" idTitulo="titulo-adjuntar-plegado" />
+      <AdjuntosTramite casoId={casoId} tienda={tienda} documentos={escalamiento.documentos} titulo="h3" idTitulo="titulo-adjuntar-plegado" />
       <PasosTramite pasos={escalamiento.pasos} titulo="h3" idTitulo="titulo-pasos-plegado" />
       {escalamiento.portalUrl && <BotonPortal url={escalamiento.portalUrl} nombre={escalamiento.portalNombre} />}
     </div>

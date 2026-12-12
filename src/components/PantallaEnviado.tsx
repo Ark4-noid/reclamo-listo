@@ -16,6 +16,7 @@ import { urlPdf } from './clienteApi';
 import { cuandoSeEnvio } from './cuandoSeEnvio';
 import { textoCopia, textoRecordatorio } from './promesaCorreo';
 import { FilaPunteada, ListaPunteada } from './ui/FilaPunteada';
+import { nombreArchivoPdf } from '@/lib/nombrePdf';
 
 type Props = {
   caso: Caso;
@@ -83,7 +84,7 @@ export function PantallaEnviado({ caso, onYaRespondieron }: Props) {
           </p>
         </section>
 
-        <a href={urlPdf(caso.id)} download="reclamo.pdf" className={clasesBoton({ variante: 'secundario', bloque: true })}>
+        <a href={urlPdf(caso.id)} download={nombreArchivoPdf(caso.hechos?.tienda)} className={clasesBoton({ variante: 'secundario', bloque: true })}>
           <Download aria-hidden />
           Descargar PDF
         </a>
