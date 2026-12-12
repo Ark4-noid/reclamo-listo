@@ -1,5 +1,7 @@
 # Guion del video · v2
 
+> **Histórico:** describe el plan o ensayo de video del día 11-12-2026; el comportamiento actual está en [la arquitectura técnica](../tecnica/arquitectura.md). El video de entrega está enlazado en el README; este archivo no certifica el montaje final.
+
 Reemplaza al guion v1 (`../spec/01-guion-demo.md`), que solo mostraba el reclamo por producto con falla. El caso de demostración sigue siendo el mismo (§1 de ese archivo): Mariana, la pantalla de 55" y el ticket ficticio.
 
 ## 1. Qué exige la entrega

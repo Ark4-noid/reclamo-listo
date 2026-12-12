@@ -22,6 +22,29 @@ async function aprobar(page: Page): Promise<void> {
 }
 
 test.describe('Vuelo retrasado · celular', () => {
+  test('conserva dos respuestas al recargar y permite revisarlas con Atrás', async ({ page }) => {
+    const id = await iniciarVuelo(page);
+    await expect(page.getByRole('heading', { name: '¿Cuánto pagaste por el boleto?' })).toBeVisible({ timeout: 60_000 });
+    await page.getByRole('textbox', { name: /Precio del boleto/ }).fill('1,749.00');
+    await page.getByRole('button', { name: 'Seguir', exact: true }).click();
+    await page.getByRole('button', { name: /Más de 4 horas/ }).click();
+    await expect(page.getByText('Pregunta 3 de 4')).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole('heading', { name: '¿Qué causa te dio la aerolínea?' })).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText('Pregunta 3 de 4')).toBeVisible();
+    await page.getByRole('button', { name: 'Atrás', exact: true }).click();
+    await expect(page.getByRole('button', { name: /Más de 4 horas/ })).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: 'Atrás', exact: true }).click();
+    await expect(page.getByRole('textbox', { name: /Precio del boleto/ })).toHaveValue('1749');
+    await page.getByRole('button', { name: 'Seguir', exact: true }).click();
+    await page.getByRole('button', { name: /Más de 4 horas/ }).click();
+    await page.getByRole('button', { name: /Falla técnica/ }).click();
+    await page.getByRole('button', { name: /Mi dinero de vuelta/ }).click();
+    await expect(page.locator('[data-compensacion="con-cifra"]').first()).toBeVisible({ timeout: 120_000 });
+    await expect.poll(async () => (await leerCaso(page, id)).caso.enviosDatos).toBe(1);
+    expect(await page.evaluate(caseId => Object.keys(localStorage).filter(key => key.startsWith(`rl:vuelo:preguntas:${caseId}:`)), id)).toEqual([]);
+  });
+
   test('EV-127 · EV-73 · EV-82: cuatro respuestas, una corrida, cifra con fórmula, aprobar y enviado', async ({ page }) => {
     const id = await iniciarVuelo(page);
 

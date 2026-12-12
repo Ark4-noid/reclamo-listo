@@ -1,5 +1,7 @@
 # 04 · Riesgos y planes B (núcleo)
 
+> **Histórico:** describe el plan del día 10-12-2026; el comportamiento actual está en [la arquitectura técnica](../../tecnica/arquitectura.md). Sus estimaciones, banderas de despliegue y contratos propuestos no son una descripción del estado actual.
+
 Ordenados por impacto. Siguen valiendo los de `../08-riesgos.md`.
 
 ## 1. Riesgos para lo que ya funciona

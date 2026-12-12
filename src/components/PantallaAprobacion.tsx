@@ -115,10 +115,10 @@ export function PantallaAprobacion({
   const bloqueo = bloqueoAprobar({ faltan, editando, ocupado });
   const fechaRecordatorio = fechaSinAnio(diaRecordatorio(pais, seguimientoPrevisto, new Date()));
 
-  const textoBoton = fallo ? 'Intentar de nuevo' : porCorreo ? 'Aprobar y enviar' : 'Guardar mi reclamo y descargar la carta';
+  const textoBoton = fallo ? 'Intentar de nuevo' : porCorreo ? 'Aprobar y enviar' : 'Guardar y descargar la carta';
   const nota = falta
     ?? (editando ? 'Guarda o cancela tus cambios para enviar.' : null)
-    ?? `Enviaremos la carta con ${documentoTipo ? `tu ${documentoTipo}` : tuComprobante(pais)} adjunto. El ${fechaRecordatorio} te recordamos revisar si te respondieron.`;
+    ?? `Sale con ${documentoTipo ? `tu ${documentoTipo}` : tuComprobante(pais)} adjunto. El ${fechaRecordatorio} te recordamos revisar.`;
 
   // Único camino de aprobación (botón y Enter en «Tu correo»): respeta la misma guarda que el botón.
   function aprobar() {
@@ -269,7 +269,7 @@ export function PantallaAprobacion({
       <TituloPantalla
         destacada="lista"
         bajada={escritorio
-          ? (pide ? 'Lee la carta. Si está bien, pon tu nombre y tu correo y la enviamos.' : 'Lee la carta. Si está bien, la enviamos.')
+          ? (pide ? 'Léela, pon tu nombre y tu correo, y la enviamos.' : 'Léela. Si está bien, la enviamos.')
           : <span className="break-words">{hechos.producto} · {hechos.tienda}{hechos.precio !== null && <> · {monto(hechos.precio, hechos.moneda)}</>}</span>}
       >
         Tu carta está lista.

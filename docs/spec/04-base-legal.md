@@ -1,5 +1,7 @@
 # 04 · Base legal
 
+> **Histórico:** describe el plan del día 10-12-2026; el comportamiento actual está en [la arquitectura técnica](../tecnica/arquitectura.md). Sus estimaciones, banderas de despliegue y contratos propuestos no son una descripción del estado actual.
+
 Verificada el 10-12-2026 contra el texto vigente. Solo incluye lo que el MVP usa: **producto nuevo, comprado a una empresa, que salió defectuoso**.
 
 **México es el caso obligatorio.** Chile se construye en una segunda etapa, solo si el flujo de México está estable (`07-plan-construccion.md`).

@@ -44,7 +44,7 @@ export function PantallaMisCasos({ enlacesActivos }: Props) {
 
   return (
     <main className="mx-auto grid w-full max-w-[1120px] gap-6 px-4 pt-6 pb-10 md:px-6 lg:gap-8 lg:px-8 lg:pt-8">
-      <TituloPantalla destacada="casos" bajada="Guardados en este dispositivo. No necesitas cuenta.">Mis casos</TituloPantalla>
+      <TituloPantalla destacada="casos" bajada="Guardados en este dispositivo, sin cuenta.">Mis casos</TituloPantalla>
 
       <div className="grid items-start gap-6 lg:grid-cols-[2fr_1fr] lg:gap-8">
         <section aria-label="Casos guardados en este dispositivo" className="grid gap-5" aria-busy={ordenados === null}>
@@ -58,7 +58,7 @@ export function PantallaMisCasos({ enlacesActivos }: Props) {
 
           {ordenados && ordenados.length === 0 && disponible !== false && (
             <Tarjeta className="grid justify-items-start gap-3">
-              <h2 className="text-[22px] leading-tight">Todavía no tienes casos en este dispositivo.</h2>
+              <h2 className="text-[22px] leading-tight">Aún no tienes casos aquí.</h2>
               <EnlaceBoton href="/" variante={enlacesActivos ? 'secundario' : 'primario'}>
                 <Plus aria-hidden className="size-[18px]" />
                 Nuevo caso

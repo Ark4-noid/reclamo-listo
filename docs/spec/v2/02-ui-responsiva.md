@@ -1,5 +1,7 @@
 # 02 · Interfaz responsiva
 
+> **Histórico:** describe el plan del día 11-12-2026; el comportamiento actual está en [la arquitectura técnica](../../tecnica/arquitectura.md). Sus estimaciones, banderas de despliegue y contratos propuestos no son una descripción del estado actual.
+
 Hoy la app es una columna de 640 px centrada. En v2 cada pantalla tiene **dos layouts diseñados**: celular (375 px) y escritorio (1024 px o más). Entre medio, el layout de celular con más aire.
 
 Referencia visual: `../../boceto/boceto.html`. Cada pantalla aparece ahí en los dos tamaños, lado a lado.

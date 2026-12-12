@@ -1,5 +1,7 @@
 # 04 · Mis casos, sin cuenta
 
+> **Histórico:** describe el plan del día 11-12-2026; el comportamiento actual está en [la arquitectura técnica](../../tecnica/arquitectura.md). Sus estimaciones, banderas de despliegue y contratos propuestos no son una descripción del estado actual.
+
 > **Nota del 12-12-2026: EV-40 y EV-41 están desactualizados.** El encabezado ya no muestra contador: el botón se llama «Mis casos» a secas (`tests/e2e/misCasos.spec.ts`). El caso se agrega a la lista al abrir `/caso/:id` o `/suscripcion/:id` (`src/components/misCasos/RegistrarCaso.tsx`); la página `/plazos/:id` no lo agrega. Manda el código.
 
 > **Modificado por la revisión:** límites de abuso (R3), índice por correo (R4), resumen público (R6), secretos (R9). Ver [10-cambios-de-revision.md](10-cambios-de-revision.md), que manda sobre este documento.

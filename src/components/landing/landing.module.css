@@ -1,11 +1,12 @@
 /* Landing V3 (docs/diseno/v3/landing.html) con las decisiones de alineación: superficies sólidas, sin vidrio ni luz,
    títulos en Instrument Serif 400 con la palabra que importa en cursiva, tarjetas de 20 px con borde fino.
-   Nada se mueve salvo la entrada del manifiesto, que queda quieta con movimiento reducido.
+   El movimiento (vaivén de los papeles y revelado al hacer scroll) lo pone MovimientoLanding con GSAP; la cinta
+   se desliza con CSS. Con movimiento reducido todo queda quieto.
    La familia, el peso 400 y el tracking de -0,01 em de h2 y h3 vienen de la regla base de globals.css. */
 
-.landing { display: grid; margin-top: 48px; }
+.landing { display: grid; grid-template-columns: minmax(0, 1fr); margin-top: 16px; }
 @media (min-width: 1024px) {
-  .landing { margin-top: 72px; }
+  .landing { margin-top: 24px; }
 }
 
 /* ── Ritmo: 56 px arriba y abajo en celular, 88 px en escritorio ─────────────────────────── */
@@ -19,48 +20,94 @@
   .seccion { padding-block: 88px; gap: 48px; }
 }
 
-/* ── Apertura: fila de anclas y manifiesto ─────────────────────────────────────────────── */
-.apertura { display: grid; gap: 40px; padding-bottom: 24px; }
+/* ── Héroe centrado ─────────────────────────────────────────────────────────────────────
+   La entrada (EntradaUnica) es el héroe y trae su propia rejilla de dos columnas; en la landing se centra en una
+   sola: rótulo, titular, bajada, la tarjeta de la entrada y, debajo, la línea de confianza en pequeño. Solo aplica
+   al primer paso (`heroe`): con una foto en camino queda la disposición de la app. Nada del héroe espera al
+   script: se pinta como llega del servidor. */
+.marcoLanding :global(main) { position: relative; }
+.marcoLanding :global(main) > div[class*='heroe'] {
+  justify-items: center;
+  text-align: center;
+}
+.marcoLanding :global(main) > div[class*='heroe'] > :global(#entrada) {
+  justify-self: center;
+  width: 100%;
+  max-width: 560px;
+  text-align: start;
+}
+.marcoLanding :global(main) > div[class*='heroe'] > p { max-width: 58ch; }
 @media (min-width: 1024px) {
-  .apertura { gap: 64px; padding-bottom: 40px; }
+  .marcoLanding :global(main) > div[class*='heroe'] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'rotulo' 'titulo' 'bajada' 'zona' 'confianza' 'traer' 'bajar';
+    grid-template-rows: none;
+    row-gap: 12px;
+    min-height: 0;
+    padding-bottom: 8px;
+  }
+  .marcoLanding :global(main) > div[class*='heroe'] :global(h1) { font-size: clamp(3.5rem, 5.4vw, 5rem); line-height: 1; }
+  .marcoLanding :global(main) > div[class*='heroe'] > p { max-width: 46ch; }
+  .marcoLanding :global(main) > div[class*='heroe'] > p:nth-of-type(n + 3) { font-size: 15px; max-width: 62ch; }
+  .marcoLanding :global(main) > div[class*='heroe'] > a { align-self: start; }
 }
-.anclas {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 8px;
-  padding-block: 6px;
-  border-block: 1px solid var(--ui-line);
-}
-.anclas a {
-  display: inline-flex;
-  align-items: center;
-  min-width: 44px;
-  min-height: 44px;
-  padding-inline: 10px;
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--ui-muted);
-  text-decoration: none;
-}
-.anclas a:first-child { padding-left: 0; }
-.anclas a:hover { color: var(--ui-text); text-decoration: underline; text-underline-offset: 4px; }
 
-.manifiesto {
-  max-width: 880px;
-  font: 400 2rem/1.12 var(--ui-font-display);
-  letter-spacing: -0.01em;
-  text-wrap: pretty;
+/* ── Escenas ilustradas: el equipo con los papeles que recibe ───────────────────────────
+   En celular, una fila bajo la entrada. Desde 1024 px salen del flujo y enmarcan las cuatro esquinas del héroe
+   (el contenedor de referencia es <main>). El vaivén de los papeles lo pone MovimientoLanding. */
+.escenas {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  align-items: end;
+  padding-top: 8px;
+  pointer-events: none;
 }
+.escena { position: relative; aspect-ratio: 1 / 1.05; }
+.papel {
+  position: absolute;
+  inset: 0 18% 22% 6%;
+  width: 76%;
+  height: 78%;
+  overflow: visible;
+  transform-origin: 50% 20%;
+  filter: drop-shadow(0 6px 10px rgb(27 26 23 / 0.1));
+}
+.papel :global(.hoja) { fill: var(--ui-surface); stroke: var(--ui-control); stroke-width: 1.5; stroke-linejoin: round; }
+.papel :global(.linea) { fill: none; stroke: var(--ui-line); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.papel :global(.tinta) { fill: none; stroke: var(--ui-text); stroke-width: 4; stroke-linecap: round; }
+.papel :global(.corte) { fill: none; stroke: var(--ui-control); stroke-width: 2; stroke-dasharray: 3 5; stroke-linecap: round; }
+.papel :global(.acento) { stroke: var(--ui-accent); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.papel :global(.sello) { fill: var(--ui-accent); }
+.papel :global(.marca) { fill: var(--ui-ag-detective-bg); }
+.escena > :global(.rl-pj) { position: absolute; right: 0; bottom: 0; width: 56%; height: auto; aspect-ratio: 1; }
+.escena > :global(.rl-pj) + :global(.rl-pj) { right: auto; left: 0; width: 44%; }
+.escena[data-escena='ticket'] .papel { rotate: -7deg; }
+.escena[data-escena='pase'] .papel { rotate: 6deg; inset: 12% 8% 30% 0; width: 92%; height: 58%; }
+.escena[data-escena='sobre'] .papel { rotate: -5deg; inset: 14% 10% 26% 0; width: 90%; height: 60%; }
+.escena[data-escena='estado'] .papel { rotate: 8deg; inset: 0 6% 22% 18%; }
 @media (min-width: 1024px) {
-  .manifiesto { font-size: 3.5rem; line-height: 1.08; }
+  .escenas { position: absolute; inset: 0 0 auto; display: block; height: 0; padding: 0; }
+  .escena { position: absolute; width: clamp(140px, 15vw, 216px); }
+  .escena[data-escena='ticket'] { top: 44px; left: 2%; }
+  .escena[data-escena='pase'] { top: 30px; right: 2%; }
+  .escena[data-escena='sobre'] { top: 400px; left: 4%; }
+  .escena[data-escena='estado'] { top: 390px; right: 4%; }
 }
-/* La entrada estándar del libro (sube 8 px, 320 ms), una sola vez. */
-@media (prefers-reduced-motion: no-preference) {
-  .manifiesto { animation: sube var(--ui-dur-slow) var(--ui-ease-out) both; }
+@media (min-width: 1024px) and (max-height: 700px) {
+  .escena[data-escena='sobre'], .escena[data-escena='estado'] { top: 330px; }
 }
-@keyframes sube {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: none; }
+
+/* ── Línea bajo el héroe: para quién es y qué es de prueba ──────────────────────────────── */
+.alcance {
+  justify-self: center;
+  max-width: 68ch;
+  padding: 20px 4px 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--ui-muted);
+  text-align: center;
+  text-wrap: pretty;
 }
 
 /* ── Encabezado de sección: rótulo, título serif con cursiva y bajada ───────────────────── */
@@ -82,66 +129,145 @@
 .pie { font-size: 15px; line-height: 1.45; color: var(--ui-muted); }
 .frase { display: block; font: italic 400 1.1875rem/1.3 var(--ui-font-display); }
 
-/* ── Equipo: fichas con el tinte del agente y tres niveles de texto ─────────────────────── */
-.equipo { display: grid; gap: 12px; }
-.ficha {
-  display: grid;
-  grid-template-columns: 56px minmax(0, 1fr);
-  gap: 14px;
-  align-items: start;
-  padding: 16px;
-  border: 1px solid var(--ui-line);
-  border-radius: var(--ui-radius-lg);
-  background: var(--tinte);
-  transition: border-color var(--ui-dur-base) var(--ui-ease-out);
+/* ── Pestañas por tipo de reclamo: historia a la izquierda, vista previa a la derecha ───── */
+.pestanas { display: grid; gap: 24px; }
+.pestanasBarra { display: grid; gap: 10px; border-bottom: 1px solid var(--ui-line); }
+.pestanasRotulo { font-size: 16px; font-weight: 700; line-height: 1.3; }
+.pestanasLista { display: flex; gap: 4px; margin-inline: -16px; padding-inline: 16px; overflow-x: auto; scrollbar-width: none; }
+.pestanasLista::-webkit-scrollbar { display: none; }
+.pestana {
+  position: relative;
+  flex: none;
+  min-height: 48px;
+  padding: 0 14px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ui-muted);
+  cursor: pointer;
+  transition: color var(--ui-dur-base) var(--ui-ease-out);
 }
-.ficha:hover { border-color: var(--ui-control); }
-.ficha > :global(.rl-pj) { width: 56px; height: 56px; }
-.fichaTexto { display: grid; gap: 2px; }
-.orden { font-size: 14px; font-weight: 700; line-height: 1.3; color: var(--ui-muted); }
-.nombre { font-size: 1.75rem; line-height: 1.1; }
-.oficio { font-size: 16px; line-height: 1.4; }
-.ficha .frase { margin-top: 6px; }
-@media (min-width: 640px) {
-  .equipo { grid-template-columns: 1fr 1fr; }
+.pestana::after {
+  content: '';
+  position: absolute;
+  inset: auto 14px 0;
+  height: 2px;
+  background: var(--ui-text);
+  transform: scaleX(0);
+  transition: transform var(--ui-dur-base) var(--ui-ease-out);
 }
-/* Escritorio: cuatro arriba y tres abajo. */
+.pestana:hover, .pestana[aria-selected='true'] { color: var(--ui-text); }
+.pestana[aria-selected='true']::after { transform: scaleX(1); }
+.pestana:focus-visible { outline: 2px solid var(--ui-text); outline-offset: -4px; border-radius: 8px; }
+.pestanasPanel { display: grid; gap: 24px; align-items: start; }
+.pestanasPanel:focus-visible { outline: 2px solid var(--ui-text); outline-offset: 8px; border-radius: 8px; }
+.historia { max-width: 22ch; font: 400 1.75rem/1.2 var(--ui-font-display); letter-spacing: -0.01em; text-wrap: pretty; }
+@media (min-width: 768px) {
+  .pestanasBarra { grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 16px; }
+  .pestanasLista { margin-inline: 0; padding-inline: 0; }
+}
 @media (min-width: 1024px) {
-  .equipo { grid-template-columns: repeat(12, 1fr); gap: 16px; }
-  .ficha { grid-column: span 3; grid-template-columns: 1fr; gap: 12px; padding: 24px; align-content: start; }
-  .ficha:nth-child(n + 5) { grid-column: span 4; }
-  .ficha > :global(.rl-pj) { width: 96px; height: 96px; }
-  .nombre { font-size: 2rem; }
-  .ficha .frase { margin-top: 10px; }
+  .pestanasPanel { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); column-gap: 64px; min-height: 380px; padding-top: 16px; }
+  .historia { font-size: 2.125rem; }
 }
 
-/* ── Cómo trabaja: pasos y el hilo del caso, sobre un bloque crema más hondo ────────────── */
-.como {
+/* Vista previa de la app: quién habla y lo que entrega, sobre un fondo crema más hondo. */
+.vista {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius-protagonista);
+  background: var(--ui-surface-2);
+}
+@media (min-width: 1024px) {
+  .vista { padding: 32px; }
+}
+.vistaCabeza { display: flex; align-items: center; gap: 10px; font-size: 16px; }
+.vistaCabeza b { margin-right: auto; font-weight: 800; }
+.vistaFilas { display: grid; gap: 10px; }
+.vistaFila, .vistaHoja {
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius-lg);
+  background: var(--ui-surface);
+}
+.vistaFilas dt { font-size: 13px; font-weight: 700; line-height: 1.3; letter-spacing: var(--ui-tracking-eyebrow); text-transform: uppercase; color: var(--ui-muted); }
+.vistaFilas dd { margin: 0; font-size: 17px; line-height: 1.45; }
+.vistaHoja dd { font: 400 17px/1.6 var(--ui-font-serif); }
+
+/* ── Cinta de cosas que se reclaman ─────────────────────────────────────────────────────
+   Dos filas que se deslizan en sentidos opuestos, de borde a borde de la columna. Solo `transform`. Se detienen
+   con el puntero encima; con movimiento reducido no hay cinta: las fichas se acomodan en varias líneas. */
+.carrusel { display: grid; gap: 14px; padding-block: 40px; overflow: hidden; }
+@media (min-width: 1024px) {
+  .carrusel { padding-block: 64px; gap: 16px; }
+}
+.carruselTitulo { padding-bottom: 14px; font-size: clamp(2rem, 4vw, 3rem); line-height: 1.08; text-align: center; text-wrap: balance; }
+.cinta {
+  overflow: hidden;
+  mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+}
+.cintaPista { display: flex; width: max-content; animation: desliza 70s linear infinite; }
+.cinta[data-sentido='derecha'] .cintaPista { animation-direction: reverse; animation-duration: 84s; }
+.cinta:hover .cintaPista { animation-play-state: paused; }
+.cintaGrupo { display: flex; flex: none; gap: 12px; padding-right: 12px; }
+.motivo {
+  flex: none;
+  padding: 12px 20px;
+  border: 1px solid var(--ui-line);
+  border-radius: 999px;
+  background: var(--ui-surface);
+  font: 400 1.375rem/1.2 var(--ui-font-display);
+  white-space: nowrap;
+}
+.cinta[data-sentido='derecha'] .motivo { background: var(--ui-surface-2); }
+@keyframes desliza {
+  to { transform: translateX(-50%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cinta { mask-image: none; }
+  .cintaPista { width: auto; animation: none; }
+  .cintaGrupo { flex: 1 1 auto; flex-wrap: wrap; justify-content: center; padding-right: 0; }
+  .cintaGrupo[aria-hidden] { display: none; }
+  .motivo { white-space: normal; }
+}
+
+/* ── Tu equipo trabaja junto: el relevo de los siete y el hilo del caso ─────────────────── */
+.equipoCaja {
   padding: 32px 20px;
   margin-block: 24px;
   border-radius: var(--ui-radius-lg);
   background: var(--ui-surface-2);
-  align-items: center;
 }
+.equipoCuerpo { display: grid; gap: 32px; align-items: start; }
 @media (min-width: 1024px) {
-  .como { grid-template-columns: 0.9fr 1.1fr; column-gap: 56px; padding: 64px 56px; margin-block: 32px; }
+  .equipoCaja { padding: 64px 56px; margin-block: 32px; }
+  .equipoCuerpo { grid-template-columns: 0.9fr 1.1fr; column-gap: 56px; }
 }
-.comoTexto { display: grid; gap: 28px; }
-.pasos { display: grid; gap: 14px; }
-.pasos li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; font-size: 16px; line-height: 1.5; color: var(--ui-muted); }
-.pasos b { color: var(--ui-text); }
-.pasoNumero {
+.relevoCaja { display: grid; gap: 16px; }
+.relevo { display: grid; }
+/* Cada paso cuelga del anterior por una línea punteada: así se pasan el caso. */
+.relevoPaso {
+  position: relative;
   display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: var(--ui-primary);
-  color: var(--ui-on-primary);
-  font-size: 14px;
-  font-weight: 800;
-  line-height: 1;
+  grid-template-columns: 56px minmax(0, 1fr);
+  column-gap: 14px;
+  align-items: center;
+  padding-bottom: 14px;
 }
+.relevoPaso:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  top: 56px;
+  bottom: 0;
+  left: 27px;
+  border-left: 2px dotted var(--ui-control);
+}
+.relevoPaso .disco { grid-row: span 2; width: 56px; height: 56px; }
+.nombre { align-self: end; font-size: 1.5rem; line-height: 1.1; }
+.oficio { align-self: start; font-size: 16px; line-height: 1.35; color: var(--ui-muted); }
 
 .hilo {
   display: grid;
@@ -176,60 +302,6 @@
 .burbuja b { display: block; font-size: 14px; font-weight: 800; color: var(--ui-text); }
 .tuyo .burbuja { border-radius: 18px 4px 18px 18px; background: var(--ui-primary); color: var(--ui-on-primary); }
 
-/* ── Carta de ejemplo: hoja blanca, derecha, con la nota del Revisor ─────────────────────── */
-.cartaCaja { align-items: start; }
-@media (min-width: 1024px) {
-  .cartaCaja { grid-template-columns: 1.15fr 0.85fr; column-gap: 56px; }
-  .cartaTexto { order: 2; }
-}
-.cartaTexto { display: grid; gap: 26px; }
-.checks { display: grid; gap: 10px; }
-.checks li { display: flex; gap: 10px; align-items: flex-start; font-size: 16px; font-weight: 600; line-height: 1.4; }
-.checks svg { flex: none; width: 22px; height: 22px; color: var(--ui-done-fg); }
-.cartaFigura { display: grid; gap: 16px; margin: 0; }
-.hoja { display: grid; gap: 14px; padding: 28px 22px; }
-@media (min-width: 1024px) {
-  .hoja { padding: 44px 48px; }
-}
-.hojaMeta {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 4px 16px;
-  padding-bottom: 8px;
-  font-size: 14px;
-  line-height: 1.4;
-  color: var(--ui-muted);
-}
-.serif { font: 400 17px/28px var(--ui-font-serif); max-width: 62ch; }
-@media (min-width: 1024px) {
-  .serif { font-size: 18px; line-height: 30px; }
-}
-.notaRevisor { display: flex; align-items: center; gap: 12px; }
-.notaRevisor .disco { width: 56px; height: 56px; }
-.notaRevisor b { font-size: 14px; font-weight: 800; }
-
-/* ── Para qué sirve: los caminos reales, máximo cuatro por fila, ícono sin cuadro ───────── */
-.caminos { display: grid; gap: 12px; }
-@media (min-width: 640px) {
-  .caminos { grid-template-columns: 1fr 1fr; }
-}
-@media (min-width: 1024px) {
-  .caminos { grid-template-columns: repeat(4, 1fr); gap: 16px; }
-}
-.camino {
-  display: grid;
-  gap: 6px;
-  align-content: start;
-  padding: 20px;
-  border: 1px solid var(--ui-line);
-  border-radius: var(--ui-radius-lg);
-  background: var(--ui-surface);
-}
-.camino svg { width: 24px; height: 24px; margin-bottom: 8px; }
-.camino h3 { font-size: 1.5rem; line-height: 1.15; }
-.camino p { font-size: 16px; line-height: 1.4; color: var(--ui-muted); }
-
 /* ── Confianza: tres columnas con filete de tinta ───────────────────────────────────────── */
 .confianza { display: grid; gap: 28px; }
 @media (min-width: 768px) {
@@ -237,8 +309,7 @@
 }
 .columna { display: grid; gap: 12px; align-content: start; padding-top: 22px; border-top: 1.5px solid var(--ui-text); }
 .columna h3 { font-size: 2rem; line-height: 1.1; }
-.columna ul { display: grid; gap: 10px; }
-.columna li { font-size: 16px; line-height: 1.5; }
+.columna p { font-size: 16px; line-height: 1.5; }
 .enlace {
   display: inline-flex;
   align-items: center;
@@ -262,6 +333,7 @@
   gap: clamp(2px, 1.6vw, 18px);
   transform: translateY(-58%);
 }
+.asomados > span { display: block; }
 .asomados :global(.rl-pj) { width: clamp(40px, 9vw, 88px); height: clamp(40px, 9vw, 88px); }
 /* Grano de papel (decisión 14 y ficha 83): una franja quieta detrás de los personajes, sin texto encima,
    sin modo de mezcla y al 8 %. En celular no va. */
@@ -298,4 +370,5 @@
 /* Sobre el bloque oscuro la cursiva conserva el color del título: --ui-brand-text no pasa AA sobre tinta. */
 .h2Cierre em { color: inherit; }
 .bajadaCierre { font-size: 18px; line-height: 1.5; max-width: 44ch; }
-.botonCierre { min-height: 56px; font-size: 18px; }
+.botonCierre { min-height: 64px; padding-inline: 40px; border-radius: 999px; font-size: 20px; }
+.notaCierre { max-width: 44ch; font-size: 15px; line-height: 1.45; opacity: 0.86; }

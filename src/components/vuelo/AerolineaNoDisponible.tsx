@@ -16,9 +16,8 @@ export function AerolineaNoDisponible() {
       {/* «No disponible»: sin cursiva (regla de E.7). */}
       <TituloPantalla>Esta aerolínea todavía no está disponible</TituloPantalla>
       <p role="alert" className="text-lg text-pretty">
-        Leímos tu pase de abordar, pero por ahora solo preparamos reclamos para las aerolíneas con las que ya
-        conocemos un canal oficial de reclamos, y la de tu vuelo aún no está entre ellas. Tu foto está bien: no
-        hace falta que la vuelvas a subir.
+        Leímos tu pase, pero aún no conocemos un canal oficial de reclamos de esta aerolínea. Tu foto está bien: no
+        hace falta subirla de nuevo.
       </p>
       <EnlaceBoton href="/" bloque>
         <House aria-hidden />

@@ -1,5 +1,7 @@
 # Respuesta a la revisión de «Cancela a tiempo» (PR #33)
 
+> **Histórico:** describe la revisión de diseño del día 10-12-2026; el comportamiento actual está en [la arquitectura técnica](../tecnica/arquitectura.md). Los hallazgos y respuestas se conservan como evidencia de esa etapa, no como una lista de defectos vigentes.
+
 Responde a `03-revision-gpt-suscripciones.md`. Veredicto recibido: «construir con cambios», solo el núcleo recortado y después de acreditar la estabilidad de reclamos. **Se acepta el veredicto.**
 
 De los 11 puntos: **9 aceptados, 2 matizados, ninguno rechazado.** Los documentos citados son los de `docs/spec/suscripciones/`.

@@ -1,0 +1,47 @@
+/* Movimiento de la app: solo `transform` y `opacity`, una sola vez, sin bucles.
+   Con `prefers-reduced-motion` queda un fundido corto, sin desplazamiento. */
+
+/* Cambio de estado del caso: la pantalla nueva entra con un fundido y sube 10 px.
+   `backwards`: al terminar no queda ningún `transform` en el contenedor (las barras `sticky` no cambian). */
+.entra {
+  animation: entra 360ms var(--ui-ease-out) backwards;
+}
+
+/* Aparición escalonada: cada hijo entra 70 ms después del anterior. */
+.escalon > * {
+  animation: entra 360ms var(--ui-ease-out) backwards;
+}
+.escalon > :nth-child(2) { animation-delay: 70ms; }
+.escalon > :nth-child(3) { animation-delay: 140ms; }
+.escalon > :nth-child(4) { animation-delay: 210ms; }
+.escalon > :nth-child(n+5) { animation-delay: 280ms; }
+
+/* Feedback al aprobar: la marca de cada paso hecho crece un instante. */
+.marca {
+  animation: marca 320ms var(--ui-ease-out) backwards;
+}
+
+@keyframes entra {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes marca {
+  from { opacity: .4; transform: scale(.6); }
+  60% { transform: scale(1.12); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes fundido {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .entra,
+  .escalon > *,
+  .marca {
+    animation: fundido 160ms linear backwards;
+    animation-delay: 0ms;
+  }
+}

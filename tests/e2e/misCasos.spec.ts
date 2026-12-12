@@ -49,7 +49,8 @@ async function sinInfraccionesSerias(page: Page, donde: string): Promise<void> {
 test.describe('Mis casos', () => {
   test('EV-40, EV-41, EV-42 · abrir un caso lo guarda, el contador lo cuenta y no se guarda nada personal', async ({ page, request }) => {
     const id = await crearCaso(request);
-    await page.goto('/');
+    // La barra con «Mis casos» es de la app; la landing (/) lleva su propio encabezado.
+    await page.goto('/app');
     await expect(botonMisCasos(page)).toHaveAccessibleName('Mis casos');
     await abrirCaso(page, id);
     await expect(botonMisCasos(page)).toHaveAccessibleName('Mis casos');
@@ -101,12 +102,12 @@ test.describe('Mis casos', () => {
     const quitar = page.getByRole('button', { name: 'Quitar casos de este dispositivo' });
     await quitar.click();
     await expect(page.getByText('No se borran del servidor', { exact: false })).toBeVisible();
-    await expect(page.getByRole('group', { name: /¿Quitar todos los casos de este dispositivo\?/ })).toBeFocused();
+    await expect(page.getByRole('group', { name: /¿Quitar todos los casos de aquí\?/ })).toBeFocused();
     await page.getByRole('button', { name: 'Cancelar' }).click();
     await expect(quitar).toBeFocused();
     await quitar.click();
-    await page.getByRole('button', { name: 'Sí, quitarlos de aquí' }).click();
-    await expect(page.getByRole('heading', { name: 'Todavía no tienes casos en este dispositivo.' })).toBeVisible();
+    await page.getByRole('button', { name: 'Sí, quitar' }).click();
+    await expect(page.getByRole('heading', { name: 'Aún no tienes casos aquí.' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 1, name: 'Mis casos' })).toBeFocused();
     await expect(page.getByRole('main').getByRole('link', { name: 'Nuevo caso' }).first()).toBeVisible();
     expect(await guardados(page)).toBeNull();

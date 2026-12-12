@@ -53,7 +53,7 @@ export function FormularioMisEnlaces() {
         Envíame mis enlaces
       </h2>
       <p className="rl-help">
-        ¿Hiciste un caso en otro teléfono o se borró la lista? Te mandamos los enlaces de tus casos.
+        Te mandamos los enlaces de tus casos.
         {' '}{TEXTO_DESDE_INDICE}
       </p>
       <form onSubmit={enviar} className="grid gap-3" noValidate>
@@ -80,7 +80,7 @@ export function FormularioMisEnlaces() {
       <p role="status" className="min-h-6 font-bold">
         {enviado ? MENSAJE_ENVIADO : ''}
       </p>
-      <p className="rl-help">Es una demostración: el correo solo llega a direcciones del buzón de prueba.</p>
+      <p className="rl-help">Demostración: el correo solo llega al buzón de prueba.</p>
     </section>
   );
 }

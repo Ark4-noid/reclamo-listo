@@ -1,5 +1,7 @@
 # 05 · Correos con acciones
 
+> **Histórico:** describe el plan del día 11-12-2026; el comportamiento actual está en [la arquitectura técnica](../../tecnica/arquitectura.md). Sus estimaciones, banderas de despliegue y contratos propuestos no son una descripción del estado actual.
+
 > **Modificado por la revisión:** registro pendiente/hecho (R1), GET sin efectos (R2), vida de los tokens (R8), secretos y EV-59 (R9). Ver [10-cambios-de-revision.md](10-cambios-de-revision.md), que manda sobre este documento.
 
 Los correos de recordatorio traen botones para responder sin abrir la app: **Sí / No** en el seguimiento de un reclamo y **Cancelar / Mantener** en el aviso de una suscripción.

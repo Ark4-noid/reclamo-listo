@@ -1,5 +1,7 @@
 # Errores y observaciones por paquete
 
+> **Histórico:** describe el ensayo o informe del día 10-12-2026; el comportamiento actual está en [la arquitectura técnica](../tecnica/arquitectura.md). Las pruebas, errores y banderas de producción descritos corresponden a ese momento.
+
 Lista viva del paquete 4. Cada entrada dice cómo se encontró y qué se espera. El paquete 4 no corrige nada en `src/**`: lo reporta al dueño.
 
 Gravedad: **B** bloquea la grabación · **M** hay que resolverlo antes de la entrega · **m** menor.

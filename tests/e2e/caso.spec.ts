@@ -257,7 +257,7 @@ test.describe('C4a · pantallas de reclamo', () => {
         expect(await page.locator('main').innerText()).not.toContain(BUZON_DEMO);
         expect(await page.locator('main').innerText()).not.toContain('buzon-de-prueba@example.invalid');
         await expect(page.getByText(/el correo se envía a un buzón de prueba, no a la tienda\./)).toBeVisible();
-        await expect(page.getByText('No necesitas cuenta. Este enlace es tu caso: guárdalo.')).toBeVisible();
+        await expect(page.getByText('Este enlace es tu caso: guárdalo.')).toBeVisible();
         await expect(page.getByText(new RegExp(`/caso/${enviado}$`))).toBeVisible();
         await expect(page.getByRole('button', { name: 'Copiar enlace' })).toBeVisible();
         // El contrato de hoy no trae plazos: el bloque no se muestra.
@@ -379,7 +379,7 @@ test.describe('C4a · pantallas de reclamo', () => {
         await abrir(page, `/caso/${escalado}`, esquema);
         const titulo = page.getByRole('heading', { level: 1, name: 'Sigamos: tu queja ante Profeco está lista' });
         await expect(titulo).toBeVisible();
-        await expect(page.getByText(/La presentas tú desde tu cuenta de Concilianet/)).toBeVisible();
+        await expect(page.getByText(/La presentas tú en Concilianet/)).toBeVisible();
         const texto = page.getByRole('heading', { name: 'El texto de tu queja' });
         const pasos = page.getByRole('heading', { name: 'Pasos' });
         await expect(page.getByRole('heading', { name: 'Qué adjuntar' })).toBeVisible();

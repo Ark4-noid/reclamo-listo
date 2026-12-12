@@ -23,8 +23,10 @@
   },
   "dependencies": {
     "@ai-sdk/anthropic": "2.0.117",
+    "@gsap/react": "2.1.2",
     "@upstash/redis": "1.41.1",
     "ai": "5.0.297",
+    "gsap": "3.15.1",
     "lucide-react": "1.89.0",
     "nanoid": "6.0.2",
     "next": "15.5.29",

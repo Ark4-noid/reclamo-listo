@@ -77,7 +77,7 @@ export function textoVia(cobro: Cobro): { titulo: string; texto: string; cambiar
   return {
     titulo: 'Va a tu banco',
     texto: cobro.viaOrigen === 'por_defecto'
-      ? `Como no estás seguro, usamos la vía del banco: es la que tiene el plazo más corto. Pides la aclaración de ${total}.`
+      ? `Como no estás seguro, va al banco: es la vía con el plazo más corto. Pides la aclaración de ${total}.`
       : `No reconoces el cargo de ${comercio}. Pides a tu banco la aclaración de ${total}.`,
     cambiar: 'Sí le compré a este comercio', nuevo: 'si',
   };

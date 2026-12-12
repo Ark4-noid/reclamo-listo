@@ -111,7 +111,7 @@ test.describe('Aprobación · nombre, correo y un botón', () => {
     await expect(botonAprobar(page)).toBeDisabled();
     await correo.fill(PERSONA.correo);
     await expect(firma).toContainText(PERSONA.correo);
-    await expect(page.getByText(/^Enviaremos la carta con tu ticket adjunto\./)).toBeVisible();
+    await expect(page.getByText(/^Sale con tu ticket adjunto\./)).toBeVisible();
     await sinDesbordeHorizontal(page);
 
     await botonAprobar(page).click();
@@ -416,14 +416,14 @@ test.describe('Aprobación · nombre, correo y un botón', () => {
     await abrirAprobacion(page, id);
     await expect(page.getByLabel('Tu nombre')).toHaveValue(PERSONA.nombre);
 
-    await page.getByRole('button', { name: 'Olvidar mis datos en este navegador' }).click();
+    await page.getByRole('button', { name: 'Olvidar mis datos', exact: true }).click();
     await expect(page.getByLabel('Tu nombre')).toHaveValue('');
     await expect(page.getByLabel('Tu correo')).toHaveValue('');
     await expect(page.getByLabel('Tu nombre')).toBeFocused();
     await expect(page.getByRole('status').filter({ hasText: 'Borramos tu nombre y tu correo de este navegador.' })).toBeVisible();
     await expect(page.locator('[data-firma]')).toHaveText('[Tu nombre]');
     expect(await page.evaluate(clave => localStorage.getItem(clave), CLAVE_PERSONA)).toBeNull();
-    await expect(page.getByRole('button', { name: 'Olvidar mis datos en este navegador' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Olvidar mis datos', exact: true })).toHaveCount(0);
 
     await page.reload();
     await expect(page.getByRole('heading', { name: TITULO })).toBeVisible({ timeout: 30_000 });

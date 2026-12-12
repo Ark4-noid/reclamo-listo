@@ -1,5 +1,7 @@
 # Preguntas para Daniel (v2)
 
+> **Histórico:** describe el plan del día 11-12-2026; el comportamiento actual está en [la arquitectura técnica](../../tecnica/arquitectura.md). Sus estimaciones, banderas de despliegue y contratos propuestos no son una descripción del estado actual.
+
 > **Cerradas el 11-12.** Q1: correos en modo demostración, todo al buzón de prueba, sin verificar dominio. Q2: se intentan las tres funciones, cada una tras su bandera, con corte duro el sábado a las 06:00. Q3 a Q15: se aceptan los supuestos escritos. Las notas sobre el conteo de toques quedan reemplazadas por R19 de [10-cambios-de-revision.md](10-cambios-de-revision.md).
 
 Ninguna bloquea el boceto. Cada una trae el supuesto con el que se siguió. Las tres primeras conviene responderlas antes de empezar a construir.

@@ -1,5 +1,7 @@
 # 09 · Panel de Deska (opcional, última prioridad)
 
+> **Histórico:** describe el plan del día 10-12-2026; el comportamiento actual está en [la arquitectura técnica](../tecnica/arquitectura.md). Sus estimaciones, banderas de despliegue y contratos propuestos no son una descripción del estado actual.
+
 Hasta +10 puntos: **7** si funciona como community panel, **3** más si otros agentes en Deska usan sus acciones. **El MVP apunta solo a los 7.** Se construye únicamente si el hito H2 del viernes (16:00) se cumplió. Si hay que elegir entre esto y un ensayo más del video, gana el ensayo.
 
 Documentación consultada el 10-12-2026: https://deska.dev/docs/tutorial-first-panel, https://deska.dev/docs/panel-mcp, https://deska.dev/docs/panel-manifest, https://deska.dev/docs/panel-sandbox, https://deska.dev/docs/panel-sdk, https://deska.dev/docs/panel-publishing.

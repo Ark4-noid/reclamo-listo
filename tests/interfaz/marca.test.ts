@@ -134,4 +134,20 @@ describe('personajes del equipo (marca 2.0)', () => {
   it('el personaje es decorativo: el nombre va en texto al lado', () => {
     expect(personajes).toContain('aria-hidden');
   });
+  it('cada personaje lleva su propia fase y su propio ciclo: no se mueven al unísono ni dependen del azar', () => {
+    const estilos = leer('src/app/globals.css');
+    const fases = agentes.map(agente => {
+      const regla = estilos.match(new RegExp(`\\.rl-pj\\[data-personaje="${agente}"\\] \\{([^}]+)\\}`))?.[1] ?? '';
+      return ['--pj-fase', '--pj-ojos', '--pj-aire'].map(v => regla.match(new RegExp(`${v}: ([^;]+);`))?.[1]);
+    });
+    for (const [fase, ojos, aire] of fases) expect([fase, ojos, aire].every(Boolean)).toBe(true);
+    for (const i of [0, 1, 2]) expect(new Set(fases.map(f => f[i])).size, 'valores distintos por personaje').toBe(agentes.length);
+    expect(personajes).not.toMatch(/Math\.random|Date\.now/);
+  });
+  it('con movimiento reducido los personajes quedan quietos: ni parpadeo, ni respiración, ni saludo', () => {
+    const estilos = leer('src/app/globals.css');
+    const reducido = estilos.slice(estilos.indexOf('.rl-pj .eye, .rl-pj .pj-cuerpo'));
+    expect(reducido).toMatch(/^\.rl-pj \.eye, \.rl-pj \.pj-cuerpo, \.is-working \.rl-pj, \.rl-pj--flota \{ animation: none; \}/);
+    expect(estilos.slice(0, estilos.indexOf(reducido)).trimEnd().endsWith('@media (prefers-reduced-motion: reduce) {')).toBe(true);
+  });
 });

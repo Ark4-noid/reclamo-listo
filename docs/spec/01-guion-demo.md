@@ -1,5 +1,7 @@
 # 01 · Guion del video y caso de demo
 
+> **Histórico:** describe el plan del día 10-12-2026; el comportamiento actual está en [la arquitectura técnica](../tecnica/arquitectura.md). Sus estimaciones, banderas de despliegue y contratos propuestos no son una descripción del estado actual.
+
 > **Reemplazado por [`../video/guion.md`](../video/guion.md)** (v2). Este archivo sigue siendo la fuente del caso de demostración (§1).
 
 Video objetivo: **1:50** (máximo 2:00). El jurado es mexicano y solo ve el video y el código. Un solo caso: México. Casi todo el tiempo se dedica al resultado y a lo que deciden los agentes.

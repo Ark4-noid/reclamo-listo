@@ -1,5 +1,7 @@
 # Encargo: alinear toda la app Reclamo Listo al libro de marca 2.0 (estilo cálido con personajes)
 
+> **Histórico:** describe el encargo o la decisión de diseño del día 11-12-2026; el comportamiento actual está en [la arquitectura técnica](../tecnica/arquitectura.md). Las rutas y los componentes pueden haber cambiado después.
+
 ## Contexto
 - En una sesión de diseño aparte cambiamos la marca de Reclamo Listo al estilo "cálido con personajes". Ese estilo es la referencia oficial desde ahora.
 - Rama de trabajo: `marca-calida`, en ark4-noid/reclamo-listo. Haz `git fetch` y trabaja sobre ella, no sobre main. El PR a main todavía no está abierto y no hay que abrirlo hasta que Dani lo pida.

@@ -1,5 +1,7 @@
 # Producción del video
 
+> **Histórico:** describe el plan o ensayo de video del día 11-12-2026; el comportamiento actual está en [la arquitectura técnica](../tecnica/arquitectura.md). El video de entrega está enlazado en el README; este archivo no certifica el montaje final.
+
 Cómo se hace el video de `guion.md`: qué se graba, qué se anima con código, quién lo hace y en qué orden.
 
 ## 1. Especificación técnica

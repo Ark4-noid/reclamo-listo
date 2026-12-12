@@ -1,12 +1,29 @@
 # Cómo lo construimos
 
+> **Histórico:** describe el registro de construcción del día 11-12-2026; el comportamiento actual está en [la arquitectura técnica](tecnica/arquitectura.md). Las cifras y los métodos narrados son cortes fechados, no contadores ni procedimientos vigentes.
+
+## Cómo leer las cifras
+
+La revisión documental del **12-12-2026** separa la medición actual de las anteriores. No se volvió a renderizar el video ni se sobrescribió el JSON histórico.
+
+| Medición | Fuente y corte |
+|---|---|
+| **524 commits** | `git rev-list --count 99022d3`: historia alcanzable desde el `main` auditado |
+| **115 PR fusionados** | `gh pr list --state merged --limit 1000 --json number --jq length`, consulta del 12-12-2026 alrededor de las 12:00 de Santiago |
+| **2.462 pruebas que pasan y 2 omitidas, en 142 archivos** | `npm test` sobre el código de `99022d3`, ejecutado el 12-12-2026. Son pruebas Vitest, no recorridos completos con proveedores reales |
+| **250 pruebas enumeradas por Playwright** | `npx playwright test --list` en cada una de las siete configuraciones: base 154, entrada 30, integración 19, cobros 20, acciones 12, vuelos 10 y plazos 5. Enumerar no equivale a ejecutar ni aprobar |
+
+Las cifras de commits y PR miden la construcción del repositorio, no el número de agentes del producto. La CI actual ejecuta tipos, lint y Vitest; Playwright y el build van aparte. Para reproducir el entorno y los comandos, consulta [la arquitectura](tecnica/arquitectura.md#ejecutar-y-probar).
+
+## Registro del proceso
+
 Reclamo Listo se construyó en la Deskathon 2026, del jueves 10 al sábado 12 de diciembre. El primer commit es del jueves 10 a las 17:35 (hora de Santiago). Somos dos personas del equipo Shinsekai. **Las personas decidimos qué hacer y aprobamos cada paso importante; agentes de IA hicieron casi todo el trabajo.** Este documento cuenta cómo, sin ocultar lo que falló.
 
 <!-- cifras:inicio -->
-Cifras al viernes 11 de diciembre de 2026 a las 14:49 (hora de Santiago), calculadas por `scripts/video/cifras.py` y guardadas en [`cifras-repositorio.json`](cifras-repositorio.json): 213 commits en `main`, 76 pull requests fusionados y 1,664 pruebas automáticas que pasan en la CI de `main` ([corrida 48838959111](https://github.com/Ark4-noid/reclamo-listo/actions/runs/48838959111)). Se recalculan con cada render del video.
+Cifras al viernes 11 de diciembre de 2026 a las 14:49 (hora de Santiago), calculadas por `scripts/video/cifras.py` y guardadas en [`cifras-repositorio.json`](cifras-repositorio.json): 213 commits en `main`, 76 pull requests fusionados y 1,664 pruebas automáticas que pasan en la CI de `main` ([corrida 48838959111](https://github.com/Ark4-noid/reclamo-listo/actions/runs/48838959111)). Es una captura histórica; no representa el total actual ni certifica las cifras del video final.
 <!-- cifras:fin -->
 
-Comprobación local del sábado 12 sobre `43838f0`, el último commit de `main` antes de ordenar el repositorio: `npx vitest run` da 2,418 pruebas que pasan y 2 omitidas en 134 archivos. Las cifras de arriba son las del video y se congelan justo antes de la entrega. Las pruebas de punta a punta con Playwright no corren en la CI; `npx playwright test --list` cuenta 227 en sus siete configuraciones: 137 en `playwright.config.ts`, 26 en `entrada`, 19 en `integracion`, 18 en `cobros`, 12 en `acciones`, 10 en `vuelos` y 5 en `plazos`.
+Medición anterior del sábado 12 sobre `43838f0`, antes de ordenar el repositorio: se registraron 2,418 pruebas que pasan y 2 omitidas en 134 archivos. En ese corte Playwright enumeraba 227: 137 en `playwright.config.ts`, 26 en `entrada`, 19 en `integracion`, 18 en `cobros`, 12 en `acciones`, 10 en `vuelos` y 5 en `plazos`. Se conserva como referencia fechada; la tabla de arriba corresponde al código auditado ahora.
 
 ## 1. El flujo
 
@@ -81,7 +98,7 @@ La regla de honestidad del video: **las animaciones explican, pero nunca reempla
 
 **Herramienta de animación.** Se intentó primero HyperFrames, pero su CLI pide Node 22.19 o más y la máquina tenía 22.12. Se usó el render mínimo del motor de los videos de divulgación: HTML determinista, Chromium sin interfaz en varios procesos y 1920 × 1080 a 30 cuadros por segundo. Medido en esa máquina: unos 0,3 s por cuadro y proceso; con 12 procesos, 20 s de animación (600 cuadros) salen en unos 14 s. Detalle en [`scripts/video/README.md`](../scripts/video/README.md).
 
-`⚠ pendiente`: número de tomas grabadas y qué cambió entre el corte de respaldo y el final. Las tomas y los cortes viven fuera de git, así que no se pueden medir desde el repositorio.
+**No registrado en este informe histórico:** número de tomas grabadas y qué cambió entre el corte de respaldo y el final. Las tomas y los cortes viven fuera de git, así que no se pueden medir desde el repositorio. El video de entrega está enlazado en el [README](../README.md).
 
 ## 6. Qué falló (y qué hicimos)
 

@@ -100,7 +100,7 @@ describe('EV-115 · primera visita: queda `preparada`', () => {
     const hitos = lineaDeTiempo(p);
     expect(hitos).toEqual([
       { estado: 'hecho', cuando: 'Hoy', texto: 'Leímos tu captura y dejamos lista la cancelación' },
-      { estado: 'pendiente', cuando: 'Falta tu correo', texto: 'Sin correo no hay aviso. Cuando nos lo des, te decimos qué día te avisamos.' },
+      { estado: 'pendiente', cuando: 'Falta tu correo', texto: 'Sin correo no hay aviso. Dánoslo y te decimos qué día te avisamos.' },
       { estado: 'eventual', cuando: '19 de diciembre', texto: 'Cine Demo cobra $149.00' },
     ]);
     // Ni fecha del aviso ni «te avisamos el…», ni promesa de decidir desde el correo.

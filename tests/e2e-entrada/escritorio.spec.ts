@@ -67,13 +67,17 @@ test.describe('Entrada única · escritorio', () => {
     expect(sim.entradas).toHaveLength(0);
   });
 
-  test('EV-22 · dos columnas y zona de arrastre de al menos 420 px; con relato escrito, 3 toques hasta el equipo', async ({ page }) => {
+  test('EV-22 · héroe centrado y zona de arrastre de al menos 420 px; con relato escrito, 3 toques hasta el equipo', async ({ page }) => {
     const sim = await simularEntrada(page);
     await page.goto('/');
     const titulo = await page.getByRole('heading', { level: 1 }).boundingBox();
     const zona = await page.locator('[data-zona="arrastre"]').boundingBox();
     expect(zona?.width ?? 0).toBeGreaterThanOrEqual(420);
-    expect((zona?.x ?? 0) > (titulo?.x ?? 0) + (titulo?.width ?? 0) - 1, 'la tarjeta va a la derecha del título').toBe(true);
+    // Héroe centrado: la tarjeta va bajo el titular, en el mismo eje, y la zona de foto cabe en la primera pantalla.
+    expect((zona?.y ?? 0) > (titulo?.y ?? 0) + (titulo?.height ?? 0) - 1, 'la tarjeta va bajo el título').toBe(true);
+    const eje = (caja: { x: number; width: number } | null) => (caja ? caja.x + caja.width / 2 : -1);
+    expect(Math.abs(eje(zona) - eje(titulo)), 'la tarjeta y el título comparten eje').toBeLessThanOrEqual(2);
+    expect((zona?.y ?? 0) + (zona?.height ?? 0), 'la zona de foto se ve sin hacer scroll').toBeLessThanOrEqual(900);
     await expect(page.getByText('Qué puedes traer').first()).toBeVisible();
 
     await entregarImagen(page, 'paste');

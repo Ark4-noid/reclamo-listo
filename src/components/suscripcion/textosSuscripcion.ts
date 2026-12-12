@@ -69,7 +69,7 @@ export function rotuloAdelanto(aviso: Pick<Aviso, 'adelantado' | 'segundosAdelan
 
 /** Qué pasa con el correo de aviso. */
 export function notaDelAviso(aviso: Pick<Aviso, 'para' | 'correo'>): string {
-  if (aviso.correo === null) return 'En la demostración no enviamos el aviso a este correo. Guarda el enlace y vuelve ese día.';
+  if (aviso.correo === null) return 'Demostración: no enviamos el aviso a este correo. Guarda el enlace y vuelve ese día.';
   if (aviso.correo.estado === 'fallo') return 'No pudimos programar el correo. Guarda el enlace y vuelve ese día.';
   return 'El aviso se envía al buzón de prueba.';
 }
@@ -98,8 +98,8 @@ export const TEXTO_AVISO_SIN_CORREO = 'Te avisamos, con la cancelación lista';
 // R7: una suscripción `preparada` no tiene aviso programado. Nada de su pantalla sugiere que lo tenga:
 // el día del aviso solo se dice en `vigilando`, cuando el servidor lo programó.
 export const TITULO_PREPARADA = 'Ya leímos tu captura. ¿A quién le avisamos?';
-export const BAJADA_PREPARADA = 'Dejamos lista la cancelación. Todavía no hay ningún aviso programado: falta tu nombre y tu correo. No cancelamos nada sin que tú lo decidas.';
-export const HITO_PREPARADA_FALTA = { cuando: 'Falta tu correo', texto: 'Sin correo no hay aviso. Cuando nos lo des, te decimos qué día te avisamos.' } as const;
+export const BAJADA_PREPARADA = 'La cancelación está lista. Aún no hay aviso programado: faltan tu nombre y tu correo. No cancelamos nada sin que tú lo decidas.';
+export const HITO_PREPARADA_FALTA = { cuando: 'Falta tu correo', texto: 'Sin correo no hay aviso. Dánoslo y te decimos qué día te avisamos.' } as const;
 
 export function lineaDeTiempo(s: Pick<Suscripcion, 'datos' | 'aviso' | 'estado'>): HitoSuscripcion[] {
   if (!s.datos) return [];

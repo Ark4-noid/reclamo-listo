@@ -134,7 +134,7 @@ test.describe('Navegador · caso de México en 390 px', () => {
 
     // --- El equipo trabaja ---
     await expect(page.getByRole('heading', { name: 'Tu equipo está en tu caso.' })).toBeVisible();
-    await expect(page.getByText('Toma cerca de un minuto. Puedes cerrar la página y volver: seguimos trabajando.')).toBeVisible();
+    await expect(page.getByText('Cerca de un minuto. Puedes cerrar la página y volver.')).toBeVisible();
     for (const paso of ['Contar', 'El equipo trabaja', 'Tú apruebas', 'Enviado']) {
       await expect(page.getByRole('listitem').filter({ hasText: paso }).first()).toBeVisible();
     }
@@ -184,7 +184,7 @@ test.describe('Navegador · caso de México en 390 px', () => {
     await expect(page.getByText(/Revisada:/)).toBeVisible();
     await expect(page.getByText(/tono respetuoso · datos iguales a tu ticket · ley verificada/)).toBeVisible();
     await expect(page.getByRole('link', { name: 'Ver PDF' })).toBeVisible();
-    await expect(page.getByText(/Enviaremos la carta con tu ticket adjunto\. El .+ te recordamos revisar si te respondieron\./)).toBeVisible();
+    await expect(page.getByText(/Sale con tu ticket adjunto\. El .+ te recordamos revisar\./)).toBeVisible();
     await expect(page.getByText(AVISO_LEGAL)).toBeVisible(); // CA-18
     await sinDesbordeHorizontal(page);
     await sinJerga(page);
@@ -213,9 +213,9 @@ test.describe('Navegador · caso de México en 390 px', () => {
     await expect(page.getByText(/Te recordamos revisar si te respondieron/)).toBeVisible();
     await expect(page.getByText(/reclamo\.pdf, ticket\.jpg/)).toBeVisible();
     await expect(page.getByText(PERSONA.correo).first()).toBeVisible();
-    await expect(page.getByText('La tienda te responderá a tu correo. Nosotros no vemos tu buzón: por eso te recordamos revisarlo.')).toBeVisible();
+    await expect(page.getByText('La tienda te responde a tu correo. Nosotros no vemos tu buzón.')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Descargar PDF' }).first()).toHaveAttribute('href', new RegExp(`/api/casos/${id}/pdf`));
-    await expect(page.getByText('No necesitas cuenta. Este enlace es tu caso: guárdalo.')).toBeVisible();
+    await expect(page.getByText('Este enlace es tu caso: guárdalo.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Copiar enlace' })).toBeVisible();
     await sinDesbordeHorizontal(page);
 
@@ -240,7 +240,7 @@ test.describe('Navegador · caso de México en 390 px', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Sigamos: tu queja ante Profeco está lista' })).toBeFocused();
     // N1: quien dijo «No me han respondido» lleva esa frase en la queja.
     await expect(page.getByText(/envié un reclamo por escrito a la empresa y no he recibido respuesta\./)).toBeVisible();
-    await expect(page.getByText('Profeco cita a la empresa a conciliar en línea. Es gratis. La presentas tú desde tu cuenta de Concilianet; nosotros te dejamos todo escrito.')).toBeVisible();
+    await expect(page.getByText('Es gratis y en línea. La presentas tú en Concilianet; te dejamos todo escrito.')).toBeVisible();
     await expect(page.getByText(/Mi domicilio: \[TU DOMICILIO\]/)).toBeVisible();
     await expect(page.getByText('Entra a Concilianet y crea tu cuenta.')).toBeVisible();
     // «Qué adjuntar» nombra el PDF como de verdad baja (Content-Disposition), no «reclamo.pdf».

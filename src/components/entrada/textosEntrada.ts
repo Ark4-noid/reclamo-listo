@@ -9,12 +9,12 @@ export const TITULO_INICIO_DESTACADA = 'pasó';
 /** Lo que dice Escucha, asomado a la tarjeta de entrada. */
 export const FRASE_ESCUCHA = 'Cuéntamelo como a una amiga. Yo armo el reclamo con el equipo.';
 export const BAJADA_INICIO =
-  'Un ticket de algo que salió malo, una prueba gratis que te van a cobrar, un vuelo cancelado. Lo leemos, lo escribimos y lo enviamos cuando tú lo apruebes.';
+  'Lo leemos, lo escribimos y lo enviamos cuando tú lo apruebes.';
 export const FRASE_CONFIANZA = 'Sin cuenta, sin banco, sin contraseñas.';
 export const FRASE_APROBACION = 'No enviamos ningún reclamo sin que tú lo apruebes.';
 /** La foto se sube al elegirla: se dice antes de elegirla. */
 export const AYUDA_SUBIDA = 'Al elegirla, subimos tu foto para leerla.';
-export const AYUDA_ORDEN = 'Leemos tu foto para saber qué es. Puedes subirla antes o después de contarnos.';
+export const AYUDA_ORDEN = 'Puedes subir la foto antes o después de contarnos.';
 export const FORMATO_NO_LEGIBLE = 'Ese formato no lo podemos leer. Toma una captura de pantalla de la foto.';
 export const LEYENDO = 'Leyendo tu foto…';
 export const PAIS_NO_HABILITADO = 'Por ahora atendemos compras hechas en México';
@@ -23,22 +23,22 @@ export const PAIS_NO_HABILITADO = 'Por ahora atendemos compras hechas en México
 export const POR_TIPO: Readonly<Record<TipoElegible, { titulo: string; bajada: string; boton: string }>> = {
   boleta: {
     titulo: '¿Qué pasó con tu compra?',
-    bajada: 'Ya leímos tu foto. Con tu relato tenemos todo: empezamos solos y puedes deshacer.',
+    bajada: 'Ya leímos tu foto. Cuéntanos qué pasó y empezamos.',
     boton: 'Hacer mi reclamo',
   },
   suscripcion: {
     titulo: 'Te avisamos antes de que te cobren',
-    bajada: 'Ya leímos tu captura. Calculamos la fecha del cobro y dejamos lista la solicitud para cancelar.',
+    bajada: 'Ya leímos tu captura. Calculamos la fecha del cobro y dejamos lista la cancelación.',
     boton: 'Seguir',
   },
   pase_abordar: {
     titulo: '¿Qué pasó con tu vuelo?',
-    bajada: 'Ya leímos tu pase. Cuéntanos qué pasó con el vuelo y empezamos.',
+    bajada: 'Ya leímos tu pase. Cuéntanos qué pasó y empezamos.',
     boton: 'Hacer mi reclamo',
   },
   estado_cuenta: {
     titulo: '¿Cuál cobro no reconoces?',
-    bajada: 'Ya leímos tu estado de cuenta. Dinos qué cobro no reconoces y empezamos.',
+    bajada: 'Ya leímos tu estado de cuenta. Dinos cuál cobro y empezamos.',
     boton: 'Hacer mi reclamo',
   },
 };

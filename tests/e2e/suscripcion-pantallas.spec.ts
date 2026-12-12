@@ -213,7 +213,7 @@ test.describe('Suscripción · C4b · pantallas con la marca', () => {
       await expect(page.getByRole('heading', { level: 1, name: /^Ya leímos tu captura\. ¿A quién le avisamos\?$/ })).toBeVisible();
       await expect(page.getByText('Te toca a ti').first()).toBeVisible();
       // R7: sin contacto no hay aviso, y la pantalla no lo sugiere.
-      await expect(page.getByText('Todavía no hay ningún aviso programado', { exact: false })).toBeVisible();
+      await expect(page.getByText('Aún no hay aviso programado', { exact: false })).toBeVisible();
       await expect(page.getByText(/Te avisamos el|18 de diciembre|Decides desde el correo/)).toHaveCount(0);
 
       const nombre = page.getByLabel('Tu nombre');

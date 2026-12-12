@@ -1,6 +1,6 @@
 # Descripción de la entrega — Reclamo Listo
 
-> Texto para el campo de descripción en «Mi equipo» (Deskathon 2026, equipo Shinsekai). Actualizado el sábado 12-12 con lo que funciona en producción. Solo afirma lo que se puede ver funcionar.
+> **Vigente, corregido el 12-12-2026.** Texto para «Mi equipo» (Deskathon 2026, equipo Shinsekai), cotejado con el código de `main` (`99022d3`). Las capacidades disponibles dependen de las banderas del despliegue. Detalle y límites: [arquitectura técnica](../tecnica/arquitectura.md).
 
 ## Texto para pegar
 
@@ -14,7 +14,7 @@
 - un vuelo retrasado o cancelado;
 - un cobro repetido o no reconocido en tu estado de cuenta.
 
-En menos de un minuto recibes el veredicto con la ley que te respalda y la fecha límite, y la carta lista en PDF. La apruebas con un toque y se envía. Queda un recordatorio programado y, si la empresa no responde o su respuesta no sirve, el texto de la queja listo para que tú la presentes ante Profeco o Condusef. También puedes guardar solo tus plazos (retracto y garantías) y recibir un aviso antes de que venzan. Todo desde el teléfono, sin cuentas ni contraseñas.
+En los reclamos recibes el análisis, las normas y la carta descargable en PDF. Si faltan datos, la app te los pide; los cálculos muestran sus condiciones y estimaciones. Revisas y apruebas la carta para enviarla al buzón de demostración. Queda el seguimiento y, si informas que no hubo una solución, el texto y los pasos para que tú presentes la queja ante Profeco o Condusef. En la vía bancaria, tú presentas la aclaración en el canal oficial del banco. También puedes guardar solo plazos y registrar correo para avisos. La suscripción prepara su propia solicitud y el aviso para que decidas si cancelas o mantienes; no entra a tu cuenta ni confirma la cancelación. Todo desde el teléfono, sin cuentas de Reclamo Listo.
 
 **Cómo usamos agentes.** Un orquestador reparte el caso entre siete agentes que trabajan a la vista, en un tablero:
 - Escucha ordena el relato y transcribe la voz.
@@ -25,13 +25,13 @@ En menos de un minuto recibes el veredicto con la ley que te respalda y la fecha
 - Redactor escribe la carta.
 - Revisor coteja cada monto, fecha y cita con la foto y la ley, y si algo no coincide, devuelve la carta.
 
-Cada paso que se ve en pantalla es una herramienta que de verdad se ejecutó, con sus datos. Nada se envía sin la aprobación de la persona.
+Son siete roles, no siete llamadas a modelos por cada caso: el Coordinador usa código, y los caminos de vuelos, cobros, Plazos y suscripciones emplean cálculos, plantillas y validadores propios. El bucle de devolución del Revisor al Redactor corresponde al reclamo por producto con falla. El tablero registra los pasos ejecutados e informa los respaldos. Las cartas y las solicitudes de cancelación necesitan tu aprobación; los recordatorios pueden salir después de que registras el contacto.
 
 **Integrado a Deska.** Dos community panels:
 - «Mis reclamos» sigue el estado de tus casos.
 - «Plazos del consumidor» calcula garantías y retracto sin red y expone dos acciones (`calcular_plazos` y `armar_borrador_reclamo`) que otros agentes de Deska pueden usar.
 
-**Qué es real en la demo.** Todo, salvo el destinatario. El correo sale de verdad, pero hacia un buzón propio que simula a la empresa. Los casos y las empresas de las pruebas son ficticios.
+**Qué es real en la demo.** Con servicios reales configurados, la app consulta modelos, calcula, persiste el caso y envía correo con Resend. La carta va a un buzón propio que simula a la empresa. Copias y avisos solo llegan a direcciones permitidas. El repositorio también incluye servicios simulados para pruebas locales. Los materiales de demo usan datos ficticios.
 
 **No es asesoría legal.** La carta cita lo que dispone la ley y lo que la persona solicita. No promete resultados.
 
@@ -41,17 +41,17 @@ Hecho con Next.js 15, Vercel AI SDK v5 con modelos de Anthropic, Upstash Redis, 
 
 ## Versión corta (si el campo limita el largo)
 
-Cuando una compra sale mal, casi nadie termina el reclamo. En Reclamo Listo subes una foto (ticket, suscripción, pase de abordar o estado de cuenta) y cuentas qué pasó, por escrito o por voz. Recibes el reclamo hecho: la ley que te respalda, la fecha límite y la carta en PDF. Se envía solo cuando la apruebas, con un recordatorio y el texto para Profeco o Condusef si no te responden. Por dentro, siete agentes se reparten el trabajo a la vista: leen la foto, eligen la ley y calculan el plazo, buscan el canal oficial, escriben la carta y la revisan contra la foto y la ley. También hay dos paneles en Deska, uno con acciones para otros agentes. En la demo, el correo es real y llega a un buzón de prueba.
+Reclamo Listo prepara reclamos de consumo en México desde una foto y tu relato, escrito o por voz. En los reclamos recibes análisis y carta en PDF para revisar y aprobar; después puedes seguir el caso y obtener los pasos para escalarlo tú. También guarda plazos y prepara solicitudes de cancelación de suscripciones. Los siete roles combinan modelos, cálculos y plantillas según el camino. Hay dos paneles de Deska, uno con acciones locales para otros agentes. En la demostración con servicios reales, el correo llega a un buzón de prueba. No es asesoría legal ni presenta quejas ante organismos.
 
 ## Enlaces de la entrega
 
 | Campo | Valor |
 |---|---|
-| Repositorio (público) | https://github.com/Ark4-noid/reclamo-listo ⚠ Daniel lo hace público |
+| Repositorio | https://github.com/Ark4-noid/reclamo-listo — verifica acceso sin iniciar sesión antes de entregar |
 | Video (2:00 o menos, visible sin cuenta) | https://youtu.be/ikdZcMwqHCc (no listado, 1:51,9) |
 | Enlace para probarlo | https://reclamo-listo-omega.vercel.app |
 | Guía de uso | https://reclamo-listo-omega.vercel.app/guia |
-| Panel de Deska | `deska-panel/mis-reclamos/` y `deska-panel/plazos/` ⚠ cargados y enviados por Daniel |
+| Paneles de Deska | `deska-panel/mis-reclamos/` y `deska-panel/plazos/` — paquetes en el repo; verifica carga, envío y revisión en Deska |
 
 ## Antes de enviar
 

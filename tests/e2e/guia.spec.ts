@@ -28,7 +28,7 @@ test.describe('Acceso a la app', () => {
     await boton.click();
     await expect(page).toHaveURL(/\/app$/);
 
-    await expect(page.getByText('Tu equipo está listo para tu caso.')).toBeVisible();
+    await expect(page.getByText('Tu equipo está listo.')).toBeVisible();
     // La misma entrada que en /: con la bandera apagada, el formulario de relato.
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
     await expect(page.getByRole('main').locator('form')).toBeVisible();
@@ -62,6 +62,40 @@ test.describe('Acceso a la app', () => {
     const boton = (await accesos(page).getByRole('link', { name: 'Abrir la app' }).boundingBox())!;
     expect(boton.x, 'a la derecha').toBeGreaterThan(1440 / 2);
     expect(boton.y, 'arriba').toBeLessThan(80);
+  });
+});
+
+test.describe('Marco de la landing', () => {
+  test('la landing no lleva barra lateral ni pestañas; la app sí', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+    await expect(page.getByRole('navigation', { name: 'Principal' })).toHaveCount(0);
+    const cabeza = (await page.getByRole('banner').boundingBox())!;
+    expect(cabeza.width, 'encabezado superior, a todo el ancho').toBe(1440);
+    expect(cabeza.height).toBeLessThan(100);
+    await expect(page.getByRole('contentinfo')).toBeVisible();
+    await sinDesbordeHorizontal(page);
+
+    await page.goto('/app');
+    await expect(page.getByRole('navigation', { name: 'Principal' })).toBeVisible();
+    expect((await page.getByRole('banner').boundingBox())!.width, 'barra lateral').toBe(260);
+  });
+
+  test('«Saltar al contenido» es lo primero que toma el foco en la landing', async ({ page }) => {
+    await page.goto('/');
+    await page.keyboard.press('Tab');
+    const salto = page.getByRole('link', { name: 'Saltar al contenido' });
+    await expect(salto).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#contenido')).toBeFocused();
+  });
+
+  test('en celular «Mis casos» va en el pie de la landing', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/');
+    await expect(page.getByRole('navigation', { name: 'Principal' })).toHaveCount(0);
+    await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Mis casos' })).toHaveAttribute('href', '/mis-casos');
+    await sinDesbordeHorizontal(page);
   });
 });
 

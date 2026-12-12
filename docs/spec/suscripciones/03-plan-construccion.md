@@ -1,5 +1,7 @@
 # 03 · Plan de construcción (núcleo)
 
+> **Histórico:** describe el plan del día 10-12-2026; el comportamiento actual está en [la arquitectura técnica](../../tecnica/arquitectura.md). Sus estimaciones, banderas de despliegue y contratos propuestos no son una descripción del estado actual.
+
 **Regla principal: el flujo de reclamos no se rompe y no cede personas antes de estar estable.**
 
 ## 1. Condición de inicio

@@ -9,7 +9,7 @@ function botonDeLaZona(): HTMLButtonElement | null {
   return Array.from(botones).find(b => b.offsetParent !== null) ?? null;
 }
 
-/** Cierre · «Empezar mi reclamo»: un enlace a #entrada que lleva el foco a la zona de foto (no abre el selector). */
+/** Cierre · «Sube tu foto»: un enlace a #entrada que lleva el foco a la zona de foto (no abre el selector). */
 export function BotonSubirFoto() {
   const ir = (e: MouseEvent<HTMLAnchorElement>) => {
     const boton = botonDeLaZona();
@@ -23,7 +23,7 @@ export function BotonSubirFoto() {
 
   return (
     <a href="#entrada" onClick={ir} className={`rl-btn rl-btn--secondary ${css.botonCierre}`}>
-      Empezar mi reclamo
+      Sube tu foto
     </a>
   );
 }

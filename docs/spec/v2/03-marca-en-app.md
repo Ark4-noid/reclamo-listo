@@ -1,5 +1,7 @@
 # 03 · La marca en la app
 
+> **Histórico:** describe el plan del día 11-12-2026; el comportamiento actual está en [la arquitectura técnica](../../tecnica/arquitectura.md). Sus estimaciones, banderas de despliegue y contratos propuestos no son una descripción del estado actual.
+
 Fuente: el libro de marca 2.0 (`docs/marca/libro-de-marca-2.html`); la v1.0 quedó fuera del repositorio. Aquí queda lo que la app necesita. Los tokens usan el prefijo neutro `--ui-`: si cambia el nombre de la marca, no cambian.
 
 ## 1. Archivos

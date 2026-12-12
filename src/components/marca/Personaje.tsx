@@ -2,8 +2,9 @@ import type { AgenteId } from '@/contracts';
 
 // Marca 2.0: el equipo como personajes. Cada agente es un animal con su color (libro de marca 2.0,
 // docs/marca/libro-de-marca-2.html). Dibujos propios en una retícula de 120; los ojos van en
-// <g class="eye"> para que parpadeen (globals.css, .rl-pj). Son decorativos: el nombre del agente
-// siempre va en texto al lado, así que el SVG lleva aria-hidden.
+// <g class="eye"> para que parpadeen y todo el dibujo en <g class="pj-cuerpo"> para que respire y salude
+// (globals.css, .rl-pj). La fase de cada uno sale de `data-personaje`, en CSS: es fija, sin azar en el render.
+// Son decorativos: el nombre del agente siempre va en texto al lado, así que el SVG lleva aria-hidden.
 
 /** Dibujo de cada integrante (contenido fijo, escrito aquí: no viene de la persona ni de la red). */
 const CUERPO: Readonly<Record<AgenteId, string>> = {
@@ -54,7 +55,7 @@ export function Personaje({ agente, tam = 40, flota = false, className }: Props)
       focusable="false"
       data-personaje={agente}
       className={['rl-pj', flota && 'rl-pj--flota', className].filter(Boolean).join(' ')}
-      dangerouslySetInnerHTML={{ __html: CUERPO[agente] }}
+      dangerouslySetInnerHTML={{ __html: `<g class="pj-cuerpo">${CUERPO[agente]}</g>` }}
     />
   );
 }
