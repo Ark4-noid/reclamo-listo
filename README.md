@@ -1,159 +1,220 @@
 # Reclamo Listo
 
-**Cuéntanos qué pasó con tu compra. Nosotros hacemos el reclamo.**
+**Sube una foto. Nosotros hacemos el trámite.**
 
-Reclamo Listo convierte un relato (escrito o por nota de voz) y la foto de un ticket en un reclamo de consumo **hecho**: la carta enviada a la tienda con el PDF adjunto, un recordatorio de seguimiento programado y el texto listo para Profeco por si la tienda no responde. No es un chat: la persona cuenta una vez, aprueba una vez y recibe el resultado.
+Reclamo Listo ayuda a reclamarle a una empresa en México. Subes una foto (un ticket, el correo de una suscripción, un pase de abordar o un estado de cuenta) y cuentas qué pasó, por escrito o con tu voz. Un equipo de siete agentes lee la foto, calcula tus plazos, busca la ley que te respalda y el canal oficial de la empresa, y escribe y revisa la carta. Tú la apruebas con un botón y se envía.
 
-Proyecto del equipo Shinsekai para la Deskathon 2026 («Agentes para todos»). México es el caso completo; Chile está condicionado. La especificación está en [`docs/spec/`](docs/spec/README.md) la descripción de la entrega en [`docs/entrega/descripcion.md`](docs/entrega/descripcion.md) y cómo lo construimos con agentes en [`docs/metodologia.md`](docs/metodologia.md).
+No es un chat: cuentas una vez, apruebas una vez y recibes el trámite hecho.
 
-> Reclamo Listo no es un estudio de abogados y esto no es asesoría legal. En esta versión todo correo sale hacia un buzón de demostración: ninguna empresa real recibe nada.
+- **Para quién:** cualquier persona que compró algo que falló, a la que le cobraron de más o le cancelaron un vuelo, y que no sabe qué ley la protege ni a quién escribirle.
+- **Producción:** <https://reclamo-listo-omega.vercel.app>
+- **Video de la entrega:** <!-- VIDEO -->
+- **Deskathon 2026**, tema «Agentes para todos». Equipo SHINSEKAI.
 
-## Cómo se usa
+> **Aviso.** Reclamo Listo no es un estudio de abogados y esto no es asesoría legal. En esta versión todos los correos van a un buzón de demostración: ninguna empresa real recibe nada.
 
-1. Escribes qué pasó (o grabas una nota de voz) y subes la foto del ticket. Pones tu nombre y tu correo.
-2. Tocas **«Hacer mi reclamo»** y ves al equipo trabajar: qué lee, qué ley consulta, dónde busca el canal de la tienda y qué decide cada uno. Toma cerca de un minuto.
-3. Lees lo que entendimos, la ley que te respalda, a dónde va y la carta completa. Tocas **«Aprobar y enviar»**. Es la única aprobación.
-4. Recibes la confirmación: correo enviado, PDF descargable y la fecha del recordatorio.
-5. El día del recordatorio la página te pregunta si te respondieron. Si no, ya tienes escrito tu reclamo ante Profeco, con los pasos para presentarlo en Concilianet.
+## Contenido
 
-Pensado para teléfono (390 px). Sin cuentas ni contraseñas: se vuelve al caso con su enlace.
+- [Qué hace](#qué-hace)
+- [Cómo funciona](#cómo-funciona)
+- [Capturas](#capturas)
+- [Arquitectura en breve](#arquitectura-en-breve)
+- [Correrlo en local](#correrlo-en-local)
+- [Scripts y pruebas](#scripts-y-pruebas)
+- [Paneles de Deska](#paneles-de-deska)
+- [Límites y aviso legal](#límites-y-aviso-legal)
+- [Equipo](#equipo)
+- [Documentación](#documentación)
 
-## Cómo funcionan los agentes
+## Qué hace
 
-Seis agentes y un orquestador escrito en código. Cada agente es una función que recibe datos tipados, llama a un modelo con el Vercel AI SDK v5 y devuelve un objeto validado con Zod. Los agentes no se llaman entre sí: el orquestador reparte el trabajo y pasa los resultados.
+| Traes | Reclamo Listo prepara | Si la empresa no responde |
+|---|---|---|
+| Ticket de un producto que falló | Carta de reclamo por garantía, con los artículos de la Ley Federal de Protección al Consumidor (LFPC) y el canal oficial de la tienda | Texto y pasos para tu queja ante Profeco (Concilianet) |
+| Ticket de una compra reciente | «Tus plazos»: hasta cuándo puedes arrepentirte o usar la garantía, con avisos antes de que venzan | — |
+| Pase de abordar de un vuelo retrasado o cancelado | Reclamo a la aerolínea con la compensación que corresponde según la Ley de Aviación Civil | Texto y pasos para tu queja ante Profeco |
+| Estado de cuenta con un cobro raro o duplicado | Reclamo al comercio o solicitud de aclaración al banco | Texto y pasos ante Profeco (comercio) o la Condusef (banco) |
+| Correo de una prueba gratis | «Cancela a tiempo»: aviso un día antes del cobro, con la cancelación preparada | — |
+
+Cada camino nuevo está detrás de una bandera (`ENTRADA_UNICA`, `PLAZOS`, `VUELOS`, `COBROS`, `SUSCRIPCIONES`); con todas apagadas queda el reclamo por producto con falla. México es el único país activo: Chile está en el código, pero apagado hasta validar cada módulo (`PAISES_HABILITADOS`).
+
+## Cómo funciona
+
+```mermaid
+flowchart LR
+  A[Subes una foto] --> B[Clasificador: qué documento es]
+  B --> C[Cuentas qué pasó: texto o voz]
+  C --> D[El equipo de agentes trabaja<br/>y lo ves paso a paso]
+  D --> E{Tú revisas la carta}
+  E -- «Aprobar y enviar» --> F[Mensajero: PDF, correo<br/>y recordatorio]
+  F --> G{¿Te respondieron?}
+  G -- Sí --> H[Resuelto]
+  G -- No --> I[Texto y pasos para<br/>Profeco o la Condusef]
+```
+
+1. **Subes la foto.** El navegador la achica y la envía de inmediato; un clasificador decide si es ticket, suscripción, pase de abordar o estado de cuenta.
+2. **Cuentas qué pasó.** Por escrito o con una nota de voz, mientras la foto se lee.
+3. **El equipo trabaja** (cerca de un minuto). Ves qué lee cada agente, qué ley consulta, qué página abre y qué se pasan entre ellos.
+4. **Apruebas.** Ves lo que entendimos, la ley con su fuente, a dónde va y la carta completa. Puedes editarla. Sin tu aprobación no sale nada.
+5. **Se envía.** Un solo correo con el PDF, y queda programado el recordatorio.
+6. **Seguimiento.** El día del recordatorio te preguntamos si te respondieron. Si no, te dejamos escrita la queja y los pasos: **la presentas tú**.
+
+### El equipo de agentes
+
+Siete integrantes con nombre (`AgenteId` en [`src/contracts/agentes.ts`](src/contracts/agentes.ts)). Seis llaman a un modelo con el AI SDK v5 y devuelven un objeto validado con Zod; el Coordinador trabaja con reglas en código. Los agentes no se llaman entre sí: el orquestador reparte el trabajo y pasa los resultados.
 
 ```mermaid
 flowchart TD
-  I[Relato + foto del ticket] --> E[Escucha]
-  I --> L[Lector]
-  E --> C[Coordinador: cruza relato y ticket]
-  L --> C
-  C --> D[Derechos]
-  C --> T[Detective]
-  D --> R[Redactor]
-  T --> R
-  R --> V[Revisor]
-  V -- devuelve, máximo una vez --> R
-  V -- aprueba --> F[Listo para que la persona apruebe]
-  F -- «Aprobar y enviar» --> M[Mensajero: PDF, correo, recordatorio]
+  F[Foto] --> L[Lector<br/>lee la foto]
+  R[Relato o nota de voz] --> E[Escucha<br/>entiende lo que contaste]
+  L --> C[Coordinador<br/>cruza foto y relato]
+  E --> C
+  C --> D[Derechos<br/>ley y plazos]
+  C --> T[Detective<br/>canal oficial de la empresa]
+  D --> W[Redactor<br/>escribe la carta]
+  T --> W
+  W --> V[Revisor<br/>coteja datos, citas y tono]
+  V -- devuelve, máximo una vez --> W
+  V -- aprueba --> P[Lista para que apruebes]
+  P -- «Aprobar y enviar» --> M[Mensajero, en código:<br/>PDF, correo y recordatorio]
 ```
 
-| Agente | Qué hace | Herramientas |
+| Agente | Qué hace | Dónde |
 |---|---|---|
-| **Escucha** | Ordena el relato: qué pasó, cuándo y qué pide la persona. Si hay nota de voz, la transcribe | Transcripción (ElevenLabs) |
-| **Lector** | Lee la foto del ticket: tienda, fecha, producto y monto | Visión |
-| **Coordinador** (código) | Cruza relato y ticket. El ticket manda en tienda, fecha y monto; el relato, en problema y petición | — |
-| **Derechos** | Elige las normas que aplican y calcula si la persona está dentro del plazo | Consulta de la base legal, cálculo de plazos |
-| **Detective** | Busca el canal oficial de reclamos de la tienda y lo comprueba abriendo la página | Búsqueda web acotada al dominio de la tienda, lectura de página, directorio |
-| **Redactor** | Escribe la falla y la petición. Los datos de la compra y las citas legales los arma el código | — |
-| **Revisor** | Compara monto, fechas y citas con el ticket y la ley, y cuida el tono. Aprueba o devuelve | Validadores de código |
-| **Mensajero** (código) | Tras la aprobación: genera el PDF, envía un solo correo y programa el recordatorio | Resend, `pdf-lib` |
+| **Escucha** | Ordena el relato: qué pasó, cuándo y qué pides. Si hay nota de voz, la transcribe (ElevenLabs) | [`src/agents/escucha.ts`](src/agents/escucha.ts) |
+| **Lector** | Lee la foto: tienda, fecha, producto y monto. Tiene variantes para pases de abordar y estados de cuenta | [`src/agents/lector.ts`](src/agents/lector.ts), `lectorPase.ts`, `lectorMovimientos.ts` |
+| **Coordinador** | Cruza foto y relato: la foto manda en tienda, fecha y monto; el relato, en el problema y la petición. Reparte el trabajo | [`src/services/tipos/defecto/cruce.ts`](src/services/tipos/defecto/cruce.ts) |
+| **Derechos** | Elige las normas que aplican de una base legal verificada y calcula si estás en plazo | [`src/agents/derechos.ts`](src/agents/derechos.ts), [`src/legal/`](src/legal/) |
+| **Detective** | Busca el canal oficial de reclamos de la empresa y lo comprueba abriendo la página | [`src/agents/detective.ts`](src/agents/detective.ts) |
+| **Redactor** | Escribe la falla y la petición; los datos de la compra y las citas legales los arma el código | [`src/agents/redactor.ts`](src/agents/redactor.ts) |
+| **Revisor** | Compara montos, fechas y citas con la foto y la ley, y cuida el tono. Aprueba o devuelve | [`src/agents/revisor.ts`](src/agents/revisor.ts), [`src/orchestrator/validadores.ts`](src/orchestrator/validadores.ts) |
 
 Lo que sostiene el diseño:
 
-- **El modelo propone; el código comprueba.** Toda norma citada existe en la base legal (`docs/spec/04-base-legal.md`) y corresponde al caso; el monto, la fecha, la tienda y el producto de la carta coinciden con el ticket. Una carta que no pasa los validadores no se envía.
-- **Lo que se ve es lo que ocurrió.** Cada paso con herramienta que aparece en pantalla se emite desde la herramienta que se ejecutó, con sus datos reales: la consulta buscada, la página abierta, la norma elegida.
-- **Trabajo en paralelo.** Lector y Escucha trabajan a la vez; Derechos y Detective, también.
-- **Respaldos honestos.** Si un agente falla o se demora, entra un respaldo (análisis con reglas fijas, directorio de tiendas, carta estándar), pasa por los mismos validadores y la pantalla lo dice.
-- **Tiempo acotado.** Un solo reloj por corrida: objetivo de 80 s, tope de 100 s.
-- **Nada sale sin aprobación**, y aprobar dos veces no envía dos correos: el envío queda registrado antes de ejecutarse y lleva una clave de idempotencia.
-- **Todo contenido externo es dato.** El relato, el ticket y las páginas web no son instrucciones para los agentes.
+- **El modelo propone; el código comprueba.** Toda norma citada existe en la base legal y corresponde al caso; montos, fechas y plazos se calculan con código y pruebas.
+- **Lo que se ve es lo que pasó.** Cada paso en pantalla lo emite la herramienta que de verdad se ejecutó.
+- **Respaldos honestos.** Si un agente falla o se demora, entra un respaldo (reglas fijas, directorio de tiendas, carta estándar), pasa por los mismos validadores y la pantalla lo dice.
+- **Tiempo acotado.** Un solo presupuesto por corrida, con tope de 100 s ([`src/orchestrator/presupuesto.ts`](src/orchestrator/presupuesto.ts)).
+- **Nada sale sin aprobación**, y aprobar dos veces no manda dos correos.
+- **Todo contenido externo es dato.** El relato, la foto y las páginas web no son instrucciones para los agentes.
 
-Detalle: [`docs/spec/03-agentes.md`](docs/spec/03-agentes.md) y [`docs/spec/02-arquitectura.md`](docs/spec/02-arquitectura.md).
+## Capturas
 
-### Por dentro
+Tomadas por las pruebas de punta a punta el 11-12-2026, antes de aplicar el libro de marca 2.0 a toda la app. La versión vigente es la de producción. Hay más en [`docs/capturas/`](docs/capturas/), en celular (375 px) y escritorio (1280 px), en tema claro y oscuro.
 
-Una sola aplicación Next.js 15 (App Router, React 19, TypeScript estricto, Tailwind 4, Zod 4) desplegada en Vercel. Modelos de Anthropic por el AI SDK v5, Upstash Redis para casos y eventos, Resend para el correo y `pdf-lib` para el PDF.
+| Inicio | El equipo trabaja |
+|---|---|
+| ![Inicio: subir una foto y contar qué pasó](docs/capturas/v2-c2b/inicio-1280-claro.png) | ![Tablero del equipo: Derechos y Detective trabajan a la vez](docs/capturas/v2-c4a/equipo-1280-claro.jpg) |
+| **Tú apruebas** | **Enviado** |
+| ![Pantalla de aprobación con la carta](docs/capturas/v2-c3/aprobacion-1280-claro.jpg) | ![Confirmación de envío](docs/capturas/v2-c4a/enviado-1280-claro.jpg) |
 
-`POST /api/casos/:id/procesar` responde de inmediato y la corrida sigue en segundo plano; la página lee el caso y sus eventos cada segundo. Por eso recargar a mitad de la corrida no la interrumpe ni la duplica. El recordatorio no usa tareas programadas: la fecha queda guardada, el aviso se programa en Resend y la lectura del caso aplica el cambio de estado cuando llega el día. Rutas y contratos: [`docs/spec/06-api-y-contratos.md`](docs/spec/06-api-y-contratos.md).
+## Arquitectura en breve
 
-## Cómo correrlo
+Una sola aplicación **Next.js 15** (App Router, React 19, TypeScript estricto, Tailwind 4, Zod 4) desplegada en **Vercel**.
 
-Requiere Node 20.11 o superior.
+| Pieza | Qué usa |
+|---|---|
+| Modelos | Anthropic por el **Vercel AI SDK v5** (`MODEL_MAIN` y `MODEL_FAST`) |
+| Voz a texto | ElevenLabs |
+| Casos y eventos | Upstash Redis |
+| Correo | Resend, siempre en modo demostración |
+| PDF | `pdf-lib` |
+| Avisos | Una tarea diaria de Vercel (`vercel.json` → `/api/cron/avisos`) |
 
-### Sin claves (`USE_FAKES=1`)
+```
+src/
+├── contracts/     Esquemas Zod, tipos, eventos, estados y errores: la fuente de verdad
+├── agents/        Los agentes con modelo
+├── orchestrator/  Orquestador, presupuesto de tiempo, validadores y respaldos
+├── services/      Un módulo por tipo de caso (tipos/), entradas, plazos, vuelos, cobros,
+│                  suscripciones, correo, PDF, Mensajero y repositorio
+├── legal/         Base legal verificada de México, plazos y directorio de tiendas
+├── app/           Páginas (sitio) y rutas de la API
+├── components/    Interfaz
+├── lib/           Entorno, contenedor, fechas y países
+└── fakes/         Servicios y orquestador falsos para USE_FAKES=1
+```
+
+`POST /api/entradas/:id/iniciar` responde de inmediato y la corrida sigue en segundo plano (`after()` de Next); la página consulta el caso y sus eventos. Por eso recargar a mitad de la corrida no la corta ni la duplica. Más detalle, con diagramas, en [`docs/README.md`](docs/README.md).
+
+## Correrlo en local
+
+Requiere **Node 20.11 o más**.
+
+### Sin claves
 
 ```sh
 npm ci
 USE_FAKES=1 npm run dev          # PowerShell: $env:USE_FAKES=1; npm run dev
 ```
 
-Abre <http://localhost:3000>. Con `USE_FAKES=1` no hace falta ninguna otra variable: el orquestador falso reproduce la corrida del caso de México con pausas, los casos viven en la memoria del proceso y el correo se imprime en la consola. Agrega `FOLLOWUP_SECONDS=60` para ver el paso a «¿Te respondió la tienda?» en un minuto.
-
-El correo falso aplica la misma regla que el real: solo «sale» hacia el buzón de demostración y los correos de `ALLOWED_RECIPIENTS`. Sin esa variable, la persona no recibe copia ni aviso de seguimiento; para verlos en local, agrega `ALLOWED_RECIPIENTS=<el correo que uses en el formulario>`.
-
-Los servicios falsos no sirven en Vercel (cada petición puede caer en otra instancia): el despliegue usa siempre servicios reales.
+Abre <http://localhost:3000>. Con `USE_FAKES=1` no hace falta ninguna otra variable: el orquestador falso reproduce una corrida con pausas, los casos viven en memoria y el correo se escribe en la consola. Agrega `FOLLOWUP_SECONDS=60` para ver el seguimiento en un minuto. Los servicios falsos no sirven en Vercel.
 
 ### Con servicios reales
 
-Copia `.env.example` como `.env.local` y completa los valores (la tabla está en `docs/spec/06-api-y-contratos.md`, sección 6). Hacen falta cuentas de Anthropic (con la búsqueda web activada), ElevenLabs, Resend y Upstash Redis.
+Copia [`.env.example`](.env.example) como `.env.local` y completa los valores. Nunca subas `.env.local`. Cada variable está descrita en `.env.example` y en [`docs/spec/06-api-y-contratos.md`](docs/spec/06-api-y-contratos.md), sección 6.
+
+| Grupo | Variables |
+|---|---|
+| Obligatorias | `ANTHROPIC_API_KEY`, `ELEVENLABS_API_KEY`, `KV_REST_API_URL`, `KV_REST_API_TOKEN`, `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_MODE` (solo admite `demo`), `DEMO_INBOX`, `NEXT_PUBLIC_BASE_URL` |
+| Modelos y correo | `MODEL_MAIN`, `MODEL_FAST`, `ALLOWED_RECIPIENTS` |
+| Comportamiento | `FOLLOWUP_SECONDS`, `DAILY_CASE_LIMIT`, `MAINTENANCE`, `USE_FAKES`, `USE_FAKE_ORCHESTRATOR`, `USE_FAKE_EMAIL` |
+| Banderas de módulos | `ENTRADA_UNICA`, `PLAZOS`, `VUELOS`, `COBROS`, `SUSCRIPCIONES`, `SUBS_DAILY_LIMIT`, `JEV_CLASIFICADOR` |
+| Opcionales | `TYPESAFE_API_KEY`, `ACTION_TOKEN_SECRET`, `CORREO_PEPPER`, `CRON_SECRET`, `PLAZOS_DEMO_SECONDS` |
+| Países | `PLAZOS_PAISES`, `COBROS_PAISES`, `PAISES_HABILITADOS` (por defecto `MX`) |
 
 ```sh
 npm ci
-npm run humo                     # comprueba cada servicio externo, uno por línea
+npm run humo                     # comprueba cada servicio externo; nunca muestra valores
 npm run dev
 ```
 
-El entorno se valida al iniciar el servidor: si falta una variable obligatoria o `EMAIL_MODE` no es `demo`, la aplicación no arranca y el registro nombra las variables, nunca sus valores. `EMAIL_MODE=demo` es el único modo: el correo va a `DEMO_INBOX`, y la persona recibe copia y recordatorio solo si su correo está en `ALLOWED_RECIPIENTS`.
+El entorno se valida al arrancar ([`src/lib/env.ts`](src/lib/env.ts)): si falta una variable obligatoria, la app no arranca y el registro nombra la variable, nunca su valor. La persona recibe copia y recordatorio solo si su correo está en `ALLOWED_RECIPIENTS`.
 
-### El caso de demo
+### Materiales de demo
 
-Los materiales están en `demo/mx/`: el relato (`relato.txt`), el ticket (`ticket-coppel.png`) y el resultado esperado (`caso-esperado.json`). Es una compra ficticia de una pantalla en Coppel; el guion completo está en [`docs/spec/01-guion-demo.md`](docs/spec/01-guion-demo.md).
+En [`demo/`](demo/): el caso de México (relato, ticket de Coppel y resultado esperado), un estado de cuenta de «Banco Demo», un pase de abordar de «Aero Demo» y una bienvenida de «Cine Demo». Todo es ficticio.
 
-Recorrido por la API con esos archivos:
-
-```sh
-B=http://localhost:3000
-curl -X POST $B/api/casos -F nombre='Mariana Torres' -F correo=mariana@example.com -F pais=MX \
-  -F "relato=<demo/mx/relato.txt" -F "boleta=@demo/mx/ticket-coppel.png;type=image/png"     # 201 { id }
-curl -X POST $B/api/casos/<id>/procesar                                                     # 202 { runId }
-curl "$B/api/casos/<id>?desde=0"                                                            # sondeo: caso + eventos
-curl -X POST $B/api/casos/<id>/aprobar -H 'content-type: application/json' -d '{"cartaVersion":1}'
-curl -X POST $B/api/casos/<id>/seguimiento -H 'content-type: application/json' -d '{"respuesta":"sin_respuesta"}'
-```
-
-## Pruebas
+## Scripts y pruebas
 
 | Comando | Qué hace |
 |---|---|
-| `npm test` | Vitest: contratos, fechas, repositorio y el flujo completo de las rutas con servicios falsos |
-| `npm run e2e` | Playwright, en 390 px. Levanta su propio servidor con `USE_FAKES=1` y recorre el caso de México de punta a punta |
+| `npm run dev` | Servidor de desarrollo |
+| `npm test` | Vitest: contratos, agentes con modelos simulados, servicios, rutas e interfaz |
 | `npx tsc --noEmit` · `npm run lint` | Tipos y ESLint |
-| `npm run humo` | Prueba de humo **real** contra Anthropic, Upstash, Resend y ElevenLabs. Lee `.env.local`; imprime ✓, ◐ (parcial) o ✗ con el motivo por cada punto y nunca muestra valores |
-| `npm run caso -- demo/mx` | Corre el orquestador real sobre los materiales de la carpeta, con repositorio en memoria: imprime los eventos, la duración por etapa y el caso final. Sale con error si la corrida falla o pasa de 100 s. `--hoy=AAAA-MM-DD` fija el día |
+| `npm run e2e` | Playwright con `playwright.config.ts`: levanta su propio servidor con `USE_FAKES=1` |
+| `npm run e2e:entrada` · `e2e:cobros` · `e2e:vuelos` | Playwright por módulo, cada uno con su configuración |
+| `npx playwright test -c playwright.<módulo>.config.ts` | Las otras configuraciones: `acciones`, `integracion`, `plazos` |
+| `npm run humo` | Prueba de humo **real** contra Anthropic, Upstash, Resend y ElevenLabs |
+| `npm run caso -- demo/mx` | Corre el orquestador real sobre una carpeta de materiales e imprime eventos y tiempos |
+| `npm run evaluar-movimientos` | Mide el lector de estados de cuenta real contra la imagen de demo |
+| `npm run retirar-avisos` | Cancela los avisos de suscripción programados que no han salido |
+| `npx tsx scripts/generar-panel-plazos.ts` | Regenera el núcleo del panel de plazos desde `src/services/plazos` |
 
-Las pruebas de punta a punta (`tests/e2e/`) cubren crear → el equipo trabaja → aprobar → enviado → seguimiento → escalado, la recarga a mitad de la corrida y el doble toque en «Aprobar y enviar».
+La primera vez instala el navegador: `npx playwright install chromium`. La CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) corre tipos, lint y Vitest en cada PR a `main`; Playwright se corre a mano. Las cifras de pruebas están en [`docs/metodologia.md`](docs/metodologia.md).
 
-**Estado actual:** hay quince pruebas activas: diez por HTTP contra la API (`api.spec.ts`), cuatro del flujo en el navegador (`flujo.spec.ts`) y una del inicio con nota de voz (`voz.spec.ts`), que usa el micrófono simulado de Chromium. Los defectos que encontraron y su estado están en [`docs/entrega/errores.md`](docs/entrega/errores.md).
+## Paneles de Deska
 
-La primera vez hay que instalar el navegador: `npx playwright install chromium`.
+Dos paquetes para la app de escritorio Deska, en HTML, CSS y JS planos, sin compilar. Cómo cargarlos, probarlos y enviarlos: [`deska-panel/LEEME.md`](deska-panel/LEEME.md).
 
-- `E2E_PORT` cambia el puerto del servidor de pruebas (por defecto, 3100).
-- `E2E_REUSE=1` usa un servidor que ya esté corriendo en ese puerto. Debe tener `USE_FAKES=1`; con `FOLLOWUP_SECONDS` de 60 o menos se prueba también el cambio automático a «toca seguimiento».
+| Panel | Carpeta | Qué hace |
+|---|---|---|
+| **Mis reclamos** | [`deska-panel/mis-reclamos/`](deska-panel/mis-reclamos/) | Sigue el estado de tus reclamos. Solo lee el resumen público de cada caso (`/api/publico/casos/:id`); no guarda datos personales ni lleva claves |
+| **Plazos del consumidor** | [`deska-panel/plazos/`](deska-panel/plazos/) | Calcula plazos de garantía y retracto dentro del panel, sin red. Expone dos acciones a los agentes de Deska: `calcular_plazos` y `armar_borrador_reclamo` |
 
-## Carpetas
+## Límites y aviso legal
 
-| Carpeta | Contenido |
-|---|---|
-| `src/contracts/` | Esquemas Zod, tipos, eventos, transiciones de estado, errores y sus textos |
-| `src/agents/`, `src/orchestrator/` | Los seis agentes, el orquestador, los validadores, las plantillas y el texto de escalamiento |
-| `src/legal/` | Base legal verificada, cálculo de plazos y directorio de tiendas |
-| `src/services/` | Repositorio en Redis, correo, PDF, transcripción, límites y el Mensajero |
-| `src/app/api/` | Rutas: validan, llaman al contenedor y devuelven la forma de error acordada |
-| `src/app/(sitio)/`, `src/components/` | La interfaz: inicio y página del caso |
-| `src/lib/` | Entorno, contenedor, fechas, países |
-| `src/fakes/` | Caso de ejemplo, orquestador y servicios falsos para `USE_FAKES=1` |
-| `demo/` | Materiales del caso de demo |
-| `tests/` | Vitest (`api`, `contratos`, `lib`, …) y Playwright (`e2e`) |
-| `docs/spec/` | Especificación del MVP |
-| `docs/entrega/` | Descripción de la entrega, lista del ensayo y errores encontrados |
-| `docs/video/` | Guion y plan de producción del video |
-| `docs/metodologia.md` | Cómo se construyó: personas, orquestador, director y workers |
+- **No somos abogados** y esto no es asesoría legal. Las normas citadas vienen de una base verificada contra el texto oficial ([`docs/spec/v2/L0-verificacion.md`](docs/spec/v2/L0-verificacion.md)), pero cada caso es distinto.
+- **Nunca presentamos la queja ante Profeco ni ante la Condusef.** Te dejamos el texto y los pasos; la presentas tú.
+- En esta versión **todos los correos van a un buzón de demostración**: ninguna empresa real recibe nada.
+- No leemos tu correo ni entramos a tus cuentas: te recordamos revisar si te respondieron.
+- Solo México. Chile está en el código, apagado.
+- No pedimos CURP, RFC, domicilio, contraseñas ni datos de tu banco. El caso se guarda 14 días y se borra solo; el detalle está en la página `/privacidad`.
 
-## Límites de esta versión
+## Equipo
 
-- Solo productos nuevos comprados a una empresa que salieron defectuosos, en México.
-- El correo siempre va a un buzón de demostración. El envío a empresas reales está fuera de esta versión.
-- Reclamo Listo no lee la respuesta de la tienda: te recuerda revisar tu correo.
-- El reclamo ante Profeco lo presenta la persona; Reclamo Listo lo deja escrito.
-- La foto del ticket y el caso se guardan 14 días. El audio se descarta al transcribirlo. No se piden CURP, RFC, dirección ni teléfono.
+**SHINSEKAI** — Daniel y David. Construimos Reclamo Listo en la Deskathon 2026, del 10 al 12 de diciembre, con agentes de IA haciendo casi todo el trabajo y personas aprobando cada paso importante. Cómo lo hicimos, con lo que falló: [`docs/metodologia.md`](docs/metodologia.md).
+
+## Documentación
+
+Toda la documentación, ordenada por propósito: **[`docs/README.md`](docs/README.md)**.
