@@ -152,6 +152,7 @@
   --ui-tracking-hero: -0.045em;     /* solo el H1 del héroe */
   --ui-tracking-eyebrow: 0.08em;    /* rótulos en mayúscula, 14 px */
   --ui-radius-2xl: 36px;            /* contenedor del héroe y tarjeta 3D */
+  --ui-radius-protagonista: 28px;   /* solo las tarjetas protagonistas: entrada y veredicto (el resto, 20) */
 
   /* Movimiento (dirección §3) */
   --ui-ease-enter: cubic-bezier(.16, 1, .3, 1);      /* expo-out: todo lo que entra */

@@ -112,6 +112,8 @@
   --radius-lg: var(--ui-radius-lg);
   --radius-xl: var(--ui-radius-xl);
   --radius-2xl: var(--ui-radius-2xl);
+  /* rounded-protagonista: solo las tarjetas protagonistas (entrada y veredicto) */
+  --radius-protagonista: var(--ui-radius-protagonista);
 
   /* Sombras: shadow-sm, shadow-paper… */
   --shadow-sm: var(--ui-shadow-sm);
@@ -143,9 +145,9 @@
   to { transform: none; box-shadow: var(--ui-shadow-3d); }
 }
 @keyframes rl-anillo {
-  from { box-shadow: 0 0 0 0 rgb(255 122 89 / .55), var(--ui-shadow-glow); }
-  60% { box-shadow: 0 0 0 10px rgb(255 122 89 / 0), var(--ui-shadow-glow); }
-  to { box-shadow: 0 0 0 4px rgb(255 122 89 / .28), var(--ui-shadow-glow); }
+  from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ui-accent) 55%, transparent), var(--ui-shadow-glow); }
+  60% { box-shadow: 0 0 0 10px transparent, var(--ui-shadow-glow); }
+  to { box-shadow: 0 0 0 4px color-mix(in srgb, var(--ui-accent) 30%, transparent), var(--ui-shadow-glow); }
 }
 @keyframes rl-barrido { from { background-position: -60% 0; } to { background-position: 160% 0; } }
 @keyframes rl-trazo { to { stroke-dashoffset: 0; } }
@@ -197,6 +199,15 @@
   }
   /* La palabra que importa del título va en cursiva coral («¿Qué te <em>pasó</em> hoy?»). */
   h1 em, h2 em, .rl-em { font-style: italic; color: var(--ui-brand-text); }
+  /* Resaltado ámbar del libro: los datos que importan (plazo, monto, folio). El texto conserva su color.
+     Dentro de la hoja de la carta (data-theme="light") toma el ámbar claro. */
+  mark, .rl-mark {
+    background: linear-gradient(transparent 55%, var(--ui-primary-soft) 55%);
+    color: inherit;
+    padding: 0 2px;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
   a {
     color: inherit;
   }
@@ -237,22 +248,24 @@
   .rl-btn--primary:hover:not(:disabled) { background: var(--ui-primary-hover); }
   .rl-btn--secondary { background: var(--ui-surface); color: var(--ui-text); border-color: var(--ui-control); }
   .rl-btn--secondary:hover:not(:disabled) { background: var(--ui-surface-2); }
-  .rl-btn--ghost { background: transparent; color: var(--ui-primary); padding: 0 12px; min-height: 44px; font-size: 16px; }
+  /* Fantasma (libro: «Cambiar algo»): tinta sin fondo, subrayado con 4 px de desplazamiento. */
+  .rl-btn--ghost { background: transparent; color: var(--ui-primary); padding: 0 12px; min-height: 44px; font-size: 16px; text-decoration: underline; text-underline-offset: 4px; }
   .rl-btn--ghost:hover:not(:disabled) { background: var(--ui-primary-soft); }
   .rl-btn--danger { background: var(--ui-error-fg); color: var(--ui-surface); }
   .rl-btn--danger:hover:not(:disabled) { background: color-mix(in srgb, var(--ui-error-fg) 85%, var(--ui-text)); }
   .rl-btn--block { width: 100%; }
   .rl-btn--sm { min-height: 44px; font-size: 16px; padding: 0 16px; }
-  /* «Aprobar y enviar»: el único botón de 56 px de la app, con anillo Maíz (dirección §4.6). */
+  /* «Aprobar y enviar»: el único botón de 56 px de la app, con anillo coral de 4 px al 30 % (libro de marca 2.0).
+     El anillo sale de --ui-accent, así sigue al coral de cada modo. */
   .rl-btn--aprobar {
     position: relative; overflow: hidden; min-height: 56px;
     /* Interlineado entero (24 px) para que lo que sigue quede en píxeles enteros. */
     font: 700 18px/24px var(--ui-font-body);
-    box-shadow: 0 0 0 4px rgb(255 122 89 / .28), var(--ui-shadow-glow);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--ui-accent) 30%, transparent), var(--ui-shadow-glow);
   }
   .rl-btn--aprobar svg { width: 22px; height: 22px; }
   .rl-btn--aprobar:not(:disabled) { animation: rl-anillo 1.6s var(--ui-ease-out) 1; }
-  .rl-btn--aprobar:hover:not(:disabled) { box-shadow: 0 0 0 4px rgb(255 122 89 / .42), var(--ui-shadow-glow); }
+  .rl-btn--aprobar:hover:not(:disabled) { box-shadow: 0 0 0 4px color-mix(in srgb, var(--ui-accent) 45%, transparent), var(--ui-shadow-glow); }
   /* Deshabilitado: como hoy y sin resplandor. */
   .rl-btn--aprobar:disabled { box-shadow: none; }
   /* Enviando: una barra ámbar de 3 px barre el borde inferior. */
@@ -290,8 +303,8 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    height: 30px;
-    padding: 0 12px 0 9px;
+    height: 32px;
+    padding: 0 14px 0 10px;
     border-radius: 999px;
     font: 700 14px/1 var(--ui-font-body);
     white-space: nowrap;
@@ -308,6 +321,8 @@
   /* Te toca a ti: borde maíz. */
   /* «Te toca a ti»: 4 px en --ui-live (dirección v2 §4.6). En claro llega a 3:1 frente al blanco; Maíz no. */
   .rl-card--turn { border-left: 4px solid var(--ui-live); }
+  /* Tarjeta protagonista (entrada y veredicto): la única con radio de 28 px. El resto queda en 20. */
+  .rl-card--protagonista { border-radius: var(--ui-radius-protagonista); }
 
   .rl-agent { padding: 14px 16px; display: grid; gap: 10px; align-content: start; }
   .rl-agent-h { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: center; }
