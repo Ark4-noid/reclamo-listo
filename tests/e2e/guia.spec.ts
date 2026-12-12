@@ -5,7 +5,8 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
 const SECCIONES = [
-  ['video', 'Video'], ['que-es', 'Qué es Reclamo Listo'], ['empezar', 'Cómo empezar'], ['caminos', 'Los caminos'],
+  ['video', 'Video'], ['que-es', 'Qué es Reclamo Listo'], ['empezar', 'Cómo empezar'],
+  ['kit-pruebas', '¿No tienes un documento a mano?'], ['caminos', 'Los caminos'],
   ['equipo', 'Tu equipo'], ['carta', 'Revisar y aprobar la carta'], ['despues', 'Después de enviar'],
   ['mis-casos', 'Mis casos'], ['privacidad', 'Privacidad y límites'], ['deska', 'Paneles de Deska'],
   ['preguntas', 'Preguntas frecuentes'],
@@ -100,6 +101,32 @@ test.describe('Marco de la landing', () => {
 });
 
 test.describe('Guía de uso', () => {
+  test('el kit descarga documentos reales del repo y copia su relato', async ({ page, request, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.goto('/guia#kit-pruebas');
+    const kit = page.locator('#kit-pruebas');
+    await expect(kit.getByRole('heading', { level: 2 })).toHaveText('¿No tienes un documento a mano?');
+    await expect(kit.getByRole('article')).toHaveCount(6);
+    for (const link of await kit.getByRole('link', { name: 'Descargar PNG', exact: true }).all()) {
+      const url = (await link.getAttribute('href'))!;
+      await expect(link).toHaveAttribute('download', /\.png$/);
+      const response = await request.get(url);
+      expect(response.status()).toBe(200);
+      expect(response.headers()['content-type']).toContain('image/png');
+      const bytes = await response.body();
+      expect(bytes.length).toBeLessThan(400_000);
+      expect(bytes.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
+    }
+    const compra = kit.getByRole('article', { name: 'Compra con falla' });
+    await compra.getByRole('button', { name: 'Copiar relato de Compra con falla' }).click();
+    await expect(compra.getByRole('status')).toHaveText('Relato copiado.');
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await compra.locator('p').first().innerText());
+    const download = page.waitForEvent('download');
+    await compra.getByRole('link', { name: 'Descargar PNG', exact: true }).click();
+    expect((await download).suggestedFilename()).toBe('ticket-coppel.png');
+    await sinDesbordeHorizontal(page);
+  });
+
   test('el video va arriba, con póster, subtítulos y sin descargarse antes de tiempo', async ({ page, request }) => {
     await page.goto('/guia');
     await expect(page.getByRole('heading', { level: 1, name: 'Guía de uso' })).toBeVisible();
