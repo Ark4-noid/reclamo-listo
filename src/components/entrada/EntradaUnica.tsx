@@ -6,6 +6,10 @@ import { Lock, PenLine } from 'lucide-react';
 import { RELATO_MAX, RELATO_MIN } from '@/contracts';
 import { GrabadorVoz } from '../GrabadorVoz';
 import { guardarRelato, leerRelato } from '../borrador';
+import casosKit from '../../../demo/kit/casos.json';
+
+/** Ejemplos del kit que se ofrecen en el primer paso, para quien no tiene un documento a mano. */
+const EJEMPLOS_RAPIDOS = [['compra', 'Ticket'], ['suscripcion', 'Suscripción'], ['vuelo', 'Vuelo'], ['cobro', 'Cobro']] as const;
 import { ErrorApi } from '../clienteApi';
 import type { NotaDeVoz } from '../grabacion';
 import { ErrorFoto, TEXTO_ERROR_FOTO, reducirFoto } from '../reducirFoto';
@@ -112,6 +116,22 @@ export function EntradaUnica({ config, children }: Props) {
       despachar({ tipo: 'foto_fallo', turno: mio, mensaje: mensajeDe(e) });
     }
   }, []);
+
+  // «Probar este caso» en el kit de la guía: `?ejemplo=<id>` carga la imagen y el relato de prueba.
+  useEffect(() => {
+    if (!restaurado) return;
+    const id = new URLSearchParams(window.location.search).get('ejemplo');
+    const caso = id ? casosKit.find(c => c.id === id) : undefined;
+    if (!caso) return;
+    window.history.replaceState(null, '', window.location.pathname);
+    setEscribiendo(true);
+    despachar({ tipo: 'relato', texto: caso.relato });
+    guardarRelato(caso.relato);
+    void fetch(`/demo/kit/${caso.archivo}`)
+      .then(r => (r.ok ? r.blob() : Promise.reject(new Error('kit'))))
+      .then(blob => recibirFoto(new File([blob], caso.archivo, { type: 'image/png' })))
+      .catch(() => setError('No pudimos cargar el ejemplo. Descárgalo desde la guía y súbelo.'));
+  }, [restaurado, recibirFoto]);
 
   const cambiarNota = useCallback((n: NotaDeVoz | null) => {
     setNota(n);
@@ -316,10 +336,25 @@ export function EntradaUnica({ config, children }: Props) {
               </button>
             )}
 
+            {inicio && hayRelato(estado) && (
+              <p role="status" className="text-center font-bold text-text">{FALTA_FOTO}</p>
+            )}
             {/* Pie de la tarjeta: en el primer paso, la promesa; con la foto en camino, cómo sigue. */}
             {inicio
               ? <p className="rl-help text-center">{FRASE_APROBACION}</p>
               : !tipo && <p className="rl-help text-center">{AYUDA_ORDEN}</p>}
+            {inicio && !hayRelato(estado) && (
+              <p className="text-center text-sm text-muted">
+                ¿Sin documento a mano? Prueba un ejemplo:{' '}
+                {EJEMPLOS_RAPIDOS.map(([id, nombre], i) => (
+                  <span key={id}>
+                    {i > 0 && ' · '}
+                    {/* Enlace normal: recarga la entrada aunque ya estés en /app, y así lee ?ejemplo=. */}
+                    <a href={`/app?ejemplo=${id}`} className="inline-flex min-h-11 items-center font-bold text-text underline underline-offset-4">{nombre}</a>
+                  </span>
+                ))}
+              </p>
+            )}
           </section>
           {inicio && <FilaEquipo className="mt-4 justify-center" />}
         </div>

@@ -18,7 +18,7 @@ const BLANCO = 'rgb(255, 255, 255)';
 const PAGINAS_PROPIAS = ['/como-funciona', '/privacidad'] as const;
 const PAGINAS_CON_MARCO = ['/', ...PAGINAS_PROPIAS] as const;
 // La landing (/) lleva su propio marco, sin barra lateral ni pestañas (tests/e2e/guia.spec.ts): la barra es de la app.
-const PAGINAS_CON_BARRA = ['/app', ...PAGINAS_PROPIAS] as const;
+const PAGINAS_CON_BARRA = ['/app'] as const;
 
 /** El encabezado del marco: la fila de arriba en celular y la barra lateral desde 1024 px. */
 const marco = (page: Page) =>
@@ -215,7 +215,7 @@ test.describe('Marco común', () => {
 
   test('riel de 76 px entre 1024 y 1279 px, con «Nuevo reclamo» redondo y con nombre', async ({ page }) => {
     await page.setViewportSize({ width: 1100, height: 800 });
-    await abrir(page, '/privacidad', 'light');
+    await abrir(page, '/mis-casos', 'light');
     expect(await marco(page).evaluate(el => el.getBoundingClientRect().width)).toBe(76);
     for (const [nombre] of DESTINOS) {
       await expect(principal(page).getByRole('link', { name: nombre, exact: true })).toBeVisible();
@@ -227,17 +227,18 @@ test.describe('Marco común', () => {
     await sinDesbordeHorizontal(page);
   });
 
-  test('celular: una subpantalla trae «volver»; los tres destinos, el logo', async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 812 });
-    await abrir(page, '/como-funciona', 'light');
-    await expect(marco(page).getByRole('link', { name: /^Volver/ })).toHaveCount(0);
-    await abrir(page, '/privacidad', 'light');
-    const volver = marco(page).getByRole('link', { name: 'Volver a Inicio' });
-    await expect(volver).toBeVisible();
-    await expect(volver).toHaveAttribute('href', '/');
+  test('las páginas de contenido usan el marco de la landing: sin barra lateral ni pestañas', async ({ page }) => {
+    for (const ruta of ['/guia', ...PAGINAS_PROPIAS]) {
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await abrir(page, ruta, 'light');
+      await expect(page.getByRole('navigation', { name: 'Principal' }), ruta).toHaveCount(0);
+      await expect(page.getByRole('navigation', { name: 'Accesos' }), ruta).toBeVisible();
+      expect((await page.getByRole('main').boundingBox())!.x, ruta).toBeLessThan(260);
+      await sinDesbordeHorizontal(page);
+    }
   });
 
-  test('el foco recorre el marco en orden: salto, encabezado, contenido, pie y pestañas', async ({ page }) => {
+  test('el foco recorre el marco en orden: salto, encabezado, contenido y pie', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await abrir(page, '/privacidad', 'light');
     const orden = await page.evaluate(() =>
@@ -246,8 +247,8 @@ test.describe('Marco común', () => {
         .map(a => a.getAttribute('aria-label') ?? a.textContent?.trim() ?? ''),
     );
     expect(orden).toEqual([
-      'Saltar al contenido', 'Volver a Inicio', 'Reclamo Listo, inicio',
-      'Guía', 'Cómo funciona', 'Privacidad', 'Kit de prueba', 'Código en GitHub', 'Inicio', 'Mis casos', 'Equipo',
+      'Saltar al contenido', 'Reclamo Listo, inicio', 'Guía', 'Abrir la app',
+      'Guía', 'Cómo funciona', 'Privacidad', 'Kit de prueba', 'Código en GitHub', 'Mis casos',
     ]);
   });
 });
