@@ -1,5 +1,6 @@
 // El símbolo de la marca: un ticket de cuatro dientes en una retícula de 48 unidades.
-// En «Cancela a tiempo» el visto se cambia por una campana. Los colores salen de los tokens
+// En «Cancela a tiempo» el visto se cambia por una campana. Marca 2.0: ticket en tinta y visto coral.
+// Los colores salen de los tokens
 // --ui-logo-ticket y --ui-logo-glyph, así el símbolo sigue al modo oscuro sin variantes.
 
 export type GlifoSimbolo = 'visto' | 'campana';

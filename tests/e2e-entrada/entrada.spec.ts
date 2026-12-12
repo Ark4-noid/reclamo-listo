@@ -2,7 +2,7 @@
 // Escenarios de docs/spec/v2/01-flujo.md §6 (parte de interfaz) y 10-cambios-de-revision.md R18 y R19.
 import { expect, test, type Page } from '@playwright/test';
 import {
-  PAISAJE, PERSONA, SUSCRIPCION, TICKET, botonVoz, capturar, contarToques, controlesChicos, grabarYDetener, simularEntrada,
+  BOTON_FOTO, PAISAJE, PERSONA, SUSCRIPCION, TICKET, botonVoz, capturar, contarToques, controlesChicos, escribirRelato, grabarYDetener, simularEntrada,
   sinDesbordeHorizontal, sinInfraccionesSerias, tomarFoto,
 } from './apoyo';
 
@@ -10,18 +10,20 @@ const cuenta = (page: Page) => page.getByRole('status').filter({ hasText: /Empez
 const leida = (page: Page) => page.getByText('Foto leída');
 
 test.describe('Entrada única · celular', () => {
-  test('EV-01 · una sola puerta: «Tomar foto» abre la cámara directo; no pide nombre, correo ni país', async ({ page }) => {
+  test('EV-01 · una sola puerta: «Tomar o subir una foto»; no pide nombre, correo ni país', async ({ page }) => {
     const sim = await simularEntrada(page);
     await page.goto('/');
     expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
 
-    await expect(page.getByRole('heading', { level: 1, name: 'Sube una foto. Nosotros hacemos el trámite.' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: '¿Qué te pasó hoy?' })).toBeVisible();
     await expect(page.getByText('Sin cuenta, sin banco, sin contraseñas.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Tomar foto' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Elegir de mis fotos' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Elegir archivo' })).toBeHidden();
-    await expect(page.locator('input[data-entrada="camara"]')).toHaveAttribute('capture', 'environment');
+    // Marca 2.0: un solo botón de foto, que abre el selector del sistema (cámara o galería); la voz y el texto, al lado.
+    await expect(page.getByRole('button', { name: BOTON_FOTO, exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Subir una foto', exact: true })).toBeHidden();
     await expect(page.locator('input[data-entrada="galeria"]')).not.toHaveAttribute('capture', /.*/);
+    await expect(page.locator('input[data-entrada="camara"]')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Escribirlo', exact: true })).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Cuéntanos qué pasó' })).toHaveCount(0);
 
     // Nada de datos personales al inicio, y el marco no se repite.
     await expect(page.getByLabel(/Tu nombre/)).toHaveCount(0);
@@ -29,7 +31,7 @@ test.describe('Entrada única · celular', () => {
     await expect(page.getByText('¿Dónde compraste?')).toHaveCount(0);
     await expect(page.getByText('Reclamo Listo no es un estudio de abogados y esto no es asesoría legal.')).toHaveCount(1);
 
-    // «Tomar foto» abre el selector del sistema con la cámara: la foto se sube al elegirla.
+    // El botón abre el selector del sistema: la foto se sube al elegirla.
     await tomarFoto(page);
     await expect(leida(page)).toBeVisible();
     await expect(page.getByText('Ticket de Tienda Centro por $8,999.00')).toBeVisible();
@@ -65,7 +67,7 @@ test.describe('Entrada única · celular', () => {
     const aprobar = page.getByRole('button', { name: 'Aprobar y enviar' });
     await expect(aprobar).toBeVisible({ timeout: 60_000 });
     await aprobar.click();
-    await expect(page.getByRole('heading', { name: /enviado/i }).first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('heading', { name: /en camino/i }).first()).toBeVisible({ timeout: 30_000 });
 
     expect(await toques()).toBe(4);
     expect((await toques()) + sistema, 'R19: reclamo con voz y datos recordados').toBe(6);
@@ -127,7 +129,7 @@ test.describe('Entrada única · celular', () => {
   test('EV-07 · con relato escrito no hay cuenta: nada parte hasta «Hacer mi reclamo»', async ({ page }) => {
     const sim = await simularEntrada(page);
     await page.goto('/');
-    await page.getByRole('textbox', { name: 'Cuéntanos qué pasó' }).fill('Compré una pantalla y a las dos semanas dejó de encender. Quiero que me la cambien.');
+    await escribirRelato(page, 'Compré una pantalla y a las dos semanas dejó de encender. Quiero que me la cambien.');
     await tomarFoto(page);
     await expect(leida(page)).toBeVisible();
 
@@ -202,7 +204,7 @@ test.describe('Entrada única · celular', () => {
     await page.getByRole('button', { name: /Ninguna de estas/ }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'No reconocemos este documento' })).toBeVisible();
     await page.getByRole('button', { name: 'Subir otra foto' }).click();
-    await expect(page.getByRole('button', { name: 'Tomar foto' })).toBeVisible();
+    await expect(page.getByRole('button', { name: BOTON_FOTO, exact: true })).toBeVisible();
     expect(sim.inicios).toHaveLength(0);
   });
 
@@ -234,7 +236,7 @@ test.describe('Entrada única · celular', () => {
     await tomarFoto(page);
     await page.getByRole('button', { name: 'Compré en México' }).click();
     await expect(page.getByRole('list', { name: 'Lo que leímos' })).toContainText('México');
-    await page.getByRole('textbox', { name: 'Cuéntanos qué pasó' }).fill('Compré una pantalla y a las dos semanas dejó de encender.');
+    await escribirRelato(page, 'Compré una pantalla y a las dos semanas dejó de encender.');
     await page.getByRole('button', { name: 'Hacer mi reclamo' }).click();
     await page.waitForURL(/\/caso\/caso_pais_mx$/, { timeout: 45_000 });
     expect(sim.inicios).toHaveLength(1);
@@ -272,12 +274,12 @@ test.describe('Entrada única · celular', () => {
       iniciar: { status: 410, body: { error: { codigo: 'ENTRADA_VENCIDA', mensaje: 'Tu foto ya no está. Súbela otra vez.' } } },
     });
     await page.goto('/');
-    await page.getByRole('textbox', { name: 'Cuéntanos qué pasó' }).fill('Compré una pantalla y a las dos semanas dejó de encender.');
+    await escribirRelato(page, 'Compré una pantalla y a las dos semanas dejó de encender.');
     await tomarFoto(page);
     await expect(leida(page)).toBeVisible();
     await page.getByRole('button', { name: 'Hacer mi reclamo' }).click();
     await expect(page.locator('main').getByRole('alert')).toHaveText('Tu foto ya no está. Súbela otra vez.');
-    await expect(page.getByRole('button', { name: 'Tomar foto' })).toBeVisible();
+    await expect(page.getByRole('button', { name: BOTON_FOTO, exact: true })).toBeVisible();
     // El relato escrito se conserva.
     await expect(page.getByRole('textbox', { name: 'Cuéntanos qué pasó' })).toHaveValue(/dejó de encender/);
   });
@@ -286,7 +288,7 @@ test.describe('Entrada única · celular', () => {
     const sim = await simularEntrada(page);
     await page.goto('/');
     const selector = page.waitForEvent('filechooser');
-    await page.getByRole('button', { name: 'Elegir de mis fotos' }).click();
+    await page.getByRole('button', { name: BOTON_FOTO, exact: true }).click();
     await (await selector).setFiles({ name: 'IMG_0001.HEIC', mimeType: 'image/heic', buffer: Buffer.from('heic') });
     await expect(page.locator('main').getByRole('alert')).toHaveText('Ese formato no lo podemos leer. Toma una captura de pantalla de la foto.');
     expect(sim.entradas).toHaveLength(0);
@@ -310,7 +312,7 @@ test.describe('Entrada única · celular', () => {
       await page.emulateMedia({ colorScheme: esquema });
       await simularEntrada(page, { clasificacion: PAISAJE });
       await page.goto('/');
-      await expect(page.getByRole('button', { name: 'Tomar foto' })).toBeVisible();
+      await expect(page.getByRole('button', { name: BOTON_FOTO, exact: true })).toBeVisible();
       await sinInfraccionesSerias(page, `inicio (${esquema})`);
       expect(await controlesChicos(page)).toEqual([]);
       await sinDesbordeHorizontal(page);

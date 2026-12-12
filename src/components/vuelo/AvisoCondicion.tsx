@@ -6,7 +6,7 @@ type Props = { texto: string };
 export function AvisoCondicion({ texto }: Props) {
   const [primera, ...resto] = texto.split('. ');
   return (
-    <p className="aviso-ambar grid grid-cols-[20px_minmax(0,1fr)] gap-2" data-condicion>
+    <p className="rl-aviso rl-aviso--turn grid grid-cols-[20px_minmax(0,1fr)] gap-2" data-condicion>
       <TriangleAlert aria-hidden className="mt-0.5 size-5" />
       <span>
         <b>{primera}{resto.length > 0 ? '.' : ''}</b>{resto.length > 0 ? ` ${resto.join('. ')}` : ''}

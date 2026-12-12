@@ -7,7 +7,7 @@ type Props = { canal: CanalReclamo; tienda: string; tipo?: string };
 function Fuente({ canal }: { canal: CanalReclamo }) {
   if (!canal.fuenteUrl) return null;
   const enlace = (
-    <a href={canal.fuenteUrl} target="_blank" rel="noopener noreferrer" className="enlace inline-flex min-h-11 items-center break-all">
+    <a href={canal.fuenteUrl} target="_blank" rel="noopener noreferrer" className="rl-enlace break-all">
       {dominioDe(canal.fuenteUrl)}
     </a>
   );
@@ -28,7 +28,7 @@ export function BloqueCanal({ canal, tienda, tipo = 'boleta' }: Props) {
       {canal.tipo === 'correo' && (
         <p className="break-words">
           <span className="font-semibold">Canal de {destinatario}:</span> {canal.correo}
-          {canal.nombreCanal && <span className="block text-tinta-suave">{canal.nombreCanal}</span>}
+          {canal.nombreCanal && <span className="block text-muted">{canal.nombreCanal}</span>}
         </p>
       )}
 
@@ -36,7 +36,7 @@ export function BloqueCanal({ canal, tienda, tipo = 'boleta' }: Props) {
         <>
           <p className="break-words">
             <span className="font-semibold">{tienda} recibe reclamos por formulario:</span>{' '}
-            <a href={canal.urlFormulario} target="_blank" rel="noopener noreferrer" className="enlace inline-flex min-h-11 items-center break-all">
+            <a href={canal.urlFormulario} target="_blank" rel="noopener noreferrer" className="rl-enlace break-all">
               {dominioDe(canal.urlFormulario)}
             </a>
           </p>
@@ -54,13 +54,13 @@ export function BloqueCanal({ canal, tienda, tipo = 'boleta' }: Props) {
       <Fuente canal={canal} />
 
       {canal.descartados.length > 0 && (
-        <details className="rounded-xl border border-borde bg-fondo">
-          <summary className="flex min-h-11 cursor-pointer items-center px-3 font-semibold text-acento-fuerte">Lo que descartamos</summary>
+        <details className="rounded-xl border border-line bg-bg">
+          <summary className="flex min-h-11 cursor-pointer items-center px-3 font-semibold text-primary">Lo que descartamos</summary>
           <ul className="flex flex-col gap-2 px-3 pb-3">
             {canal.descartados.map(d => (
               <li key={d.valor} className="break-words">
                 <span className="font-medium">{d.valor}</span>
-                <span className="block text-tinta-suave">{d.motivo}</span>
+                <span className="block text-muted">{d.motivo}</span>
               </li>
             ))}
           </ul>

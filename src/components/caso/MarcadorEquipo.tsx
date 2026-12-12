@@ -44,9 +44,9 @@ export function MarcadorEquipo({ tablero }: Props) {
   const ahora = fraseAhora(tablero);
 
   return (
-    // En celular queda fijo arriba, en una barra de vidrio (el tablero es el único lugar con vidrio, §11):
-    // así, con scroll, siempre se ve quién trabaja (dirección v2 §4.4, punto 9).
-    <div className="rl-marcador sticky top-0 z-10 -mx-4 flex flex-col gap-2 border-b border-glass-line bg-glass px-4 py-3 backdrop-blur-[20px] md:-mx-6 md:px-6 lg:static lg:mx-0 lg:gap-2.5 lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
+    // En celular queda fijo arriba, sobre el fondo crema sólido (marca 2.0: sin vidrio): así, con scroll,
+    // siempre se ve quién trabaja.
+    <div className="rl-marcador sticky top-0 z-10 -mx-4 flex flex-col gap-2 border-b border-line bg-bg px-4 py-3 md:-mx-6 md:px-6 lg:static lg:mx-0 lg:gap-2.5 lg:border-0 lg:bg-transparent lg:p-0">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <p className="text-base tabular-nums text-text">
           <span className="font-bold">{listos} de {tarjetas.length}</span> listos

@@ -58,7 +58,7 @@ export default function Inicio() {
     <main className="mx-auto flex w-full max-w-[640px] flex-col gap-7 px-4 pb-10 pt-6">
       <header className="flex flex-col gap-2">
         <h1 className="text-3xl font-bold leading-tight">¿Compraste algo y salió malo?</h1>
-        <p className="text-lg text-tinta-suave">
+        <p className="text-lg text-muted">
           Cuéntanos qué pasó. Nosotros hacemos el reclamo: lo escribimos, lo enviamos y te recordamos darle seguimiento.
         </p>
       </header>
@@ -66,15 +66,15 @@ export default function Inicio() {
       <FormularioRelato paises={PAISES_ACTIVOS} />
 
       {suscripcionesActivas() && (
-        <Link href="/suscripcion" className="flex min-h-16 items-center gap-3 rounded-2xl border border-borde bg-papel p-4">
-          <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-acento-suave text-acento-fuerte">
+        <Link href="/suscripcion" className="flex min-h-16 items-center gap-3 rounded-2xl border border-line bg-surface p-4">
+          <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-primary-soft text-primary">
             <BellRing className="size-5" />
           </span>
           <span className="min-w-0 flex-1">
             <span className="block font-bold">¿Prueba gratis?</span>
-            <span className="block text-tinta-suave">Te avisamos antes de que te cobren.</span>
+            <span className="block text-muted">Te avisamos antes de que te cobren.</span>
           </span>
-          <ChevronRight aria-hidden className="size-5 shrink-0 text-tinta-suave" />
+          <ChevronRight aria-hidden className="size-5 shrink-0 text-muted" />
         </Link>
       )}
     </main>

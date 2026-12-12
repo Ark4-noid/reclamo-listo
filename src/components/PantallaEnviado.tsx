@@ -5,7 +5,6 @@ import { conMayuscula, destinatarioDe, nombreFotoDe, type Caso } from '@/contrac
 import { fechaSinAnio, hoyEn, monto } from '@/lib/fechas';
 import { clasesBoton } from '@/components/ui/clasesBoton';
 import { EnlaceCaso } from './caso/EnlaceCaso';
-import { Kicker } from './caso/Kicker';
 import { TituloPantalla } from './caso/TituloPantalla';
 import { TusPlazos } from './caso/TusPlazos';
 import { plazosVisibles } from './caso/plazosVisibles';
@@ -14,6 +13,7 @@ import { TextoEscalamiento } from './TextoEscalamiento';
 import { TRAMITE } from './escalamiento/tramite';
 import { urlPdf } from './clienteApi';
 import { cuandoSeEnvio } from './cuandoSeEnvio';
+import { FilaPunteada, ListaPunteada } from './ui/FilaPunteada';
 
 type Props = {
   caso: Caso;
@@ -22,9 +22,9 @@ type Props = {
 };
 
 /**
- * Enviado (boceto, pantalla 6). Escritorio: dos columnas 7/5; a la izquierda el título, la línea de tiempo y
- * «Tus plazos»; a la derecha, fija, el correo que salió, el PDF, el trámite ante la autoridad y el enlace del caso.
- * Celular: lo mismo en una columna, en ese orden.
+ * Enviado. Escritorio: dos columnas 7/5; a la izquierda el título, la línea de tiempo, «¿Ya te respondieron?» y
+ * «Tus plazos»; a la derecha, fija, el correo que salió con el aviso de demostración, el PDF, el trámite ante la
+ * autoridad y el enlace del caso. Celular: lo mismo en una columna, en ese orden.
  */
 export function PantallaEnviado({ caso, onYaRespondieron }: Props) {
   const { envio, seguimiento, escalamiento, hechos } = caso;
@@ -39,11 +39,11 @@ export function PantallaEnviado({ caso, onYaRespondieron }: Props) {
   return (
     <div className="grid animate-aparecer items-start gap-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-8">
       <div className="flex min-w-0 flex-col gap-5 lg:gap-7">
-        <TituloPantalla>Listo. Tu reclamo fue enviado.</TituloPantalla>
+        <TituloPantalla destacada="en camino">Tu carta va en camino.</TituloPantalla>
         {enJuego !== null && (
           <section aria-labelledby="titulo-en-juego" className="flex flex-col gap-1.5">
             <h2 id="titulo-en-juego" className="font-sans text-[15px] font-bold tracking-normal text-muted">En juego con {hechos.tienda}</h2>
-            <p className="font-display text-[2.75rem] leading-none font-extrabold tracking-display tabular-nums lg:text-6xl">
+            <p className="font-display text-[2.5rem] leading-none font-normal tracking-[-0.01em] tabular-nums lg:text-5xl">
               {monto(enJuego, hechos.moneda)} <span className="font-sans text-lg font-bold tracking-normal text-muted">{hechos.moneda}</span>
             </p>
             {hechos.producto && <p className="text-[15px] text-muted">Lo que pagaste por {hechos.producto}.</p>}
@@ -56,18 +56,25 @@ export function PantallaEnviado({ caso, onYaRespondieron }: Props) {
             { estado: 'eventual', cuando: 'Si no responden', texto: tramite.yaEscrito },
           ]}
         />
+        {/* Versión compacta de la pregunta de seguimiento: antes de la fecha del recordatorio no compite con la línea de tiempo. */}
+        <button type="button" className={clasesBoton({ variante: 'secundario', className: 'self-start' })} onClick={onYaRespondieron}>
+          ¿Ya te respondieron?
+        </button>
         <TusPlazos plazos={plazos} normas={caso.normas} />
       </div>
 
       <div className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-6 lg:self-start">
-        <section aria-labelledby="titulo-correo" className="rl-card flex flex-col gap-1.5 p-4 text-[15px] break-words lg:p-5">
-          <Kicker id="titulo-correo" className="mb-1">El correo que salió</Kicker>
-          <p><b>Para:</b> {envio.para} (buzón de prueba)</p>
-          <p><b>Asunto:</b> {envio.asunto}</p>
-          <p><b>Adjuntos:</b> reclamo.pdf, {nombreFotoDe(caso.tipo)}.jpg</p>
-          <p><b>Te responden a:</b> {caso.persona.correo}</p>
-          <p className="mt-2 flex items-start gap-2 rounded-sm bg-primary-soft p-3">
-            <FlaskConical aria-hidden className="mt-0.5 size-4 shrink-0" />
+        <section aria-labelledby="titulo-correo" className="rl-card flex flex-col gap-3 p-4 break-words lg:p-5">
+          <h2 id="titulo-correo" className="text-[22px] leading-tight">El correo que salió</h2>
+          <ListaPunteada>
+            <FilaPunteada etiqueta="Para">{envio.para} (buzón de prueba)</FilaPunteada>
+            <FilaPunteada etiqueta="Asunto">{envio.asunto}</FilaPunteada>
+            <FilaPunteada etiqueta="Adjuntos">reclamo.pdf, {nombreFotoDe(caso.tipo)}.jpg</FilaPunteada>
+            <FilaPunteada etiqueta="Te responden a">{caso.persona.correo}</FilaPunteada>
+          </ListaPunteada>
+          {/* El aviso de demostración queda a la vista: sin él, parecería que la carta llegó a la empresa. */}
+          <p className="flex items-start gap-2 rounded-md bg-turn-bg p-3 text-[15px] text-turn-fg">
+            <FlaskConical aria-hidden className="mt-0.5 size-[18px] shrink-0" />
             <span><b>Modo demostración:</b> el correo se envía a un buzón de prueba, no a {destinatarioDe(caso.tipo)}.</span>
           </p>
         </section>
@@ -87,8 +94,6 @@ export function PantallaEnviado({ caso, onYaRespondieron }: Props) {
             <TextoEscalamiento casoId={caso.id} escalamiento={escalamiento} tienda={hechos.tienda} />
           </div>
         </details>
-
-        <button type="button" className="enlace self-start text-left" onClick={onYaRespondieron}>¿Ya te respondieron?</button>
 
         <EnlaceCaso />
       </div>

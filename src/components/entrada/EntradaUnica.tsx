@@ -2,13 +2,16 @@
 
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { Lock } from 'lucide-react';
+import { Lock, PenLine } from 'lucide-react';
 import { RELATO_MAX, RELATO_MIN } from '@/contracts';
 import { GrabadorVoz } from '../GrabadorVoz';
 import { guardarRelato, leerRelato } from '../borrador';
 import { ErrorApi } from '../clienteApi';
 import type { NotaDeVoz } from '../grabacion';
 import { ErrorFoto, TEXTO_ERROR_FOTO, reducirFoto } from '../reducirFoto';
+import { TituloPantalla } from '../caso/TituloPantalla';
+import { FilaEquipo } from '../marca/FilaEquipo';
+import { Personaje } from '../marca/Personaje';
 import { SIN_CONEXION } from '../textos';
 import { BarraDeshacer } from './BarraDeshacer';
 import { PreguntaTipo } from './PreguntaTipo';
@@ -20,7 +23,7 @@ import {
 } from './motorEntrada';
 import {
   AYUDA_ORDEN, BAJADA_INICIO, FORMATO_NO_LEGIBLE, FRASE_APROBACION, FRASE_CONFIANZA, NOMBRE_PAIS, POR_TIPO,
-  TIPOS, TITULO_INICIO, ejemploRelato,
+  TIPOS, TITULO_INICIO, TITULO_INICIO_DESTACADA, FRASE_ESCUCHA, ejemploRelato,
 } from './textosEntrada';
 import { CONFIANZA_EXTRA, ENLACE_EQUIPO, ROTULO_HEROE, bajadaHeroe, queTraer } from '../landing/textosLanding';
 import css from './EntradaUnica.module.css';
@@ -40,8 +43,10 @@ function mensajeDe(e: unknown): string {
 }
 
 /**
- * Entrada única (01 §2, boceto pantallas 1 a 3): una sola puerta, foto más relato por voz o texto.
+ * Entrada única (01 §2): una sola puerta, foto más relato por voz o texto.
  * No pide nombre, correo ni país. Con nota de voz parte sola tras 3 s para deshacer (R18).
+ * Libro de marca 2.0: «¿Qué te pasó hoy?», tarjeta protagonista con Escucha asomado, la foto primero, y el
+ * campo de texto guardado hasta que la persona elige «Escribirlo». Sin luz detrás de la tarjeta.
  */
 export function EntradaUnica({ config, children }: Props) {
   const router = useRouter();
@@ -51,6 +56,9 @@ export function EntradaUnica({ config, children }: Props) {
   const [miniatura, setMiniatura] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [restaurado, setRestaurado] = useState(false);
+  // «Escribirlo»: en el primer paso el campo aparece solo si la persona lo pide (o si ya traía un relato).
+  const [escribiendo, setEscribiendo] = useState(false);
+  const campoRelato = useRef<HTMLTextAreaElement>(null);
   const turno = useRef(0);
   const modo = useRef<'plazos' | undefined>(undefined);
 
@@ -63,6 +71,12 @@ export function EntradaUnica({ config, children }: Props) {
   const inicio = estado.foto.fase === 'vacia' || estado.foto.fase === 'error';
   const conLanding = children != null;
   const ancla = useRef<HTMLDivElement>(null);
+  const conCampo = !inicio || escribiendo || estado.relatoEscrito !== '';
+
+  // Al tocar «Escribirlo», el cursor queda en el campo.
+  useEffect(() => {
+    if (escribiendo) campoRelato.current?.focus();
+  }, [escribiendo]);
 
   // Si la foto llegó (pegada o soltada) con la persona más abajo en la landing, la entrada vuelve a la vista.
   useEffect(() => {
@@ -193,9 +207,9 @@ export function EntradaUnica({ config, children }: Props) {
     <>
       <div className={`${css.marco} ${inicio ? css.heroe : css.app}`}>
         {inicio && <p className={css.rotulo}>{ROTULO_HEROE}</p>}
-        <h1 className={inicio ? `${css.titulo} ${css.tituloHeroe}` : `${css.titulo} font-bold text-balance ${textos ? 'text-3xl lg:text-4xl' : 'text-3xl leading-tight lg:text-5xl'}`}>
-          {inicio ? <TituloHeroe /> : titulo}
-        </h1>
+        {inicio
+          ? <TituloPantalla className={`${css.titulo} ${css.tituloHeroe}`} destacada={TITULO_INICIO_DESTACADA}>{TITULO_INICIO}</TituloPantalla>
+          : <TituloPantalla className={css.titulo}>{titulo}</TituloPantalla>}
         <p className={inicio ? `${css.bajada} ${css.bajadaHeroe}` : `${css.bajada} max-w-[60ch] text-lg text-pretty text-muted ${textos ? 'max-lg:hidden' : ''}`}>
           {inicio ? bajadaHeroe(config) : bajada}
         </p>
@@ -205,7 +219,7 @@ export function EntradaUnica({ config, children }: Props) {
           </p>
         ) : (
           <p className={`${css.confianza} flex items-start gap-2.5 font-bold ${textos ? 'max-lg:hidden' : ''}`}>
-            <Lock aria-hidden className="mt-0.5 size-[22px] shrink-0 text-primary" />
+            <Lock aria-hidden className="mt-0.5 size-[22px] shrink-0 text-muted" />
             <span>
               {FRASE_CONFIANZA}
               <span className="block font-normal text-muted">{FRASE_APROBACION}</span>
@@ -219,12 +233,17 @@ export function EntradaUnica({ config, children }: Props) {
           </a>
         )}
 
-        <div id="entrada" ref={ancla} className={`${css.zona} ${inicio ? `${css.escenario} rl-stage` : ''}`}>
-          {inicio && <div aria-hidden className="rl-glow" />}
+        <div id="entrada" ref={ancla} className={`${css.zona} ${inicio ? css.escenario : ''}`}>
           <section
             aria-label="Tu foto y lo que pasó"
-            className={`rl-card grid gap-5 ${inicio ? css.tarjeta : 'p-4 lg:p-5'}`}
+            className={`rl-card grid grid-cols-[minmax(0,1fr)] gap-4 has-[[data-arrastrando]]:border-dashed has-[[data-arrastrando]]:border-control ${inicio ? css.tarjeta : 'p-4 lg:p-5'}`}
           >
+            {inicio && (
+              <>
+                <Personaje agente="escucha" tam={92} className={css.asomado} />
+                <p className={css.fraseEscucha}>{FRASE_ESCUCHA}</p>
+              </>
+            )}
             <ZonaFoto
               foto={estado.foto}
               miniatura={miniatura}
@@ -237,23 +256,33 @@ export function EntradaUnica({ config, children }: Props) {
 
             {tipo !== 'suscripcion' && (
               <div className="grid gap-2.5">
-                <p className="rl-label" id="titulo-relato">Cuéntanos qué pasó</p>
-                <div className="flex items-center gap-3.5">
-                  <GrabadorVoz nota={nota} onCambio={cambiarNota} deshabilitado={estado.iniciando} />
-                  {!nota && <p className="rl-help"><b className="text-text">Toca y cuéntalo en voz alta.</b><br />Qué compraste, qué falló y qué quieres.</p>}
-                </div>
-                <p className="flex items-center gap-2.5 text-sm text-muted before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">o escríbelo</p>
-                <textarea
-                  className="rl-textarea"
-                  aria-labelledby="titulo-relato"
-                  value={estado.relatoEscrito}
-                  onChange={e => despachar({ tipo: 'relato', texto: e.target.value })}
-                  onBlur={() => guardarRelato(estado.relatoEscrito)}
-                  maxLength={RELATO_MAX}
-                  rows={4}
-                  disabled={bloqueado}
-                  placeholder={ejemploRelato(tipo)}
+                {conCampo && <p className="rl-label" id="titulo-relato">Cuéntanos qué pasó</p>}
+                <GrabadorVoz
+                  variante="marca"
+                  nota={nota}
+                  onCambio={cambiarNota}
+                  deshabilitado={estado.iniciando}
+                  junto={conCampo ? undefined : (
+                    <button type="button" className="rl-btn rl-btn--secondary min-h-12" onClick={() => setEscribiendo(true)} disabled={bloqueado}>
+                      <PenLine aria-hidden />
+                      Escribirlo
+                    </button>
+                  )}
                 />
+                {conCampo && (
+                  <textarea
+                    ref={campoRelato}
+                    className="rl-textarea"
+                    aria-labelledby="titulo-relato"
+                    value={estado.relatoEscrito}
+                    onChange={e => despachar({ tipo: 'relato', texto: e.target.value })}
+                    onBlur={() => guardarRelato(estado.relatoEscrito)}
+                    maxLength={RELATO_MAX}
+                    rows={4}
+                    disabled={bloqueado}
+                    placeholder={ejemploRelato(tipo)}
+                  />
+                )}
               </div>
             )}
 
@@ -279,7 +308,7 @@ export function EntradaUnica({ config, children }: Props) {
             {ofrecePlazos(estado, config) && !contando && (
               <button
                 type="button"
-                className="inline-flex min-h-11 items-center justify-self-start font-bold text-primary underline-offset-4 hover:underline"
+                className="inline-flex min-h-11 items-center justify-self-start font-bold text-text underline underline-offset-4"
                 onClick={() => pedirInicio(true)}
                 disabled={estado.iniciando}
               >
@@ -287,8 +316,12 @@ export function EntradaUnica({ config, children }: Props) {
               </button>
             )}
 
-            {!tipo && <p className="rl-help text-center">{AYUDA_ORDEN}</p>}
+            {/* Pie de la tarjeta: en el primer paso, la promesa; con la foto en camino, cómo sigue. */}
+            {inicio
+              ? <p className="rl-help text-center">{FRASE_APROBACION}</p>
+              : !tipo && <p className="rl-help text-center">{AYUDA_ORDEN}</p>}
           </section>
+          {inicio && <FilaEquipo className="mt-4 justify-center" />}
         </div>
 
         {/* En celular la barra fija tapa el final de la página: se deja su alto libre. */}
@@ -297,18 +330,6 @@ export function EntradaUnica({ config, children }: Props) {
 
       {/* La landing (S2 a S9) solo acompaña al primer paso: con una foto en camino queda la app. */}
       {inicio && children}
-    </>
-  );
-}
-
-/** «Sube una foto.» / «Nosotros hacemos» / «el trámite.» en escritorio, de un solo color. El nombre accesible no cambia. */
-function TituloHeroe() {
-  return (
-    <>
-      <span className={css.linea}>Sube una foto.</span>{' '}
-      <span className={css.linea}>
-        Nosotros hacemos <span className={css.salto}>el trámite.</span>
-      </span>
     </>
   );
 }

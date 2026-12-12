@@ -47,10 +47,8 @@ export function TarjetaTuTurno({
   }, [errorPersona]);
 
   return (
-    // La luz Maíz del momento de aprobar va detrás de «Te toca a ti» (dirección §4.6 y §11). La tarjeta sigue sólida.
-    <div className="rl-stage">
-      <div aria-hidden className="rl-glow" />
-      <Tarjeta como="section" turno aria-labelledby="titulo-tu-turno" className="flex flex-col gap-3">
+    // Marca 2.0: sin luz detrás (decisión 10). La tarjeta se distingue por su borde de «te toca».
+    <Tarjeta como="section" turno aria-labelledby="titulo-tu-turno" className="flex flex-col gap-3">
         <h2 id="titulo-tu-turno" className="sr-only">Te toca a ti</h2>
         <ChipEstado estado="te-toca" className="self-start" />
 
@@ -98,7 +96,7 @@ export function TarjetaTuTurno({
                 }
               }}
             />
-            {errorPersona && <p role="alert" className="aviso-rojo">{errorPersona}</p>}
+            {errorPersona && <p role="alert" className="rounded-md bg-error-bg p-3 text-error-fg">{errorPersona}</p>}
             {onOlvidar && (
               <Boton variante="fantasma" pequeno className="self-start" onClick={onOlvidar}>
                 Olvidar mis datos en este navegador
@@ -114,7 +112,6 @@ export function TarjetaTuTurno({
         ) : null}
 
         {children}
-      </Tarjeta>
-    </div>
+    </Tarjeta>
   );
 }

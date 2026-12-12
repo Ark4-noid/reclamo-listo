@@ -13,14 +13,14 @@ export function tuComprobante(pais: Pais): string {
   return `tu ${comprobante(pais)}`;
 }
 
-export const AGENTES: Readonly<Record<AgenteId, { nombre: string; icono: string; oficio: string }>> = {
-  coordinador: { nombre: 'Coordinador', icono: '🧭', oficio: 'Reparte el trabajo' },
-  lector: { nombre: 'Lector', icono: '🧾', oficio: 'Lee tu ticket' },
-  escucha: { nombre: 'Escucha', icono: '🎧', oficio: 'Entiende lo que contaste' },
-  derechos: { nombre: 'Derechos', icono: '⚖️', oficio: 'Busca qué ley te respalda' },
-  detective: { nombre: 'Detective', icono: '🔎', oficio: 'Encuentra dónde reclamar' },
-  redactor: { nombre: 'Redactor', icono: '✍️', oficio: 'Escribe tu carta' },
-  revisor: { nombre: 'Revisor', icono: '✅', oficio: 'Cuida el tono y los datos' },
+export const AGENTES: Readonly<Record<AgenteId, { nombre: string; oficio: string }>> = {
+  coordinador: { nombre: 'Coordinador', oficio: 'Reparte el trabajo' },
+  lector: { nombre: 'Lector', oficio: 'Lee tu ticket' },
+  escucha: { nombre: 'Escucha', oficio: 'Entiende lo que contaste' },
+  derechos: { nombre: 'Derechos', oficio: 'Busca qué ley te respalda' },
+  detective: { nombre: 'Detective', oficio: 'Encuentra dónde reclamar' },
+  redactor: { nombre: 'Redactor', oficio: 'Escribe tu carta' },
+  revisor: { nombre: 'Revisor', oficio: 'Cuida el tono y los datos' },
 };
 
 /** Oficio del agente con la palabra del país («Lee tu boleta» en Chile). */

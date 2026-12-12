@@ -26,7 +26,7 @@ export function AprobacionVuelo(props: Props) {
   const contenido = vuelo && (
     <div className="flex flex-col gap-4" data-contenido-vuelo>
       {vista && <TarjetaCompensacion vista={vista} />}
-      {fuera && <p className="aviso-ambar" data-fuera-de-alcance>{caso.derecho?.motivoFueraDeAlcance}</p>}
+      {fuera && <p className="rl-aviso rl-aviso--turn" data-fuera-de-alcance>{caso.derecho?.motivoFueraDeAlcance}</p>}
       {vista?.condicion && <AvisoCondicion texto={vista.condicion} />}
       {esAeroDemo(aerolinea) && (
         <p className="flex items-center gap-2 text-[15px] text-muted">

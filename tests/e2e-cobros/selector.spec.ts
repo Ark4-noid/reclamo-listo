@@ -7,6 +7,13 @@ const FOTO = 'demo/mx/estado-cuenta-banco-demo.png';
 const RELATO = 'Me cobraron dos veces en Tienda Centro, quiero que me devuelvan uno.';
 
 async function sinInfraccionesSerias(page: Page) {
+  // Se mide el estado final: un fundido de entrada o la transición de color al cambiar de tema dejan, por unos
+  // cuadros, un contraste menor que el real. Solo se esperan las animaciones cortas: ni el parpadeo de los
+  // personajes (no termina nunca) ni una cuenta regresiva (dura segundos y la pantalla cambia al terminar).
+  await page.waitForFunction(() => document.getAnimations().every(a => {
+    const fin = Number(a.effect?.getComputedTiming().endTime ?? 0);
+    return a.playState !== 'running' || !Number.isFinite(fin) || fin > 1500;
+  }));
   const r = await new AxeBuilder({ page }).analyze();
   const serias = r.violations.filter(v => v.impact === 'serious' || v.impact === 'critical');
   expect(serias.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(', ')}`)).toEqual([]);
@@ -15,10 +22,12 @@ async function sinInfraccionesSerias(page: Page) {
 /** Relato y foto en la entrada única; con `elegir`, «No es eso» y «Un estado de cuenta». Termina en /caso/:id. */
 async function entrarPorSelector(page: Page, o: { elegir?: boolean } = {}): Promise<string> {
   await page.goto('/');
+  // Marca 2.0: en el primer paso el campo de texto aparece al tocar «Escribirlo».
+  await page.getByRole('button', { name: 'Escribirlo', exact: true }).click();
   await page.getByRole('textbox', { name: 'Cuéntanos qué pasó' }).fill(RELATO);
   const selector = page.waitForEvent('filechooser');
-  // En celular la puerta es «Tomar foto»; en escritorio, «Elegir archivo».
-  await page.getByRole('button', { name: /^(Tomar foto|Elegir archivo)$/ }).first().click();
+  // En celular la puerta es «Tomar o subir una foto»; en escritorio, «Subir una foto».
+  await page.getByRole('button', { name: /^(Tomar o subir una foto|Subir una foto)$/ }).first().click();
   await (await selector).setFiles(FOTO);
   if (o.elegir) {
     await page.getByRole('button', { name: 'No es eso' }).click({ timeout: 30_000 });

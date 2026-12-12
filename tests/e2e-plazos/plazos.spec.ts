@@ -39,7 +39,9 @@ async function completar(api: APIRequestContext, id: string, respuestas: Record<
 /** axe sin infracciones serias ni críticas. */
 async function sinInfraccionesSerias(page: Page, donde: string) {
   // La vista entra con un fundido: se mide el estado final, no un cuadro a medio aparecer.
-  await page.waitForFunction(() => document.getAnimations().every(a => a.playState !== 'running'));
+  // El parpadeo de los personajes no termina nunca: solo se esperan las animaciones que acaban.
+  await page.waitForFunction(() => document.getAnimations().every(a =>
+    a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity));
   const r = await new AxeBuilder({ page }).analyze();
   const graves = r.violations.filter(v => v.impact === 'serious' || v.impact === 'critical')
     .flatMap(v => v.nodes.map(n => `${v.id} ${n.target.join(' ')}`));
@@ -79,6 +81,8 @@ test('foto → «Solo guardar mis plazos» → la tarjeta y los avisos (EV-66, E
   const reclamo = page.locator('article[data-plazo="reclamo_directo"]');
   await expect(reclamo).toContainText('Hasta el 23 de enero de 2027');
   await expect(reclamo).toContainText('Fecha confirmada');
+  // Marca 2.0: en celular el detalle del cálculo (base, artículo y fuente) va plegado bajo «Cómo lo calculamos».
+  await reclamo.getByText('Cómo lo calculamos').click();
   await expect(reclamo.getByRole('link', { name: /Ver la ley/ })).toHaveAttribute('href', /^https:\/\//);
   await expect(page.locator('article[data-plazo="retracto"]')).toContainText('Falta un dato');
   await expect(page.getByText(/perdiste|fuera de plazo/i)).toHaveCount(0);
@@ -145,7 +149,7 @@ test('retracto → aprobar → enviado, con la carta estándar del artículo 56 
       await page.setViewportSize({ width: ancho, height: ancho === 375 ? 812 : 900 });
       await page.emulateMedia({ colorScheme: esquema });
       await page.goto(`/caso/${casoId}`);
-      await expect(page.getByRole('heading', { name: 'Tu reclamo está listo. Revísalo.' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Tu carta está lista.' })).toBeVisible();
       const bloque = page.getByRole('region', { name: 'Tus plazos' });
       await expect(bloque).toBeVisible();
       await expect(bloque.locator('li:visible')).toHaveCount(1);

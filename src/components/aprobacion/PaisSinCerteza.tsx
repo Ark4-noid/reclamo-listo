@@ -35,7 +35,7 @@ export function PaisSinCerteza({ pais, onCambiar, deshabilitado }: Props) {
       <Boton variante="secundario" pequeno className="self-start sm:self-auto" onClick={() => void cambiar()} disabled={deshabilitado || cambiando}>
         {cambiando ? 'Cambiando…' : `Cambiar a ${NOMBRE_PAIS[otro]}`}
       </Boton>
-      {error && <p role="alert" className="aviso-rojo sm:basis-full">{error}</p>}
+      {error && <p role="alert" className="rl-aviso rl-aviso--error sm:basis-full">{error}</p>}
     </div>
   );
 }

@@ -114,14 +114,25 @@ export async function contarToques(page: Page): Promise<() => Promise<number>> {
   return () => page.evaluate(() => Number(sessionStorage.getItem('prueba:toques') ?? 0));
 }
 
-/** «Tomar foto» abre la cámara: en la prueba, el selector de archivos recibe el ticket. */
-export async function tomarFoto(page: Page, boton = 'Tomar foto'): Promise<void> {
+/** Marca 2.0: un solo botón de foto. «Tomar o subir una foto» en celular y «Subir una foto» en escritorio. */
+export const BOTON_FOTO = 'Tomar o subir una foto';
+export const BOTON_FOTO_ESCRITORIO = 'Subir una foto';
+
+/** El botón de la foto abre el selector del sistema: en la prueba, recibe el ticket. */
+export async function tomarFoto(page: Page, boton = BOTON_FOTO): Promise<void> {
   const selector = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: boton }).click();
+  await page.getByRole('button', { name: boton, exact: true }).click();
   await (await selector).setFiles(RUTA_TICKET);
 }
 
-export const botonVoz = (page: Page) => page.getByRole('button', { name: /Prefiero contarlo con una nota de voz/ });
+export const botonVoz = (page: Page) => page.getByRole('button', { name: 'Hablarlo', exact: true });
+
+/** En el primer paso el campo de texto aparece al tocar «Escribirlo»; con la foto leída ya está a la vista. */
+export async function escribirRelato(page: Page, texto: string): Promise<void> {
+  const campo = page.getByRole('textbox', { name: 'Cuéntanos qué pasó' });
+  if (!(await campo.isVisible())) await page.getByRole('button', { name: 'Escribirlo', exact: true }).click();
+  await campo.fill(texto);
+}
 
 /** Graba una nota corta con el micrófono simulado de Chromium y toca «Detener». */
 export async function grabarYDetener(page: Page, ms = 1300): Promise<void> {
@@ -141,6 +152,13 @@ export async function sinDesbordeHorizontal(page: Page): Promise<void> {
 
 /** Infracciones serias o críticas de axe (WCAG 2.1 AA). */
 export async function sinInfraccionesSerias(page: Page, donde: string): Promise<void> {
+  // Se mide el estado final: un fundido de entrada o la transición de color al cambiar de tema dejan, por unos
+  // cuadros, un contraste menor que el real. Solo se esperan las animaciones cortas: ni el parpadeo de los
+  // personajes (no termina nunca) ni una cuenta regresiva (dura segundos y la pantalla cambia al terminar).
+  await page.waitForFunction(() => document.getAnimations().every(a => {
+    const fin = Number(a.effect?.getComputedTiming().endTime ?? 0);
+    return a.playState !== 'running' || !Number.isFinite(fin) || fin > 1500;
+  }));
   const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   const serias = r.violations
     .filter(v => v.impact === 'serious' || v.impact === 'critical')

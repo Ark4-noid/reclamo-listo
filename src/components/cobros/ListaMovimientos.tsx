@@ -31,7 +31,7 @@ export function ListaMovimientos({ cobro, seleccion }: Props) {
             <span className="min-w-0 break-words">
               {m.comercio}
               {rotulo && (
-                <span className="ml-2 inline-flex items-center gap-1 whitespace-nowrap text-[13px] font-bold text-turn-fg">
+                <span className="ml-2 inline-flex items-center gap-1 whitespace-nowrap text-[14px] font-bold text-turn-fg">
                   <rotulo.icono aria-hidden className="size-3.5" />{rotulo.texto}
                 </span>
               )}
@@ -40,13 +40,14 @@ export function ListaMovimientos({ cobro, seleccion }: Props) {
           </>
         );
         const columnas = seleccion ? 'grid-cols-[auto_56px_minmax(0,1fr)_auto]' : 'grid-cols-[56px_minmax(0,1fr)_auto]';
-        const clases = `grid min-h-11 ${columnas} items-center gap-2.5 px-3.5 py-2.5 ${
-          reclamada ? 'bg-turn-bg text-text shadow-[inset_5px_0_0_var(--ui-accent)]' : destacada ? 'text-text' : 'text-muted'}`;
-        if (!seleccion) return <li key={m.n} className={`${clases} [&+&]:border-t [&+&]:border-line`}>{contenido}</li>;
+        // La fila reclamada lleva el borde de «te toca» (4 px en --ui-live), además del ícono y la palabra.
+        const clases = `grid min-h-11 ${columnas} items-center gap-2.5 border-l-4 px-3.5 py-2.5 ${
+          reclamada ? 'border-l-live bg-turn-bg text-text' : destacada ? 'border-l-transparent text-text' : 'border-l-transparent text-muted'}`;
+        if (!seleccion) return <li key={m.n} className={`${clases} [&+&]:border-t [&+&]:border-t-line`}>{contenido}</li>;
         return (
-          <li key={m.n} className="[&+&]:border-t [&+&]:border-line">
+          <li key={m.n} className="[&+&]:border-t [&+&]:border-t-line">
             <label className={`${clases} cursor-pointer`}>
-              <input type="checkbox" className="size-5 accent-[var(--ui-primary)]" checked={reclamada}
+              <input type="checkbox" className="size-5 accent-primary" checked={reclamada}
                 onChange={() => seleccion.alCambiar(m.n)} aria-label={`Movimiento ${m.n}: ${m.comercio}, ${montoFila(m)}, ${fechaCorta(m.fecha)}`} />
               {contenido}
             </label>

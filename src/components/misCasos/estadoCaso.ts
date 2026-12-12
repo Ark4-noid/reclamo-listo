@@ -51,6 +51,15 @@ export function ordenarCasos(casos: readonly CasoGuardado[], estados: ReadonlyMa
   });
 }
 
+export type GrupoCasos = 'te-toca' | 'en-curso' | 'cerrados';
+
+/** Grupo de la lista: lo que espera a la persona, lo que sigue su curso y lo que ya terminó (resuelto o vencido). */
+export function grupoDe(e: EstadoFila | undefined): GrupoCasos {
+  if (teToca(e)) return 'te-toca';
+  if (e?.tipo === 'vencido' || (e?.tipo === 'listo' && e.chip === 'resuelto')) return 'cerrados';
+  return 'en-curso';
+}
+
 export const llaveCaso = (c: Pick<CasoGuardado, 'tipo' | 'id'>) => `${c.tipo}:${c.id}`;
 
 const TIPO_TEXTO: Record<NonNullable<CasoGuardado['subtipo']>, string> = {

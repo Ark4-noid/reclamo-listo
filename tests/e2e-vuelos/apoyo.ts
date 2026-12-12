@@ -15,10 +15,12 @@ export const PERSONA = { nombre: 'Persona Demo', correo: 'persona.demo@example.c
  */
 export async function iniciarVuelo(page: Page, o: { foto?: string; elegir?: boolean ; relato?: string } = {}): Promise<string> {
   await page.goto('/');
+  // Marca 2.0: en el primer paso el campo de texto aparece al tocar «Escribirlo».
+  await page.getByRole('button', { name: 'Escribirlo', exact: true }).click();
   await page.getByRole('textbox', { name: 'Cuéntanos qué pasó' }).fill(o.relato ?? RELATO_VUELO);
   const selector = page.waitForEvent('filechooser');
-  // En celular la puerta es «Tomar foto»; en escritorio, «Elegir archivo».
-  await page.getByRole('button', { name: /^(Tomar foto|Elegir archivo)$/ }).first().click();
+  // En celular la puerta es «Tomar o subir una foto»; en escritorio, «Subir una foto».
+  await page.getByRole('button', { name: /^(Tomar o subir una foto|Subir una foto)$/ }).first().click();
   await (await selector).setFiles(o.foto ?? RUTA_PASE);
   if (o.elegir) {
     await page.getByRole('button', { name: 'No es eso' }).click({ timeout: 30_000 });

@@ -7,7 +7,7 @@ import { leer, PERSONA, RELATO, RUTA_TICKET } from '../e2e/apoyo/caso';
 export { leer, PERSONA, RELATO, RUTA_TICKET };
 export { grabarYDetener } from '../e2e-entrada/apoyo';
 export const countdown = (page: Page) => page.getByRole('status').filter({ hasText: /Empezamos en/ });
-export const approval = (page: Page) => page.getByRole('heading', { name: 'Tu reclamo está listo. Revísalo.' });
+export const approval = (page: Page) => page.getByRole('heading', { name: 'Tu carta está lista.' });
 
 /** Observe the browser events themselves; native camera actions are recorded separately as modeled. */
 interface TouchEvidence { kind: string; control: string }
@@ -44,7 +44,7 @@ export async function approveThroughUi(page: Page) {
   expect(payload).toEqual({ cartaVersion: 1, persona: PERSONA });
   const result = AprobarRespuesta.parse(await response.json());
   expect(result.caso).toMatchObject({ id, estado: 'enviado', persona: PERSONA, pais: 'MX' });
-  await expect(page.getByRole('heading', { name: 'Listo. Tu reclamo fue enviado.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Tu carta va en camino.' })).toBeVisible();
   expect((await leer(page.request, id)).caso).toMatchObject({ estado: 'enviado', persona: PERSONA });
   return { status: response.status(), request: payload, state: result.caso.estado };
 }
@@ -54,7 +54,7 @@ export async function upload(page: Page): Promise<void> {
   const response = page.waitForResponse(r => new URL(r.url()).pathname === '/api/entradas' && r.request().method() === 'POST');
   const chooser = page.waitForEvent('filechooser');
   const mobile = await page.evaluate(() => matchMedia('(pointer: coarse)').matches);
-  await page.getByRole('button', { name: mobile ? 'Tomar foto' : 'Elegir archivo', exact: true }).click();
+  await page.getByRole('button', { name: mobile ? 'Tomar o subir una foto' : 'Subir una foto', exact: true }).click();
   await (await chooser).setFiles(RUTA_TICKET);
   const result = await response;
   expect(result.status(), await result.text()).toBe(201);

@@ -1,5 +1,6 @@
 import type { Cobro, Fecha } from '@/contracts';
 import { fechaSinAnio } from '@/lib/fechas';
+import { Personaje } from '@/components/marca/Personaje';
 import { normaVista } from '@/services/tipos/cobro/normas';
 import { plazoAclaracion, textoPlazoSinAnio } from '@/services/tipos/cobro/plazos';
 import { SUSPENSION } from './textosCobro';
@@ -14,8 +15,12 @@ export function PlazoBanco({ cobro, hoy }: Props) {
   const estimada = plazo?.certeza !== 'confirmada';
   const intro = cobro.via === 'banco' ? 'Pide la aclaración a tu banco' : 'Si prefieres pedir la aclaración a tu banco';
   return (
-    <section className="flex flex-col gap-2 rounded-xl border border-line bg-surface-2 p-4" aria-labelledby="titulo-plazo">
-      <h2 id="titulo-plazo" className="font-bold">Tu plazo con el banco</h2>
+    <section className="flex flex-col gap-2 rounded-lg border border-line bg-surface-2 p-4" aria-labelledby="titulo-plazo">
+      {/* Los plazos son de Derechos. */}
+      <div className="flex items-center gap-2.5">
+        <Personaje agente="derechos" tam={32} />
+        <h2 id="titulo-plazo" className="text-xl">Tu plazo con el banco</h2>
+      </div>
       {vence && (cobro.anioSupuesto ? (
         <p className="text-[15px]">{intro}. Tu estado de cuenta no muestra el año. {textoPlazoSinAnio(vence, hoy)}</p>
       ) : (
@@ -27,7 +32,7 @@ export function PlazoBanco({ cobro, hoy }: Props) {
       {cobro.via === 'banco' && <p className="text-[15px]">{SUSPENSION}</p>}
       <p className="text-[15px]">
         <b>{norma.cita.replace(/^a/, 'A')}.</b>{' '}
-        <a className="enlace inline-flex min-h-11 items-center" href={norma.fuenteUrl} target="_blank" rel="noopener noreferrer">Ver la ley</a>
+        <a className="rl-enlace" href={norma.fuenteUrl} target="_blank" rel="noopener noreferrer">Ver la ley</a>
       </p>
     </section>
   );

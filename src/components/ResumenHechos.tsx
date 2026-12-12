@@ -27,7 +27,7 @@ export function ResumenHechos({ hechos }: Props) {
           <dd className="break-words">{hechos.problemaDetalle}</dd>
         </div>
       </dl>
-      <Link href="/" className="enlace min-h-12 self-start text-[15px] font-normal">¿Algo está mal? Empieza de nuevo</Link>
+      <Link href="/" className="rl-enlace min-h-12 self-start text-[15px] font-normal">¿Algo está mal? Empieza de nuevo</Link>
     </>
   );
 }

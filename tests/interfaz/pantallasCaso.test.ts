@@ -60,13 +60,13 @@ describe('«Tus plazos»: lectura tolerante', () => {
 
   it('con plazos del contrato de la función 1, muestra los que tienen fecha', () => {
     const plazos = [
-      { id: 'reclamo_directo', titulo: 'Reclamar si falla', vence: '2027-01-23', estado: 'vigente', diasRestantes: 42, norma: 'mx-art93', certeza: 'confirmada' },
+      { id: 'reclamo_directo', titulo: 'Reclamar si falla', vence: '2027-01-23', desde: '2026-11-21', estado: 'por_vencer', diasRestantes: 42, norma: 'mx-art93', certeza: 'confirmada' },
       { id: 'retracto', titulo: 'Arrepentirte de la compra', vence: null, estado: 'falta_dato', diasRestantes: null, norma: 'mx-art56' },
       { id: 'garantia_ofrecida', titulo: 'Usar la garantía', vence: '2027-02-20', estado: 'vigente', diasRestantes: 70, norma: 'mx-art77', certeza: 'minimo_legal' },
     ];
     expect(plazosVisibles({ ...casoEjemplo, plazos })).toEqual([
-      { clave: 'reclamo_directo', titulo: 'Reclamar si falla', vence: '2027-01-23', diasRestantes: 42, norma: 'mx-art93', certeza: 'confirmada' },
-      { clave: 'garantia_ofrecida', titulo: 'Usar la garantía', vence: '2027-02-20', diasRestantes: 70, norma: 'mx-art77', certeza: 'minimo_legal' },
+      { clave: 'reclamo_directo', titulo: 'Reclamar si falla', vence: '2027-01-23', desde: '2026-11-21', estado: 'por_vencer', diasRestantes: 42, norma: 'mx-art93', certeza: 'confirmada' },
+      { clave: 'garantia_ofrecida', titulo: 'Usar la garantía', vence: '2027-02-20', desde: null, estado: 'normal', diasRestantes: 70, norma: 'mx-art77', certeza: 'minimo_legal' },
     ]);
   });
 });

@@ -2,6 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { BellRing } from 'lucide-react';
+import { TituloPantalla } from '../caso/TituloPantalla';
+import { CabezaEstado } from '../flujos/CabezaEstado';
+import { ChipEstado } from '../ui/ChipEstado';
 import { EnlaceBoton } from '../ui/EnlaceBoton';
 import { Tarjeta } from '../ui/Tarjeta';
 import { EncabezadoSuscripcion } from './EncabezadoSuscripcion';
@@ -37,7 +40,8 @@ export function PantallaSuscripcion({ id }: Props) {
     return (
       <main className={PRINCIPAL}>
         <Tarjeta como="section" className="mx-auto grid w-full max-w-[560px] gap-4">
-          <h1 className="text-[28px] leading-[1.2] font-bold tracking-[-0.02em]">No encontramos esta suscripción.</h1>
+          <CabezaEstado agente="coordinador"><ChipEstado estado="problema" /></CabezaEstado>
+          <TituloPantalla>No encontramos esta suscripción.</TituloPantalla>
           <EnlaceBoton href="/suscripcion" bloque><BellRing aria-hidden /> Registrar una</EnlaceBoton>
         </Tarjeta>
       </main>
@@ -80,9 +84,8 @@ export function PantallaSuscripcion({ id }: Props) {
     contenido = (
       <div className="grid items-start gap-5 lg:grid-cols-[4fr_8fr] lg:gap-8">
         <div className="grid gap-2 lg:sticky lg:top-6">
-          <h1 className="text-[28px] leading-[1.2] font-bold tracking-[-0.02em] lg:text-[34px] lg:leading-[1.15]">Tu equipo está trabajando</h1>
-          <p className="text-lg text-muted">Toma menos de un minuto.</p>
-          {conexion === 'reconectando' && <p role="status" className="aviso-ambar justify-self-start">Reconectando…</p>}
+          <TituloPantalla destacada="trabajando" bajada="Toma menos de un minuto.">Tu equipo está trabajando</TituloPantalla>
+          {conexion === 'reconectando' && <p role="status" className="rl-aviso rl-aviso--turn justify-self-start">Reconectando…</p>}
         </div>
         <TableroSuscripcion eventos={eventos} runId={suscripcion.runId} />
       </div>

@@ -4,6 +4,8 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { CalendarCheck, ImageUp, ReceiptText } from 'lucide-react';
 import type { Fecha, Suscripcion } from '@/contracts';
+import { TituloPantalla } from '../caso/TituloPantalla';
+import { CabezaEstado } from '../flujos/CabezaEstado';
 import { Boton } from '../ui/Boton';
 import { Campo } from '../ui/Campo';
 import { Tarjeta } from '../ui/Tarjeta';
@@ -40,11 +42,13 @@ export function PantallaFecha({ suscripcion, codigo, ahora, onContinuar }: Props
 
   return (
     <Tarjeta como="section" className="mx-auto grid w-full max-w-[560px] animate-aparecer gap-4" aria-labelledby="titulo-fecha">
-      <div className="grid gap-2">
-        <h1 id="titulo-fecha" className="text-[28px] leading-[1.2] font-bold tracking-[-0.02em] text-balance lg:text-[34px] lg:leading-[1.15]">
-          {TITULO_FECHA[codigo]}
-        </h1>
-        <p className="text-lg text-muted">{bajadaFecha(codigo, fechaLeida(suscripcion))}</p>
+      {/* El Lector leyó la captura y es quien pide la fecha. Solo la pregunta lleva cursiva; los avisos, no. */}
+      <CabezaEstado agente="lector" />
+      <div className="flex flex-col gap-2.5">
+        <div id="titulo-fecha">
+          <TituloPantalla destacada={codigo === 'FALTA_FECHA_COBRO' ? 'día' : undefined}>{TITULO_FECHA[codigo]}</TituloPantalla>
+        </div>
+        <p className="text-lg text-pretty text-muted">{bajadaFecha(codigo, fechaLeida(suscripcion))}</p>
       </div>
 
       <Campo
@@ -56,17 +60,17 @@ export function PantallaFecha({ suscripcion, codigo, ahora, onContinuar }: Props
         onChange={e => setFecha(e.target.value)}
         disabled={enviando}
       />
-      {fecha !== '' && !valida && <p role="alert" className="aviso-ambar">Elige un día entre hoy y los próximos 30 días.</p>}
-      {error && <p role="alert" className="aviso-rojo">{error}</p>}
+      {fecha !== '' && !valida && <p role="alert" className="rl-aviso rl-aviso--turn">Elige un día entre hoy y los próximos 30 días.</p>}
+      {error && <p role="alert" className="rl-aviso rl-aviso--error">{error}</p>}
 
       <Boton bloque disabled={!valida || enviando} onClick={() => void continuar()}>
         <CalendarCheck aria-hidden /> {enviando ? 'Enviando…' : 'Continuar'}
       </Boton>
 
       <div className="grid justify-items-start">
-        <Link href="/suscripcion" className="enlace gap-2"><ImageUp aria-hidden className="size-5 shrink-0" /> Subir otra captura</Link>
+        <Link href="/suscripcion" className="rl-enlace gap-2"><ImageUp aria-hidden className="size-5 shrink-0" /> Subir otra captura</Link>
         {codigo === 'COBRO_YA_PASO' && (
-          <Link href="/" className="enlace gap-2"><ReceiptText aria-hidden className="size-5 shrink-0" /> Hacer un reclamo</Link>
+          <Link href="/" className="rl-enlace gap-2"><ReceiptText aria-hidden className="size-5 shrink-0" /> Hacer un reclamo</Link>
         )}
       </div>
     </Tarjeta>

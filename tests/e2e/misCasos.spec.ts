@@ -9,8 +9,11 @@ const CLAVE = 'rl.casos.v1';
 const VENCIDO = 'caso_vencido_00000000000000';
 const MENSAJE = 'Si hay casos con ese correo, te llegan en unos minutos.';
 
-const botonMisCasos = (page: Page) => page.getByRole('banner').getByRole('link', { name: /^Mis casos/ });
-const filas = (page: Page) => page.getByRole('list', { name: /casos?$/ }).getByRole('listitem');
+// La navegación ya no cuenta todos los casos (ficha 12: la insignia solo avisa de pendientes, y hoy no hay dato).
+const botonMisCasos = (page: Page) =>
+  page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: /^Mis casos/ });
+// Marca 2.0: la lista va en grupos («Te toca a ti», «En curso», «Cerrados»); cada fila es un <li data-caso>.
+const filas = (page: Page) => page.getByRole('main').locator('li[data-caso]');
 
 async function guardados(page: Page): Promise<string | null> {
   return page.evaluate(c => window.localStorage.getItem(c), CLAVE);
@@ -48,12 +51,13 @@ test.describe('Mis casos', () => {
     await page.goto('/');
     await expect(botonMisCasos(page)).toHaveAccessibleName('Mis casos');
     await abrirCaso(page, id);
-    await expect(botonMisCasos(page)).toHaveAccessibleName('Mis casos · 1');
+    await expect(botonMisCasos(page)).toHaveAccessibleName('Mis casos');
 
     await page.goto('/mis-casos');
     await expect(filas(page)).toHaveCount(1);
     await expect(filas(page).first()).toContainText('En preparación');
-    await expect(filas(page).first().getByRole('link', { name: /^Abrir/ })).toHaveAttribute('href', `/caso/${id}`);
+    // Toda la fila abre el caso: el enlace es el título, sin botón «Abrir».
+    await expect(filas(page).first().getByRole('link')).toHaveAttribute('href', `/caso/${id}`);
 
     const texto = (await guardados(page)) ?? '';
     for (const prohibido of ['Mariana', 'Torres', '@', 'example.com', 'monto', 'carta', 'nombre', 'correo']) {
@@ -75,13 +79,15 @@ test.describe('Mis casos', () => {
     await expect(primera).toContainText('Te toca a ti');
     await expect(primera).toHaveClass(/rl-card--turn/);
     await expect(primera).toHaveAttribute('data-caso', listo);
+    await expect(page.getByRole('heading', { name: 'Te toca a ti (1)' })).toBeVisible();
+    await expect(page.getByRole('list', { name: 'En curso' }).locator('li[data-caso]')).toHaveAttribute('data-caso', nuevo);
+    await expect(page.getByRole('list', { name: 'Cerrados' }).locator('li[data-caso]')).toHaveAttribute('data-caso', VENCIDO);
 
     const vencida = page.locator(`[data-caso="${VENCIDO}"]`);
     await expect(vencida).toContainText('Venció');
     await expect(vencida).toContainText('Este caso ya no está guardado.');
     await vencida.getByRole('button', { name: 'Quitar Casa Norte de este dispositivo' }).click();
     await expect(filas(page)).toHaveCount(2);
-    await expect(botonMisCasos(page)).toHaveAccessibleName('Mis casos · 2');
   });
 
   test('EV-43 · quitar de este dispositivo no borra el caso', async ({ page, request }) => {
@@ -148,10 +154,11 @@ test.describe('Mis casos', () => {
           scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth,
         }));
         expect(scrollWidth, 'sin scroll horizontal').toBeLessThanOrEqual(clientWidth);
-        // Escritorio: filas con columnas; celular: tarjetas.
-        const encabezados = page.getByText('Qué sigue', { exact: true });
-        if (ancho >= 1024) await expect(encabezados).toBeVisible();
-        else await expect(encabezados).toBeHidden();
+        // Sin cabecera de columnas: los grupos ordenan la lista en los dos anchos.
+        await expect(page.getByText('Qué sigue', { exact: true })).toHaveCount(0);
+        for (const grupo of ['Te toca a ti (1)', 'En curso', 'Cerrados']) {
+          await expect(page.getByRole('heading', { name: grupo, exact: true })).toBeVisible();
+        }
 
         await sinInfraccionesSerias(page, `/mis-casos ${ancho} ${esquema}`);
         if (process.env.CAPTURAS === '1') {

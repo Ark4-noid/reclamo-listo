@@ -46,6 +46,7 @@ export function chipDeSuscripcion(estado: EstadoSuscripcion | null, conError: bo
  * El símbolo con campana ya va en el encabezado del sitio (MarcoSitio lo elige por la ruta).
  * Bajo él: «Tu suscripción a {servicio}», el chip de estado y la barra de cuatro
  * pasos. En celular la barra dice solo el paso actual; desde 1024 px, los cuatro nombres.
+ * El segmento del paso actual es más ancho (ficha 13 de la evaluación): el texto dice cuál es.
  */
 export function EncabezadoSuscripcion({ servicio, actual, completo = false, estado, conError = false, decidiendo = false }: Props) {
   const chip = chipDeSuscripcion(estado, conError, decidiendo);
@@ -54,20 +55,21 @@ export function EncabezadoSuscripcion({ servicio, actual, completo = false, esta
   return (
     <div className="mx-auto grid w-full max-w-[1120px] gap-2.5 px-4 pt-3 md:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)] lg:items-center lg:gap-6 lg:px-8 lg:pt-4">
       <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5">
-        <p className="mr-auto min-w-0 font-display text-lg leading-tight font-bold tracking-[-0.01em] break-words">
+        <p className="mr-auto min-w-0 font-sans text-base leading-tight font-bold break-words">
           {servicio ? `Tu suscripción a ${servicio}` : 'Tu suscripción'}
         </p>
         {chip && <ChipEstado estado={chip.estado} texto={chip.texto} icono={chip.icono} />}
       </div>
 
       <div className="grid gap-1.5">
-        <ol className="grid grid-cols-4 gap-1.5" aria-label="Pasos de tu registro">
+        <ol className="flex gap-1.5" aria-label="Pasos de tu registro">
           {PASOS_BARRA_SUSCRIPCION.map((nombre, i) => {
             const hecho = i < actual || (completo && i === actual);
             const enCurso = i === actual && !completo;
             return (
-              <li key={nombre} aria-current={enCurso ? 'step' : undefined} className="grid gap-1.5">
-                <span aria-hidden className={`h-1.5 rounded-full ${hecho ? 'bg-primary' : enCurso ? 'bg-accent' : 'bg-line'}`} />
+              <li key={nombre} aria-current={enCurso ? 'step' : undefined} className={`grid min-w-0 content-start gap-1.5 ${enCurso ? 'flex-[1.8]' : 'flex-1'}`}>
+                {/* Hecho y actual van en tinta; el actual se distingue por su ancho, no por el color. */}
+                <span aria-hidden className={`h-1.5 rounded-full ${hecho || enCurso ? 'bg-primary' : 'bg-line'}`} />
                 <span className={`text-[14px] leading-tight max-lg:sr-only ${enCurso ? 'font-bold text-text' : 'text-muted'}`}>
                   {nombre}
                   {hecho && <span className="sr-only"> (hecho)</span>}

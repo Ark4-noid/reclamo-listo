@@ -113,9 +113,9 @@ export function botonesAccion({ t, id, exp, efecto = '', urlBase, secreto }: Ent
   // Los dos botones pesan lo mismo: mismo color, mismo borde, mismo tamaño. Nada empuja a una opción.
   const celda = (b: BotonAccion) => '<td style="padding:0 8px 12px 0" valign="top">'
     + '<table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr>'
-    + '<td style="border:2px solid #0E6B63;border-radius:10px;background:#ffffff">'
+    + '<td style="border:2px solid #1B1A17;border-radius:999px;background:#ffffff">'
     + `<a href="${escapar(b.url)}" style="display:inline-block;min-width:180px;padding:12px 20px;font-family:Helvetica,Arial,sans-serif;`
-    + 'font-size:16px;line-height:20px;font-weight:bold;color:#0E6B63;text-decoration:none;text-align:center">'
+    + 'font-size:16px;line-height:20px;font-weight:bold;color:#1B1A17;text-decoration:none;text-align:center">'
     + `${escapar(b.etiqueta)}</a></td></tr></table></td>`;
   const html = [
     '<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 8px"><tr>',
