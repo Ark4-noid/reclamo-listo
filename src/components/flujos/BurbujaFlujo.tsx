@@ -8,6 +8,8 @@ type Props = {
   agente: AgenteId;
   /** La pregunta: es el título de la pantalla (H1). La palabra de E.7 va con `<em>`. */
   pregunta: ReactNode;
+  /** Palabra de la pregunta que va en cursiva (solo si `pregunta` es texto y la contiene). */
+  destacada?: string;
   /** Una línea de contexto bajo la pregunta. */
   bajada?: ReactNode;
   idTitulo?: string;
@@ -15,12 +17,19 @@ type Props = {
   refTitulo?: Ref<HTMLHeadingElement>;
 };
 
+function conCursiva(pregunta: ReactNode, destacada?: string): ReactNode {
+  if (!destacada || typeof pregunta !== 'string') return pregunta;
+  const inicio = pregunta.indexOf(destacada);
+  if (inicio < 0) return pregunta;
+  return <>{pregunta.slice(0, inicio)}<em>{destacada}</em>{pregunta.slice(inicio + destacada.length)}</>;
+}
+
 /**
  * Burbuja de pregunta de los flujos fuera de maqueta (versión local de `BurbujaAgente`, que crea el bloque A en
  * paralelo): el personaje en un círculo con su tinte y la pregunta en una burbuja de papel.
  * En celular el personaje va arriba; desde 640 px, a la izquierda.
  */
-export function BurbujaFlujo({ agente, pregunta, bajada, idTitulo, refTitulo }: Props) {
+export function BurbujaFlujo({ agente, pregunta, destacada, bajada, idTitulo, refTitulo }: Props) {
   return (
     <div data-burbuja-agente={agente} className="flex w-full flex-col gap-2 sm:flex-row sm:items-end sm:gap-3">
       <span
@@ -33,7 +42,7 @@ export function BurbujaFlujo({ agente, pregunta, bajada, idTitulo, refTitulo }: 
       <div className="rl-burbuja flex min-w-0 flex-1 flex-col gap-2 px-4 py-3.5 lg:px-5 lg:py-4">
         <p className="text-[14px] leading-tight font-extrabold text-text">{AGENTES[agente].nombre}</p>
         <h1 id={idTitulo} ref={refTitulo} tabIndex={refTitulo ? -1 : undefined} className="text-3xl text-balance outline-none sm:text-4xl">
-          {pregunta}
+          {conCursiva(pregunta, destacada)}
         </h1>
         {bajada && <p className="text-lg text-pretty text-muted">{bajada}</p>}
       </div>

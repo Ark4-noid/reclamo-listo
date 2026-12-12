@@ -53,7 +53,7 @@ export function PreguntasCobro({ caso, alEnviar }: Props) {
       {pendiente === 'senalados' && <SeleccionCobros cobro={cobro} ocupado={ocupado} alConfirmar={senalados => responder({ senalados })} />}
       {pendiente === 'reconoceComercio' && <PreguntaReconoce comercio={comercio} ocupado={ocupado} alElegir={v => responder({ reconoceComercio: v })} />}
       {!pendiente && ocupado && <p role="status">Guardando tu respuesta…</p>}
-      {error && <p role="alert" className="aviso-rojo">{error}</p>}
+      {error && <p role="alert" className="rl-aviso rl-aviso--error">{error}</p>}
       {!pendiente && !ocupado && error && (
         <div className="flex flex-col gap-3">
           {desactualizado

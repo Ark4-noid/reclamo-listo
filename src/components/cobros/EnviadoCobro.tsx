@@ -30,7 +30,7 @@ export function EnviadoCobro({ caso, onYaRespondieron }: Props) {
   return (
     <div className="grid animate-aparecer items-start gap-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-8">
       <div className="flex min-w-0 flex-col gap-5 lg:gap-7">
-        <TituloPantalla bajada={banco ? 'Ahora preséntala tú en tu banco. Nosotros no la presentamos.' : undefined}>
+        <TituloPantalla destacada={banco ? 'guardada' : 'enviada'} bajada={banco ? 'Ahora preséntala tú en tu banco. Nosotros no la presentamos.' : undefined}>
           {banco ? 'Listo. Tu solicitud de aclaración está guardada.' : 'Listo. Tu carta fue enviada.'}
         </TituloPantalla>
         <LineaTiempo
@@ -53,7 +53,7 @@ export function EnviadoCobro({ caso, onYaRespondieron }: Props) {
           <p><b>Para:</b> {envio.para} (buzón de prueba)</p>
           <p><b>Asunto:</b> {envio.asunto}</p>
           <p><b>Adjuntos:</b> reclamo.pdf (sin tu captura)</p>
-          <p className="mt-2 flex items-start gap-2 rounded-sm bg-primary-soft p-3">
+          <p className="mt-2 flex items-start gap-2 rounded-md bg-primary-soft p-3">
             <FlaskConical aria-hidden className="mt-0.5 size-4 shrink-0" />
             <span><b>Modo demostración:</b> el correo se envía a un buzón de prueba, no {banco ? 'a tu banco' : 'al comercio'}.</span>
           </p>
@@ -75,7 +75,7 @@ export function EnviadoCobro({ caso, onYaRespondieron }: Props) {
             <TextoEscalamiento casoId={caso.id} escalamiento={escalamiento} tienda={hechos.tienda} />
           </div>
         </details>
-        <button type="button" className="enlace min-h-11 self-start text-left" onClick={onYaRespondieron}>¿Ya te respondieron?</button>
+        <button type="button" className="rl-enlace self-start text-left" onClick={onYaRespondieron}>¿Ya te respondieron?</button>
         <EnlaceCaso />
       </div>
     </div>
