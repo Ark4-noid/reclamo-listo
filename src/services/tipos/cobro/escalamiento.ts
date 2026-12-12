@@ -1,8 +1,9 @@
 // Siguiente paso si no responden. Lo presenta la persona: dejamos el texto y los pasos listos.
 // Vía comercio: queja ante Profeco. Vía banco: queja ante la Condusef (nunca Profeco).
-import { ErrorReclamo, type Caso, type Escalamiento, type Fecha } from '@/contracts';
+import { ErrorReclamo, type Caso, type Escalamiento, type Fecha, type RespuestaEmpresa } from '@/contracts';
 import { LFPC, PROFECO } from '@/legal';
 import { fechaLarga, montoConMoneda } from '@/lib/fechas';
+import { conRespuestaEmpresa } from '../fraseRespuesta';
 import { bloqueFilas } from './carta';
 
 export const CONDUSEF = {
@@ -33,7 +34,7 @@ const DOCUMENTOS_COMERCIO = [
 /** Marcador que la persona completa: la fecha real en que presentó su solicitud al banco. */
 export const FECHA_PRESENTACION = '[FECHA EN QUE PRESENTASTE TU SOLICITUD]';
 
-export function escalamientoCobro(caso: Caso, hoy: Fecha): Escalamiento {
+export function escalamientoCobro(caso: Caso, hoy: Fecha, respuesta?: RespuestaEmpresa): Escalamiento {
   const cobro = caso.cobro;
   if (!cobro) throw new ErrorReclamo('ESTADO_INVALIDO');
   const nombre = (caso.persona?.nombre ?? '[Tu nombre]').trim();
@@ -56,7 +57,7 @@ export function escalamientoCobro(caso: Caso, hoy: Fecha): Escalamiento {
   const texto = [
     `Mi nombre es ${nombre}. Presento una queja contra ${comercio}.`,
     bloqueFilas(cobro),
-    `El ${fechaLarga(hoy)} envié una carta a la empresa pidiendo la devolución de ${total} y no he recibido respuesta.`,
+    conRespuestaEmpresa(`El ${fechaLarga(hoy)} envié una carta a la empresa pidiendo la devolución de ${total}`, respuesta),
     `Con base en el artículo 7 de la ${LFPC}, solicito la devolución de ${total}.`,
     PROFECO.marcadorDomicilio,
   ].join('\n\n');

@@ -2,7 +2,7 @@
 
 // Une el motor de lecturas (motorCaso.ts) con React y agrega las acciones de la persona.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Caso, CodigoError, EventoCaso, PasoEnvio, Persona } from '@/contracts';
+import type { Caso, CodigoError, EventoCaso, PasoEnvio, Persona, RespuestaSeguimiento } from '@/contracts';
 import { ErrorApi, aprobarCaso, leerCaso, procesarCaso, responderSeguimiento } from './clienteApi';
 import {
   ESTADO_INICIAL, crearMotorCaso,
@@ -34,7 +34,7 @@ export type UseCaso = {
   /** Muestra un caso que devolvió otra acción (cambio de país, carta editada) y sigue la corrida si la hay. */
   aplicarCaso: (caso: Caso) => void;
   /** Devuelve el texto del error, o null si salió bien. */
-  responder: (respuesta: 'resuelto' | 'sin_respuesta') => Promise<string | null>;
+  responder: (respuesta: RespuestaSeguimiento) => Promise<string | null>;
   reintentar: () => Promise<void>;
 };
 
@@ -113,7 +113,7 @@ export function useCaso(id: string): UseCaso {
     if (nuevo.estado === 'recibido' || nuevo.estado === 'procesando') m.reanudar();
   }, []);
 
-  const responder = useCallback(async (respuesta: 'resuelto' | 'sin_respuesta') => {
+  const responder = useCallback(async (respuesta: RespuestaSeguimiento) => {
     const m = motor.current;
     if (ocupado.current || !m) return null;
     ocupado.current = true;

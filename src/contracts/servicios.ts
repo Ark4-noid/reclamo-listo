@@ -146,7 +146,7 @@ export type AprobarYEnviar = (
 ) => Promise<AprobarRespuesta>;
 
 export type ResponderSeguimiento = (
-  casoId: string, respuesta: 'resuelto' | 'sin_respuesta', deps: Servicios,
+  casoId: string, respuesta: 'resuelto' | 'sin_respuesta' | 'no_sirve', deps: Servicios,
 ) => Promise<Caso>;
 
 // Lo que devuelve lib/container.ts (dueño: el integrador)

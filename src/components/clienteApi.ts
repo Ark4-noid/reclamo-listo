@@ -3,7 +3,7 @@ import {
   CodigoError, mensajeError,
   type AprobarPeticion, type AprobarRespuesta, type CasoConEventos, type CompletarDatosPeticion,
   type CompletarDatosRespuesta, type CrearCasoRespuesta, type EditarCartaPeticion, type EditarCartaRespuesta,
-  type Persona, type ProcesarRespuesta, type SeguimientoRespuesta,
+  type Persona, type ProcesarRespuesta, type SeguimientoPeticion, type SeguimientoRespuesta,
 } from '@/contracts';
 
 /** La API respondió con la forma de error acordada. `mensaje` ya es un texto para la persona. */
@@ -98,7 +98,7 @@ export function editarCarta(id: string, peticion: EditarCartaPeticion): Promise<
   });
 }
 
-export function responderSeguimiento(id: string, respuesta: 'resuelto' | 'sin_respuesta'): Promise<SeguimientoRespuesta> {
+export function responderSeguimiento(id: string, respuesta: SeguimientoPeticion['respuesta']): Promise<SeguimientoRespuesta> {
   return pedir<SeguimientoRespuesta>(`${rutaCaso(id)}/seguimiento`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

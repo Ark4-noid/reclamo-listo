@@ -293,4 +293,8 @@ export type ValidarCarta = (carta: Carta, hechos: Hechos, normas: Norma[], hoy: 
 // `hoy` es la fecha de la corrida: pasa a `Carta.fecha`, que es obligatoria.
 export type CartaDePlantilla = (e: { hechos: Hechos; derecho: AnalisisDerecho; normas: Norma[]; nombre: string; version: number; hoy: Fecha }) => Carta;
 export type AnalisisPorReglas = (hechos: Hechos, hoy: Fecha) => AnalisisDerecho;
-export type ArmarEscalamiento = (e: { hechos: Hechos; derecho: AnalisisDerecho; normas: Norma[]; nombre: string; hoy: Fecha }) => Escalamiento;
+/** Por qué se escala: la empresa no respondió, o respondió y la respuesta no resuelve el problema. */
+export type RespuestaEmpresa = 'sin_respuesta' | 'no_sirve';
+export type ArmarEscalamiento = (e: {
+  hechos: Hechos; derecho: AnalisisDerecho; normas: Norma[]; nombre: string; hoy: Fecha; respuesta?: RespuestaEmpresa;
+}) => Escalamiento;

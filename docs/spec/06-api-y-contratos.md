@@ -58,7 +58,7 @@ export const Envio = z.object({
 export const Seguimiento = z.object({
   programadoPara: z.iso.datetime(),
   aviso: Efecto.nullable(),                // clave: `aviso:{casoId}`. null = no se programa (correo no permitido)
-  respuesta: z.enum(['pendiente', 'resuelto', 'sin_respuesta']),
+  respuesta: z.enum(['pendiente', 'resuelto', 'sin_respuesta', 'no_sirve']),
   respondidoEn: z.iso.datetime().nullable(),
 });
 
@@ -310,10 +310,10 @@ export const AprobarRespuesta = z.object({ caso: Caso, pasos: z.array(PasoEnvio)
 ### `POST /api/casos/:id/seguimiento`
 
 ```ts
-export const SeguimientoPeticion = z.object({ respuesta: z.enum(['resuelto', 'sin_respuesta']) });
+export const SeguimientoPeticion = z.object({ respuesta: z.enum(['resuelto', 'sin_respuesta', 'no_sirve']) });
 ```
 
-- `200` → `{ caso: Caso }`. `resuelto` → estado `resuelto`; `sin_respuesta` → estado `escalado`.
+- `200` → `{ caso: Caso }`. `resuelto` → estado `resuelto`; `sin_respuesta` y `no_sirve` → estado `escalado`. Al escalar, `escalamiento.texto` se vuelve a armar con el motivo real: con `no_sirve` dice que la empresa respondió y que la respuesta no resuelve el problema, nunca «no he recibido respuesta».
 - Se acepta desde `enviado` y desde `toca_seguimiento`. Repetir la misma respuesta devuelve el caso tal cual.
 - Si el aviso programado sigue pendiente, **se cancela** en Resend y queda `aviso.estado = cancelado`.
 - `409` `ESTADO_INVALIDO` en otros estados.
@@ -419,7 +419,7 @@ export type AprobarYEnviar = (
 ) => Promise<z.infer<typeof AprobarRespuesta>>;
 
 export type ResponderSeguimiento = (
-  casoId: string, respuesta: 'resuelto' | 'sin_respuesta', deps: Servicios,
+  casoId: string, respuesta: 'resuelto' | 'sin_respuesta' | 'no_sirve', deps: Servicios,
 ) => Promise<Caso>;
 
 // Lo que devuelve lib/container.ts (dueño: el integrador)

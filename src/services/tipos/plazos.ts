@@ -24,6 +24,7 @@ import { NORMAS_TABLA } from '@/services/plazos/normas';
 import { agregadoDesdeCaso, desdeAvisos, tienePlazosConFecha } from '@/services/plazos/agregado';
 import { proximoAviso } from '@/services/plazos/avisos';
 import type { DatoFaltante, DocumentoTipo, ModuloTipo, ResultadoTipo, TiemposEtapa } from './contrato';
+import { conRespuestaEmpresa, textoEscalado } from './fraseRespuesta';
 
 // ---------------------------------------------------------------------------------------------
 // Configuración
@@ -504,7 +505,7 @@ export function crearModuloPlazos(opciones: OpcionesModuloPlazos = {}): ModuloTi
         enviado: 'Revocación enviada',
         toca_seguimiento: 'Toca revisar: ¿te respondieron?',
         resuelto: 'Resuelto',
-        escalado: 'Sin respuesta. Siguiente paso preparado',
+        escalado: textoEscalado(caso),
         error: 'No pudimos calcularlos. Vuelve a intentarlo',
       };
       const proximo = caso.plazos.filter(p => p.vence && (p.estado === 'vigente' || p.estado === 'por_vencer'))
@@ -527,15 +528,15 @@ export function crearModuloPlazos(opciones: OpcionesModuloPlazos = {}): ModuloTi
       };
     },
 
-    escalamiento(caso, hoy): Escalamiento {
+    escalamiento(caso, hoy, respuesta): Escalamiento {
       const pais = caso.pais ?? 'MX';
       if (pais !== 'MX') throw new ErrorReclamo('CAMINO_NO_DISPONIBLE');
       const h = caso.hechos ?? hechosDeRetracto(caso, pais);
       const n = norma56();
       const texto = [
-        `Mi nombre es ${MARCA_NOMBRE}. Presento una queja contra ${h.tienda}.`,
+        `Mi nombre es ${caso.persona?.nombre.trim() || MARCA_NOMBRE}. Presento una queja contra ${h.tienda}.`,
         bloqueCompraDe(h),
-        `Hice esta compra a distancia. El ${fechaLarga(hoy)} envié por escrito a la empresa la revocación de mi consentimiento y no he recibido respuesta.`,
+        conRespuestaEmpresa(`Hice esta compra a distancia. El ${fechaLarga(hoy)} envié por escrito a la empresa la revocación de mi consentimiento`, respuesta),
         `Con base en el ${n.cita}, solicito el reintegro del precio pagado.`,
         PROFECO.marcadorDomicilio,
       ].join('\n\n');

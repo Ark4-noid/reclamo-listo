@@ -8,6 +8,7 @@ import {
 } from '@/contracts';
 import { fechaLarga, hoyEn } from '@/lib/fechas';
 import { conBotonesSeguimiento } from '@/services/acciones/botones';
+import { escalamientoTrasEnvio } from '@/services/respuestaEmpresa';
 import { obtenerModuloTipo } from '@/services/tipos';
 
 export type OpcionesMensajeroFalso = {
@@ -188,6 +189,7 @@ export function crearMensajeroFalso(o: OpcionesMensajeroFalso): { aprobarYEnviar
     return deps.casos.guardar(casoId, {
       estado: destino,
       seguimiento: { ...caso.seguimiento, aviso, respuesta, respondidoEn: deps.ahora().toISOString() },
+      ...(respuesta === 'resuelto' ? {} : { escalamiento: escalamientoTrasEnvio(caso, respuesta) }),
     });
   };
 
