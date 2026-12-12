@@ -8,6 +8,7 @@
 
 | Si quieres… | Lee |
 |---|---|
+| Aprender a usarlo, como persona usuaria | La [guía de uso](https://reclamo-listo-omega.vercel.app/guia) (`/guia`): video, los caminos con ejemplos, el equipo, la aprobación y el seguimiento. Su código está en [`src/components/guia/`](../src/components/guia/) |
 | Entender el producto en cinco minutos | [README del repositorio](../README.md) y [`entrega/descripcion.md`](entrega/descripcion.md) |
 | Saber cómo se construyó con agentes | [`metodologia.md`](metodologia.md) |
 | Ver cómo funciona por dentro | [Arquitectura en capas](#arquitectura-en-capas) y [Secuencia de un caso](#secuencia-de-un-caso), más abajo |
@@ -20,7 +21,7 @@ Cada capa depende solo de las de abajo. Los contratos (`src/contracts/`) son la 
 ```mermaid
 flowchart TD
   subgraph Interfaz["Interfaz · src/app/(sitio), src/components"]
-    UI[Páginas: inicio, caso, plazos, suscripción, mis casos]
+    UI[Páginas: inicio, app, guía, caso, plazos, suscripción, mis casos]
   end
   subgraph API["Rutas · src/app/api"]
     R1[entradas · casos · plazos · suscripciones · acciones · publico · cron]
@@ -109,6 +110,7 @@ Contratos de cada ruta: [`spec/06-api-y-contratos.md`](spec/06-api-y-contratos.m
 | Documento | Para qué |
 |---|---|
 | [`../README.md`](../README.md) | Qué es, cómo funciona, cómo correrlo y límites |
+| Guía de uso, [`/guia`](https://reclamo-listo-omega.vercel.app/guia) | Manual para la persona usuaria, con el video (`public/video/`), índice por secciones y dos diagramas. Describe solo los caminos encendidos por las banderas. `/app` es la entrada sin la landing |
 | [`contexto-deskathon.md`](contexto-deskathon.md) | Tema, rúbrica y reglas de la Deskathon 2026, tal como las capturó el vigía el 10-12 |
 | [`spec/00-alcance.md`](spec/00-alcance.md) | Alcance del MVP: historia principal, criterios de aceptación y lo que queda fuera |
 | [`spec/v2/00-decisiones.md`](spec/v2/00-decisiones.md) | Decisiones de producto de la v2 y lo que cambian del MVP |
