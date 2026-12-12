@@ -245,7 +245,7 @@ test.describe('Marco común', () => {
     );
     expect(orden).toEqual([
       'Saltar al contenido', 'Volver a Inicio', 'Reclamo Listo, inicio',
-      'Cómo funciona', 'Privacidad', 'Inicio', 'Mis casos', 'Equipo',
+      'Guía', 'Cómo funciona', 'Privacidad', 'Inicio', 'Mis casos', 'Equipo',
     ]);
   });
 });

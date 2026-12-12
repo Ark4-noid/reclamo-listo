@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { ChevronLeft, Plus } from 'lucide-react';
 import { Logo } from '@/components/marca/Logo';
 import { Simbolo } from '@/components/marca/Simbolo';
+import { Accesos } from './Accesos';
 import { DESTINOS, paginaActual, volverDe } from './destinos';
 
 type Props = {
@@ -21,7 +22,8 @@ const ENLACE =
 const ENLACE_PIE = 'inline-flex min-h-11 items-center font-bold text-text underline underline-offset-4';
 
 /**
- * El único <header> del marco. En celular es la fila de arriba: el logo, o «volver» en una subpantalla.
+ * El único <header> del marco. En celular es la fila de arriba: el logo y los accesos («Guía» y «Abrir la app»),
+ * o «volver» en una subpantalla.
  * Desde 1024 px es la barra lateral (ficha 9): logo, Inicio · Mis casos · Equipo, «Nuevo reclamo» como
  * botón secundario y, donde la maqueta ponía al usuario, dónde se guardan los casos.
  */
@@ -33,7 +35,7 @@ export function Encabezado({ recuperarPorCorreo }: Props) {
 
   return (
     <header className="border-b border-line bg-bg lg:fixed lg:inset-y-0 lg:left-0 lg:z-20 lg:w-[76px] lg:overflow-y-auto lg:border-r lg:border-b-0 xl:w-[260px]">
-      <div className="flex items-center gap-2 px-4 py-1.5 md:px-6 lg:hidden">
+      <div className="flex flex-wrap items-center gap-x-2 px-4 py-1.5 md:px-6 lg:hidden">
         {volver ? (
           <>
             <Link
@@ -49,9 +51,12 @@ export function Encabezado({ recuperarPorCorreo }: Props) {
             </Link>
           </>
         ) : (
-          <Link href="/" aria-label={INICIO} className="inline-flex min-h-11 items-center no-underline">
-            <Logo glifo={glifo} />
-          </Link>
+          <>
+            <Link href="/" aria-label={INICIO} className="inline-flex min-h-11 shrink-0 items-center no-underline">
+              <Logo glifo={glifo} />
+            </Link>
+            <Accesos className="ml-auto" />
+          </>
         )}
       </div>
 

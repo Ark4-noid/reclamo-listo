@@ -11,15 +11,18 @@ export const paginaActual = (ruta: string, href: string) => (ruta === href ? ('p
 
 export type Volver = { href: string; etiqueta: string };
 
+/** Pantallas que no están en la barra pero tampoco cuelgan de otra: llevan el logo y los accesos, no «volver». */
+const SIN_VOLVER: readonly string[] = ['/app', '/guia'];
+
 const A_MIS_CASOS: Volver = { href: '/mis-casos', etiqueta: 'Mis casos' };
 const A_INICIO: Volver = { href: '/', etiqueta: 'Inicio' };
 
 /**
  * A dónde vuelve una subpantalla en celular. Un caso, una suscripción o unos plazos ya abiertos viven en
- * «Mis casos»; lo demás cuelga del inicio. Los tres destinos de la barra no llevan «volver».
+ * «Mis casos»; lo demás cuelga del inicio. Los tres destinos de la barra, la app y la guía no llevan «volver».
  */
 export function volverDe(ruta: string): Volver | null {
-  if (DESTINOS.some(d => d.href === ruta)) return null;
+  if (DESTINOS.some(d => d.href === ruta) || SIN_VOLVER.includes(ruta)) return null;
   if (/^\/(caso|plazos|suscripcion)\/[^/]/.test(ruta)) return A_MIS_CASOS;
   return A_INICIO;
 }
