@@ -1,9 +1,10 @@
 // Corte C4a · pantallas de reclamo en la marca nueva y en dos anchos: equipo, enviado, seguimiento, escalado y error.
 // docs/spec/v2/02-ui-responsiva.md (§3 y EV-20, EV-24, EV-25, EV-26) y el boceto aprobado (pantallas 4, 6, 7, 8 y 20).
-// Con CAPTURAS=1 guarda las capturas de cada pantalla a 375 y 1280 px, en claro y en oscuro, en docs/capturas/v2-c4a.
+// Con CAPTURAS=1 guarda las capturas de cada pantalla a 375 y 1280 px, en claro y en oscuro, en test-results/capturas/v2-c4a.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type APIRequestContext, type Page, type Route } from '@playwright/test';
 import { aprobacion, aprobar, casoListo, crearCaso, responder } from './apoyo/caso';
+import { carpetaCapturas } from '../apoyo/capturas';
 
 type Esquema = 'light' | 'dark';
 const ESQUEMAS: readonly Esquema[] = ['light', 'dark'];
@@ -59,7 +60,7 @@ async function revisar(page: Page, pantalla: string, esquema: Esquema): Promise<
   }
   if (CAPTURAS) {
     await page.screenshot({
-      path: `docs/capturas/v2-c4a/${pantalla}-${ancho}-${esquema === 'light' ? 'claro' : 'oscuro'}.jpg`,
+      path: `${carpetaCapturas('v2-c4a')}/${pantalla}-${ancho}-${esquema === 'light' ? 'claro' : 'oscuro'}.jpg`,
       fullPage: true,
       type: 'jpeg',
       quality: 80,

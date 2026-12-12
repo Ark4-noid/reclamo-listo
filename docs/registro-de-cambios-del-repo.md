@@ -22,7 +22,7 @@ Las dos capturas de `sin-fecha-aprobacion` (y luego toda `docs/capturas/v2-*`, v
 
 Siete capturas nuevas en `docs/capturas/marca2/` (entrada, equipo en claro y en oscuro, veredicto, carta y aprobación, enviado y mis casos), copiadas de la carpeta de diseño y optimizadas con `sharp` a PNG con paleta: entre 23 y 152 KB cada una. La de la entrada y la del veredicto son recortes de la parte de arriba de la página completa.
 
-Las pruebas de `tests/e2e*/` siguen escribiendo sus capturas en `docs/capturas/v2-*/` al correr. Esa ruta queda en `.gitignore`, como `test-results/`, para que no vuelvan a entrar al árbol.
+Las pruebas de `tests/e2e*/` escribían sus capturas en `docs/capturas/v2-*/` al correr. Desde el 12-12 las escriben en `test-results/capturas/<corte>/` (`tests/apoyo/capturas.ts`), que git ya ignora. La regla `docs/capturas/v2-*/` sigue en `.gitignore` por las carpetas que dejaron corridas anteriores.
 
 ### Rutas locales reemplazadas
 

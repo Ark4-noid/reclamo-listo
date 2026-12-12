@@ -5,7 +5,7 @@
 // Cada estado se sirve con un doble de la API (`page.route`): así se ven todas las pantallas sin esperar
 // corridas ni relojes, y el estado `preparada` y `POST /contacto` (ruta del corte C2a) se prueban antes de
 // que la ruta exista en el servidor. Se corre con: USE_FAKES=1 SUSCRIPCIONES=1 npm run e2e -- suscripcion-pantallas
-// Con CAPTURAS=1 guarda las capturas en docs/capturas/v2-c4b/.
+// Con CAPTURAS=1 guarda las capturas en test-results/capturas/v2-c4b.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page, type Route } from '@playwright/test';
 import type { EventoCaso, Suscripcion } from '@/contracts';
@@ -13,6 +13,7 @@ import {
   eventosSuscripcionEjemplo, suscripcionEjemplo, suscripcionEjemploEnviada, suscripcionEjemploError,
   suscripcionEjemploMantenida, suscripcionEjemploPreparada, suscripcionEjemploTocaDecidir,
 } from '@/fakes';
+import { carpetaCapturas } from '../apoyo/capturas';
 
 const BANDERA = process.env.SUSCRIPCIONES === '1' || process.env.SUSCRIPCIONES === 'true';
 const CAPTURAS = process.env.CAPTURAS === '1';
@@ -150,7 +151,7 @@ test.describe('Suscripción · C4b · pantallas con la marca', () => {
             if (CAPTURAS) {
               await ocultarIndicadorDesarrollo(page);
               await page.screenshot({
-                path: `docs/capturas/v2-c4b/${p.nombre}-${ancho}-${NOMBRE_ESQUEMA[esquema]}.jpg`,
+                path: `${carpetaCapturas('v2-c4b')}/${p.nombre}-${ancho}-${NOMBRE_ESQUEMA[esquema]}.jpg`,
                 fullPage: true, type: 'jpeg', quality: 70, animations: 'disabled',
               });
             }
@@ -282,7 +283,7 @@ test.describe('Suscripción · C4b · pantallas con la marca', () => {
         await ocultarIndicadorDesarrollo(page);
         for (const ancho of ANCHOS) {
           await page.setViewportSize({ width: ancho, height: ancho === 375 ? 812 : 900 });
-          await page.screenshot({ path: `docs/capturas/v2-c4b/registro-${ancho}-${NOMBRE_ESQUEMA[esquema]}.jpg`, fullPage: true, type: 'jpeg', quality: 70 });
+          await page.screenshot({ path: `${carpetaCapturas('v2-c4b')}/registro-${ancho}-${NOMBRE_ESQUEMA[esquema]}.jpg`, fullPage: true, type: 'jpeg', quality: 70 });
         }
         await page.setViewportSize({ width: 375, height: 812 });
       }

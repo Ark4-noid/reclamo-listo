@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { carpetaCapturas } from '../apoyo/capturas';
 
 const FOTO = readFileSync('demo/mx/estado-cuenta-banco-demo.png');
 const PERSONA = { nombre: 'Mariana Torres', correo: 'mariana@example.com' };
@@ -78,10 +79,10 @@ for (const zona of ZONAS) test.describe(zona, () => {
     await expect(page.getByText(/buzón de prueba/).first()).toBeVisible();
     await sinInfraccionesSerias(page);
     const capturar = zona === ZONAS[0];
-    if (capturar) await page.screenshot({ path: `docs/capturas/v2-c9/cobro-${info.project.name === 'celular' ? 375 : 1280}-claro.png`, fullPage: true });
+    if (capturar) await page.screenshot({ path: `${carpetaCapturas('v2-c9')}/cobro-${info.project.name === 'celular' ? 375 : 1280}-claro.png`, fullPage: true });
     await page.emulateMedia({ colorScheme: 'dark' });
     await sinInfraccionesSerias(page);
-    if (capturar) await page.screenshot({ path: `docs/capturas/v2-c9/cobro-${info.project.name === 'celular' ? 375 : 1280}-oscuro.png`, fullPage: true });
+    if (capturar) await page.screenshot({ path: `${carpetaCapturas('v2-c9')}/cobro-${info.project.name === 'celular' ? 375 : 1280}-oscuro.png`, fullPage: true });
     await page.emulateMedia({ colorScheme: 'light' });
 
     // Áreas táctiles de al menos 44 px en el botón principal y el cambio de vía.

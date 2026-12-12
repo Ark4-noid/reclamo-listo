@@ -1,8 +1,9 @@
 // Corte C5 · Mis casos (docs/spec/v2/04-mis-casos.md, EV-40 a EV-49) en claro y en oscuro, a 375 y 1280 px.
-// Con CAPTURAS=1 guarda las capturas del PR en docs/capturas/v2-c5.
+// Con CAPTURAS=1 guarda las capturas del PR en test-results/capturas/v2-c5.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { casoListo, crearCaso } from './apoyo/caso';
+import { carpetaCapturas } from '../apoyo/capturas';
 
 type Esquema = 'light' | 'dark';
 const CLAVE = 'rl.casos.v1';
@@ -165,7 +166,7 @@ test.describe('Mis casos', () => {
           // El indicador de `next dev` no es parte de la página.
           await page.addStyleTag({ content: 'nextjs-portal { display: none !important; }' });
           await page.screenshot({
-            path: `docs/capturas/v2-c5/mis-casos-${ancho}-${esquema === 'light' ? 'claro' : 'oscuro'}.jpg`,
+            path: `${carpetaCapturas('v2-c5')}/mis-casos-${ancho}-${esquema === 'light' ? 'claro' : 'oscuro'}.jpg`,
             fullPage: true, type: 'jpeg', quality: 80,
           });
         }

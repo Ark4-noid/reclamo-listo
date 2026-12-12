@@ -5,6 +5,7 @@ import {
   BOTON_FOTO, PAISAJE, PERSONA, SUSCRIPCION, TICKET, botonVoz, capturar, contarToques, controlesChicos, escribirRelato, grabarYDetener, simularEntrada,
   sinDesbordeHorizontal, sinInfraccionesSerias, tomarFoto,
 } from './apoyo';
+import { carpetaCapturas } from '../apoyo/capturas';
 
 const cuenta = (page: Page) => page.getByRole('status').filter({ hasText: /Empezamos en/ });
 const leida = (page: Page) => page.getByText('Foto leída');
@@ -316,14 +317,14 @@ test.describe('Entrada única · celular', () => {
       await sinInfraccionesSerias(page, `inicio (${esquema})`);
       expect(await controlesChicos(page)).toEqual([]);
       await sinDesbordeHorizontal(page);
-      await capturar(page, { path: `docs/capturas/v2-c2b/inicio-375-${esquema === 'light' ? 'claro' : 'oscuro'}.png`, fullPage: true });
+      await capturar(page, { path: `${carpetaCapturas('v2-c2b')}/inicio-375-${esquema === 'light' ? 'claro' : 'oscuro'}.png`, fullPage: true });
 
       await tomarFoto(page);
       await expect(page.getByRole('heading', { level: 1, name: '¿Qué es esta foto?' })).toBeVisible();
       await sinInfraccionesSerias(page, `pregunta (${esquema})`);
       expect(await controlesChicos(page)).toEqual([]);
       await sinDesbordeHorizontal(page);
-      await capturar(page, { path: `docs/capturas/v2-c2b/pregunta-375-${esquema === 'light' ? 'claro' : 'oscuro'}.png`, fullPage: true });
+      await capturar(page, { path: `${carpetaCapturas('v2-c2b')}/pregunta-375-${esquema === 'light' ? 'claro' : 'oscuro'}.png`, fullPage: true });
 
       // Ticket elegido a mano, nota grabada: «Parte solo» con la barra fija abajo.
       await page.getByRole('button', { name: /Un ticket o boleta/ }).click();
@@ -332,7 +333,7 @@ test.describe('Entrada única · celular', () => {
       await sinInfraccionesSerias(page, `parte solo (${esquema})`);
       expect(await controlesChicos(page)).toEqual([]);
       await sinDesbordeHorizontal(page);
-      await capturar(page, { path: `docs/capturas/v2-c2b/parte-solo-375-${esquema === 'light' ? 'claro' : 'oscuro'}.png` });
+      await capturar(page, { path: `${carpetaCapturas('v2-c2b')}/parte-solo-375-${esquema === 'light' ? 'claro' : 'oscuro'}.png` });
       await page.getByRole('button', { name: 'Deshacer' }).click();
     });
   }

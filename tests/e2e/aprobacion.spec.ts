@@ -7,11 +7,12 @@ import { expect, test, type Page, type Request } from '@playwright/test';
 import type { Caso, Clasificacion } from '@/contracts';
 import { PERSONA, casoListo } from './apoyo/caso';
 import { CLAVE_PRUEBA_EDICION } from '@/components/aprobacion/edicionCarta';
+import { carpetaCapturas } from '../apoyo/capturas';
 
 const CLAVE_PERSONA = 'reclamo-listo:persona';
 const TITULO = 'Tu carta está lista.';
 const ENVIADO = 'Tu carta va en camino.';
-const CAPTURAS = 'docs/capturas/v2-c3';
+const CAPTURAS = carpetaCapturas('v2-c3');
 
 type Esquema = 'light' | 'dark';
 const NOMBRE_ESQUEMA: Record<Esquema, string> = { light: 'claro', dark: 'oscuro' };
