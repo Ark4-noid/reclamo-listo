@@ -1,6 +1,7 @@
 /* Landing V3 (docs/diseno/v3/landing.html) con las decisiones de alineación: superficies sólidas, sin vidrio ni luz,
    títulos en Instrument Serif 400 con la palabra que importa en cursiva, tarjetas de 20 px con borde fino.
-   Nada se mueve salvo la entrada del manifiesto, que queda quieta con movimiento reducido.
+   El movimiento (entrada del héroe y revelado al hacer scroll) lo pone MovimientoLanding con GSAP; aquí solo
+   va la espera del héroe. Con movimiento reducido todo queda quieto.
    La familia, el peso 400 y el tracking de -0,01 em de h2 y h3 vienen de la regla base de globals.css. */
 
 .landing { display: grid; margin-top: 48px; }
@@ -19,48 +20,30 @@
   .seccion { padding-block: 88px; gap: 48px; }
 }
 
-/* ── Apertura: fila de anclas y manifiesto ─────────────────────────────────────────────── */
-.apertura { display: grid; gap: 40px; padding-bottom: 24px; }
-@media (min-width: 1024px) {
-  .apertura { gap: 64px; padding-bottom: 40px; }
-}
-.anclas {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 8px;
-  padding-block: 6px;
-  border-block: 1px solid var(--ui-line);
-}
-.anclas a {
-  display: inline-flex;
-  align-items: center;
-  min-width: 44px;
-  min-height: 44px;
-  padding-inline: 10px;
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--ui-muted);
-  text-decoration: none;
-}
-.anclas a:first-child { padding-left: 0; }
-.anclas a:hover { color: var(--ui-text); text-decoration: underline; text-underline-offset: 4px; }
-
+/* ── Manifiesto: una sola frase bajo la entrada ─────────────────────────────────────────── */
 .manifiesto {
   max-width: 880px;
+  padding-bottom: 24px;
   font: 400 2rem/1.12 var(--ui-font-display);
   letter-spacing: -0.01em;
-  text-wrap: pretty;
+  text-wrap: balance;
 }
 @media (min-width: 1024px) {
-  .manifiesto { font-size: 3.5rem; line-height: 1.08; }
+  .manifiesto { padding-bottom: 40px; font-size: 3.5rem; line-height: 1.08; }
 }
-/* La entrada estándar del libro (sube 8 px, 320 ms), una sola vez. */
+
+/* ── Marco de la landing: espera de la entrada del héroe ─────────────────────────────────
+   En una carga completa, las piezas del héroe bajo el título esperan escondidas a que MovimientoLanding las
+   haga entrar en secuencia; así no se ven, desaparecen y vuelven. El rótulo y el título no esperan (LCP).
+   La espera vence sola a los 1,2 s: si el script no llega, el contenido aparece igual. Al tomar el control,
+   el script marca <html data-rl-mov> y la regla deja de aplicar (tampoco toca los pasos siguientes de la entrada). */
 @media (prefers-reduced-motion: no-preference) {
-  .manifiesto { animation: sube var(--ui-dur-slow) var(--ui-ease-out) both; }
+  :global(html:not([data-rl-mov])) .marcoLanding :global(main) > div:first-child > :not(h1, :has(h1), :first-child) {
+    animation: espera 1.2s linear;
+  }
 }
-@keyframes sube {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: none; }
+@keyframes espera {
+  from, to { opacity: 0; }
 }
 
 /* ── Encabezado de sección: rótulo, título serif con cursiva y bajada ───────────────────── */
@@ -98,10 +81,8 @@
 .ficha:hover { border-color: var(--ui-control); }
 .ficha > :global(.rl-pj) { width: 56px; height: 56px; }
 .fichaTexto { display: grid; gap: 2px; }
-.orden { font-size: 14px; font-weight: 700; line-height: 1.3; color: var(--ui-muted); }
 .nombre { font-size: 1.75rem; line-height: 1.1; }
 .oficio { font-size: 16px; line-height: 1.4; }
-.ficha .frase { margin-top: 6px; }
 @media (min-width: 640px) {
   .equipo { grid-template-columns: 1fr 1fr; }
 }
@@ -112,7 +93,6 @@
   .ficha:nth-child(n + 5) { grid-column: span 4; }
   .ficha > :global(.rl-pj) { width: 96px; height: 96px; }
   .nombre { font-size: 2rem; }
-  .ficha .frase { margin-top: 10px; }
 }
 
 /* ── Cómo trabaja: pasos y el hilo del caso, sobre un bloque crema más hondo ────────────── */
@@ -183,9 +163,6 @@
   .cartaTexto { order: 2; }
 }
 .cartaTexto { display: grid; gap: 26px; }
-.checks { display: grid; gap: 10px; }
-.checks li { display: flex; gap: 10px; align-items: flex-start; font-size: 16px; font-weight: 600; line-height: 1.4; }
-.checks svg { flex: none; width: 22px; height: 22px; color: var(--ui-done-fg); }
 .cartaFigura { display: grid; gap: 16px; margin: 0; }
 .hoja { display: grid; gap: 14px; padding: 28px 22px; }
 @media (min-width: 1024px) {
@@ -226,7 +203,10 @@
   border-radius: var(--ui-radius-lg);
   background: var(--ui-surface);
 }
-.camino svg { width: 24px; height: 24px; margin-bottom: 8px; }
+/* El disco del ícono es la «luz» del camino: MovimientoLanding lo llena al entrar la tarjeta en pantalla. */
+.caminoIcono { position: relative; display: grid; place-items: center; width: 48px; height: 48px; margin-bottom: 8px; }
+.caminoLuz { position: absolute; inset: 0; border-radius: 50%; background: var(--ui-surface-2); }
+.caminoIcono svg { position: relative; width: 24px; height: 24px; }
 .camino h3 { font-size: 1.5rem; line-height: 1.15; }
 .camino p { font-size: 16px; line-height: 1.4; color: var(--ui-muted); }
 
@@ -237,8 +217,7 @@
 }
 .columna { display: grid; gap: 12px; align-content: start; padding-top: 22px; border-top: 1.5px solid var(--ui-text); }
 .columna h3 { font-size: 2rem; line-height: 1.1; }
-.columna ul { display: grid; gap: 10px; }
-.columna li { font-size: 16px; line-height: 1.5; }
+.columna p { font-size: 16px; line-height: 1.5; }
 .enlace {
   display: inline-flex;
   align-items: center;
@@ -262,6 +241,7 @@
   gap: clamp(2px, 1.6vw, 18px);
   transform: translateY(-58%);
 }
+.asomados > span { display: block; }
 .asomados :global(.rl-pj) { width: clamp(40px, 9vw, 88px); height: clamp(40px, 9vw, 88px); }
 /* Grano de papel (decisión 14 y ficha 83): una franja quieta detrás de los personajes, sin texto encima,
    sin modo de mezcla y al 8 %. En celular no va. */

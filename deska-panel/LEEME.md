@@ -1,5 +1,7 @@
 # Panel de Deska «Mis reclamos»
 
+> **Vigente, corregido el 12-12-2026.** Paquetes cotejados con `main` (`99022d3`): Mis reclamos `0.1.2`, Plazos del consumidor `0.1.1`. Este documento explica los archivos y las pruebas disponibles. La carga, el envío y la aprobación del Marketplace se comprueban en Deska; no se deducen del repositorio. [Arquitectura y límites actuales](../docs/tecnica/arquitectura.md).
+
 Panel comunitario para Deska que muestra el estado de los reclamos hechos con Reclamo Listo.
 La carpeta que se carga en Deska es **`deska-panel/mis-reclamos/`** (la que tiene `panel.json`).
 
@@ -43,15 +45,15 @@ Estados (desde la versión 0.1.2, con la marca 2.0): cada fila lleva un chip con
 
 Deska exige de 1 a 5 imágenes en `mis-reclamos/screenshots/` (PNG, JPG o WebP; cada una de 320 a 4.096 px por lado y de 2 MB como máximo).
 
-`screenshots/1.png` ya existe, pero **está hecha en un navegador con un Deska simulado y casos inventados**. Reemplázala por una real antes de enviar:
+`screenshots/1.png` ya existe. El verificador puede generarla con un Deska simulado y casos inventados; el archivo por sí solo no acredita su procedencia. Compruébala y, si necesitas una captura real antes de enviar:
 
 1. Con el caso de demo de Mariana en la lista y en su estado real, toma la captura del panel dentro de Deska (el panel completo, sin el resto del escritorio). En la página de la carpeta, el botón **Add screenshots** la guarda directo en `screenshots/`.
 2. Déjala como `screenshots/1.png` (se muestran en orden de nombre).
 3. Que no se vea ningún dato personal: el panel no muestra ninguno, pero revisa que no entre otra ventana en el encuadre.
 
-Es la misma toma que pide el guion del video (1:42 a 1:46).
+Los tiempos del guion histórico no determinan el montaje del video de entrega.
 
-## Enviarlo a revisión (lo hace Daniel, viernes antes de las 20:00)
+## Enviarlo a revisión
 
 1. En *Loaded folders*, la carpeta debe estar en **Ready**.
 2. **Submit…** en la carpeta, o **Submit for review** en su página (en versiones antiguas de Deska el botón dice *Publish*).
@@ -67,7 +69,7 @@ Es la misma toma que pide el guion del video (1:42 a 1:46).
 
    > Primera versión. Muestra el estado de los reclamos de consumo hechos con Reclamo Listo: la persona pega el enlace de su reclamo y el panel consulta su estado cada minuto. Solo lee un resumen público sin datos personales. Trabajo futuro: acciones para agentes.
 
-   Antes de enviar la 0.1.2, **vuelve a tomar `screenshots/1.png` en Deska**: la actual ya trae la marca 2.0, pero sale de un Deska simulado con casos inventados. Con la carpeta cargada, usa **Add screenshots**. Después no corras `verificar.ts` sin descartar su cambio en ese archivo.
+   Antes de enviar la 0.1.2, **comprueba la captura y su procedencia**. Para tomarla en Deska, con la carpeta cargada usa **Add screenshots**. Después no corras `verificar.ts` sin revisar su cambio en ese archivo.
 4. Revisa lo que muestra Deska antes de confirmar: versión `0.1.2`, autor `Shinsekai`, color `#ff7a59`, permisos: ninguno, sitios: `reclamo-listo-omega.vercel.app`, y la captura.
 5. Confirma.
 
@@ -140,11 +142,11 @@ Colores (desde la versión 0.1.1, con la marca 2.0): fondo, texto y bordes son l
    - En el panel, «Consultas de agentes» suma una fila (acción, país, fecha de compra y resultado).
    - La marca de MCP del panel abre «What agents did with Plazos del consumidor»: las últimas 20 acciones, con quién la llamó, la hora y si salió bien.
    - En la página del panel en el Marketplace, «What it did on this computer» cuenta cada acción y cada llamada rechazada con su motivo.
-4. Repite con `armar_borrador_reclamo` (`peticion`: `cambio`, `devolucion`, `reparacion` o `arrepentirme`). La respuesta trae el borrador, la ley con su fuente y el enlace a https://reclamo-listo-omega.vercel.app para enviarlo de verdad.
+4. Repite con `armar_borrador_reclamo` (`peticion`: `cambio`, `devolucion`, `reparacion` o `arrepentirme`). La respuesta trae el borrador, la ley con su fuente y el enlace a https://reclamo-listo-omega.vercel.app para continuar el flujo de aprobación y envío de demostración. El panel no envía correos ni presenta quejas.
 
 ## Capturas
 
-`plazos/screenshots/1.png` (oscuro) y `2.png` (claro) salen de un navegador con un Deska simulado: **reemplázalas por capturas reales** antes de enviar (**Add screenshots** en la página de la carpeta). Para verlo sin Deska y regenerar las simuladas:
+`plazos/screenshots/1.png` (oscuro) y `2.png` (claro) pueden regenerarse con un Deska simulado. **Comprueba su procedencia** antes de enviar; toma capturas reales con **Add screenshots** si hace falta. Para verlo sin Deska y regenerar las simuladas:
 
 ```sh
 npx tsx tests/panel-plazos/verificar.ts
@@ -160,4 +162,4 @@ Si la 0.1.1 es el primer envío, usa el texto de primera versión:
 
 > Primera versión. Calcula los plazos de garantía y de arrepentimiento de una compra en México (en Chile, pasos generales) y arma un borrador de reclamo con la ley y su fuente. Expone dos acciones de lectura a los agentes. Sin red: todo se calcula en el equipo. No es asesoría legal.
 
-Pendiente: `calcular_compensacion_vuelo` se publica en otra versión cuando exista el núcleo de vuelos.
+`calcular_compensacion_vuelo` **no está publicada en este paquete**. La app ya tiene un núcleo de vuelos en `src/services/vuelos/`, pero el manifiesto del panel solo declara las dos acciones de Plazos. Exponer una acción de vuelo requeriría implementación, pruebas y otra versión del paquete.

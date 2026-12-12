@@ -17,6 +17,8 @@ const BLANCO = 'rgb(255, 255, 255)';
 
 const PAGINAS_PROPIAS = ['/como-funciona', '/privacidad'] as const;
 const PAGINAS_CON_MARCO = ['/', ...PAGINAS_PROPIAS] as const;
+// La landing (/) lleva su propio marco, sin barra lateral ni pestañas (tests/e2e/guia.spec.ts): la barra es de la app.
+const PAGINAS_CON_BARRA = ['/app', ...PAGINAS_PROPIAS] as const;
 
 /** El encabezado del marco: la fila de arriba en celular y la barra lateral desde 1024 px. */
 const marco = (page: Page) =>
@@ -132,7 +134,7 @@ test.describe('Marco común', () => {
     test.describe(`a ${ancho} px`, () => {
       test.use({ viewport: { width: ancho, height: ancho === 375 ? 812 : 900 } });
 
-      for (const ruta of PAGINAS_CON_MARCO) {
+      for (const ruta of PAGINAS_CON_BARRA) {
         test(`EV-23 y EV-20 · ${ruta}`, async ({ page }) => {
           await abrir(page, ruta, 'light');
           const banner = marco(page);
@@ -156,10 +158,10 @@ test.describe('Marco común', () => {
             expect(Math.round(caja.width)).toBe(ancho);
             expect(Math.round(caja.y + caja.height), 'pegada al borde de abajo').toBe(812);
           }
-          // «Nuevo reclamo»: solo en la barra lateral, secundario, y no en Inicio (la entrada ya está ahí).
+          // «Nuevo reclamo»: solo en la barra lateral, y secundario. La landing, donde no va, ya no lleva barra.
           const nuevo = banner.getByRole('link', { name: 'Nuevo reclamo' });
-          await expect(nuevo).toBeVisible({ visible: enEscritorio && ruta !== '/' });
-          if (enEscritorio && ruta !== '/') {
+          await expect(nuevo).toBeVisible({ visible: enEscritorio });
+          if (enEscritorio) {
             expect(await nuevo.evaluate(el => getComputedStyle(el).backgroundColor), 'no es el botón principal').not.toBe(PRIMARIO.light);
           }
 
@@ -378,7 +380,7 @@ test.describe('Texto ampliado al 200 % a 375 px (03 §7)', () => {
 
   for (const esquema of ESQUEMAS) {
     test(`sin scroll horizontal y con «Mis casos» a la vista (${esquema})`, async ({ page }) => {
-      for (const ruta of PAGINAS_CON_MARCO) {
+      for (const ruta of PAGINAS_CON_BARRA) {
         await abrir(page, ruta, esquema);
         await page.evaluate(() => {
           document.documentElement.style.fontSize = '200%';
@@ -388,6 +390,14 @@ test.describe('Texto ampliado al 200 % a 375 px (03 §7)', () => {
         await expect(misCasos, ruta).toBeInViewport({ ratio: 1 });
         expect(await controlesChicos(page, 'header, footer, nav'), ruta).toEqual([]);
       }
+      // La landing no lleva pestañas: «Mis casos» está en el pie, y tampoco se desborda.
+      await abrir(page, '/', esquema);
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = '200%';
+      });
+      await sinDesbordeHorizontal(page);
+      await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Mis casos' })).toHaveAttribute('href', '/mis-casos');
+      expect(await controlesChicos(page, 'header, footer, nav'), '/').toEqual([]);
     });
   }
 });

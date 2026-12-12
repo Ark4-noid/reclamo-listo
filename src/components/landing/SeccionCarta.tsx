@@ -1,11 +1,10 @@
 import type { CSSProperties } from 'react';
-import { CircleCheck } from 'lucide-react';
 import { Personaje, colorPersonaje } from '../marca/Personaje';
 import { AGENTES } from '../textos';
 import { EncabezadoSeccion } from './EncabezadoSeccion';
 import { Resaltado } from './Resaltado';
 import { Seccion } from './Seccion';
-import { CARTA_DEMO, CHECKS_CARTA, NOTA_REVISOR } from './textosLanding';
+import { CARTA_DEMO, NOTA_REVISOR } from './textosLanding';
 import css from './landing.module.css';
 
 /**
@@ -25,19 +24,11 @@ export function SeccionCarta() {
             </>
           }
         >
-          Con la ley que aplica y tus datos exactos. Lo resaltado lo comparó el equipo con tu ticket.
+          Con la ley que aplica y tus datos, comparados con tu ticket.
         </EncabezadoSeccion>
-        <ul className={css.checks}>
-          {CHECKS_CARTA.map(c => (
-            <li key={c}>
-              <CircleCheck aria-hidden />
-              {c}
-            </li>
-          ))}
-        </ul>
       </div>
 
-      <figure className={css.cartaFigura}>
+      <figure className={css.cartaFigura} data-revela>
         <div data-theme="light" className={`rl-paper ${css.hoja}`}>
           <p className={css.hojaMeta}>
             <span>Para: Atención a clientes Coppel</span>

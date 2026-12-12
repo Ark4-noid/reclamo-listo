@@ -1,5 +1,7 @@
 # Especificación del MVP — Reclamo Listo
 
+> **Histórico:** describe el plan del día 10-12-2026; el comportamiento actual está en [la arquitectura técnica](../tecnica/arquitectura.md). Sus estimaciones, banderas de despliegue y contratos propuestos no son una descripción del estado actual.
+
 Leer en este orden. Antes: `../contexto-deskathon.md` (reglas y rúbrica).
 
 | Documento | Para qué |

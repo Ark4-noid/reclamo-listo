@@ -155,7 +155,8 @@ export async function sinInfraccionesSerias(page: Page, donde: string): Promise<
   // Se mide el estado final: un fundido de entrada o la transición de color al cambiar de tema dejan, por unos
   // cuadros, un contraste menor que el real. Solo se esperan las animaciones cortas: ni el parpadeo de los
   // personajes (no termina nunca) ni una cuenta regresiva (dura segundos y la pantalla cambia al terminar).
-  await page.waitForFunction(() => document.getAnimations().every(a => {
+  // La entrada del héroe de la landing la mueve GSAP y no sale en getAnimations(): avisa con data-rl-mov="listo".
+  await page.waitForFunction(() => document.documentElement.getAttribute('data-rl-mov') !== '' && document.getAnimations().every(a => {
     const fin = Number(a.effect?.getComputedTiming().endTime ?? 0);
     return a.playState !== 'running' || !Number.isFinite(fin) || fin > 1500;
   }));

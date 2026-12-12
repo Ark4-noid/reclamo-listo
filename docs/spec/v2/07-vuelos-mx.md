@@ -1,5 +1,7 @@
 # 07 · Función 2: vuelo retrasado o cancelado (México)
 
+> **Histórico:** describe el plan del día 11-12-2026; el comportamiento actual está en [la arquitectura técnica](../../tecnica/arquitectura.md). Sus estimaciones, banderas de despliegue y contratos propuestos no son una descripción del estado actual.
+
 > **Modificado por la revisión:** bordes, base del porcentaje y causa no informada (R12), completar datos (R17). Ver [10-cambios-de-revision.md](10-cambios-de-revision.md), que manda sobre este documento.
 
 Bandera: `VUELOS=1`. Estimado: 8 a 12 h. Prioridad 2. Es la mejor escena para el video: una cifra exacta en pesos, calculada desde el pase de abordar.

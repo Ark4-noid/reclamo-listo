@@ -1,5 +1,5 @@
 import type { ConfigEntrada } from '../entrada/motorEntrada';
-import { Apertura } from './Apertura';
+import { MovimientoLanding } from './MovimientoLanding';
 import { SeccionCaminos } from './SeccionCaminos';
 import { SeccionCarta } from './SeccionCarta';
 import { SeccionCierre } from './SeccionCierre';
@@ -11,19 +11,23 @@ import css from './landing.module.css';
 type Props = { config: ConfigEntrada };
 
 /**
- * La landing V3 debajo de la entrada de la app (decisión 2 de docs/diseno/decisiones-alineacion.md):
- * anclas y manifiesto, equipo, cómo trabaja, carta, para qué sirve, confianza y cierre.
+ * La landing debajo de la entrada (decisión 2 de docs/diseno/decisiones-alineacion.md): manifiesto, equipo,
+ * cómo trabaja, carta, para qué sirve, confianza y cierre. Una idea por bloque. Las secciones son del servidor;
+ * el movimiento lo pone MovimientoLanding, que busca los `data-revela` y no pinta nada.
  */
 export function Landing({ config }: Props) {
   return (
-    <div className={css.landing}>
-      <Apertura />
+    <div className={css.landing} data-landing>
+      <p className={css.manifiesto} data-revela>
+        No es un chat. Es un <em className="rl-em">equipo</em> que revisa cada dato y escribe por ti.
+      </p>
       <SeccionEquipo />
       <SeccionComo />
       <SeccionCarta />
       <SeccionCaminos config={config} />
       <SeccionLimites />
       <SeccionCierre />
+      <MovimientoLanding />
     </div>
   );
 }

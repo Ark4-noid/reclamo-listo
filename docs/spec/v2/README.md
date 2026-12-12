@@ -1,5 +1,7 @@
 # Especificación v2 — Reclamo Listo
 
+> **Histórico:** describe el plan del día 11-12-2026; el comportamiento actual está en [la arquitectura técnica](../../tecnica/arquitectura.md). Sus estimaciones, banderas de despliegue y contratos propuestos no son una descripción del estado actual.
+
 Spec, boceto y plan de la v2. El boceto fue aprobado el 11-12 y la spec pasó por revisión: sus correcciones están en `10-cambios-de-revision.md`.
 
 Leer en este orden. La spec del MVP (`../`) sigue vigente en todo lo que estos documentos no cambian.

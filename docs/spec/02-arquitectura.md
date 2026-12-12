@@ -1,5 +1,7 @@
 # 02 · Arquitectura
 
+> **Histórico:** describe el plan del día 10-12-2026; el comportamiento actual está en [la arquitectura técnica](../tecnica/arquitectura.md). Sus estimaciones, banderas de despliegue y contratos propuestos no son una descripción del estado actual.
+
 Criterio: lo más simple que funcione de punta a punta en Vercel y se vea bien en el video. Una sola aplicación, un solo despliegue, cuatro cuentas externas.
 
 ## 1. Stack

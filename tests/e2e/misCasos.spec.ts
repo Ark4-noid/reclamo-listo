@@ -49,7 +49,8 @@ async function sinInfraccionesSerias(page: Page, donde: string): Promise<void> {
 test.describe('Mis casos', () => {
   test('EV-40, EV-41, EV-42 · abrir un caso lo guarda, el contador lo cuenta y no se guarda nada personal', async ({ page, request }) => {
     const id = await crearCaso(request);
-    await page.goto('/');
+    // La barra con «Mis casos» es de la app; la landing (/) lleva su propio encabezado.
+    await page.goto('/app');
     await expect(botonMisCasos(page)).toHaveAccessibleName('Mis casos');
     await abrirCaso(page, id);
     await expect(botonMisCasos(page)).toHaveAccessibleName('Mis casos');
