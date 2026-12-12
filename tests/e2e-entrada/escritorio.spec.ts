@@ -67,6 +67,18 @@ test.describe('Entrada única · escritorio', () => {
     });
     await expect(page.getByText('Foto leída')).toHaveCount(0);
     expect(sim.entradas).toHaveLength(0);
+    await relato.fill('Compré una pantalla y a las dos semanas dejó de encender. Quiero que me la cambien.');
+    await expect(page.getByRole('status').filter({ hasText: 'Ahora sube la foto del ticket' })).toBeVisible();
+  });
+
+  test('«Probar este caso»: ?ejemplo= carga la imagen y el relato del kit', async ({ page }) => {
+    const sim = await simularEntrada(page);
+    await page.goto('/');
+    await expect(page.getByRole('link', { name: 'Vuelo', exact: true })).toHaveAttribute('href', '/app?ejemplo=vuelo');
+    await page.goto('/app?ejemplo=compra');
+    await expect.poll(() => sim.entradas.length, { timeout: 30_000 }).toBe(1);
+    await expect(page.getByRole('textbox', { name: 'Cuéntanos qué pasó' })).toHaveValue(/pantalla Vista de 55 pulgadas/);
+    await expect(page).toHaveURL(/\/app$/);
   });
 
   test('EV-22 · héroe centrado y zona de arrastre de al menos 420 px; con relato escrito, 3 toques hasta el equipo', async ({ page }) => {

@@ -1,6 +1,7 @@
 'use client';
 
 import Image from 'next/image';
+import Link from 'next/link';
 import { useState } from 'react';
 import casos from '../../../demo/kit/casos.json';
 import { SeccionGuia } from './SeccionGuia';
@@ -21,7 +22,7 @@ export function SeccionKit() {
   return (
     <SeccionGuia id="kit-pruebas">
       <p>
-        Descarga una imagen de prueba, abre la app y elige «Subir una foto». Si te pide contar qué pasó,
+        Toca «Probar este caso» y la app se abre con el documento y el relato ya cargados. También puedes descargar la imagen y subirla tú. Si te pide contar qué pasó,
         copia el relato en «Escribirlo» o dilo en «Hablarlo». Puedes recorrer los cuatro caminos y Plazos en unos cinco minutos.
       </p>
       <p className="text-muted">
@@ -44,6 +45,7 @@ export function SeccionKit() {
               <p>{caso.relato}</p>
               <p className="text-sm text-muted">{caso.esperado} Tiempo orientativo: {caso.tiempo}.</p>
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                <Link href={`/app?ejemplo=${caso.id}`} className="rl-btn rl-btn--primary min-h-11 px-4">Probar este caso</Link>
                 <a href={`/demo/kit/${caso.archivo}`} download={caso.archivo} className="inline-flex min-h-11 items-center font-bold underline underline-offset-4">Descargar PNG</a>
                 <button type="button" onClick={() => void copiar(caso.id, caso.relato)} aria-label={`Copiar relato de ${caso.titulo}`} className="rl-btn rl-btn--secondary min-h-11 px-4">Copiar</button>
               </div>
