@@ -136,8 +136,8 @@ test.describe('Suscripción · C4b · pantallas con la marca', () => {
             await expect(page.getByRole('heading', { level: 1, name: p.titulo })).toBeVisible();
 
             // Marco común: símbolo con campana, «Mis casos» y el pie con la nota del buzón de prueba.
-            await expect(page.locator('header svg[data-glifo="campana"]').first()).toBeVisible();
-            await expect(page.getByRole('link', { name: /Mis casos/ })).toBeVisible();
+            await expect(page.locator('header svg[data-glifo="campana"]:visible').first()).toBeVisible();
+            await expect(page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Mis casos' })).toBeVisible();
             await expect(page.getByText('Versión de demostración: los correos van a un buzón de prueba, no a las empresas.')).toBeVisible();
             await expect(page.getByText(/^Tu suscripción a Cine Demo$|^Tu suscripción$/).first()).toBeVisible();
 

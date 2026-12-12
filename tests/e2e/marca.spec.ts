@@ -18,9 +18,13 @@ const BLANCO = 'rgb(255, 255, 255)';
 const PAGINAS_PROPIAS = ['/como-funciona', '/privacidad'] as const;
 const PAGINAS_CON_MARCO = ['/', ...PAGINAS_PROPIAS] as const;
 
-/** El encabezado del marco. La pantalla de caso del MVP trae otro <header> propio (lo une C4). */
+/** El encabezado del marco: la fila de arriba en celular y la barra lateral desde 1024 px. */
 const marco = (page: Page) =>
   page.getByRole('banner').filter({ has: page.getByRole('link', { name: 'Reclamo Listo, inicio' }) });
+
+/** La navegación de tres destinos: barra de pestañas en celular, barra lateral en escritorio. */
+const principal = (page: Page) => page.getByRole('navigation', { name: 'Principal' });
+const DESTINOS = [['Inicio', '/'], ['Mis casos', '/mis-casos'], ['Equipo', '/como-funciona']] as const;
 
 async function abrir(page: Page, ruta: string, esquema: Esquema): Promise<void> {
   await page.emulateMedia({ colorScheme: esquema });
@@ -133,12 +137,31 @@ test.describe('Marco común', () => {
           await abrir(page, ruta, 'light');
           const banner = marco(page);
           await expect(banner.getByRole('link', { name: 'Reclamo Listo, inicio' })).toBeVisible();
-          await expect(banner.getByRole('link', { name: /^Mis casos/ })).toBeVisible();
-          await expect(banner.getByRole('link', { name: /^Mis casos/ })).toHaveAttribute('href', '/mis-casos');
-          // Celular: un solo botón. Escritorio: Nuevo · Mis casos · Cómo funciona.
+          // Una sola navegación a la vista, con los tres destinos de la decisión 3.
           const enEscritorio = ancho >= 1024;
-          await expect(banner.getByRole('link', { name: 'Nuevo' })).toBeVisible({ visible: enEscritorio });
-          await expect(banner.getByRole('link', { name: 'Cómo funciona' })).toBeVisible({ visible: enEscritorio });
+          await expect(principal(page)).toHaveCount(1);
+          for (const [nombre, href] of DESTINOS) {
+            const enlace = principal(page).getByRole('link', { name: nombre, exact: true });
+            await expect(enlace).toBeVisible();
+            await expect(enlace).toHaveAttribute('href', href);
+            if (href === ruta) await expect(enlace).toHaveAttribute('aria-current', 'page');
+            else await expect(enlace).not.toHaveAttribute('aria-current', /.*/);
+          }
+          // Escritorio: la navegación vive en la barra lateral. Celular: fija abajo, a todo el ancho.
+          const caja = (await principal(page).boundingBox())!;
+          if (enEscritorio) {
+            await expect(banner.getByRole('navigation', { name: 'Principal' })).toBeVisible();
+            expect(await banner.evaluate(el => el.getBoundingClientRect().width), 'barra lateral de 260 px').toBe(260);
+          } else {
+            expect(Math.round(caja.width)).toBe(ancho);
+            expect(Math.round(caja.y + caja.height), 'pegada al borde de abajo').toBe(812);
+          }
+          // «Nuevo reclamo»: solo en la barra lateral, secundario, y no en Inicio (la entrada ya está ahí).
+          const nuevo = banner.getByRole('link', { name: 'Nuevo reclamo' });
+          await expect(nuevo).toBeVisible({ visible: enEscritorio && ruta !== '/' });
+          if (enEscritorio && ruta !== '/') {
+            expect(await nuevo.evaluate(el => getComputedStyle(el).backgroundColor), 'no es el botón principal').not.toBe(PRIMARIO.light);
+          }
 
           const pie = page.getByRole('contentinfo');
           await expect(pie.getByRole('link', { name: 'Cómo funciona' })).toHaveAttribute('href', '/como-funciona');
@@ -146,8 +169,9 @@ test.describe('Marco común', () => {
           await expect(pie.getByText(NOTA_DEMO)).toBeVisible();
           await expect(pie.getByText(AVISO_CORTO)).toBeVisible();
 
-          const anchoMarco = await banner.locator('> div').evaluate(el => el.getBoundingClientRect().width);
-          expect(anchoMarco, 'ancho máximo del contenido: 1120 px').toBeLessThanOrEqual(1120);
+          const main = (await page.getByRole('main').boundingBox())!;
+          expect(main.width, 'ancho máximo del contenido: 1120 px').toBeLessThanOrEqual(1120);
+          if (enEscritorio) expect(main.x, 'el contenido no queda bajo la barra lateral').toBeGreaterThanOrEqual(260);
           await sinDesbordeHorizontal(page);
         });
       }
@@ -155,10 +179,10 @@ test.describe('Marco común', () => {
       test('EV-24 · controles del marco y de las páginas de contenido de 44 px o más', async ({ page }) => {
         for (const ruta of PAGINAS_PROPIAS) {
           await abrir(page, ruta, 'light');
-          expect(await controlesChicos(page, 'header, footer, main'), ruta).toEqual([]);
+          expect(await controlesChicos(page, 'header, footer, main, nav'), ruta).toEqual([]);
         }
         await abrir(page, '/', 'light');
-        expect(await controlesChicos(page, 'header, footer'), 'marco en el inicio').toEqual([]);
+        expect(await controlesChicos(page, 'header, footer, nav'), 'marco en el inicio').toEqual([]);
       });
     });
   }
@@ -187,10 +211,42 @@ test.describe('Marco común', () => {
     await expect(page.locator('#contenido')).toBeFocused();
   });
 
-  test('«Cómo funciona» marca la página actual en la navegación', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+  test('riel de 76 px entre 1024 y 1279 px, con «Nuevo reclamo» redondo y con nombre', async ({ page }) => {
+    await page.setViewportSize({ width: 1100, height: 800 });
+    await abrir(page, '/privacidad', 'light');
+    expect(await marco(page).evaluate(el => el.getBoundingClientRect().width)).toBe(76);
+    for (const [nombre] of DESTINOS) {
+      await expect(principal(page).getByRole('link', { name: nombre, exact: true })).toBeVisible();
+    }
+    const nuevo = (await marco(page).getByRole('link', { name: 'Nuevo reclamo' }).boundingBox())!;
+    expect([Math.round(nuevo.width), Math.round(nuevo.height)]).toEqual([44, 44]);
+    expect(await controlesChicos(page, 'header'), 'riel').toEqual([]);
+    expect((await page.getByRole('main').boundingBox())!.x).toBeGreaterThanOrEqual(76);
+    await sinDesbordeHorizontal(page);
+  });
+
+  test('celular: una subpantalla trae «volver»; los tres destinos, el logo', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
     await abrir(page, '/como-funciona', 'light');
-    await expect(marco(page).getByRole('link', { name: 'Cómo funciona' })).toHaveAttribute('aria-current', 'page');
+    await expect(marco(page).getByRole('link', { name: /^Volver/ })).toHaveCount(0);
+    await abrir(page, '/privacidad', 'light');
+    const volver = marco(page).getByRole('link', { name: 'Volver a Inicio' });
+    await expect(volver).toBeVisible();
+    await expect(volver).toHaveAttribute('href', '/');
+  });
+
+  test('el foco recorre el marco en orden: salto, encabezado, contenido, pie y pestañas', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await abrir(page, '/privacidad', 'light');
+    const orden = await page.evaluate(() =>
+      Array.from(document.querySelectorAll<HTMLElement>('a[href]'))
+        .filter(a => a.offsetParent !== null || a.classList.contains('sr-only'))
+        .map(a => a.getAttribute('aria-label') ?? a.textContent?.trim() ?? ''),
+    );
+    expect(orden).toEqual([
+      'Saltar al contenido', 'Volver a Inicio', 'Reclamo Listo, inicio',
+      'Cómo funciona', 'Privacidad', 'Inicio', 'Mis casos', 'Equipo',
+    ]);
   });
 });
 
@@ -249,6 +305,19 @@ test.describe('Pantallas existentes con la marca nueva', () => {
     ({ id } = await casoListo(api));
   });
 
+  test('celular: con la barra de «Aprobar y enviar» no hay barra de pestañas (una sola barra fija)', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await abrir(page, `/caso/${id}`, 'light');
+    const aprobarBoton = page.getByRole('button', { name: 'Aprobar y enviar' });
+    await expect(aprobarBoton).toBeInViewport({ ratio: 1 });
+    await expect(principal(page)).toBeHidden();
+    await expect(marco(page).getByRole('link', { name: 'Volver a Mis casos' })).toHaveAttribute('href', '/mis-casos');
+    // La barra de acción queda pegada al borde de abajo, sin otra barra encima ni debajo.
+    const caja = (await aprobarBoton.boundingBox())!;
+    expect(caja.y + caja.height).toBeGreaterThan(812 - 40);
+    await sinDesbordeHorizontal(page);
+  });
+
   test.afterAll(async () => {
     await api?.dispose();
   });
@@ -282,7 +351,8 @@ test.describe('Pantallas existentes con la marca nueva', () => {
       await expect(page.getByRole('heading', { level: 1, name: 'Listo. Tu reclamo fue enviado.' })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Aprobar y enviar' })).toHaveCount(0);
       await sinInfraccionesDeContraste(page, `enviado (${esquema})`);
-      await expect(marco(page).getByRole('link', { name: /^Mis casos/ })).toBeVisible();
+      // Sin barra de acción, vuelven las pestañas.
+      await expect(principal(page).getByRole('link', { name: 'Mis casos', exact: true })).toBeVisible();
       await expect(page.getByRole('contentinfo').getByText(NOTA_DEMO)).toBeVisible();
     }
   });
@@ -314,9 +384,9 @@ test.describe('Texto ampliado al 200 % a 375 px (03 §7)', () => {
           document.documentElement.style.fontSize = '200%';
         });
         await sinDesbordeHorizontal(page);
-        const misCasos = marco(page).getByRole('link', { name: /^Mis casos/ });
+        const misCasos = principal(page).getByRole('link', { name: 'Mis casos', exact: true });
         await expect(misCasos, ruta).toBeInViewport({ ratio: 1 });
-        expect(await controlesChicos(page, 'header, footer'), ruta).toEqual([]);
+        expect(await controlesChicos(page, 'header, footer, nav'), ruta).toEqual([]);
       }
     });
   }
