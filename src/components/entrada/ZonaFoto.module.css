@@ -57,7 +57,7 @@
   position: absolute;
   inset: 0 0 auto;
   height: 2px;
-  background: var(--ui-maiz, #E9A93A);
+  background: var(--ui-maiz);
 }
 @media (prefers-reduced-motion: no-preference) {
   .escaneo::before { animation: escanear 1.2s var(--ui-ease-in-out, ease-in-out) infinite; }

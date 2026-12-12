@@ -6,7 +6,7 @@ import { OFICIO_SUSCRIPCION, datosDe, rotuloDe, type AgenteSuscripcion } from '.
 
 const MARCO: Readonly<Record<EstadoTarjeta, string>> = {
   espera: 'border-borde',
-  trabajando: 'border-acento shadow-[0_6px_20px_rgb(15_118_110/0.14)]',
+  trabajando: 'border-acento shadow-md',
   listo: 'border-acento/60',
   problema: 'border-rojo-borde',
 };

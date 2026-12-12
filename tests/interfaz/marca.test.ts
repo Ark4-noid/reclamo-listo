@@ -76,6 +76,29 @@ describe('sin blancos escritos a mano (EV-35)', () => {
   }, 30_000); // Shared machines: bound filesystem work explicitly, without a subprocess timeout.
 });
 
+describe('sin colores fijos en los estilos de marca', () => {
+  const hojas = archivos('src').filter(f => f.endsWith('.css') && !f.endsWith('tokens.css'));
+
+  it('ningún var(--ui-*) lleva un color de respaldo escrito a mano', () => {
+    const usos = hojas.filter(f => /var\(--ui-[a-z0-9-]+,\s*#/i.test(readFileSync(f, 'utf8')));
+    expect(usos).toEqual([]);
+  });
+
+  it('el anillo de «Aprobar y enviar» sale de --ui-accent, no de un rgb fijo', () => {
+    for (const f of hojas) expect(readFileSync(f, 'utf8'), f).not.toMatch(/rgb\(255 122 89/);
+    expect(globales).toMatch(/\.rl-btn--aprobar \{[^}]*color-mix\(in srgb, var\(--ui-accent\) 30%, transparent\)/);
+  });
+
+  it('el resaltado mark usa el ámbar de los tokens y conserva el color del texto', () => {
+    expect(globales).toMatch(/mark, \.rl-mark \{[^}]*var\(--ui-primary-soft\)[^}]*color: inherit/);
+  });
+
+  it('el radio de 28 px de las tarjetas protagonistas es un token', () => {
+    expect(tokens).toMatch(/--ui-radius-protagonista:\s*28px;/);
+    expect(globales).toContain('--radius-protagonista: var(--ui-radius-protagonista);');
+  });
+});
+
 describe('favicon (EV-36)', () => {
   it('public/icono.svg es el ticket de la marca en tinta sobre coral', () => {
     const icono = readFileSync('public/icono.svg', 'utf8');
