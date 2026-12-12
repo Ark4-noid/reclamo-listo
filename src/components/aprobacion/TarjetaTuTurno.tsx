@@ -47,70 +47,74 @@ export function TarjetaTuTurno({
   }, [errorPersona]);
 
   return (
-    <Tarjeta como="section" turno aria-labelledby="titulo-tu-turno" className="flex flex-col gap-3">
-      <h2 id="titulo-tu-turno" className="sr-only">Te toca a ti</h2>
-      <ChipEstado estado="te-toca" className="self-start" />
+    // La luz Maíz del momento de aprobar va detrás de «Te toca a ti» (dirección §4.6 y §11). La tarjeta sigue sólida.
+    <div className="rl-stage">
+      <div aria-hidden className="rl-glow" />
+      <Tarjeta como="section" turno aria-labelledby="titulo-tu-turno" className="flex flex-col gap-3">
+        <h2 id="titulo-tu-turno" className="sr-only">Te toca a ti</h2>
+        <ChipEstado estado="te-toca" className="self-start" />
 
-      {borrador ? (
-        <>
-          <Campo
-            id="campo-nombre"
-            etiqueta="Tu nombre"
-            name="name"
-            autoComplete="name"
-            autoCapitalize="words"
-            enterKeyHint="next"
-            placeholder="Como va en la carta"
-            maxLength={NOMBRE_MAX}
-            value={borrador.nombre}
-            error={nombreMal ? 'Revisa tu nombre.' : undefined}
-            onChange={e => onCambiar({ ...borrador, nombre: e.target.value })}
-            onKeyDown={e => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                document.getElementById('campo-correo')?.focus();
-              }
-            }}
-          />
-          <Campo
-            id="campo-correo"
-            etiqueta="Tu correo"
-            name="email"
-            type="email"
-            inputMode="email"
-            autoComplete="email"
-            autoCapitalize="none"
-            spellCheck={false}
-            enterKeyHint="send"
-            placeholder={quienResponde}
-            maxLength={254}
-            value={borrador.correo}
-            ayuda={`Lo guardamos en este navegador para la próxima vez. No pedimos ${documentos} ni otros datos.`}
-            error={correoMal ? 'Revisa tu correo.' : undefined}
-            onChange={e => onCambiar({ ...borrador, correo: e.target.value })}
-            onKeyDown={e => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                onListo();
-              }
-            }}
-          />
-          {errorPersona && <p role="alert" className="aviso-rojo">{errorPersona}</p>}
-          {onOlvidar && (
-            <Boton variante="fantasma" pequeno className="self-start" onClick={onOlvidar}>
-              Olvidar mis datos en este navegador
-            </Boton>
-          )}
-          <p role="status" className="rl-help empty:hidden">{aviso}</p>
-        </>
-      ) : personaDelCaso ? (
-        <p className="break-words">
-          Va firmada por <span className="font-bold">{personaDelCaso.nombre}</span>.{' '}
-          <span className="text-muted">Te responden a {personaDelCaso.correo}.</span>
-        </p>
-      ) : null}
+        {borrador ? (
+          <>
+            <Campo
+              id="campo-nombre"
+              etiqueta="Tu nombre"
+              name="name"
+              autoComplete="name"
+              autoCapitalize="words"
+              enterKeyHint="next"
+              placeholder="Como va en la carta"
+              maxLength={NOMBRE_MAX}
+              value={borrador.nombre}
+              error={nombreMal ? 'Revisa tu nombre.' : undefined}
+              onChange={e => onCambiar({ ...borrador, nombre: e.target.value })}
+              onKeyDown={e => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  document.getElementById('campo-correo')?.focus();
+                }
+              }}
+            />
+            <Campo
+              id="campo-correo"
+              etiqueta="Tu correo"
+              name="email"
+              type="email"
+              inputMode="email"
+              autoComplete="email"
+              autoCapitalize="none"
+              spellCheck={false}
+              enterKeyHint="send"
+              placeholder={quienResponde}
+              maxLength={254}
+              value={borrador.correo}
+              ayuda={`Lo guardamos en este navegador para la próxima vez. No pedimos ${documentos} ni otros datos.`}
+              error={correoMal ? 'Revisa tu correo.' : undefined}
+              onChange={e => onCambiar({ ...borrador, correo: e.target.value })}
+              onKeyDown={e => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  onListo();
+                }
+              }}
+            />
+            {errorPersona && <p role="alert" className="aviso-rojo">{errorPersona}</p>}
+            {onOlvidar && (
+              <Boton variante="fantasma" pequeno className="self-start" onClick={onOlvidar}>
+                Olvidar mis datos en este navegador
+              </Boton>
+            )}
+            <p role="status" className="rl-help empty:hidden">{aviso}</p>
+          </>
+        ) : personaDelCaso ? (
+          <p className="break-words">
+            Va firmada por <span className="font-bold">{personaDelCaso.nombre}</span>.{' '}
+            <span className="text-muted">Te responden a {personaDelCaso.correo}.</span>
+          </p>
+        ) : null}
 
-      {children}
-    </Tarjeta>
+        {children}
+      </Tarjeta>
+    </div>
   );
 }
