@@ -1,6 +1,6 @@
 // Entrada única en escritorio (1280 px, ratón): arrastrar, pegar con Ctrl+V, dos columnas.
 import { expect, test, type Page } from '@playwright/test';
-import { TICKET, capturar, simularEntrada, sinDesbordeHorizontal, sinInfraccionesSerias } from './apoyo';
+import { TICKET, capturar, escribirRelato, simularEntrada, sinDesbordeHorizontal, sinInfraccionesSerias } from './apoyo';
 
 /** Arma en la página un PNG de verdad y lo entrega como pegado o soltado. */
 async function entregarImagen(page: Page, como: 'paste' | 'drop'): Promise<void> {
@@ -32,7 +32,7 @@ test.describe('Entrada única · escritorio', () => {
     const sim = await simularEntrada(page);
     await page.goto('/');
     expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(false);
-    await expect(page.getByRole('button', { name: 'Tomar foto' })).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Tomar o subir una foto', exact: true })).toBeHidden();
     await expect(page.getByText('Arrastra tu foto aquí')).toBeVisible();
 
     await entregarImagen(page, 'paste');
@@ -53,8 +53,10 @@ test.describe('Entrada única · escritorio', () => {
   test('pegar texto en el relato no se confunde con una foto', async ({ page }) => {
     const sim = await simularEntrada(page);
     await page.goto('/');
+    // El campo aparece al tocar «Escribirlo» y queda con el cursor.
+    await page.getByRole('button', { name: 'Escribirlo', exact: true }).click();
     const relato = page.getByRole('textbox', { name: 'Cuéntanos qué pasó' });
-    await relato.focus();
+    await expect(relato).toBeFocused();
     await page.evaluate(() => {
       const datos = new DataTransfer();
       datos.setData('text/plain', 'Se rompió a la semana.');
@@ -74,7 +76,7 @@ test.describe('Entrada única · escritorio', () => {
     await expect(page.getByText('Qué puedes traer').first()).toBeVisible();
 
     await entregarImagen(page, 'paste');
-    await page.getByRole('textbox', { name: 'Cuéntanos qué pasó' }).fill('Compré una pantalla y a las dos semanas dejó de encender.');
+    await escribirRelato(page, 'Compré una pantalla y a las dos semanas dejó de encender.');
     await page.getByRole('button', { name: 'Hacer mi reclamo' }).click();
     await page.waitForURL(/\/caso\/[^/]+$/, { timeout: 45_000 });
     expect(sim.inicios).toHaveLength(1);
@@ -93,7 +95,7 @@ test.describe('Entrada única · escritorio', () => {
 
       await entregarImagen(page, 'paste');
       await expect(page.getByText('Foto leída')).toBeVisible();
-      await page.getByRole('textbox', { name: 'Cuéntanos qué pasó' }).fill('Compré una pantalla y a las dos semanas dejó de encender.');
+      await escribirRelato(page, 'Compré una pantalla y a las dos semanas dejó de encender.');
       await sinInfraccionesSerias(page, `foto leída (${esquema})`);
       await capturar(page, { path: `docs/capturas/v2-c2b/foto-leida-1280-${nombre}.png`, fullPage: true });
 

@@ -114,14 +114,25 @@ export async function contarToques(page: Page): Promise<() => Promise<number>> {
   return () => page.evaluate(() => Number(sessionStorage.getItem('prueba:toques') ?? 0));
 }
 
-/** «Tomar foto» abre la cámara: en la prueba, el selector de archivos recibe el ticket. */
-export async function tomarFoto(page: Page, boton = 'Tomar foto'): Promise<void> {
+/** Marca 2.0: un solo botón de foto. «Tomar o subir una foto» en celular y «Subir una foto» en escritorio. */
+export const BOTON_FOTO = 'Tomar o subir una foto';
+export const BOTON_FOTO_ESCRITORIO = 'Subir una foto';
+
+/** El botón de la foto abre el selector del sistema: en la prueba, recibe el ticket. */
+export async function tomarFoto(page: Page, boton = BOTON_FOTO): Promise<void> {
   const selector = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: boton }).click();
+  await page.getByRole('button', { name: boton, exact: true }).click();
   await (await selector).setFiles(RUTA_TICKET);
 }
 
-export const botonVoz = (page: Page) => page.getByRole('button', { name: /Prefiero contarlo con una nota de voz/ });
+export const botonVoz = (page: Page) => page.getByRole('button', { name: 'Hablarlo', exact: true });
+
+/** En el primer paso el campo de texto aparece al tocar «Escribirlo»; con la foto leída ya está a la vista. */
+export async function escribirRelato(page: Page, texto: string): Promise<void> {
+  const campo = page.getByRole('textbox', { name: 'Cuéntanos qué pasó' });
+  if (!(await campo.isVisible())) await page.getByRole('button', { name: 'Escribirlo', exact: true }).click();
+  await campo.fill(texto);
+}
 
 /** Graba una nota corta con el micrófono simulado de Chromium y toca «Detener». */
 export async function grabarYDetener(page: Page, ms = 1300): Promise<void> {

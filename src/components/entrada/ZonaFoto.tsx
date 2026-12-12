@@ -26,15 +26,12 @@ function primeraImagen(lista: FileList | null | undefined): File | null {
 }
 
 /**
- * Celular: puntero grueso sin uno fino (media query `(pointer: coarse) and (not (any-pointer: fine))`,
- * escrita como variante de Tailwind en las clases). Una tableta con teclado y trackpad ve las dos opciones.
- *
- * Cómo entra la foto (01 §2.1). En celular (`pointer: coarse`), «Tomar foto» abre la cámara
- * directo con `capture="environment"` y «Elegir de mis fotos» abre la galería. En escritorio:
- * arrastrar a cualquier parte de la página, pegar con Ctrl+V o elegir un archivo.
+ * Cómo entra la foto (libro de marca 2.0, ficha de la tarjeta de entrada). Un solo botón en tinta de 56 px:
+ * «Tomar o subir una foto» en celular (puntero grueso sin uno fino) y «Subir una foto» en escritorio. Abre el
+ * selector del sistema, que en el teléfono ofrece la cámara o la galería. En escritorio además se puede
+ * arrastrar a cualquier parte de la página o pegar con Ctrl+V; mientras se arrastra, la tarjeta lo dice.
  */
 export function ZonaFoto({ foto, miniatura, resumen, senales, onArchivo, onNoEsEso, deshabilitado = false }: Props) {
-  const camara = useRef<HTMLInputElement>(null);
   const galeria = useRef<HTMLInputElement>(null);
   const [arrastrando, setArrastrando] = useState(false);
   const recibir = useRef(onArchivo);
@@ -88,18 +85,6 @@ export function ZonaFoto({ foto, miniatura, resumen, senales, onArchivo, onNoEsE
 
   const entradas = (
     <>
-      <input
-        ref={camara}
-        type="file"
-        accept="image/*"
-        capture="environment"
-        className="hidden"
-        tabIndex={-1}
-        aria-hidden
-        data-entrada="camara"
-        disabled={deshabilitado}
-        onChange={e => elegido(e.currentTarget)}
-      />
       <input
         ref={galeria}
         type="file"
@@ -160,13 +145,13 @@ export function ZonaFoto({ foto, miniatura, resumen, senales, onArchivo, onNoEsE
           )}
           <div className="flex flex-wrap gap-x-4">
             {leida && (
-              <button type="button" className="inline-flex min-h-11 items-center font-bold text-primary underline-offset-4 hover:underline" onClick={onNoEsEso} disabled={deshabilitado}>
+              <button type="button" className="inline-flex min-h-11 items-center font-bold text-text underline underline-offset-4" onClick={onNoEsEso} disabled={deshabilitado}>
                 No es eso
               </button>
             )}
             <button
               type="button"
-              className="inline-flex min-h-11 items-center font-bold text-primary underline-offset-4 hover:underline"
+              className="inline-flex min-h-11 items-center font-bold text-text underline underline-offset-4"
               onClick={() => galeria.current?.click()}
               disabled={deshabilitado}
             >
@@ -179,41 +164,26 @@ export function ZonaFoto({ foto, miniatura, resumen, senales, onArchivo, onNoEsE
   }
 
   return (
-    <div className="grid gap-3">
+    <div className="grid gap-2.5" data-zona="arrastre" data-arrastrando={arrastrando ? '' : undefined}>
       {entradas}
-      <div
-        className={css.ventana}
-        data-zona="arrastre"
-        data-arrastrando={arrastrando ? '' : undefined}
-      >
-        <span aria-hidden className={css.icono}>
-          <Upload />
-        </span>
-        <p className="max-w-[38ch] text-[17px]">
-          <b>Arrastra tu foto aquí</b>, pégala con <kbd className={css.tecla}>Ctrl</kbd> + <kbd className={css.tecla}>V</kbd> o elige un archivo.
-        </p>
-        <button type="button" className="rl-btn rl-btn--primary" onClick={() => galeria.current?.click()} disabled={deshabilitado}>
-          <ImageIcon aria-hidden />
-          Elegir archivo
-        </button>
-        <p className="rl-help">Ticket, boleta, captura de un correo, pase de abordar o estado de cuenta. {AYUDA_SUBIDA}</p>
-      </div>
-      <div className="hidden gap-2 [@media(pointer:coarse)_and_(not_(any-pointer:fine))]:grid" data-zona="camara">
-        <button
-          type="button"
-          className={`rl-btn rl-btn--primary rl-btn--block ${css.tomar}`}
-          onClick={() => camara.current?.click()}
-          disabled={deshabilitado}
-        >
+      <button type="button" className={`rl-btn rl-btn--primary rl-btn--block ${css.foto}`} onClick={() => galeria.current?.click()} disabled={deshabilitado}>
+        <span className={css.soloTactil}>
           <Camera aria-hidden />
-          Tomar foto
-        </button>
-        <button type="button" className={`rl-btn rl-btn--secondary rl-btn--block ${css.elegir}`} onClick={() => galeria.current?.click()} disabled={deshabilitado}>
-          <ImageIcon aria-hidden />
-          Elegir de mis fotos
-        </button>
-        <p className="rl-help text-center">{AYUDA_SUBIDA}</p>
-      </div>
+          Tomar o subir una foto
+        </span>
+        <span className={css.soloPuntero}>
+          <Upload aria-hidden />
+          Subir una foto
+        </span>
+      </button>
+      <p className="text-[14px] leading-snug text-muted">
+        Ticket, boleta, captura de un correo, pase de abordar o estado de cuenta. {AYUDA_SUBIDA}
+      </p>
+      <p className={`${css.pista} ${css.soloPuntero}`}>
+        {arrastrando
+          ? <b>Suéltala aquí.</b>
+          : <><b>Arrastra tu foto aquí</b> o pégala con <kbd className={css.tecla}>Ctrl</kbd> + <kbd className={css.tecla}>V</kbd>.</>}
+      </p>
       {foto.fase === 'error' && (
         <p role="alert" className="rounded-md bg-error-bg px-3 py-2.5 font-bold text-error-fg">
           {foto.mensaje}
