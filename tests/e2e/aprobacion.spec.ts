@@ -65,7 +65,9 @@ async function controlesChicos(page: Page): Promise<string[]> {
     Array.from(raiz.querySelectorAll<HTMLElement>('a[href], button, input, textarea, select, summary'))
       .filter(el => el.offsetParent !== null && !el.classList.contains('sr-only'))
       .map(el => ({ el, r: el.getBoundingClientRect() }))
-      .filter(({ r }) => r.width < 44 || r.height < 44)
+      // Tolerancia de 0,01 px: lejos del inicio de la página (y > 2048), getBoundingClientRect pierde precisión
+      // (float32) y un control de 44 px exactos puede medir 43,9998.
+      .filter(({ r }) => r.width < 43.99 || r.height < 43.99)
       .map(({ el, r }) => `${el.textContent?.trim() || el.getAttribute('aria-label')}: ${Math.round(r.width)}×${Math.round(r.height)}`),
   );
 }

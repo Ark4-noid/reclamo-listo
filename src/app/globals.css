@@ -135,9 +135,10 @@
 @keyframes rl-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 /* v2 · Aprobación (dirección §4.5, §4.6 y §11): la carta entra en 3D, el anillo late una vez,
    la barra de «enviando» barre y el visto se dibuja. */
+/* Sin opacidad: la hoja se lee entera desde el primer cuadro (axe no la mide a medio fundido). */
 @keyframes rl-carta-entra {
-  from { opacity: 0; transform: perspective(1400px) rotateX(14deg) translateY(40px) scale(.96); box-shadow: var(--ui-shadow-paper); }
-  to { opacity: 1; transform: none; box-shadow: var(--ui-shadow-3d); }
+  from { transform: perspective(1400px) rotateX(14deg) translateY(40px) scale(.96); box-shadow: var(--ui-shadow-paper); }
+  to { transform: none; box-shadow: var(--ui-shadow-3d); }
 }
 @keyframes rl-anillo {
   from { box-shadow: 0 0 0 0 rgb(244 192 78 / .7), var(--ui-shadow-glow); }
@@ -237,7 +238,8 @@
   /* «Aprobar y enviar»: el único botón de 56 px de la app, con anillo Maíz (dirección §4.6). */
   .rl-btn--aprobar {
     position: relative; overflow: hidden; min-height: 56px;
-    font: 700 18px/1.2 var(--ui-font-display);
+    /* Interlineado entero (24 px) para que lo que sigue quede en píxeles enteros. */
+    font: 700 18px/24px var(--ui-font-display);
     box-shadow: 0 0 0 4px rgb(244 192 78 / .35), var(--ui-shadow-glow);
   }
   .rl-btn--aprobar svg { width: 22px; height: 22px; }
@@ -318,7 +320,7 @@
   /* La hoja de la carta: siempre blanca. Su componente la marca con data-theme="light". */
   .rl-paper { background: var(--ui-paper); color: var(--ui-text); border-radius: 6px; box-shadow: var(--ui-shadow-paper); }
   /* La carta entra en 3D al llegar a Aprobación y se queda con la sombra 3D (dirección §4.5). */
-  .rl-carta-3d { transform-origin: 50% 0; animation: rl-carta-entra var(--ui-dur-scene) var(--ui-ease-enter) both; }
+  .rl-carta-3d { transform-origin: 50% 0; box-shadow: var(--ui-shadow-3d); animation: rl-carta-entra var(--ui-dur-scene) var(--ui-ease-enter) both; }
 
   /* =========================================================
      v2 · La luz de Maíz (docs de dirección de arte v2, §4)
