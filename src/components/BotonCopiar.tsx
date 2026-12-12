@@ -34,7 +34,7 @@ async function copiar(texto: string): Promise<boolean> {
 }
 
 /** Copia con un toque. Al copiar dice «Copiado ✓». */
-export function BotonCopiar({ texto, etiqueta, className = 'boton-secundario' }: Props) {
+export function BotonCopiar({ texto, etiqueta, className = 'rl-btn rl-btn--secondary rl-btn--block' }: Props) {
   const [estado, setEstado] = useState<'inicial' | 'copiado' | 'fallo'>('inicial');
 
   useEffect(() => {

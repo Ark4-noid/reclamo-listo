@@ -80,7 +80,7 @@ export function EditorCarta({ carta, onGuardar, onCancelar, onRecargar }: Props)
         onChange={e => setPeticion(e.target.value)}
       />
       {error && (
-        <div role="alert" className="aviso-rojo flex flex-col gap-2">
+        <div role="alert" className="rl-aviso rl-aviso--error flex flex-col gap-2">
           <p>{error}</p>
           {cambio && (
             <Boton variante="secundario" pequeno className="self-start" onClick={() => void recargar()} disabled={guardando}>

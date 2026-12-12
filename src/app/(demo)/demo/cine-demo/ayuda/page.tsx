@@ -16,11 +16,11 @@ export default function AyudaCineDemo() {
       </ol>
       <p className="break-words">
         {'Cancelar membresía: '}
-        <a href={URL_CANCELAR} className="enlace min-h-0 break-all">{URL_CANCELAR}</a>
+        <a href={URL_CANCELAR} className="rl-enlace min-h-0 break-all">{URL_CANCELAR}</a>
       </p>
       <p className="break-words">
         {'¿Prefieres una pausa? Pausar membresía: '}
-        <a href={URL_PAUSAR} className="enlace min-h-0 break-all">{URL_PAUSAR}</a>
+        <a href={URL_PAUSAR} className="rl-enlace min-h-0 break-all">{URL_PAUSAR}</a>
       </p>
     </main>
   );

@@ -217,9 +217,9 @@ export function GrabadorVoz({ nota, onCambio, deshabilitado = false, variante = 
   return (
     <div className="flex flex-col gap-2.5">
       {grabando ? (
-        <div className="flex items-center gap-3 rounded-2xl border-2 border-rojo-borde bg-rojo-suave p-3">
-          <span aria-hidden className="size-3 shrink-0 animate-pulse rounded-full bg-rojo" />
-          <p role="timer" className="flex-1 text-lg font-bold tabular-nums text-rojo">Grabando… {duracionTexto(segundos)}</p>
+        <div className="flex items-center gap-3 rounded-2xl border-2 border-error-fg/45 bg-error-bg p-3">
+          <span aria-hidden className="size-3 shrink-0 animate-pulse rounded-full bg-error-fg" />
+          <p role="timer" className="flex-1 text-lg font-bold tabular-nums text-error-fg">Grabando… {duracionTexto(segundos)}</p>
           <button
             type="button"
             className="boton-icono border-rec bg-rec text-on-primary hover:not-disabled:bg-rec"
@@ -231,8 +231,8 @@ export function GrabadorVoz({ nota, onCambio, deshabilitado = false, variante = 
           </button>
         </div>
       ) : nota ? (
-        <div className="flex flex-col gap-2.5 rounded-2xl border-2 border-acento bg-acento-suave p-3">
-          <p className="flex items-center gap-2 text-lg font-bold text-acento-fuerte">
+        <div className="flex flex-col gap-2.5 rounded-2xl border-2 border-primary bg-primary-soft p-3">
+          <p className="flex items-center gap-2 text-lg font-bold text-primary">
             <Check aria-hidden className="size-5 shrink-0" strokeWidth={3} />
             Nota de voz lista ({duracionTexto(nota.segundos)})
           </p>
@@ -247,7 +247,7 @@ export function GrabadorVoz({ nota, onCambio, deshabilitado = false, variante = 
             </button>
             <button
               type="button"
-              className="boton-icono ml-auto border-borde text-tinta-suave"
+              className="boton-icono ml-auto border-line text-muted"
               aria-label="Borrar la nota de voz"
               title="Borrar la nota de voz"
               onClick={descartar}
@@ -270,8 +270,8 @@ export function GrabadorVoz({ nota, onCambio, deshabilitado = false, variante = 
         </button>
       )}
 
-      {aviso && !grabando && <p role="status" className="aviso-ambar">{aviso}</p>}
-      {error && <p role="alert" className="aviso-rojo">{error}</p>}
+      {aviso && !grabando && <p role="status" className="rl-aviso rl-aviso--turn">{aviso}</p>}
+      {error && <p role="alert" className="rl-aviso rl-aviso--error">{error}</p>}
     </div>
   );
 }

@@ -18,7 +18,7 @@ export default function AyudaAeroDemo() {
       </ol>
       <p className="break-words">
         {'Canal de reclamos: '}
-        <a href={`mailto:${CORREO_AERO_DEMO}`} className="enlace min-h-0 break-all">{CORREO_AERO_DEMO}</a>
+        <a href={`mailto:${CORREO_AERO_DEMO}`} className="rl-enlace min-h-0 break-all">{CORREO_AERO_DEMO}</a>
       </p>
     </main>
   );
