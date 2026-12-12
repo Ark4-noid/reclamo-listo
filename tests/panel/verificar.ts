@@ -160,15 +160,17 @@ async function main(): Promise<void> {
     comprobar((await pagina.locator('.estado').allTextContents()).join('|') === 'Enviado. Te recordamos revisar el 18 de diciembre|Toca revisar: ¿te respondieron?|Resuelto', `con casos (${modo}): cada fila trae su estadoTexto`);
     comprobar((await pagina.locator('.punto').evaluateAll((puntos) => puntos.map((p) => p.className))).join('|') === 'punto curso|punto accion|punto ok', `con casos (${modo}): punto de color según el estado`);
     comprobar(pedidos.length === 3 && (await pagina.locator('#aviso').isHidden()), `con casos (${modo}): una consulta por caso y sin aviso`);
-    // Marca v2: petróleo (claro #0E6B63, oscuro #4FC7B8) en el botón y en el punto de «enviado»,
-    // con su texto legible (contraste de 4,5:1 o más).
+    // Marca 2.0: el botón va en tinta (claro #1B1A17, oscuro #F4EEE3) y el ícono de «enviado» en el
+    // color de estado del libro (claro #2E5BC9, oscuro #8FB4FF), con el texto del botón legible
+    // (contraste de 4,5:1 o más).
     const boton = await pagina.locator('#boton').evaluate((b) => ({ fondo: getComputedStyle(b).backgroundColor, texto: getComputedStyle(b).color }));
     const punto = await pagina.locator('.punto.curso').first().evaluate((p) => getComputedStyle(p).backgroundColor);
     const marca = { boton: boton.fondo, texto: boton.texto, punto };
     const campo = await pagina.locator('#enlace').evaluate((i) => ({ fondo: getComputedStyle(i).backgroundColor, placeholder: getComputedStyle(i, '::placeholder').color }));
     comprobar(contraste(campo.fondo, campo.placeholder) >= 4.5, `con casos (${modo}): placeholder legible (${contraste(campo.fondo, campo.placeholder).toFixed(2)}:1)`);
-    const petroleo = modo === 'light' ? 'rgb(14, 107, 99)' : 'rgb(79, 199, 184)';
-    comprobar(marca.boton === petroleo && marca.punto === petroleo, `con casos (${modo}): botón y punto en petróleo (${marca.boton}, ${marca.punto})`);
+    const tinta = modo === 'light' ? 'rgb(27, 26, 23)' : 'rgb(244, 238, 227)';
+    const enviado = modo === 'light' ? 'rgb(46, 91, 201)' : 'rgb(143, 180, 255)';
+    comprobar(marca.boton === tinta && marca.punto === enviado, `con casos (${modo}): botón en tinta e ícono de «enviado» en su color de estado (${marca.boton}, ${marca.punto})`);
     comprobar(contraste(marca.boton, marca.texto) >= 4.5, `con casos (${modo}): texto del botón legible (${contraste(marca.boton, marca.texto).toFixed(2)}:1)`);
     await captura(pagina, modo === 'dark' ? '3-con-casos-oscuro' : '3-con-casos-claro');
     if (modo === 'dark') await captura(pagina, 'screenshot', join(CARPETA_PANEL, 'screenshots', '1.png'));

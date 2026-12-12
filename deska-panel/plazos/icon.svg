@@ -1,4 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" role="img" aria-label="Plazos del consumidor">
-  <path d="M8 12a7 7 0 0 1 7-7h18a7 7 0 0 1 7 7V41l-4 3l-4-3l-4 3l-4-3l-4 3l-4-3l-4 3l-4-3Z" fill="#0E6B63"/>
-  <path d="M16 24.5l5.5 5.5L32 18.5" fill="none" stroke="#F4C04E" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Plazos del consumidor">
+  <rect width="64" height="64" rx="14.4" fill="#FF7A59"/>
+  <g transform="translate(15.2 14.85) scale(0.7)">
+    <path d="M8 12a7 7 0 0 1 7-7h18a7 7 0 0 1 7 7V41l-4 3l-4-3l-4 3l-4-3l-4 3l-4-3l-4 3l-4-3Z" fill="#1B1A17"/>
+    <path d="M16 24.5l5.5 5.5L32 18.5" fill="none" stroke="#FFFCF6" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
 </svg>

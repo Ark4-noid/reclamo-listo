@@ -20,11 +20,45 @@ function nodo(etiqueta, clase, contenido) {
 
 const mayuscula = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
 
+// Íconos de trazo (24 × 24) para los chips y el aviso: el estado nunca va solo en color.
+const SVG = 'http://www.w3.org/2000/svg';
+const TRAZOS = {
+  reloj: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M12 7v5l3 2',
+  alarma: 'M12 5a8 8 0 1 0 0 16a8 8 0 0 0 0-16M12 9v4l2.5 1.5M5 3L2 6M22 6l-3-3',
+  pregunta: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M9.6 9.2a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.2 1-1.2 1.9M12 17h.01',
+  pasado: 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2',
+  alerta: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M12 8v5M12 16h.01',
+};
+
+function icono(nombre) {
+  const svg = document.createElementNS(SVG, 'svg');
+  svg.setAttribute('class', 'icono');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  const trazo = document.createElementNS(SVG, 'path');
+  trazo.setAttribute('d', TRAZOS[nombre]);
+  svg.append(trazo);
+  return svg;
+}
+
+/** Chip de estado del plazo: ícono, palabra y color juntos. Un plazo que ya pasó va en gris, nunca en rojo. */
 function chip(p) {
-  if (p.estado === 'vencido' || p.estado === 'pudo_terminar' || p.diasRestantes == null) return null;
-  const dias = p.diasRestantes;
-  const texto = dias === 0 ? 'Último día' : dias === 1 ? 'Queda 1 día' : `Quedan ${dias} días`;
-  return nodo('span', p.estado === 'por_vencer' ? 'chip pronto' : 'chip', texto);
+  let clase = 'curso';
+  let dibujo = 'reloj';
+  let texto;
+  if (p.estado === 'vencido') [clase, dibujo, texto] = ['pasado', 'pasado', 'Ya pasó'];
+  else if (p.estado === 'pudo_terminar') [clase, dibujo, texto] = ['pasado', 'pasado', 'Pudo terminar (estimación)'];
+  else if (p.estado === 'falta_dato') [clase, dibujo, texto] = ['toca', 'pregunta', 'Falta un dato'];
+  else if (p.diasRestantes == null) return null;
+  else {
+    const dias = p.diasRestantes;
+    texto = dias === 0 ? 'Último día' : dias === 1 ? 'Queda 1 día' : `Quedan ${dias} días`;
+    if (p.estado === 'por_vencer') [clase, dibujo, texto] = ['toca', 'alarma', `Vence pronto · ${texto}`];
+  }
+  const el = nodo('span', `chip ${clase}`);
+  el.append(icono(dibujo), nodo('span', null, texto));
+  return el;
 }
 
 /** Pinta la salida de `calcular_plazos` (la misma que recibe un agente). */
@@ -32,7 +66,9 @@ function pintarResultado(caja, salida) {
   caja.replaceChildren();
   caja.hidden = false;
   if (salida.error) {
-    caja.append(nodo('p', 'aviso', salida.error));
+    const aviso = nodo('p', 'aviso');
+    aviso.append(icono('alerta'), nodo('span', null, salida.error));
+    caja.append(aviso);
     return;
   }
   const visibles = salida.plazos.filter((p) => p.estado !== 'no_aplica');
@@ -40,11 +76,11 @@ function pintarResultado(caja, salida) {
     const tarjeta = nodo('article', `tarjeta ${p.estado}`);
     const cabeza = nodo('div', 'cabeza');
     cabeza.append(nodo('h3', null, p.titulo));
-    const c = chip(p);
-    if (c) cabeza.append(c);
     tarjeta.append(cabeza);
     if (p.texto) tarjeta.append(nodo('p', 'fecha', p.texto));
     if (p.pregunta) tarjeta.append(nodo('p', 'pregunta', p.pregunta));
+    const c = chip(p);
+    if (c) tarjeta.append(c);
     if (p.notas) tarjeta.append(nodo('p', 'tenue', p.notas));
     const ley = nodo('p', 'ley');
     ley.append(nodo('span', null, `${mayuscula(p.articulo)}. Fuente: `), nodo('span', 'url', p.fuente));

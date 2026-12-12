@@ -1,25 +1,54 @@
 /* Panel «Mis reclamos». Fondo, texto y bordes vienen de las variables de Deska, que el SDK escribe
-   en :root junto con color-scheme. Los colores de la marca Reclamo Listo siguen ese mismo modo con
-   light-dark(): petróleo para lo que avanza y el botón, maíz para lo que le toca a la persona. */
+   en :root junto con color-scheme. Los colores de la marca 2.0 de Reclamo Listo (libro de marca,
+   «cálido con personajes») siguen ese mismo modo con light-dark(): tinta para el botón, coral solo
+   como línea de «te toca a ti» (nunca como texto) y los pares de estado del libro para los chips. */
 
 :root {
   color-scheme: dark light;
-  /* Respaldo para motores sin light-dark() (Chromium < 123): la paleta de Deska según su tema,
-     con colores fijos de la marca si Deska no la trae. Un light-dark() sin soporte invalidaría
-     el color al sustituir la variable, así que la versión moderna va dentro de @supports. */
-  --mr-marca: var(--deska-accent, #0e6b63);
-  --mr-marca-hover: var(--deska-accent, #0a5550);
-  --mr-sobre-marca: var(--deska-on-accent, #ffffff);
-  /* Maíz: solo en el punto de estado. En claro lleva un borde oscuro para verse sobre blanco. */
-  --mr-aviso: #f4c04e;
-  --mr-aviso-borde: var(--deska-text, #8a5300);
+  /* Respaldo para motores sin light-dark() (Chromium < 123). Un light-dark() sin soporte invalidaría
+     el color al sustituir la variable, así que la versión moderna va dentro de @supports.
+     Lo que se apoya en el fondo de Deska (botón, cursiva del título) usa la paleta de Deska según
+     su tema; los chips llevan su propio fondo, así que el par claro del libro se lee en los dos temas. */
+  --mr-primario: var(--deska-text, #1b1a17);
+  --mr-primario-hover: var(--deska-text, #3a372f);
+  --mr-sobre-primario: var(--deska-bg, #fffcf6);
+  --mr-marca-texto: var(--deska-text, #a83c24);
+  /* Coral: línea de la fila y anillo del ícono de «te toca a ti». No es texto. */
+  --mr-toca-linea: #d9542f;
+  --mr-toca-anillo: #ff7a59;
+  /* Estados del trámite (libro de marca 2.0): texto e ícono sobre su tinte, AA en claro y oscuro. */
+  --mr-prep-fg: #6a4bd1;
+  --mr-prep-bg: #e9e1fc;
+  --mr-toca-fg: #a23a1c;
+  --mr-toca-bg: #ffe4da;
+  --mr-enviado-fg: #2e5bc9;
+  --mr-enviado-bg: #dee8fd;
+  --mr-resuelto-fg: #1b7247;
+  --mr-resuelto-bg: #ddf1e5;
+  --mr-error-fg: #b4232a;
+  --mr-error-bg: #fde4e3;
+  /* Tinte del Detective (estado vacío). */
+  --mr-detective-bg: #f6e3c8;
 }
 @supports (color: light-dark(white, black)) {
   :root {
-    --mr-marca: light-dark(#0e6b63, #4fc7b8);
-    --mr-marca-hover: light-dark(#0a5550, #7ed8cc);
-    --mr-sobre-marca: light-dark(#ffffff, #04201d);
-    --mr-aviso-borde: light-dark(#8a5300, #f4c04e);
+    --mr-primario: light-dark(#1b1a17, #f4eee3);
+    --mr-primario-hover: light-dark(#3a372f, #ffffff);
+    --mr-sobre-primario: light-dark(#fffcf6, #16130f);
+    --mr-marca-texto: light-dark(#a83c24, #ff9c80);
+    --mr-toca-linea: light-dark(#d9542f, #ff8a6b);
+    --mr-toca-anillo: light-dark(#ff7a59, #ff8a6b);
+    --mr-prep-fg: light-dark(#6a4bd1, #b9a6ff);
+    --mr-prep-bg: light-dark(#e9e1fc, #261d47);
+    --mr-toca-fg: light-dark(#a23a1c, #ffb39e);
+    --mr-toca-bg: light-dark(#ffe4da, #3d1e14);
+    --mr-enviado-fg: light-dark(#2e5bc9, #8fb4ff);
+    --mr-enviado-bg: light-dark(#dee8fd, #142a52);
+    --mr-resuelto-fg: light-dark(#1b7247, #7fd9a6);
+    --mr-resuelto-bg: light-dark(#ddf1e5, #12331f);
+    --mr-error-fg: light-dark(#b4232a, #ff9a94);
+    --mr-error-bg: light-dark(#fde4e3, #43161a);
+    --mr-detective-bg: light-dark(#f6e3c8, #36281a);
   }
 }
 
@@ -55,6 +84,39 @@ main {
   color: var(--deska-text-secondary);
 }
 
+/* Estado vacío: el Detective sobre su tinte, un título serif y la invitación. */
+.vacio {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.vacio p { margin: 0; }
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+  margin-bottom: 6px;
+  border-radius: 50%;
+  background: var(--mr-detective-bg);
+}
+.pj { display: block; overflow: visible; }
+.pj .eye { transform-box: fill-box; transform-origin: center; animation: parpadeo 4.6s infinite; }
+.pj .eye + .eye { animation-delay: 0.04s; }
+
+/* Títulos de la marca: serif 400 con una palabra en cursiva. Instrument Serif no viaja en el
+   paquete (el panel no carga red), así que se usa la pila de respaldo del libro. */
+.titular {
+  margin: 0;
+  color: var(--deska-text);
+  font: 400 24px/1.1 'Instrument Serif', Georgia, 'Times New Roman', serif;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.titular em { color: var(--mr-marca-texto); }
+
 .aviso {
   margin: 0;
   padding: 8px 10px;
@@ -75,34 +137,16 @@ main {
 
 .fila {
   display: grid;
-  grid-template-columns: 10px 1fr auto;
-  column-gap: 10px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 8px;
   align-items: start;
-  padding: 10px;
+  padding: 9px 10px;
   border: 1px solid var(--deska-border);
   border-radius: var(--deska-radius, 10px);
   background: var(--deska-surface);
 }
-
-.punto {
-  width: 10px;
-  height: 10px;
-  margin-top: 4px;
-  border-radius: 50%;
-  background: var(--deska-text-tertiary);
-}
-.punto.curso { background: var(--mr-marca); }
-.punto.accion { background: var(--mr-aviso); box-shadow: 0 0 0 1.5px var(--mr-aviso-borde), 0 0 0 4px color-mix(in srgb, var(--mr-aviso) 35%, transparent); }
-.punto.ok { background: var(--deska-success); }
-.punto.error { background: var(--deska-danger); }
-.punto.espera { animation: latido 1.2s ease-in-out infinite; }
-
-@keyframes latido {
-  50% { opacity: 0.35; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .punto.espera { animation: none; }
-}
+/* «Te toca a ti»: línea coral a la izquierda, como la tarjeta de turno de la app. */
+.fila.accion { box-shadow: inset 3px 0 0 var(--mr-toca-linea); }
 
 .texto { min-width: 0; }
 
@@ -112,13 +156,72 @@ main {
   overflow-wrap: anywhere;
 }
 
+/* Chip de estado: siempre ícono y palabra, nunca solo color. */
+.chip {
+  --chip-fg: var(--deska-text-secondary);
+  --chip-bg: var(--deska-bg);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 22px;
+  margin: 5px 0 0;
+  padding: 2px 9px 2px 2px;
+  border-radius: 999px;
+  background: var(--chip-bg);
+  color: var(--chip-fg);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.chip.neutro { box-shadow: inset 0 0 0 1px var(--deska-border); }
+.chip.prep { --chip-fg: var(--mr-prep-fg); --chip-bg: var(--mr-prep-bg); }
+.chip.accion { --chip-fg: var(--mr-toca-fg); --chip-bg: var(--mr-toca-bg); }
+.chip.curso { --chip-fg: var(--mr-enviado-fg); --chip-bg: var(--mr-enviado-bg); }
+.chip.ok { --chip-fg: var(--mr-resuelto-fg); --chip-bg: var(--mr-resuelto-bg); }
+.chip.error { --chip-fg: var(--mr-error-fg); --chip-bg: var(--mr-error-bg); }
+
+/* El ícono del estado: un disco del color del estado con el trazo en su tinte. */
+.punto {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--chip-fg);
+  color: var(--chip-bg);
+}
+.punto svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.punto.accion { box-shadow: 0 0 0 2px var(--mr-toca-anillo); }
+.punto.espera { animation: latido 1.6s ease-in-out infinite; }
+
+@keyframes latido {
+  50% { opacity: 0.35; }
+}
+@keyframes parpadeo {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .punto.espera, .pj .eye { animation: none; }
+}
+
 .estado {
-  margin: 2px 0 0;
+  margin: 4px 0 0;
   color: var(--deska-text-secondary);
   overflow-wrap: anywhere;
 }
-.fila.accion { box-shadow: inset 3px 0 0 var(--mr-aviso); }
-.fila.accion .estado { color: var(--deska-text); font-weight: 600; }
+.fila.accion .estado { color: var(--deska-text); }
 
 button, input {
   font: inherit;
@@ -130,7 +233,7 @@ button { cursor: pointer; }
 button:disabled { cursor: default; opacity: 0.6; }
 
 :focus-visible {
-  outline: 2px solid var(--deska-focus);
+  outline: 3px solid var(--deska-focus);
   outline-offset: 1px;
 }
 
@@ -158,7 +261,7 @@ button:disabled { cursor: default; opacity: 0.6; }
 .agregar label {
   display: block;
   margin-bottom: 4px;
-  color: var(--deska-text-secondary);
+  font-weight: 600;
 }
 
 .campo {
@@ -178,13 +281,13 @@ button:disabled { cursor: default; opacity: 0.6; }
 
 .campo button {
   height: 32px;
-  padding: 0 12px;
+  padding: 0 14px;
   border: 0;
-  background: var(--mr-marca);
-  color: var(--mr-sobre-marca);
-  font-weight: 600;
+  background: var(--mr-primario);
+  color: var(--mr-sobre-primario);
+  font-weight: 700;
 }
-.campo button:hover:not(:disabled) { background: var(--mr-marca-hover); }
+.campo button:hover:not(:disabled) { background: var(--mr-primario-hover); }
 
 .mensaje {
   min-height: 1.45em;

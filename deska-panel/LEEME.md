@@ -31,13 +31,13 @@ Requiere la aplicación de escritorio de Deska y una cuenta.
 
 1. Recién cargado debe decir **«Pega aquí el enlace de tu reclamo»**.
 2. Abre el caso de demo en el navegador, llega a la pantalla «Enviado» y toca **«Copiar enlace»**.
-3. Pega el enlace en «Agregar reclamo» y toca **Agregar**. Debe aparecer la fila **{producto} — {tienda}** con el texto del estado y su punto de color.
-4. Cambia el estado del caso (por ejemplo, con `FOLLOWUP_SECONDS=60` espera a que pase a «Toca revisar»). El panel consulta cada 60 s mientras está a la vista y al volver a mostrarse: la fila debe cambiar sola, con el punto ámbar.
+3. Pega el enlace en «Agregar reclamo» y toca **Agregar**. Debe aparecer la fila **{producto} — {tienda}** con su chip de estado (ícono y palabra) y el texto del estado.
+4. Cambia el estado del caso (por ejemplo, con `FOLLOWUP_SECONDS=60` espera a que pase a «Toca revisar»). El panel consulta cada 60 s mientras está a la vista y al volver a mostrarse: la fila debe cambiar sola, al chip «Te toca a ti» con la línea coral a la izquierda.
 5. Cierra y vuelve a abrir Deska: el reclamo debe seguir en la lista.
 6. Cambia Deska entre tema claro y oscuro: el panel debe seguir legible en ambos (Deska exige que pase «en los dos temas»).
 7. Opcional: pega un enlace inventado. Debe decir «No encontramos ese reclamo. Revisa el enlace.» y no guardar nada.
 
-Puntos de color (desde la versión 0.1.1, con la marca nueva): gris = en preparación · maíz, con borde y la fila marcada = te toca a ti (aprobar o revisar) · petróleo = enviado, escalado o solo plazos guardados · verde = resuelto · rojo = error. El botón «Agregar» va en petróleo. Petróleo y maíz siguen el tema de Deska (claro u oscuro) con `light-dark()`; fondo, texto y bordes siguen siendo las variables de Deska.
+Estados (desde la versión 0.1.2, con la marca 2.0): cada fila lleva un chip con ícono y palabra, nunca solo color. Morado = en preparación · coral oscuro, con la fila marcada por una línea coral = te toca a ti (aprobar o revisar) · azul = enviado, escalado o vigilando los plazos · verde = resuelto · rojo = con un problema o venció. El botón «Agregar» va en tinta (crema en el tema oscuro). Sin reclamos, el panel muestra al Detective y el título «Aún no sigues ningún reclamo». Los colores de marca siguen el tema de Deska (claro u oscuro) con `light-dark()`; fondo, texto y bordes siguen siendo las variables de Deska. Los títulos usan Instrument Serif si el equipo la tiene y Georgia si no: el paquete no carga fuentes.
 
 ## La captura
 
@@ -55,7 +55,11 @@ Es la misma toma que pide el guion del video (1:42 a 1:46).
 
 1. En *Loaded folders*, la carpeta debe estar en **Ready**.
 2. **Submit…** en la carpeta, o **Submit for review** en su página (en versiones antiguas de Deska el botón dice *Publish*).
-3. Escribe qué cambió (hasta 1.000 caracteres). Texto sugerido para la **0.1.1**:
+3. Escribe qué cambió (hasta 1.000 caracteres). Texto sugerido para la **0.1.2**:
+
+   > Marca 2.0 de Reclamo Listo: ícono del ticket de tinta sobre coral, estados en chips con ícono y palabra (te toca a ti, enviado, resuelto, con un problema) y botón en tinta, legibles en los temas claro y oscuro. Sin cambios de permisos, sitios ni datos: solo lee el resumen público de cada reclamo.
+
+   Texto de la 0.1.1 (marca anterior, petróleo y maíz):
 
    > Marca nueva de Reclamo Listo: ícono del ticket con visto y colores petróleo y maíz, legibles en los temas claro y oscuro. Muestra el estado «Plazos guardados» y acepta casos sin país. Sin cambios de permisos, sitios ni datos: solo lee el resumen público de cada reclamo.
 
@@ -63,8 +67,8 @@ Es la misma toma que pide el guion del video (1:42 a 1:46).
 
    > Primera versión. Muestra el estado de los reclamos de consumo hechos con Reclamo Listo: la persona pega el enlace de su reclamo y el panel consulta su estado cada minuto. Solo lee un resumen público sin datos personales. Trabajo futuro: acciones para agentes.
 
-   Antes de enviar la 0.1.1, **vuelve a tomar `screenshots/1.png` en Deska**: la actual es real pero de la 0.1.0 (botón y punto con el acento de Deska, no en petróleo). Con la carpeta cargada, usa **Add screenshots**. No corras `verificar.ts` sin descartar después su cambio en ese archivo.
-4. Revisa lo que muestra Deska antes de confirmar: versión `0.1.1`, autor `Shinsekai`, color `#0e6b63`, permisos: ninguno, sitios: `reclamo-listo-omega.vercel.app`, y la captura.
+   Antes de enviar la 0.1.2, **vuelve a tomar `screenshots/1.png` en Deska**: la actual ya trae la marca 2.0, pero sale de un Deska simulado con casos inventados. Con la carpeta cargada, usa **Add screenshots**. Después no corras `verificar.ts` sin descartar su cambio en ese archivo.
+4. Revisa lo que muestra Deska antes de confirmar: versión `0.1.2`, autor `Shinsekai`, color `#ff7a59`, permisos: ninguno, sitios: `reclamo-listo-omega.vercel.app`, y la captura.
 5. Confirma.
 
 Cosas que conviene saber:
@@ -120,9 +124,11 @@ Segundo paquete, en **`deska-panel/plazos/`** (id `reclamo-listo-plazos`). Expon
 
 1. En Deska: **Marketplace → Yours → My panels → Create a panel → Load a folder** y elige `deska-panel/plazos/`.
 2. Debe quedar en **Ready**. Si aparece algún problema, cópialo tal cual para corregirlo.
-3. Recién cargado muestra el formulario «Tus plazos» y, abajo, «Consultas de agentes» vacía.
+3. Recién cargado muestra a Derechos (la tortuga) junto al título «Tus plazos», el formulario y, abajo, «Consultas de agentes» vacía.
 4. Prueba el formulario: México, compra el 8 de diciembre, recibido el 11, «Compré a distancia» marcado → «Arrepentirte de la compra: Hasta el 18 de diciembre de 2026 (estimación)».
 5. Cambia Deska entre tema claro y oscuro: debe seguir legible en ambos.
+
+Colores (desde la versión 0.1.1, con la marca 2.0): fondo, texto y bordes son las variables de Deska. De la marca van la palabra en cursiva de los títulos (coral de texto), el botón «Calcular» como píldora de tinta y los chips de cada plazo, siempre con ícono y palabra: azul con reloj = plazo vigente («Quedan 7 días») · coral con alarma y franja a la izquierda = vence pronto · gris con borde = ya pasó o pudo terminar (nunca rojo). Los colores de marca siguen el tema de Deska con `light-dark()`. Los títulos usan Instrument Serif si el equipo la tiene y Georgia si no: el paquete no carga fuentes.
 
 ## Comprobar que un agente llama la acción
 
@@ -146,7 +152,11 @@ npx tsx tests/panel-plazos/verificar.ts
 
 ## Enviarlo a revisión (lo hace el coordinador)
 
-Igual que «Mis reclamos»: carpeta en **Ready**, **Submit for review**, versión `0.1.0`, autor `Shinsekai`, permisos: `agent`, sin sitios. Texto sugerido:
+Igual que «Mis reclamos»: carpeta en **Ready**, **Submit for review**, versión `0.1.1`, autor `Shinsekai`, permisos: `agent`, sin sitios (`panel.json` no lleva `color`). Si la 0.1.0 ya se envió, texto sugerido para la **0.1.1**:
+
+> Marca nueva de Reclamo Listo: ícono del ticket de tinta sobre coral, títulos en serif y cada plazo con su estado en un chip con ícono y palabra (vigente, vence pronto, ya pasó), legible en los temas claro y oscuro. Sin cambios de permisos, acciones ni datos: sigue sin red y todo se calcula en el equipo. No es asesoría legal.
+
+Si la 0.1.1 es el primer envío, usa el texto de primera versión:
 
 > Primera versión. Calcula los plazos de garantía y de arrepentimiento de una compra en México (en Chile, pasos generales) y arma un borrador de reclamo con la ley y su fuente. Expone dos acciones de lectura a los agentes. Sin red: todo se calcula en el equipo. No es asesoría legal.
 

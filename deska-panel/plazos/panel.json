@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "reclamo-listo-plazos",
   "name": "Plazos del consumidor",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Calcula tus plazos de garantía y de arrepentimiento de una compra, y arma un borrador de reclamo. Sin red.",
   "author": "Shinsekai",
   "icon": "icon.svg",

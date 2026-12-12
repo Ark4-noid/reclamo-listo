@@ -30,6 +30,17 @@ export const TEXTOS = {
   agregado: 'Reclamo agregado.',
   comprobando: 'Comprobando…',
   noSeGuardo: 'No pudimos guardar tu lista. Intenta de nuevo.',
+  // La palabra del chip de estado (siempre junto a su ícono).
+  chipPreparacion: 'En preparación',
+  chipTeToca: 'Te toca a ti',
+  chipEnviado: 'Enviado',
+  chipEscalado: 'Escalado',
+  chipVigilando: 'Vigilando',
+  chipResuelto: 'Resuelto',
+  chipProblema: 'Con un problema',
+  chipVencio: 'Venció',
+  chipSinDatos: 'Sin datos',
+  chipSinNovedades: 'Sin novedades',
 };
 
 // El id de un caso son 21 caracteres de este alfabeto (nanoid).
@@ -41,7 +52,7 @@ const ESTADOS = [
   'plazos_guardados',
 ];
 
-// Qué punto de color lleva cada estado.
+// Qué color de estado lleva cada uno (la clase del chip y de su ícono).
 const TONOS = {
   recibido: 'neutro',
   procesando: 'neutro',
@@ -160,6 +171,32 @@ export function tono(estado) {
   return ESTADOS.includes(estado) ? TONOS[estado] : 'neutro';
 }
 
+// Ícono y palabra del chip de cada estado. El color sale del tono; «prep» es el tono neutro
+// cuando el equipo está trabajando en el caso.
+const CHIPS = {
+  recibido: { icono: 'reloj', palabra: 'chipPreparacion', clase: 'prep' },
+  procesando: { icono: 'reloj', palabra: 'chipPreparacion', clase: 'prep' },
+  listo_para_aprobar: { icono: 'aviso', palabra: 'chipTeToca' },
+  enviado: { icono: 'enviado', palabra: 'chipEnviado' },
+  toca_seguimiento: { icono: 'aviso', palabra: 'chipTeToca' },
+  resuelto: { icono: 'visto', palabra: 'chipResuelto' },
+  escalado: { icono: 'enviado', palabra: 'chipEscalado' },
+  error: { icono: 'aviso', palabra: 'chipProblema' },
+  plazos_guardados: { icono: 'reloj', palabra: 'chipVigilando' },
+};
+
+/** El chip de estado de una fila: ícono, palabra y clase de color. Nunca solo color. */
+export function chipFila(dato, consultando) {
+  if (!dato) {
+    return { icono: 'reloj', palabra: consultando ? TEXTOS.filaConsultando : TEXTOS.chipSinDatos, clase: 'neutro' };
+  }
+  if (dato.tipo === 'no_existe') return { icono: 'reloj', palabra: TEXTOS.chipVencio, clase: 'error' };
+  const estado = dato.resumen.estado;
+  if (!ESTADOS.includes(estado)) return { icono: 'reloj', palabra: TEXTOS.chipSinNovedades, clase: 'neutro' };
+  const chip = CHIPS[estado];
+  return { icono: chip.icono, palabra: TEXTOS[chip.palabra], clase: chip.clase ?? TONOS[estado] };
+}
+
 /** Qué se pinta en la fila de un caso, según lo último que se supo de él. */
 export function vistaFila(dato, consultando) {
   if (!dato) {
@@ -207,11 +244,18 @@ function crear(etiqueta, clase, texto) {
   return nodo;
 }
 
+/** Copia de un ícono de estado: los dibujos viven en la plantilla #iconos de index.html. */
+function icono(nombre) {
+  const dibujo = document.getElementById('iconos')?.content.querySelector(`[data-icono="${nombre}"]`);
+  return dibujo ? dibujo.cloneNode(true) : document.createTextNode('');
+}
+
 async function arrancar() {
   const el = {
     aviso: document.getElementById('aviso'),
     cargando: document.getElementById('cargando'),
     vacio: document.getElementById('vacio'),
+    vacioTexto: document.getElementById('vacio-texto'),
     lista: document.getElementById('lista'),
     formulario: document.getElementById('agregar'),
     enlace: document.getElementById('enlace'),
@@ -247,24 +291,32 @@ async function arrancar() {
 
     el.cargando.hidden = true;
     el.vacio.hidden = ids.length > 0;
-    el.vacio.textContent = TEXTOS.vacio;
+    el.vacioTexto.textContent = TEXTOS.vacio;
     el.lista.hidden = ids.length === 0;
     el.aviso.hidden = !(sinConexion && ids.length > 0);
     el.aviso.textContent = TEXTOS.sinConexion;
 
     el.lista.replaceChildren(...ids.map((id) => {
       const vista = vistaFila(datos.get(id), consultando);
+      const chip = chipFila(datos.get(id), consultando);
       const fila = crear('li', `fila ${vista.tono}`);
+      // El estado va en un chip: el ícono (.punto) y la palabra, juntos.
       const punto = crear('span', `punto ${vista.tono}${vista.espera ? ' espera' : ''}`);
       punto.setAttribute('aria-hidden', 'true');
+      punto.append(icono(chip.icono));
+      const etiqueta = crear('p', `chip ${chip.clase}`);
+      etiqueta.append(punto, chip.palabra);
+      const estado = crear('p', 'estado', vista.texto);
+      // Si el detalle solo repite la palabra del chip («Resuelto»), no se muestra dos veces.
+      estado.hidden = vista.texto.trim().toLowerCase() === chip.palabra.toLowerCase();
       const texto = crear('div', 'texto');
-      texto.append(crear('p', 'titulo', vista.titulo), crear('p', 'estado', vista.texto));
+      texto.append(crear('p', 'titulo', vista.titulo), etiqueta, estado);
       const quitar = crear('button', `quitar${vista.quitarDestacado ? ' destacado' : ''}`, vista.quitarDestacado ? TEXTOS.quitar : '×');
       quitar.type = 'button';
       quitar.dataset.id = id;
       quitar.setAttribute('aria-label', `${TEXTOS.quitar}: ${vista.titulo}`);
       quitar.title = TEXTOS.quitar;
-      fila.append(punto, texto, quitar);
+      fila.append(texto, quitar);
       return fila;
     }));
 
