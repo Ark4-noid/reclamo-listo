@@ -244,7 +244,7 @@ test.describe('Suscripción · C4b · pantallas con la marca', () => {
       await page.getByLabel('¿A qué correo te avisamos?').fill(PERSONA.correo);
       await page.getByRole('button', { name: 'Avísame aquí' }).click();
 
-      await expect(page.getByText(`Te escribimos a ${PERSONA.correo}.`)).toBeVisible();
+      await expect(page.getByText('El aviso se envía al buzón de prueba.')).toBeVisible();
       await expect(page.getByText('Vigilando')).toBeVisible();
       await expect(page.getByLabel('Tu nombre')).toHaveCount(0);
       expect(contactos).toEqual([PERSONA]);
@@ -261,7 +261,7 @@ test.describe('Suscripción · C4b · pantallas con la marca', () => {
       await expect(page.getByLabel('¿A qué correo te avisamos?')).toHaveValue(PERSONA.correo);
       await expect(page.getByText('Recordados de tu caso anterior.', { exact: false })).toBeVisible();
       await page.getByRole('button', { name: 'Avísame aquí' }).click();
-      await expect(page.getByText(`Te escribimos a ${PERSONA.correo}.`)).toBeVisible();
+      await expect(page.getByText('El aviso se envía al buzón de prueba.')).toBeVisible();
       expect(contactos).toEqual([PERSONA]);
     });
   });

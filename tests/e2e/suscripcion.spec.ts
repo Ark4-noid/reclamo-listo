@@ -336,7 +336,7 @@ test.describe('Suscripciones · «Cancela a tiempo» con servicios falsos', () =
       await expect(page.getByText(/En la vida real: el .+, un día antes del cobro\./)).toBeVisible();
       await expect(page.getByText('Cine Demo').first()).toBeVisible();
       await expect(page.getByText('$149.00').first()).toBeVisible();
-      await expect(page.getByText(`Te escribimos a ${PERSONA.correo}.`)).toBeVisible();
+      await expect(page.getByText('El aviso se envía al buzón de prueba.')).toBeVisible();
       expect(llamadasProcesar, 'la página llamó una sola vez a procesar').toHaveLength(1);
       expect(llamadasDecidir, 'CS-09: nada se decide solo').toHaveLength(0);
       await sinDesbordeHorizontal(page);
