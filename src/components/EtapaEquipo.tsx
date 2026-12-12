@@ -6,6 +6,7 @@ import type { Pais } from '@/contracts';
 import { ALaVez } from './caso/ALaVez';
 import { LineaResumen } from './caso/LineaResumen';
 import { NumeroEtapa } from './caso/NumeroEtapa';
+import mov from './caso/movimiento.module.css';
 import { TarjetaAgente } from './TarjetaAgente';
 import type { EstadoEtapa, EtapaId, Tarjeta } from './reductorEventos';
 import { AGENTES, ETAPA_NOMBRE } from './textos';
@@ -55,7 +56,7 @@ export function EtapaEquipo({ numero, id, estado, tarjetas, aLaVez, pais, nivel 
           <Titulo className="font-sans text-[15px] font-bold tracking-normal text-text">{nombre}</Titulo>
           {aLaVez && <span className="ml-auto"><ALaVez /></span>}
         </div>
-        <div className="grid gap-3 @[560px]:grid-cols-2">
+        <div className={`grid gap-3 @[560px]:grid-cols-2 ${mov.escalon}`}>
           {tarjetas.map(t => <TarjetaAgente key={t.agente} tarjeta={t} pais={pais} titulo={tituloTarjeta} />)}
         </div>
       </section>

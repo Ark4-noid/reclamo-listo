@@ -24,6 +24,7 @@ import { useSonidosCaso } from './sonido/useSonidosCaso';
 import { useCaso } from './useCaso';
 import { cobroPideAlgo } from './cobros/pideAlgo';
 import { VistaCobro } from './cobros/VistaCobro';
+import mov from './caso/movimiento.module.css';
 import { EnviadoCobro } from './cobros/EnviadoCobro';
 import { hoyEn } from '@/lib/fechas';
 import { pideFechaVuelo, preguntasVuelo } from '@/services/vuelos/datos';
@@ -129,7 +130,7 @@ export function PantallaCaso({ id, plazos = false }: Props) {
     return (
       <main className={CONTENEDOR}>
         {encabezado}
-        <VistaCobro caso={caso} hoy={hoyEn(caso.pais ?? 'MX', new Date())} alCambiar={() => void reintentar()} />
+        <div className={mov.entra}><VistaCobro caso={caso} hoy={hoyEn(caso.pais ?? 'MX', new Date())} alCambiar={() => void reintentar()} /></div>
       </main>
     );
   }
@@ -202,7 +203,8 @@ export function PantallaCaso({ id, plazos = false }: Props) {
   return (
     <main className={CONTENEDOR}>
       {encabezado}
-      {contenido}
+      {/* Cada estado del caso entra con un fundido y un desplazamiento corto. */}
+      <div key={faltanDatosVuelo ? 'preguntas' : error ? 'error' : vista} className={mov.entra}>{contenido}</div>
     </main>
   );
 }

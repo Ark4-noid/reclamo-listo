@@ -43,12 +43,12 @@ export function EnviadoCobro({ caso, onYaRespondieron }: Props) {
               ? { estado: 'hecho', cuando, texto: envio.copiaALaPersona ? `Guardamos tu solicitud y te mandamos una copia a ${caso.persona.correo}` : 'Guardamos tu solicitud. Descárgala en PDF para presentarla.' }
               : { estado: 'hecho', cuando, texto: `Carta enviada a ${envio.para}` },
             banco
-              ? { estado: 'pendiente', cuando: 'Ahora', texto: 'Preséntala en el canal de aclaraciones de tu banco: su aplicación, su sitio o una sucursal.' }
+              ? { estado: 'pendiente', cuando: 'Ahora', texto: 'Preséntala en tu banco: su aplicación, su sitio o una sucursal.' }
               : { estado: 'pendiente', cuando: recordatorio, texto: textoRecordatorio(seguimiento) },
             { estado: 'eventual', cuando: banco ? 'Si tu banco no responde' : 'Si no responden', texto: `Tienes el texto listo para tu queja ante ${organismo}; la presentas tú.` },
           ]}
         />
-        {banco && <PasosBanco carta={carta} pasos={escalamiento.pasos.slice(0, 1).concat('Guarda el folio que te dé tu banco y la fecha en que la presentaste.')} />}
+        {banco && <PasosBanco carta={carta} pasos={escalamiento.pasos.slice(0, 1).concat('Guarda el folio y la fecha en que la presentaste.')} />}
       </div>
 
       <div className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-6 lg:self-start">
@@ -70,8 +70,8 @@ export function EnviadoCobro({ caso, onYaRespondieron }: Props) {
         </a>
         <p className="text-[15px] text-muted">
           {banco
-            ? 'Tu banco te responde a ti cuando presentes la solicitud. Te recordaremos revisar si contestó.'
-            : `${hechos.tienda} te responderá a tu correo. Nosotros no vemos tu buzón: por eso te recordamos revisarlo.`}
+            ? 'Tu banco te responde a ti. Te recordaremos revisar si contestó.'
+            : `${hechos.tienda} te responde a tu correo. Nosotros no vemos tu buzón.`}
         </p>
         <details className="group rl-card shadow-none">
           <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2.5 rounded-lg px-3.5 py-3 font-bold [&::-webkit-details-marker]:hidden">

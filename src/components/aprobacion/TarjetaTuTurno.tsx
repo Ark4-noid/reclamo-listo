@@ -71,14 +71,14 @@ export function TarjetaTuTurno({
               etiqueta="Tu correo"
               placeholder={quienResponde}
               value={borrador.correo}
-              ayuda={`Lo guardamos en este navegador para la próxima vez. No pedimos ${documentos} ni otros datos.`}
+              ayuda={`Queda en este navegador. No pedimos ${documentos} ni otros datos.`}
               error={correoMal ? 'Revisa tu correo.' : undefined}
               onChange={e => onCambiar({ ...borrador, correo: e.target.value })}
             />
             {errorPersona && <p role="alert" className="rounded-md bg-error-bg p-3 text-error-fg">{errorPersona}</p>}
             {onOlvidar && (
               <Boton variante="fantasma" pequeno className="self-start" onClick={onOlvidar}>
-                Olvidar mis datos en este navegador
+                Olvidar mis datos
               </Boton>
             )}
             <p role="status" className="rl-help empty:hidden">{aviso}</p>

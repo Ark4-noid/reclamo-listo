@@ -45,7 +45,7 @@ export function PreguntaTipo(props: Props) {
           No reconocemos este documento
         </h1>
         <p className="text-lg text-muted">
-          Con esta foto no podemos ayudarte todavía. Prueba con otra, con el documento completo, de frente y con luz.
+          Prueba con otra foto: el documento completo, de frente y con luz.
         </p>
         {subirOtra}
       </section>
@@ -63,9 +63,9 @@ export function PreguntaTipo(props: Props) {
         </h1>
         <p className="text-lg text-muted">
           {props.origen === 'documento'
-            ? `Tu foto parece de una compra en ${NOMBRE_PAIS[props.pais]}. Todavía no podemos hacer ese trámite. Si compraste en México, dínoslo y seguimos.`
+            ? `Tu foto parece de una compra en ${NOMBRE_PAIS[props.pais]}. Si compraste en México, dínoslo y seguimos.`
             // El país salió de la zona horaria del navegador, no de la foto: no se le atribuye a la foto ni a una compra.
-            : `Parece que estás en ${NOMBRE_PAIS[props.pais]}. ¿Dónde fue? Por ahora solo podemos ayudarte con lo que pasó en México.`}
+            : `Parece que estás en ${NOMBRE_PAIS[props.pais]}. ¿Dónde fue? Por ahora solo ayudamos con lo que pasó en México.`}
         </p>
         <div className="grid gap-2 sm:flex sm:flex-wrap">
           <button type="button" className="rl-btn rl-btn--secondary" onClick={props.onCompreEnMexico}>
@@ -82,7 +82,7 @@ export function PreguntaTipo(props: Props) {
       <h1 id="titulo-pregunta" ref={titulo} tabIndex={-1} className="text-3xl font-bold text-balance outline-none lg:text-4xl">
         ¿Qué es esta foto?
       </h1>
-      <p className="text-lg text-muted">No pudimos reconocerla solos. Dinos qué es y seguimos.</p>
+      <p className="text-lg text-muted">Dinos qué es y seguimos.</p>
       <ul className="grid gap-2.5 lg:grid-cols-2">
         {props.opciones.map(t => {
           const { opcion, detalle, Icono } = TIPOS[t];

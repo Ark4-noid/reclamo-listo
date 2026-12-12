@@ -102,12 +102,12 @@ test.describe('Mis casos', () => {
     const quitar = page.getByRole('button', { name: 'Quitar casos de este dispositivo' });
     await quitar.click();
     await expect(page.getByText('No se borran del servidor', { exact: false })).toBeVisible();
-    await expect(page.getByRole('group', { name: /¿Quitar todos los casos de este dispositivo\?/ })).toBeFocused();
+    await expect(page.getByRole('group', { name: /¿Quitar todos los casos de aquí\?/ })).toBeFocused();
     await page.getByRole('button', { name: 'Cancelar' }).click();
     await expect(quitar).toBeFocused();
     await quitar.click();
-    await page.getByRole('button', { name: 'Sí, quitarlos de aquí' }).click();
-    await expect(page.getByRole('heading', { name: 'Todavía no tienes casos en este dispositivo.' })).toBeVisible();
+    await page.getByRole('button', { name: 'Sí, quitar' }).click();
+    await expect(page.getByRole('heading', { name: 'Aún no tienes casos aquí.' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 1, name: 'Mis casos' })).toBeFocused();
     await expect(page.getByRole('main').getByRole('link', { name: 'Nuevo caso' }).first()).toBeVisible();
     expect(await guardados(page)).toBeNull();

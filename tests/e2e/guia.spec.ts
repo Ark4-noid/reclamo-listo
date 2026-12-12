@@ -28,7 +28,7 @@ test.describe('Acceso a la app', () => {
     await boton.click();
     await expect(page).toHaveURL(/\/app$/);
 
-    await expect(page.getByText('Tu equipo está listo para tu caso.')).toBeVisible();
+    await expect(page.getByText('Tu equipo está listo.')).toBeVisible();
     // La misma entrada que en /: con la bandera apagada, el formulario de relato.
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
     await expect(page.getByRole('main').locator('form')).toBeVisible();

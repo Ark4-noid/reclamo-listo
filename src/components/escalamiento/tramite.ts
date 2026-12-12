@@ -40,12 +40,12 @@ export const TRAMITE: Readonly<Record<Organismo, Tramite>> = {
 export function bajadaEscalamiento(escalamiento: Pick<Escalamiento, 'via'>, tienda: string): string {
   switch (escalamiento.via) {
     case 'condusef_portal':
-      return 'Presenta tu queja en el portal de Condusef. Nosotros te dejamos el texto y los pasos; la presentas tú.';
+      return 'Te dejamos el texto y los pasos; la presentas tú en el portal de Condusef.';
     case 'concilianet':
-      return 'Profeco cita a la empresa a conciliar en línea. Es gratis. La presentas tú desde tu cuenta de Concilianet; nosotros te dejamos todo escrito.';
+      return 'Es gratis y en línea. La presentas tú en Concilianet; te dejamos todo escrito.';
     case 'telefono_consumidor':
-      return `No encontramos a ${tienda} en la lista de Concilianet. Llama al Teléfono del Consumidor (55 5568 8722) y ten este texto a mano: la queja la presentas tú.`;
+      return `${tienda} no está en la lista de Concilianet. Llama al Teléfono del Consumidor (55 5568 8722) con este texto a mano: la queja la presentas tú.`;
     case 'sernac_portal':
-      return 'El SERNAC le pide una respuesta a la empresa. Es gratis. Lo presentas tú con tu ClaveÚnica; nosotros te dejamos todo escrito.';
+      return 'Es gratis. Lo presentas tú con tu ClaveÚnica; te dejamos todo escrito.';
   }
 }

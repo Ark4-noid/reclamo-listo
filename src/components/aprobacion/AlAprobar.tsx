@@ -14,9 +14,9 @@ export function AlAprobar({ adjunto, recordatorio }: Props) {
     <section aria-labelledby="titulo-al-aprobar" className="flex flex-col gap-1.5 text-[15px]">
       <h2 id="titulo-al-aprobar" className="font-sans text-[15px] leading-snug font-bold tracking-normal">Al aprobar, voy a:</h2>
       <ol className="flex list-decimal flex-col gap-1 pl-5 text-muted marker:font-bold marker:text-text">
-        <li>Generar el PDF de tu carta.</li>
-        <li>Enviarla por correo, con {adjunto} adjunto.</li>
-        <li>Recordarte el {recordatorio} que revises si te respondieron.</li>
+        <li>Generar el PDF.</li>
+        <li>Enviarla con {adjunto} adjunto.</li>
+        <li>Recordarte el {recordatorio} revisar la respuesta.</li>
       </ol>
     </section>
   );

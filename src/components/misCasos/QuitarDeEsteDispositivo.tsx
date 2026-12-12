@@ -32,7 +32,7 @@ export function QuitarDeEsteDispositivo() {
           <Trash2 aria-hidden className="size-[18px]" />
           Quitar casos de este dispositivo
         </Boton>
-        <p className="rl-help">Solo se borra la lista de este navegador. Tus casos siguen existiendo y sus enlaces funcionan.</p>
+        <p className="rl-help">Solo borra esta lista. Tus casos y sus enlaces siguen.</p>
       </div>
     );
   }
@@ -40,11 +40,11 @@ export function QuitarDeEsteDispositivo() {
   return (
     <div ref={raiz} tabIndex={-1} role="group" aria-labelledby="quitar-confirmar" className="grid gap-3 rounded-md border border-line bg-surface p-4">
       <p id="quitar-confirmar" className="font-bold">
-        ¿Quitar todos los casos de este dispositivo? No se borran del servidor: si guardaste los enlaces, siguen funcionando.
+        ¿Quitar todos los casos de aquí? No se borran del servidor: sus enlaces siguen funcionando.
       </p>
       <div className="flex flex-wrap gap-2">
         <Boton variante="peligro" pequeno onClick={() => { quitarTodos(); enfocarTitulo(); }}>
-          Sí, quitarlos de aquí
+          Sí, quitar
         </Boton>
         <Boton variante="secundario" pequeno onClick={() => setConfirmando(false)}>
           Cancelar

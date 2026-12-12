@@ -71,7 +71,7 @@ export function AprobacionCobro({ caso, hoy, alCambiar }: Props) {
         <TituloPantalla destacada={destacada} bajada={loQueVimos(cobro)}>{titulo}</TituloPantalla>
         {fuera > 0 && (
           <p role="note" className="text-[15px]">
-            Dejamos fuera {fuera === 1 ? 'un cargo' : `${fuera} cargos`} de otro comercio: cada carta va a un solo comercio. Para reclamarlos, haz otro reclamo.
+            Dejamos fuera {fuera === 1 ? 'un cargo' : `${fuera} cargos`} de otro comercio: cada carta va a uno solo.
           </p>
         )}
       </div>
