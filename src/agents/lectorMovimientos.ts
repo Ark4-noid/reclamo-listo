@@ -118,8 +118,9 @@ export function promptLectorMovimientos(pais: Pais): string {
   return [
     'Tarea: lee únicamente las filas de movimientos de este estado de cuenta.',
     `País indicado: ${NOMBRE_PAIS[pais]}.`,
-    'Devuelve legible, anioVisible, movimientos (máximo 40) y fechaCorte (AAAA-MM-DD o null).',
-    'Cada fila lleva n, fecha (AAAA-MM-DD), comercio, comercioNormalizado, tipo, monto y moneda.',
+    'Devuelve legible, anioVisible, movimientos (máximo 40) y fechaCorte (AAAA-MM-DD, --MM-DD si no muestra el año, o null).',
+    'Cada fila lleva n, fecha, comercio, comercioNormalizado, tipo, monto y moneda.',
+    'fecha: AAAA-MM-DD si el año está escrito; si no, --MM-DD (por ejemplo, «2 dic» es --12-02). No inventes el año.',
     'n es la posición de la fila; comercioNormalizado es el comercio en mayúsculas y sin tildes.',
     'tipo: cargo (compra, cobro, comisión, retiro) o abono (pago a la tarjeta, depósito, devolución, bonificación).',
     'monto es un número, sin símbolo de moneda ni separador de miles: $1,299.00 es 1299.',
@@ -166,10 +167,72 @@ type SalidaLectorMovimientos = z.infer<typeof SalidaLectorMovimientos>;
 export type AjustesLectura = {
   filasModelo: number; recortadas: number; descartadas: number; montosTexto: number; monedaCompletada: number;
   monedaExtranjera: number; signoCorregido: number; textosLargos: number; anioSupuesto: number;
+  /** Dates the model wrote in another format (02/12, 2 DIC, --12-02…) and the code brought to AAAA-MM-DD. */
+  fechaNormalizada: number;
+  /** Why each dropped row was dropped, one count per reason. */
+  descartadaFecha: number; descartadaAnioFueraDeRango: number; descartadaMonto: number; descartadaComercio: number;
+  /** Shapes of the rejected dates as character classes (9 digit, a letter), never their value: "99/99", "aaaa-99-99". */
+  formasFecha: string;
 };
 
 const FECHA = z.iso.date();
 const fechaValida = (v: unknown): v is string => typeof v === 'string' && FECHA.safeParse(v.trim()).success;
+
+const MESES: Readonly<Record<string, number>> = {
+  ENE: 1, FEB: 2, MAR: 3, ABR: 4, MAY: 5, JUN: 6, JUL: 7, AGO: 8, SEP: 9, SET: 9, OCT: 10, NOV: 11, DIC: 12,
+};
+const dos = (n: number) => String(n).padStart(2, '0');
+
+/** A date as the model wrote it: day, month and, if written, its year (a filler year such as 0000 or XXXX is none). */
+export type FechaModelo = { anio: number | null; mes: number; dia: number };
+/** Why a date cannot be used: unreadable or impossible on the calendar, or a real year outside the admitted range. */
+export type MotivoFecha = 'fecha' | 'anio_fuera_de_rango';
+export const ANIO_MINIMO = 1900;
+export const ANIO_MAXIMO = 2100;
+
+/** Validates the calendar as written: never reinterprets a month 13, 31/02 or 00/12 as another order. */
+function fechaDe(anio: number | null, mes: number, dia: number): FechaModelo | MotivoFecha {
+  // A written year is kept or rejected, never treated as missing; only 0 (a filler) means "no year".
+  const real = anio === 0 ? null : anio;
+  if (real !== null && (real < ANIO_MINIMO || real > ANIO_MAXIMO)) return 'anio_fuera_de_rango';
+  if (mes < 1 || mes > 12 || dia < 1 || dia > 31) return 'fecha';
+  // Without a year the calendar is checked against a leap year, so 29 February survives.
+  return FECHA.safeParse(`${real ?? 2000}-${dos(mes)}-${dos(dia)}`).success ? { anio: real, mes, dia } : 'fecha';
+}
+
+const limpiarFecha = (texto: string) => normalizarDigitos(texto).normalize('NFD').replace(/\p{M}/gu, '')
+  .toUpperCase().replace(/\s+/g, ' ').trim();
+
+/**
+ * Reads one row's date by itself, with the order its own format states; never from the other rows.
+ * Year first (AAAA-MM-DD, AAAA/MM/DD, 0000-MM-DD) and the year-less ISO forms (--MM-DD, -MM-DD, XXXX-MM-DD) are
+ * year-month-day. Everything else with a slash or a dash is day/month, as written in Mexico and Chile: DD/MM,
+ * DD-MM, DD/MM/AAAA, DD-MM-AAAA (02/12 is 2 December, never 12 February). Month names are read by name:
+ * «DD MMM», «DD MMM.», «DD de MMMM», «DD de MMMM de AAAA». Then the calendar is validated as written.
+ */
+export function leerFechaModelo(texto: string): FechaModelo | MotivoFecha {
+  const t = limpiarFecha(texto);
+  let m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(t);
+  if (m) return fechaDe(Number(m[1]), Number(m[2]), Number(m[3]));
+  m = /^(?:X{4}|Y{4}|A{4}|-{1,2})[-/.]?(\d{1,2})-(\d{1,2})$/.exec(t) ?? /^(?:X{4}|Y{4}|A{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(t);
+  if (m) return fechaDe(null, Number(m[1]), Number(m[2]));
+  m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/.exec(t);
+  if (m) return fechaDe(Number(m[3]), Number(m[2]), Number(m[1]));
+  m = /^(\d{1,2})[-/](\d{1,2})$/.exec(t);
+  if (m) return fechaDe(null, Number(m[2]), Number(m[1]));
+  m = /^(\d{1,2})(?: DE |[ /-]?)([A-Z]{3,})\.?(?:(?: DE |[ /,-]+)(\d{4}))?$/.exec(t);
+  if (m) {
+    const mes = MESES[m[2]!.slice(0, 3)];
+    return mes ? fechaDe(m[3] ? Number(m[3]) : null, mes, Number(m[1])) : 'fecha';
+  }
+  return 'fecha';
+}
+
+/** The shape of a date without its value: digits become 9, letters a. Capped, so a long text says only "otro". */
+export function formaFecha(texto: string): string {
+  const forma = normalizarDigitos(texto).trim().replace(/\d/g, '9').replace(/\p{L}/gu, 'a');
+  return forma.length && forma.length <= 20 && /^[9a \-/.,]+$/.test(forma) ? forma : 'otro';
+}
 
 /** "$1,299.00", "-642.50", "(215.90)" or "1 299,00 MXN" → number. null if it is not an amount. */
 export function montoDeTexto(valor: number | string): number | null {
@@ -210,39 +273,60 @@ export function fechaSinAnioConocido(fecha: string, hoy: string): string {
 /**
  * Brings the model's answer into the contract. Privacy first: the card filter masks the FULL texts of every row
  * the model returned, in their original order. Only then: at most 40 rows, numbered by position, texts of up to
- * 80 characters, amounts as numbers with the sign of their kind, and the currency rule of `monedaDeFila`. A row
- * without a valid date or amount, or in a currency the contract does not know, is dropped: it cannot be claimed.
+ * 80 characters, amounts as numbers with the sign of their kind, the currency rule of `monedaDeFila` and dates read
+ * by `leerFechaModelo`. A row without a readable date or amount, or in a currency the contract does not know, is
+ * dropped and its reason counted. A date without a written year takes one from `fechaSinAnioConocido` and the
+ * whole reading becomes `anioSupuesto`.
  */
 export function acotarLectura(salida: SalidaLectorMovimientos, pais: Pais, hoy: string): { lectura: unknown; ajustes: AjustesLectura } {
   const ajustes: AjustesLectura = {
     filasModelo: salida.movimientos.length, recortadas: 0, descartadas: 0, montosTexto: 0, monedaCompletada: 0,
-    monedaExtranjera: 0, signoCorregido: 0, textosLargos: 0, anioSupuesto: 0,
+    monedaExtranjera: 0, signoCorregido: 0, textosLargos: 0, anioSupuesto: 0, fechaNormalizada: 0,
+    descartadaFecha: 0, descartadaAnioFueraDeRango: 0, descartadaMonto: 0, descartadaComercio: 0, formasFecha: '',
   };
-  const anioSupuesto = salida.anioVisible !== true;
+  const formas = new Set<string>();
   const textos = enmascararTextos(salida.movimientos.map(f => [f.comercio, f.comercioNormalizado || f.comercio] as const));
-  const movimientos = [];
+  type Leida = {
+    fila: SalidaLectorMovimientos['movimientos'][number]; fecha: FechaModelo; comercio: string; normalizado: string;
+    monto: number; moneda: 'MXN' | 'CLP';
+  };
+  const leidas: Leida[] = [];
   for (const [i, fila] of salida.movimientos.entries()) {
-    if (movimientos.length >= 40) { ajustes.recortadas++; continue; }
+    if (leidas.length >= 40) { ajustes.recortadas++; continue; }
     const [comercioCompleto, normalizadoCompleto] = textos[i]!;
     const leido = montoDeTexto(fila.monto);
     if (typeof fila.monto === 'string') ajustes.montosTexto++;
     const comercio = comercioCompleto.trim().slice(0, 80).trim();
     const moneda = monedaDeFila(fila.moneda, pais, fila.monto);
+    const fecha = leerFechaModelo(fila.fecha);
     if (moneda === null) { ajustes.monedaExtranjera++; ajustes.descartadas++; continue; }
-    if (!fechaValida(fila.fecha) || leido === null || Math.abs(leido) > 1e8 || !comercio) { ajustes.descartadas++; continue; }
+    if (fecha === 'anio_fuera_de_rango') { ajustes.descartadaAnioFueraDeRango++; ajustes.descartadas++; continue; }
+    if (fecha === 'fecha') { ajustes.descartadaFecha++; ajustes.descartadas++; formas.add(formaFecha(fila.fecha)); continue; }
+    if (leido === null || Math.abs(leido) > 1e8) { ajustes.descartadaMonto++; ajustes.descartadas++; continue; }
+    if (!comercio) { ajustes.descartadaComercio++; ajustes.descartadas++; continue; }
+    if (!fechaValida(fila.fecha)) ajustes.fechaNormalizada++;
     if (comercioCompleto.trim().length > 80 || normalizadoCompleto.trim().length > 80) ajustes.textosLargos++;
     if ((fila.moneda ?? '').trim().toUpperCase() !== moneda) ajustes.monedaCompletada++;
     const monto = conSigno(leido, fila.tipo);
     if (monto !== leido) ajustes.signoCorregido++;
-    const fecha = anioSupuesto ? fechaSinAnioConocido(fila.fecha.trim(), hoy) : fila.fecha.trim();
-    if (fecha !== fila.fecha.trim()) ajustes.anioSupuesto++;
-    const corte = fila.fechaCorte?.trim();
-    movimientos.push({
-      n: movimientos.length + 1, fecha, comercio,
-      comercioNormalizado: normalizadoCompleto.trim().slice(0, 80).trim() || comercio, monto, moneda,
-      ...(!anioSupuesto && corte && fechaValida(corte) ? { fechaCorte: corte } : {}),
-    });
+    leidas.push({ fila, fecha, comercio, normalizado: normalizadoCompleto.trim().slice(0, 80).trim() || comercio, monto, moneda });
   }
+  // The year is decided per row: a row keeps its written year when the model says the year is written in the
+  // document; only a row without one (or with a filler) takes it from `fechaSinAnioConocido`. If any row did,
+  // the whole reading is `anioSupuesto` and the deadline and the letter are treated as an estimate.
+  const conAnio = (l: Leida) => salida.anioVisible === true && l.fecha.anio !== null;
+  const anioSupuesto = leidas.some(l => !conAnio(l));
+  const movimientos = leidas.map((l, i) => {
+    const mesDia = `${dos(l.fecha.mes)}-${dos(l.fecha.dia)}`;
+    const fecha = conAnio(l) ? `${l.fecha.anio}-${mesDia}` : fechaSinAnioConocido(`0000-${mesDia}`, hoy);
+    if (!conAnio(l) && fecha !== `${l.fecha.anio}-${mesDia}`) ajustes.anioSupuesto++;
+    const corte = l.fila.fechaCorte?.trim();
+    return {
+      n: i + 1, fecha, comercio: l.comercio, comercioNormalizado: l.normalizado, monto: l.monto, moneda: l.moneda,
+      ...(!anioSupuesto && corte && fechaValida(corte) ? { fechaCorte: corte } : {}),
+    };
+  });
+  ajustes.formasFecha = [...formas].sort().join(',');
   const corte = salida.fechaCorte?.trim();
   return {
     lectura: {
@@ -263,9 +347,10 @@ export function motivoFallaLector(e: unknown): string {
   return 'proveedor';
 }
 
-const AJUSTES_CONTENIDO: readonly (keyof AjustesLectura)[] = [
+const AJUSTES_CONTENIDO = [
   'recortadas', 'descartadas', 'montosTexto', 'monedaCompletada', 'monedaExtranjera', 'signoCorregido', 'textosLargos', 'anioSupuesto',
-];
+  'fechaNormalizada',
+] as const satisfies readonly (keyof AjustesLectura)[];
 const hayAjustes = (a: AjustesLectura) => AJUSTES_CONTENIDO.some(k => a[k] > 0);
 
 export function crearLectorMovimientos(modelo: LanguageModel) {
