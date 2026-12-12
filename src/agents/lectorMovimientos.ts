@@ -170,7 +170,7 @@ export type AjustesLectura = {
   /** Dates the model wrote in another format (02/12, 2 DIC, --12-02…) and the code brought to AAAA-MM-DD. */
   fechaNormalizada: number;
   /** Why each dropped row was dropped, one count per reason. */
-  descartadaFecha: number; descartadaMonto: number; descartadaComercio: number;
+  descartadaFecha: number; descartadaAnioFueraDeRango: number; descartadaMonto: number; descartadaComercio: number;
   /** Shapes of the rejected dates as character classes (9 digit, a letter), never their value: "99/99", "aaaa-99-99". */
   formasFecha: string;
 };
@@ -183,68 +183,49 @@ const MESES: Readonly<Record<string, number>> = {
 };
 const dos = (n: number) => String(n).padStart(2, '0');
 
-/** A date as the model wrote it: day, month and, if written, a real year (a filler year such as 0000 or XXXX is none). */
+/** A date as the model wrote it: day, month and, if written, its year (a filler year such as 0000 or XXXX is none). */
 export type FechaModelo = { anio: number | null; mes: number; dia: number };
-/** How a year-less "NN-NN" reads in this document: month-day (ISO remnant) or day-month. null: neither can be told. */
-export type OrdenGuion = 'MD' | 'DM' | null;
+/** Why a date cannot be used: unreadable or impossible on the calendar, or a real year outside the admitted range. */
+export type MotivoFecha = 'fecha' | 'anio_fuera_de_rango';
+export const ANIO_MINIMO = 1900;
+export const ANIO_MAXIMO = 2100;
 
-function fechaDe(anio: number | null, mes: number, dia: number): FechaModelo | null {
-  if (mes < 1 || mes > 12 || dia < 1 || dia > 31) return null;
-  // Validate day and month against a leap year when the year is unknown, so 29 February survives.
-  const real = anio !== null && anio >= 1900 && anio <= 2100 ? anio : null;
-  return FECHA.safeParse(`${real ?? 2000}-${dos(mes)}-${dos(dia)}`).success ? { anio: real, mes, dia } : null;
+/** Validates the calendar as written: never reinterprets a month 13, 31/02 or 00/12 as another order. */
+function fechaDe(anio: number | null, mes: number, dia: number): FechaModelo | MotivoFecha {
+  // A written year is kept or rejected, never treated as missing; only 0 (a filler) means "no year".
+  const real = anio === 0 ? null : anio;
+  if (real !== null && (real < ANIO_MINIMO || real > ANIO_MAXIMO)) return 'anio_fuera_de_rango';
+  if (mes < 1 || mes > 12 || dia < 1 || dia > 31) return 'fecha';
+  // Without a year the calendar is checked against a leap year, so 29 February survives.
+  return FECHA.safeParse(`${real ?? 2000}-${dos(mes)}-${dos(dia)}`).success ? { anio: real, mes, dia } : 'fecha';
 }
 
 const limpiarFecha = (texto: string) => normalizarDigitos(texto).normalize('NFD').replace(/\p{M}/gu, '')
   .toUpperCase().replace(/\s+/g, ' ').trim();
-const SIN_ANIO = /^(?:X{4}|Y{4}|A{4}|0{4})?-{0,2}(\d{1,2})-(\d{1,2})$/;
 
 /**
- * Reads the order of year-less "NN-NN" dates from the whole document: a first part over 12 can only be a day,
- * a second part over 12 can only be a day. If no row tells it, an explicit filler ("--", "XXXX-", "0000-") is the
- * ISO month-day remnant; otherwise the order is unknown and those rows are dropped instead of guessed.
+ * Reads one row's date by itself, with the order its own format states; never from the other rows.
+ * Year first (AAAA-MM-DD, AAAA/MM/DD, 0000-MM-DD) and the year-less ISO forms (--MM-DD, -MM-DD, XXXX-MM-DD) are
+ * year-month-day. Everything else with a slash or a dash is day/month, as written in Mexico and Chile: DD/MM,
+ * DD-MM, DD/MM/AAAA, DD-MM-AAAA (02/12 is 2 December, never 12 February). Month names are read by name:
+ * «DD MMM», «DD MMM.», «DD de MMMM», «DD de MMMM de AAAA». Then the calendar is validated as written.
  */
-export function ordenGuion(fechas: readonly string[]): OrdenGuion {
-  let md = false, dm = false, relleno = false;
-  for (const f of fechas) {
-    const t = limpiarFecha(f);
-    const m = SIN_ANIO.exec(t);
-    if (!m) continue;
-    if (/^(X{4}|Y{4}|A{4}|0{4}|-)/.test(t)) relleno = true;
-    if (Number(m[1]) > 12) dm = true;
-    if (Number(m[2]) > 12) md = true;
-  }
-  if (md !== dm) return md ? 'MD' : 'DM';
-  return relleno && !dm ? 'MD' : null;
-}
-
-/**
- * The model's date in any of the formats it uses when the statement shows no year, or null if it cannot be read
- * without guessing. Mexico writes day before month: 02/12 is 2 December, never 12 February.
- * AAAA-MM-DD · AAAA/MM/DD · DD/MM/AAAA · DD-MM-AAAA · DD/MM · DD-MM · MM-DD · --MM-DD · XXXX-MM-DD · 0000-MM-DD ·
- * «DD MMM», «DD MMM.», «DD de MMMM» and «DD de MMMM de AAAA» with Spanish month names.
- */
-export function leerFechaModelo(texto: string, orden: OrdenGuion = 'MD'): FechaModelo | null {
+export function leerFechaModelo(texto: string): FechaModelo | MotivoFecha {
   const t = limpiarFecha(texto);
   let m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(t);
   if (m) return fechaDe(Number(m[1]), Number(m[2]), Number(m[3]));
-  m = /^(?:X{4}|Y{4}|A{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(t);
+  m = /^(?:X{4}|Y{4}|A{4}|-{1,2})[-/.]?(\d{1,2})-(\d{1,2})$/.exec(t) ?? /^(?:X{4}|Y{4}|A{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(t);
   if (m) return fechaDe(null, Number(m[1]), Number(m[2]));
   m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/.exec(t);
   if (m) return fechaDe(Number(m[3]), Number(m[2]), Number(m[1]));
-  m = /^(\d{1,2})\/(\d{1,2})$/.exec(t);
+  m = /^(\d{1,2})[-/](\d{1,2})$/.exec(t);
   if (m) return fechaDe(null, Number(m[2]), Number(m[1]));
-  m = SIN_ANIO.exec(t);
-  if (m) {
-    if (orden === null) return null;
-    return orden === 'MD' ? fechaDe(null, Number(m[1]), Number(m[2])) : fechaDe(null, Number(m[2]), Number(m[1]));
-  }
   m = /^(\d{1,2})(?: DE |[ /-]?)([A-Z]{3,})\.?(?:(?: DE |[ /,-]+)(\d{4}))?$/.exec(t);
   if (m) {
     const mes = MESES[m[2]!.slice(0, 3)];
-    return mes ? fechaDe(m[3] ? Number(m[3]) : null, mes, Number(m[1])) : null;
+    return mes ? fechaDe(m[3] ? Number(m[3]) : null, mes, Number(m[1])) : 'fecha';
   }
-  return null;
+  return 'fecha';
 }
 
 /** The shape of a date without its value: digits become 9, letters a. Capped, so a long text says only "otro". */
@@ -301,12 +282,15 @@ export function acotarLectura(salida: SalidaLectorMovimientos, pais: Pais, hoy: 
   const ajustes: AjustesLectura = {
     filasModelo: salida.movimientos.length, recortadas: 0, descartadas: 0, montosTexto: 0, monedaCompletada: 0,
     monedaExtranjera: 0, signoCorregido: 0, textosLargos: 0, anioSupuesto: 0, fechaNormalizada: 0,
-    descartadaFecha: 0, descartadaMonto: 0, descartadaComercio: 0, formasFecha: '',
+    descartadaFecha: 0, descartadaAnioFueraDeRango: 0, descartadaMonto: 0, descartadaComercio: 0, formasFecha: '',
   };
   const formas = new Set<string>();
   const textos = enmascararTextos(salida.movimientos.map(f => [f.comercio, f.comercioNormalizado || f.comercio] as const));
-  const orden = ordenGuion(salida.movimientos.map(f => f.fecha));
-  const leidas = [];
+  type Leida = {
+    fila: SalidaLectorMovimientos['movimientos'][number]; fecha: FechaModelo; comercio: string; normalizado: string;
+    monto: number; moneda: 'MXN' | 'CLP';
+  };
+  const leidas: Leida[] = [];
   for (const [i, fila] of salida.movimientos.entries()) {
     if (leidas.length >= 40) { ajustes.recortadas++; continue; }
     const [comercioCompleto, normalizadoCompleto] = textos[i]!;
@@ -314,9 +298,10 @@ export function acotarLectura(salida: SalidaLectorMovimientos, pais: Pais, hoy: 
     if (typeof fila.monto === 'string') ajustes.montosTexto++;
     const comercio = comercioCompleto.trim().slice(0, 80).trim();
     const moneda = monedaDeFila(fila.moneda, pais, fila.monto);
-    const fecha = leerFechaModelo(fila.fecha, orden);
+    const fecha = leerFechaModelo(fila.fecha);
     if (moneda === null) { ajustes.monedaExtranjera++; ajustes.descartadas++; continue; }
-    if (!fecha) { ajustes.descartadaFecha++; ajustes.descartadas++; formas.add(formaFecha(fila.fecha)); continue; }
+    if (fecha === 'anio_fuera_de_rango') { ajustes.descartadaAnioFueraDeRango++; ajustes.descartadas++; continue; }
+    if (fecha === 'fecha') { ajustes.descartadaFecha++; ajustes.descartadas++; formas.add(formaFecha(fila.fecha)); continue; }
     if (leido === null || Math.abs(leido) > 1e8) { ajustes.descartadaMonto++; ajustes.descartadas++; continue; }
     if (!comercio) { ajustes.descartadaComercio++; ajustes.descartadas++; continue; }
     if (!fechaValida(fila.fecha)) ajustes.fechaNormalizada++;
@@ -326,12 +311,15 @@ export function acotarLectura(salida: SalidaLectorMovimientos, pais: Pais, hoy: 
     if (monto !== leido) ajustes.signoCorregido++;
     leidas.push({ fila, fecha, comercio, normalizado: normalizadoCompleto.trim().slice(0, 80).trim() || comercio, monto, moneda });
   }
-  // The year is evidence only if the model says it is written AND every row carries one.
-  const anioSupuesto = salida.anioVisible !== true || leidas.some(l => l.fecha.anio === null);
+  // The year is decided per row: a row keeps its written year when the model says the year is written in the
+  // document; only a row without one (or with a filler) takes it from `fechaSinAnioConocido`. If any row did,
+  // the whole reading is `anioSupuesto` and the deadline and the letter are treated as an estimate.
+  const conAnio = (l: Leida) => salida.anioVisible === true && l.fecha.anio !== null;
+  const anioSupuesto = leidas.some(l => !conAnio(l));
   const movimientos = leidas.map((l, i) => {
     const mesDia = `${dos(l.fecha.mes)}-${dos(l.fecha.dia)}`;
-    const fecha = anioSupuesto ? fechaSinAnioConocido(`0000-${mesDia}`, hoy) : `${l.fecha.anio}-${mesDia}`;
-    if (anioSupuesto && fecha !== `${l.fecha.anio}-${mesDia}`) ajustes.anioSupuesto++;
+    const fecha = conAnio(l) ? `${l.fecha.anio}-${mesDia}` : fechaSinAnioConocido(`0000-${mesDia}`, hoy);
+    if (!conAnio(l) && fecha !== `${l.fecha.anio}-${mesDia}`) ajustes.anioSupuesto++;
     const corte = l.fila.fechaCorte?.trim();
     return {
       n: i + 1, fecha, comercio: l.comercio, comercioNormalizado: l.normalizado, monto: l.monto, moneda: l.moneda,

@@ -5,7 +5,7 @@
 // registrado, nunca en un «sin movimientos» silencioso.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Caso, ErrorAgente, ErrorReclamo } from '@/contracts';
-import { crearLectorMovimientos, fechaSinAnioConocido, monedaDeFila, montoDeTexto, formaFecha, leerFechaModelo, ordenGuion } from '@/agents/lectorMovimientos';
+import { crearLectorMovimientos, fechaSinAnioConocido, monedaDeFila, montoDeTexto, formaFecha, leerFechaModelo } from '@/agents/lectorMovimientos';
 import { readFileSync } from 'node:fs';
 import { textoPlazoSinAnio } from '@/services/tipos/cobro/plazos';
 import { bloqueFilas, cartaCobro } from '@/services/tipos/cobro/carta';
@@ -338,7 +338,6 @@ describe('cobro sin año: la fecha del modelo se normaliza, nunca deja las filas
     ['DD-MM-AAAA', (a, m, d) => `${dd(d)}-${dd(m)}-${a}`],
     ['DD/MM', (_a, m, d) => `${d}/${m}`],
     ['DD-MM', (_a, m, d) => `${dd(d)}-${dd(m)}`],
-    ['MM-DD', (_a, m, d) => `${dd(m)}-${dd(d)}`],
     ['--MM-DD', (_a, m, d) => `--${dd(m)}-${dd(d)}`],
     ['XXXX-MM-DD', (_a, m, d) => `XXXX-${dd(m)}-${dd(d)}`],
     ['0000-MM-DD', (_a, m, d) => `0000-${dd(m)}-${dd(d)}`],
@@ -367,7 +366,7 @@ describe('cobro sin año: la fecha del modelo se normaliza, nunca deja las filas
   });
 
   it('regresión de producción: «--MM-DD» y «XXXX-MM-DD» con anioVisible false ya no terminan en rama=sin filas', async () => {
-    for (const formato of [FORMATOS[7]![1], FORMATOS[8]![1]]) {
+    for (const formato of FORMATOS.filter(([n]) => n === '--MM-DD' || n === 'XXXX-MM-DD').map(([, f]) => f)) {
       const r = await correr(modeloEnOrden(conFormato(formato)));
       expect(codigo(r.error)).toBe('COBRO_NO_ENCONTRADO');
       expect(r.parcial.cobro?.movimientos).toHaveLength(6);
@@ -378,7 +377,7 @@ describe('cobro sin año: la fecha del modelo se normaliza, nunca deja las filas
   });
 
   it('con el año escrito y anioVisible true, el año se usa y no hay estimación', async () => {
-    const r = await correr(modeloEnOrden(conFormato(FORMATOS[2]![1], { anioVisible: true, fechaCorte: '09/12/2026' })), { caso: ELEGIDO });
+    const r = await correr(modeloEnOrden(conFormato(FORMATOS.find(([n]) => n === 'DD/MM/AAAA')![1], { anioVisible: true, fechaCorte: '09/12/2026' })), { caso: ELEGIDO });
     expect(r.error).toBeNull();
     expect(r.cambios!.cobro!.anioSupuesto).toBeUndefined();
     expect(r.cambios!.cobro!.movimientos.map(m => m.fecha)[0]).toBe('2026-11-30');
@@ -389,30 +388,63 @@ describe('cobro sin año: la fecha del modelo se normaliza, nunca deja las filas
     expect(leerFechaModelo('02/12/2026')).toEqual({ anio: 2026, mes: 12, dia: 2 });
     expect(leerFechaModelo('2 de dic. de 2026')).toEqual({ anio: 2026, mes: 12, dia: 2 });
     expect(leerFechaModelo('0000-12-02')).toEqual({ anio: null, mes: 12, dia: 2 });
-    expect(leerFechaModelo('31/11')).toBeNull();
+    expect(leerFechaModelo('31/11')).toBe('fecha');
+    expect(leerFechaModelo('31/02')).toBe('fecha');
+    expect(leerFechaModelo('00/12')).toBe('fecha');
+    expect(leerFechaModelo('13/13')).toBe('fecha');
     expect(leerFechaModelo('29/02')).toEqual({ anio: null, mes: 2, dia: 29 });
   });
 
-  it('«NN-NN» sin nada que diga el orden es ambiguo: la fila se descarta con su motivo y su forma, sin adivinar', async () => {
-    expect(ordenGuion(['01-12', '02-12'])).toBeNull();
-    expect(ordenGuion(['30-11', '01-12'])).toBe('DM');
-    expect(ordenGuion(['11-30', '12-01'])).toBe('MD');
-    expect(ordenGuion(['--12-01'])).toBe('MD');
-    const ambiguas = { objeto: { legible: true, anioVisible: false, fechaCorte: null, movimientos: [
-      { n: 1, fecha: '01-12', comercio: 'TIENDA CENTRO', tipo: 'cargo', monto: 1299, moneda: 'MXN' },
-      { n: 2, fecha: '02-12', comercio: 'CINE DEMO', tipo: 'cargo', monto: 149, moneda: 'MXN' },
-    ] } };
-    const r = await correr(modeloEnOrden(ambiguas, ambiguas));
+  // Revisión de 27d68d1: cada fila se lee sola, con el orden que dice su propio formato, y el año se decide por fila.
+  const filas = (fechas: string[], anioVisible: boolean): Turno => ({ objeto: { legible: true, anioVisible, fechaCorte: null,
+    movimientos: fechas.map((fecha, i) => ({ n: i + 1, fecha, comercio: `COMERCIO ${'ABCDEF'[i]}`, tipo: 'cargo', monto: 100 + i, moneda: 'MXN' })) } });
+  const fechasLeidas = async (fechas: string[], anioVisible = false) => {
+    const r = await correr(modeloEnOrden(filas(fechas, anioVisible), filas(fechas, anioVisible)));
+    return { r, fechas: r.parcial.cobro?.movimientos.map(m => m.fecha) ?? [], anioSupuesto: r.parcial.cobro?.anioSupuesto };
+  };
+
+  it('--13-02 tiene mes 13: se descarta con su motivo, nunca se lee como 13 de febrero', async () => {
+    const r = await correr(modeloEnOrden(filas(['--13-02'], false), filas(['--13-02'], false)),
+      { caso: { ...casoCobro(), respuestas: { senalados: [1], reconoceComercio: 'no' } } });
     expect(codigo(r.error)).toBe('CAPTURA_SIN_MOVIMIENTOS');
-    expect(registro()).toContain('descartadaFecha=2');
+    expect(r.cambios).toBeNull();
+    expect(registro()).toContain('descartadaFecha=1');
+  });
+
+  it('mezcla [--12-02, 30-11]: 2 de diciembre y 30 de noviembre; una fila no cambia el orden de otra', async () => {
+    expect((await fechasLeidas(['--12-02', '30-11'])).fechas).toEqual(['2026-12-02', '2026-11-30']);
+  });
+
+  it('mezcla [--11-30, 30-11]: las dos fechas inequívocas se leen', async () => {
+    expect((await fechasLeidas(['--11-30', '30-11'])).fechas).toEqual(['2026-11-30', '2026-11-30']);
+  });
+
+  it('con barra o guion sin año al frente es día/mes: 11-30 (mes 30) se descarta y 01-12 es 1 de diciembre', async () => {
+    const { fechas } = await fechasLeidas(['11-30', '01-12', '02/12']);
+    expect(fechas).toEqual(['2026-12-01', '2026-12-02']);
+    expect(registro()).toContain('descartadaFecha=1');
     expect(registro()).toContain('formasFecha=99-99');
+  });
+
+  it('[2020-01-15, --12-02] con anioVisible: la fila con año lo conserva; solo la otra lo completa y la lectura es supuesta', async () => {
+    const { fechas, anioSupuesto } = await fechasLeidas(['2020-01-15', '--12-02'], true);
+    expect(fechas).toEqual(['2020-01-15', '2026-12-02']);
+    expect(anioSupuesto).toBe(true);
+  });
+
+  it.each([['2101-12-02'], ['1899-01-15'], ['02/12/2101'], ['15 de enero de 1899']])('año escrito fuera de rango %s: la fila se descarta con su motivo, nunca pasa a 2026', async fecha => {
+    const r = await correr(modeloEnOrden(filas([fecha, '2026-12-01'], true), filas([fecha, '2026-12-01'], true)));
+    expect(r.parcial.cobro?.movimientos.map(m => m.fecha)).toEqual(['2026-12-01']);
+    expect(r.parcial.cobro?.anioSupuesto).toBeUndefined();
+    expect(registro()).toContain('descartadaAnioFueraDeRango=1');
+    expect(leerFechaModelo(fecha)).toBe('anio_fuera_de_rango');
   });
 
   it('una fecha ilegible deja su motivo y su forma en el registro, nunca su valor', async () => {
     const turno = salida(f => ({ ...f, fecha: f.comercio === 'CINE DEMO' ? 'ayer por la tarde' : f.fecha }));
     const r = await correr(modeloEnOrden(turno));
     expect(r.parcial.cobro?.movimientos).toHaveLength(5);
-    expect(registro()).toContain('descartadaFecha=1 · descartadaMonto=0 · descartadaComercio=0 · formasFecha=aaaa aaa aa aaaaa');
+    expect(registro()).toContain('descartadaFecha=1 · descartadaAnioFueraDeRango=0 · descartadaMonto=0 · descartadaComercio=0 · formasFecha=aaaa aaa aa aaaaa');
     expect(registro()).not.toContain('ayer');
     expect(formaFecha('x'.repeat(40))).toBe('otro');
   });
