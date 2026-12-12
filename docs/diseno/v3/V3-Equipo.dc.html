@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Tu equipo trabaja · Reclamo Listo</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Figtree:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}
+button{font:inherit;cursor:pointer;border:0;background:none;color:inherit;padding:0}
+.s{font-family:"Instrument Serif",Georgia,serif;font-weight:400;letter-spacing:-.01em}
+.s em{font-style:italic;color:#8B6CEB}
+.ch{display:block;flex:none}
+.ch .eye{transform-box:fill-box;transform-origin:center;animation:blink 6s infinite}
+.d2 .eye{animation-delay:-2s}.d3 .eye{animation-delay:-4s}
+.bob{animation:bob 2.4s ease-in-out infinite}
+@keyframes blink{0%,94%,100%{transform:scaleY(1)}96.5%{transform:scaleY(.1)}}
+@keyframes bob{50%{transform:translateY(-4px) rotate(-4deg)}}
+.r{animation:sube .6s cubic-bezier(.2,.8,.2,1) both}
+.r:nth-child(2){animation-delay:.1s}.r:nth-child(3){animation-delay:.2s}.r:nth-child(4){animation-delay:.3s}.r:nth-child(5){animation-delay:.4s}.r:nth-child(6){animation-delay:.5s}
+@keyframes sube{from{opacity:0;transform:translateY(10px)}}
+.ty i{display:inline-block;width:5px;height:5px;border-radius:50%;background:#8B6CEB;margin-left:3px;animation:ty 1s infinite}
+.ty i:nth-child(2){animation-delay:.15s}.ty i:nth-child(3){animation-delay:.3s}
+@keyframes ty{50%{opacity:.3;transform:translateY(-2px)}}
+a,button{transition:transform .2s}a:hover,button:hover{transform:translateY(-1px)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; font-family: Figtree, system-ui, sans-serif; color: #1B1A17; background: #F6F1E7; position: relative; overflow: hidden">
+<header style="display: flex; align-items: center; gap: 4px; padding: 12px 12px 4px">
+<a href="V3-Veredicto.dc.html" aria-label="Volver" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></a>
+<span style="font-size: 16px; font-weight: 700">Pantalla 55" · Coppel</span>
+</header>
+
+<div style="flex: 1; padding: 6px 20px 0; display: flex; flex-direction: column; gap: 14px">
+<div>
+<h1 class="s" style="margin: 0; font-size: 40px; line-height: 1">Tu equipo está en <em>tu caso</em>.</h1>
+<p style="margin: 8px 0 0; font-size: 15px; color: #5F594E">Puedes cerrar la app. Te aviso cuando la carta esté lista.</p>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div class="r" style="display: flex; align-items: center; gap: 12px; padding: 9px 14px 9px 9px; border-radius: 20px; background: #FFFCF6">
+<span class="ch" style="width: 46px; height: 46px; border-radius: 50%; background: #FFE4DA; padding: 2px"><svg viewBox="0 0 120 120" width="100%" height="100%" aria-hidden="true"><g transform="rotate(-10 45 30)"><ellipse cx="45" cy="30" rx="10" ry="26" fill="#FFBFA8"/><ellipse cx="45" cy="32" rx="4.5" ry="17" fill="#FF7A59" opacity=".7"/></g><g transform="rotate(20 77 32)"><ellipse cx="77" cy="32" rx="10" ry="26" fill="#FFBFA8"/><ellipse cx="77" cy="34" rx="4.5" ry="17" fill="#FF7A59" opacity=".7"/></g><ellipse cx="60" cy="74" rx="34" ry="30" fill="#FFBFA8"/><g class="eye"><circle cx="48" cy="70" r="5" fill="#1B1A17"/></g><g class="eye"><circle cx="72" cy="70" r="5" fill="#1B1A17"/></g><path d="M54 82 Q60 88 66 82" fill="none" stroke="#1B1A17" stroke-width="3" stroke-linecap="round"/></svg></span>
+<span style="flex: 1; display: flex; flex-direction: column"><b style="font-size: 15px">Escucha</b><span style="font-size: 13.5px; color: #5F594E">Entendió qué pasó con tu pantalla</span></span>
+<svg width="22" height="22" viewBox="0 0 24 24" aria-label="Listo"><circle cx="12" cy="12" r="11" fill="#DDF1E5"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#3FA676" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+</div>
+<div class="r" style="display: flex; align-items: center; gap: 12px; padding: 9px 14px 9px 9px; border-radius: 20px; background: #FFFCF6">
+<span class="ch d2" style="width: 46px; height: 46px; border-radius: 50%; background: #FBEBCB; padding: 2px"><svg viewBox="0 0 120 120" width="100%" height="100%" aria-hidden="true"><circle cx="32" cy="42" r="13" fill="#A9A6B8"/><circle cx="88" cy="42" r="13" fill="#A9A6B8"/><ellipse cx="60" cy="70" rx="35" ry="31" fill="#BDBACB"/><ellipse cx="60" cy="86" rx="18" ry="13" fill="#ECEAF2"/><path d="M24 66Q34 52 60 58Q86 52 96 66Q86 78 60 72Q34 78 24 66Z" fill="#4A4757"/><g class="eye"><circle cx="47" cy="65" r="7" fill="#fff"/><circle cx="48" cy="65" r="4" fill="#1B1A17"/></g><g class="eye"><circle cx="73" cy="65" r="7" fill="#fff"/><circle cx="74" cy="65" r="4" fill="#1B1A17"/></g><circle cx="47" cy="65" r="11.5" fill="none" stroke="#E9A93A" stroke-width="3"/><circle cx="73" cy="65" r="11.5" fill="none" stroke="#E9A93A" stroke-width="3"/><ellipse cx="60" cy="80" rx="4.5" ry="3.2" fill="#1B1A17"/></svg></span>
+<span style="flex: 1; display: flex; flex-direction: column"><b style="font-size: 15px">Lector</b><span style="font-size: 13.5px; color: #5F594E">Leyó la boleta: folio 0045127</span></span>
+<svg width="22" height="22" viewBox="0 0 24 24" aria-label="Listo"><circle cx="12" cy="12" r="11" fill="#DDF1E5"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#3FA676" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+</div>
+<div class="r" style="display: flex; align-items: center; gap: 12px; padding: 9px 14px 9px 9px; border-radius: 20px; background: #FFFCF6">
+<span class="ch d3" style="width: 46px; height: 46px; border-radius: 50%; background: #DDF1E5; padding: 2px"><svg viewBox="0 0 120 120" width="100%" height="100%" aria-hidden="true"><circle cx="60" cy="50" r="29" fill="#A6E0BE"/><g class="eye"><circle cx="48" cy="48" r="5" fill="#1B1A17"/></g><g class="eye"><circle cx="72" cy="48" r="5" fill="#1B1A17"/></g><path d="M54 60 Q60 66 66 60" fill="none" stroke="#1B1A17" stroke-width="3" stroke-linecap="round"/><path d="M16 114Q16 78 60 78Q104 78 104 114Z" fill="#3FA676"/><circle cx="60" cy="100" r="12" fill="#FFFCF6"/><text x="60" y="106.5" text-anchor="middle" font-family="Georgia,serif" font-size="18" font-weight="700" fill="#1B1A17">§</text></svg></span>
+<span style="flex: 1; display: flex; flex-direction: column"><b style="font-size: 15px">Derechos</b><span style="font-size: 13.5px; color: #5F594E">Encontró los artículos 82, 92 y 93</span></span>
+<svg width="22" height="22" viewBox="0 0 24 24" aria-label="Listo"><circle cx="12" cy="12" r="11" fill="#DDF1E5"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#3FA676" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+</div>
+<div class="r" style="display: flex; align-items: center; gap: 12px; padding: 9px 14px 9px 9px; border-radius: 20px; background: #FFFCF6">
+<span class="ch" style="width: 46px; height: 46px; border-radius: 50%; background: #F6E3C8; padding: 2px"><svg viewBox="0 0 120 120" width="100%" height="100%" aria-hidden="true"><ellipse cx="60" cy="70" rx="33" ry="31" fill="#F0C27E"/><ellipse cx="27" cy="70" rx="10" ry="21" fill="#B97F3E" transform="rotate(18 27 70)"/><ellipse cx="93" cy="70" rx="10" ry="21" fill="#B97F3E" transform="rotate(-18 93 70)"/><path d="M30 50Q60 14 90 50Z" fill="#7A5A3A"/><ellipse cx="60" cy="50" rx="36" ry="6.5" fill="#5E4329"/><g class="eye"><circle cx="48" cy="64" r="5" fill="#1B1A17"/></g><g class="eye"><circle cx="72" cy="64" r="5" fill="#1B1A17"/></g><ellipse cx="60" cy="82" rx="15" ry="11" fill="#FBE3BC"/><ellipse cx="60" cy="77" rx="5.5" ry="3.8" fill="#1B1A17"/></svg></span>
+<span style="flex: 1; display: flex; flex-direction: column"><b style="font-size: 15px">Detective</b><span style="font-size: 13.5px; color: #5F594E">Calculó el plazo: 42 días</span></span>
+<svg width="22" height="22" viewBox="0 0 24 24" aria-label="Listo"><circle cx="12" cy="12" r="11" fill="#DDF1E5"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#3FA676" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+</div>
+<div class="r" style="display: flex; align-items: center; gap: 12px; padding: 9px 14px 9px 9px; border-radius: 20px; background: #E9E1FC; box-shadow: 0 0 0 2px #8B6CEB">
+<span class="ch bob" style="width: 46px; height: 46px; border-radius: 50%; background: #FFFCF6; padding: 2px"><svg viewBox="0 0 120 120" width="100%" height="100%" aria-hidden="true"><path d="M34 76q-7 14 2 26M50 80q-4 16 3 28M70 80q4 16-3 28M86 76q7 14-2 26" fill="none" stroke="#8B6CEB" stroke-width="11" stroke-linecap="round"/><ellipse cx="60" cy="54" rx="35" ry="33" fill="#C7B5F8"/><g class="eye"><circle cx="48" cy="56" r="5" fill="#1B1A17"/></g><g class="eye"><circle cx="72" cy="56" r="5" fill="#1B1A17"/></g><path d="M54 68 Q60 74 66 68" fill="none" stroke="#1B1A17" stroke-width="3" stroke-linecap="round"/><g transform="rotate(28 96 88)"><rect x="92" y="68" width="8" height="30" rx="2" fill="#1B1A17"/><path d="M92 98h8l-4 8z" fill="#E9A93A"/></g></svg></span>
+<span style="flex: 1; display: flex; flex-direction: column"><b style="font-size: 15px">Redactor</b><span style="font-size: 13.5px; color: #4B3A8C">Escribiendo tu carta<span class="ty"><i></i><i></i><i></i></span></span></span>
+</div>
+<div class="r" style="display: flex; align-items: center; gap: 12px; padding: 9px 14px 9px 9px; border-radius: 20px; background: rgba(255,252,246,.55)">
+<span class="ch d2" style="width: 46px; height: 46px; border-radius: 50%; background: #DEE8FD; padding: 2px; opacity: .75"><svg viewBox="0 0 120 120" width="100%" height="100%" aria-hidden="true"><path d="M30 54L34 20L56 42Z" fill="#A9C4FA"/><path d="M90 54L86 20L64 42Z" fill="#A9C4FA"/><ellipse cx="60" cy="70" rx="35" ry="31" fill="#A9C4FA"/><g class="eye"><circle cx="48" cy="66" r="5" fill="#1B1A17"/></g><g class="eye"><circle cx="72" cy="66" r="5" fill="#1B1A17"/></g><path d="M54 78 Q60 84 66 78" fill="none" stroke="#1B1A17" stroke-width="3" stroke-linecap="round"/></svg></span>
+<span style="flex: 1; display: flex; flex-direction: column"><b style="font-size: 15px">Revisor</b><span style="font-size: 13.5px; color: #8C8577">Revisará la carta antes de mostrártela</span></span>
+<span style="font-size: 12px; font-weight: 700; color: #8C8577">En espera</span>
+</div>
+</div>
+</div>
+
+<div style="padding: 14px 20px 26px">
+<a href="V3-Carta.dc.html" style="display: flex; align-items: center; justify-content: center; height: 56px; border-radius: 999px; background: #1B1A17; color: #FFFCF6; font-size: 16px; font-weight: 700">Ver la carta cuando esté lista</a>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

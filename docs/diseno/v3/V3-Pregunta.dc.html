@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Solo falta un dato · Reclamo Listo</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Figtree:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}
+button{font:inherit;cursor:pointer;border:0;background:none;color:inherit;padding:0}
+.s{font-family:"Instrument Serif",Georgia,serif;font-weight:400;letter-spacing:-.01em}
+.s em{font-style:italic;color:#FF7A59}
+.ch{display:block;flex:none}
+.ch .eye{transform-box:fill-box;transform-origin:center;animation:blink 6s infinite}
+.d2 .eye{animation-delay:-3s}
+.bob{animation:bob 4.2s ease-in-out infinite}
+@keyframes blink{0%,94%,100%{transform:scaleY(1)}96.5%{transform:scaleY(.1)}}
+@keyframes bob{50%{transform:translateY(-5px)}}
+.in{animation:sube .7s cubic-bezier(.2,.8,.2,1) both}.in2{animation-delay:.5s}.in3{animation-delay:1s}
+@keyframes sube{from{opacity:0;transform:translateY(12px)}}
+.ok{animation:pop .4s cubic-bezier(.34,1.56,.64,1) both}
+.ok:nth-child(1){animation-delay:.2s}.ok:nth-child(2){animation-delay:.32s}.ok:nth-child(3){animation-delay:.44s}.ok:nth-child(4){animation-delay:.56s}
+@keyframes pop{from{opacity:0;transform:translateX(-6px)}}
+a,button{transition:transform .2s}a:hover,button:hover{transform:translateY(-1px)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; font-family: Figtree, system-ui, sans-serif; color: #1B1A17; background: #F6F1E7; position: relative; overflow: hidden">
+<header style="display: flex; align-items: center; gap: 4px; padding: 12px 12px 4px">
+<a href="V3-Inicio.dc.html" aria-label="Volver" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></a>
+<span style="font-size: 16px; font-weight: 700">Nuevo caso</span>
+<span style="margin-left: auto; margin-right: 8px; display: flex; gap: 4px" aria-label="Paso 2 de 4"><i style="width: 18px; height: 5px; border-radius: 4px; background: #1B1A17"></i><i style="width: 18px; height: 5px; border-radius: 4px; background: #1B1A17"></i><i style="width: 18px; height: 5px; border-radius: 4px; background: rgba(27,26,23,.15)"></i><i style="width: 18px; height: 5px; border-radius: 4px; background: rgba(27,26,23,.15)"></i></span>
+</header>
+
+<div style="flex: 1; padding: 8px 20px 0; display: flex; flex-direction: column; gap: 16px">
+<section class="in" style="background: #FFFCF6; border-radius: 26px; padding: 18px; box-shadow: 0 20px 44px -30px rgba(27,26,23,.45), 0 0 0 1px rgba(27,26,23,.07)">
+<div style="display: flex; align-items: center; gap: 12px; margin-bottom: 14px">
+<span class="ch bob" style="width: 58px; height: 58px; border-radius: 50%; background: #FBEBCB; padding: 3px"><svg viewBox="0 0 120 120" width="100%" height="100%" aria-hidden="true"><circle cx="32" cy="42" r="13" fill="#A9A6B8"/><circle cx="32" cy="42" r="6" fill="#6E6A80"/><circle cx="88" cy="42" r="13" fill="#A9A6B8"/><circle cx="88" cy="42" r="6" fill="#6E6A80"/><ellipse cx="60" cy="70" rx="35" ry="31" fill="#BDBACB"/><ellipse cx="60" cy="86" rx="18" ry="13" fill="#ECEAF2"/><path d="M24 66Q34 52 60 58Q86 52 96 66Q86 78 60 72Q34 78 24 66Z" fill="#4A4757"/><g class="eye"><circle cx="47" cy="65" r="7" fill="#fff"/><circle cx="48" cy="65" r="4" fill="#1B1A17"/></g><g class="eye"><circle cx="73" cy="65" r="7" fill="#fff"/><circle cx="74" cy="65" r="4" fill="#1B1A17"/></g><circle cx="47" cy="65" r="11.5" fill="none" stroke="#E9A93A" stroke-width="3"/><circle cx="73" cy="65" r="11.5" fill="none" stroke="#E9A93A" stroke-width="3"/><path d="M58.5 64h3" stroke="#E9A93A" stroke-width="3" stroke-linecap="round"/><ellipse cx="60" cy="80" rx="4.5" ry="3.2" fill="#1B1A17"/><path d="M55 86Q60 90 65 86" fill="none" stroke="#1B1A17" stroke-width="2.6" stroke-linecap="round"/></svg></span>
+<span style="display: flex; flex-direction: column"><span style="font-size: 12px; font-weight: 800; color: #C98A1E">Lector</span><span class="s" style="font-size: 24px; line-height: 1.1">Ya leí tu boleta</span></span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 2px; font-size: 15px">
+<div class="ok" style="display: flex; justify-content: space-between; align-items: center; padding: 9px 0; border-bottom: 1px dashed rgba(27,26,23,.14)"><span style="color: #8C8577">Tienda</span><span style="display: flex; align-items: center; gap: 6px; font-weight: 700">Coppel <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#DDF1E5"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#3FA676" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
+<div class="ok" style="display: flex; justify-content: space-between; align-items: center; padding: 9px 0; border-bottom: 1px dashed rgba(27,26,23,.14)"><span style="color: #8C8577">Producto</span><span style="display: flex; align-items: center; gap: 6px; font-weight: 700">Pantalla LED 55" 4K <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#DDF1E5"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#3FA676" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
+<div class="ok" style="display: flex; justify-content: space-between; align-items: center; padding: 9px 0; border-bottom: 1px dashed rgba(27,26,23,.14)"><span style="color: #8C8577">La recibiste</span><span style="display: flex; align-items: center; gap: 6px; font-weight: 700">23 nov 2026 <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#DDF1E5"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#3FA676" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
+<div class="ok" style="display: flex; justify-content: space-between; align-items: center; padding: 9px 0"><span style="color: #8C8577">Pagaste</span><span style="display: flex; align-items: center; gap: 6px; font-weight: 700">$8,999.00 <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#DDF1E5"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#3FA676" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
+</div>
+</section>
+
+<div class="in in2" style="display: flex; gap: 10px; align-items: flex-end">
+<span class="ch d2 bob" style="width: 48px; height: 48px; border-radius: 50%; background: #FFE4DA; padding: 2px"><svg viewBox="0 0 120 120" width="100%" height="100%" aria-hidden="true"><g transform="rotate(-10 45 30)"><ellipse cx="45" cy="30" rx="10" ry="26" fill="#FFBFA8"/><ellipse cx="45" cy="32" rx="4.5" ry="17" fill="#FF7A59" opacity=".7"/></g><g transform="rotate(20 77 32)"><ellipse cx="77" cy="32" rx="10" ry="26" fill="#FFBFA8"/><ellipse cx="77" cy="34" rx="4.5" ry="17" fill="#FF7A59" opacity=".7"/></g><ellipse cx="60" cy="74" rx="34" ry="30" fill="#FFBFA8"/><g class="eye"><circle cx="48" cy="70" r="5" fill="#1B1A17"/><circle cx="49.7" cy="68.3" r="1.7" fill="#fff"/></g><g class="eye"><circle cx="72" cy="70" r="5" fill="#1B1A17"/><circle cx="73.7" cy="68.3" r="1.7" fill="#fff"/></g><ellipse cx="38" cy="80" rx="6" ry="3.5" fill="#FF8FA3" opacity=".45"/><ellipse cx="82" cy="80" rx="6" ry="3.5" fill="#FF8FA3" opacity=".45"/><path d="M54 82 Q60 88 66 82" fill="none" stroke="#1B1A17" stroke-width="3" stroke-linecap="round"/></svg></span>
+<div style="background: #FFFCF6; border-radius: 20px 20px 20px 6px; padding: 12px 14px; box-shadow: 0 0 0 1px rgba(27,26,23,.07)"><span style="display: block; font-size: 12px; font-weight: 800; color: #FF7A59">Escucha</span><span style="font-size: 16px; line-height: 1.4">Solo me falta una cosa: ¿qué día dejó de funcionar?</span></div>
+</div>
+
+<div class="in in3" style="display: flex; flex-wrap: wrap; gap: 8px; padding-left: 58px">
+<sc-for list="{{fechas}}" as="f" hint-placeholder-count="3">
+<button type="button" onClick="{{f.pick}}" style="{{f.estilo}}">{{f.nombre}}</button>
+</sc-for>
+</div>
+</div>
+
+<div style="padding: 14px 20px 26px; display: flex; flex-direction: column; gap: 10px">
+<a href="V3-Veredicto.dc.html" style="display: flex; align-items: center; justify-content: center; height: 56px; border-radius: 999px; background: #1B1A17; color: #FFFCF6; font-size: 16px; font-weight: 700">Listo, revisar mis derechos</a>
+<div style="display: flex; align-items: center; gap: 8px; height: 50px; padding: 0 6px 0 18px; border-radius: 999px; background: #FFFCF6; box-shadow: 0 0 0 1px rgba(27,26,23,.08)"><span style="flex: 1; font-size: 15px; color: #8C8577">O escríbelo con tus palabras…</span><button type="button" aria-label="Hablar" style="width: 40px; height: 40px; border-radius: 50%; background: #FFE4DA; color: #E0603F; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+constructor(p) { super(p); this.state = { f: 'd7' }; }
+renderVals() {
+const base = 'height: 40px; padding: 0 16px; border-radius: 999px; font-size: 14px; font-weight: 700; ';
+const xs = [{ id: 'd7', nombre: 'El 7 de diciembre' }, { id: 'sem', nombre: 'Hace una semana' }, { id: 'otra', nombre: 'Otra fecha' }];
+return {
+fechas: xs.map((x) => ({ ...x, estilo: base + (this.state.f === x.id ? 'background: #1B1A17; color: #FFFCF6;' : 'background: #FFFCF6; color: #1B1A17; box-shadow: 0 0 0 1px rgba(27,26,23,.12);'), pick: () => this.setState({ f: x.id }) }))
+};
+}
+}
+</script>
+</body>
+</html>
