@@ -9,6 +9,7 @@ import { ETAPA_NOMBRE } from '../textos';
 import { ALaVez } from './ALaVez';
 import { IndiceEtapas } from './IndiceEtapas';
 import { Kicker } from './Kicker';
+import mov from './movimiento.module.css';
 
 type Props = {
   eventos: readonly EventoCaso[];
@@ -47,7 +48,7 @@ export function TableroEquipoAncho({ eventos, runId, pais, arriba }: Props) {
             <Kicker id="titulo-etapa-vista">Etapa {numero} · {ETAPA_NOMBRE[id]}</Kicker>
             {parejaALaVez(tablero, id) && <span className="ml-auto"><ALaVez /></span>}
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div key={id} className={`grid grid-cols-2 gap-3 ${mov.escalon}`}>
             {agentes.map(a => <TarjetaAgente key={a} tarjeta={tablero.tarjetas[a]} pais={pais} />)}
           </div>
         </section>

@@ -26,7 +26,7 @@ export function PlazoBanco({ cobro, hoy }: Props) {
       ) : (
         <p className="text-[15px]">
           {intro}: {estimada ? 'calculamos que tienes' : 'tienes'} hasta el <b>{fechaSinAnio(vence)}</b>
-          {estimada ? ' (estimación desde la fecha del cobro; no cierra ninguna vía).' : ' (90 días naturales desde la fecha de corte).'}
+          {estimada ? ' (estimación; no cierra ninguna vía).' : ' (90 días naturales desde la fecha de corte).'}
         </p>
       ))}
       {cobro.via === 'banco' && <p className="text-[15px]">{SUSPENSION}</p>}

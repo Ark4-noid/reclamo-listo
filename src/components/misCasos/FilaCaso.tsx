@@ -56,7 +56,7 @@ export function FilaCaso({ caso, estado, distintivo, onQuitar }: Props) {
       <p className="text-[15px] text-muted">
         {estado?.tipo === 'listo' && estado.siguiente}
         {vencido && 'Este caso ya no está guardado.'}
-        {estado?.tipo === 'sin-datos' && 'No pudimos ver su estado ahora. Ábrelo para revisarlo.'}
+        {estado?.tipo === 'sin-datos' && 'No vimos su estado. Ábrelo.'}
       </p>
 
       {vencido ? (

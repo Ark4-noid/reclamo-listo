@@ -37,7 +37,7 @@ export function SeleccionCobros({ cobro, ocupado, alConfirmar }: Props) {
         agente="lector"
         pregunta="¿Cuál de estos cobros quieres reclamar?"
         destacada="reclamar"
-        bajada="Revísalo tú: marca solo los que no corresponden, de un mismo comercio. No reclamamos nada que no elijas."
+        bajada="Marca los que no corresponden, de un mismo comercio. No reclamamos nada que no elijas."
       />
       {cobro.anomalias.length > 0 && (
         <Tarjeta turno className="flex flex-col gap-2">

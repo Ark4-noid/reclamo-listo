@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Check, LoaderCircle, TriangleAlert } from 'lucide-react';
 import type { PasoEnvio } from '@/contracts';
+import mov from './caso/movimiento.module.css';
 
 const PASOS: readonly { paso: PasoEnvio['paso']; texto: string }[] = [
   { paso: 'pdf', texto: 'Generando el PDF' },
@@ -35,7 +36,7 @@ export function PasosEnvio({ resultado }: Props) {
         const enCurso = !hecho && i === marcados;
         return (
           <li key={paso} className={`flex items-center gap-3 ${hecho || enCurso ? '' : 'text-muted'}`}>
-            <span className={`grid size-7 shrink-0 place-items-center rounded-full ${fallo ? 'bg-turn-bg text-turn-fg' : hecho ? 'bg-primary text-on-primary' : 'bg-bg text-primary'}`}>
+            <span className={`grid size-7 shrink-0 place-items-center rounded-full ${hecho ? mov.marca : ''} ${fallo ? 'bg-turn-bg text-turn-fg' : hecho ? 'bg-primary text-on-primary' : 'bg-bg text-primary'}`}>
               {fallo && <TriangleAlert aria-hidden className="size-4" />}
               {hecho && !fallo && <Check aria-hidden className="size-4" strokeWidth={3} />}
               {enCurso && <LoaderCircle aria-hidden className="size-4 animate-spin" />}

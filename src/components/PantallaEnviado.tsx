@@ -88,7 +88,7 @@ export function PantallaEnviado({ caso, onYaRespondieron }: Props) {
           <Download aria-hidden />
           Descargar PDF
         </a>
-        <p className="text-[15px] text-muted">{conMayuscula(destinatarioDe(caso.tipo))} te responderá a tu correo. Nosotros no vemos tu buzón: por eso te recordamos revisarlo.</p>
+        <p className="text-[15px] text-muted">{conMayuscula(destinatarioDe(caso.tipo))} te responde a tu correo. Nosotros no vemos tu buzón.</p>
 
         <details className="group rl-card shadow-none">
           <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2.5 rounded-lg px-3.5 py-3 font-bold [&::-webkit-details-marker]:hidden">

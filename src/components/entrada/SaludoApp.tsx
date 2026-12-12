@@ -11,7 +11,7 @@ export function SaludoApp() {
           <Personaje agente="coordinador" tam={34} />
         </span>
         <span className="min-w-0">
-          <b className="font-extrabold">Hola.</b> Tu equipo está listo para tu caso.
+          <b className="font-extrabold">Hola.</b> Tu equipo está listo.
         </span>
       </p>
       <EnlaceBoton href="/mis-casos" variante="secundario" pequeno className="max-sm:w-full">
