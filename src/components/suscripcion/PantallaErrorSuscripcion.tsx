@@ -1,7 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import { CircleAlert, ImageUp, RotateCw } from 'lucide-react';
+import { ImageUp, RotateCw } from 'lucide-react';
+import { TituloPantalla } from '../caso/TituloPantalla';
+import { CabezaEstado } from '../flujos/CabezaEstado';
+import { ChipEstado } from '../ui/ChipEstado';
 import { Boton } from '../ui/Boton';
 import { EnlaceBoton } from '../ui/EnlaceBoton';
 import { Tarjeta } from '../ui/Tarjeta';
@@ -29,13 +32,10 @@ export function PantallaErrorSuscripcion({ error, onReintentar }: Props) {
 
   return (
     <Tarjeta como="section" className="mx-auto grid w-full max-w-[560px] animate-aparecer gap-4" aria-labelledby="titulo-error">
-      <span aria-hidden className="grid size-11 place-items-center rounded-full bg-error-bg text-error-fg">
-        <CircleAlert className="size-6" />
-      </span>
-      <h1 id="titulo-error" className="text-[28px] leading-[1.2] font-bold tracking-[-0.02em] text-balance lg:text-[34px] lg:leading-[1.15]">
-        No pudimos dejar listo tu aviso
-      </h1>
-      <p role="alert" className="aviso-rojo text-lg">{problema ?? error.mensaje}</p>
+      <CabezaEstado agente="coordinador"><ChipEstado estado="problema" /></CabezaEstado>
+      {/* Título de error: sin cursiva (regla de E.7). */}
+      <div id="titulo-error"><TituloPantalla>No pudimos dejar listo tu aviso</TituloPantalla></div>
+      <p role="alert" className="rl-aviso rl-aviso--error text-lg">{problema ?? error.mensaje}</p>
       {salida === 'subir_captura' ? (
         <EnlaceBoton href="/suscripcion" bloque><ImageUp aria-hidden /> Subir otra captura</EnlaceBoton>
       ) : salida === 'empezar_de_nuevo' ? (

@@ -1,3 +1,4 @@
+import { FastForward } from 'lucide-react';
 import type { Aviso } from '@/contracts';
 import { rotuloAdelanto } from './textosSuscripcion';
 
@@ -12,10 +13,12 @@ export function RotuloAdelanto({ aviso, conFechaReal = false }: Props) {
   const rotulo = rotuloAdelanto(aviso);
   if (!rotulo) return null;
   return (
-    <p className="aviso-ambar">
-      <span aria-hidden>⏩ </span>
-      <span className="font-semibold">{rotulo.texto}</span>
-      {conFechaReal && <span className="block">{rotulo.enLaVidaReal}</span>}
+    <p className="rl-aviso rl-aviso--turn flex items-start gap-2">
+      <FastForward aria-hidden className="mt-0.5 size-5 shrink-0" />
+      <span className="min-w-0">
+        <span className="font-bold">{rotulo.texto}</span>
+        {conFechaReal && <span className="block">{rotulo.enLaVidaReal}</span>}
+      </span>
     </p>
   );
 }

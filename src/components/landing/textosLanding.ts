@@ -1,5 +1,6 @@
-// Textos de la landing (direccion.md §5 con la addenda §11: concretos, sin tríadas ni lemas).
+// Textos de la landing (marca 2.0: docs/diseno/v3/landing.html con las decisiones de alineación 2, 7, 8 y 9).
 // Sin cifras propias: solo datos de la ley y del caso de demostración de Mariana.
+import type { AgenteId } from '@/contracts';
 import type { ConfigEntrada } from '../entrada/motorEntrada';
 import { opcionesTipo, type TipoElegible } from '../entrada/motorEntrada';
 
@@ -34,61 +35,61 @@ export function queTraer(config: ConfigEntrada): string {
   return `${cosas.length > 1 ? `${cosas.slice(0, -1).join(', ')}, o ${cosas.at(-1)}` : cosas[0]}.`;
 }
 
-// ── S2 · Caminos: lista editorial, una fila por camino, con un caso concreto (§11.3) ─────────
-export type CaminoId = 'falla' | 'plazos' | 'vuelo' | 'cobro' | 'suscripcion';
-
-export const CAMINOS: readonly { id: CaminoId; titulo: string; caso: string }[] = [
-  {
-    id: 'falla',
-    titulo: 'Algo salió malo',
-    caso: 'Una pantalla de $8,999 que dejó de encender a las dos semanas. La carta pide el cambio por una nueva y cita los artículos 92 y 93 de la Ley Federal de Protección al Consumidor.',
-  },
-  {
-    id: 'plazos',
-    titulo: 'Tus plazos',
-    caso: 'Si la recibiste el 23 de noviembre, puedes reclamar por la falla hasta el 23 de enero. Te escribimos antes de esa fecha.',
-  },
-  {
-    id: 'vuelo',
-    titulo: 'Tu vuelo',
-    caso: 'Si la aerolínea canceló o retrasó tu vuelo por su culpa, el artículo 47 Bis de la Ley de Aviación Civil fija un mínimo que te debe. Lo calculamos con el precio de tu boleto.',
-  },
-  {
-    id: 'cobro',
-    titulo: 'Un cobro de más',
-    caso: 'El mismo cargo aparece dos veces en tu estado de cuenta. Escribimos la aclaración para el banco, que puedes pedir hasta 90 días naturales después de la fecha de corte.',
-  },
-  {
-    id: 'suscripcion',
-    titulo: 'Tu prueba gratis',
-    caso: 'Un día antes de que te cobren, te llega la solicitud de cancelación ya escrita. Si quieres seguir con el servicio, no la envías.',
-  },
+// ── Fila de anclas (E.6-24: enlaces al empezar la landing, no una barra fija) ────────────────
+export const ANCLAS: readonly { href: string; texto: string }[] = [
+  { href: '#equipo', texto: 'El equipo' },
+  { href: '#como', texto: 'Cómo trabaja' },
+  { href: '#carta', texto: 'Tu carta' },
+  { href: '#confianza', texto: 'Confianza' },
 ];
 
-/** Solo los caminos encendidos (mismas banderas que la entrada). */
-export function caminosEncendidos(config: ConfigEntrada): CaminoId[] {
-  const encendido: Record<CaminoId, boolean> = {
-    falla: true,
-    plazos: config.plazos,
-    vuelo: config.vuelos,
-    cobro: config.cobros,
-    suscripcion: config.suscripciones,
-  };
-  return CAMINOS.map(c => c.id).filter(id => encendido[id]);
-}
+// ── Equipo: los siete en el orden real de trabajo, con su frase del libro de marca ──────────
+// Nombres y oficios salen de textos.ts. El Mensajero no lleva personaje (decisión 7) y no va aquí.
+export const EQUIPO: readonly { agente: AgenteId; frase: string }[] = [
+  { agente: 'coordinador', frase: '«Escucha ya entendió. Lector, te toca el ticket.»' },
+  { agente: 'lector', frase: '«Ya leí tu ticket: Coppel, 21 de noviembre.»' },
+  { agente: 'escucha', frase: '«Te escuché. ¿Qué día dejó de prender?»' },
+  { agente: 'derechos', frase: '«Sí, tienes derecho. Puedes reclamar hasta el 23 de enero.»' },
+  { agente: 'detective', frase: '«Encontré dónde reclamar: atención a clientes.»' },
+  { agente: 'redactor', frase: '«Tu carta está lista. Pide el cambio y cita la ley.»' },
+  { agente: 'revisor', frase: '«Revisé fechas y montos. Todo calza.»' },
+];
 
-// ── S6 · Después ──────────────────────────────────────────────────────────────────────────
-export function frasesSeguimiento(conChile: boolean): readonly string[] {
-  return [
-    'Antes de que venza un plazo te escribimos, con el siguiente paso ya redactado.',
-    conChile
-      ? 'Si la tienda no contesta, te dejamos escrita la queja para Profeco, o el reclamo para el SERNAC, con los pasos para presentarla. Quien la presenta eres tú.'
-      : 'Si la tienda no contesta, te dejamos escrita la queja para Profeco con los pasos para presentarla. Quien la presenta eres tú.',
-    'No hay cuenta que crear: tus casos quedan en este dispositivo y vuelves a ellos desde el enlace que te llega al correo.',
-  ];
-}
+// ── Cómo trabaja: tres pasos y el hilo del caso de demostración de Mariana ──────────────────
+export const PASOS_COMO: readonly { titulo: string; texto: string }[] = [
+  { titulo: 'Cuentas qué pasó.', texto: 'Con tus palabras y una foto del ticket.' },
+  { titulo: 'El equipo revisa.', texto: 'Datos, derechos y plazos, cada uno comparado con tu ticket y con la ley.' },
+  { titulo: 'Apruebas y se envía.', texto: 'Antes de que venza un plazo te escribimos, con el siguiente paso ya redactado.' },
+];
 
-// ── S7 · Límites ──────────────────────────────────────────────────────────────────────────
+export const RELATO_HILO = 'Compré una pantalla en Coppel y a las dos semanas dejó de encender. Quiero que me la cambien.';
+
+/** Lo que dice cada agente en el hilo. Entre «[ ]» va lo que se resalta (dato comparado con el ticket o la ley). */
+export const HILO: readonly { agente: AgenteId; texto: string }[] = [
+  { agente: 'coordinador', texto: 'Recibí tu caso. Lector y Escucha, empiezan ustedes.' },
+  { agente: 'lector', texto: 'Ya leí tu ticket: [Coppel], folio [0045127], pantalla de 55" por [$8,999.00].' },
+  { agente: 'escucha', texto: 'Te escuché: la recibiste el [23 de noviembre] y dejó de encender el [7 de diciembre].' },
+  { agente: 'derechos', texto: 'Sí, tienes derecho: [artículos 92 y 93]. Puedes reclamar hasta el [23 de enero].' },
+  { agente: 'detective', texto: 'Encontré dónde reclamar: atención a clientes de Coppel.' },
+  { agente: 'redactor', texto: 'Tu carta está lista. Pide el cambio por una nueva y cita la ley.' },
+  { agente: 'revisor', texto: 'Revisé fechas, folio y monto contra tu ticket. Todo calza. Falta tu aprobación.' },
+];
+
+// ── Carta de ejemplo (caso de demostración; sin selector de tono, decisión 8) ───────────────
+export const CARTA_DEMO: readonly string[] = [
+  'A quien corresponda:',
+  'El [23 de noviembre de 2026] recibí una Pantalla LED 55" 4K Smart Vista V55U (ticket con folio [0045127]) por [$8,999.00 MXN]. El [7 de diciembre de 2026] dejó de encender.',
+  'Con base en los [artículos 82, 92 y 93] de la Ley Federal de Protección al Consumidor, solicito el cambio del producto por uno nuevo.',
+  'Mariana Torres',
+];
+export const NOTA_REVISOR = '«Revisé fechas y montos. Todo calza.»';
+export const CHECKS_CARTA: readonly string[] = [
+  'Fechas y montos comparados con tu ticket',
+  'Artículos de la ley citados, con su fuente',
+  'A quién va: el canal que encontró el Detective',
+];
+
+// ── Confianza: los límites de siempre, sin cambiar una palabra, en tres columnas ────────────
 export const NUNCA: readonly string[] = [
   'Entrar a tu cuenta, a tu banco o a tu correo. No pedimos contraseñas ni datos de tu tarjeta.',
   'Enviar algo que no aprobaste.',
@@ -96,8 +97,11 @@ export const NUNCA: readonly string[] = [
   'Presentar nada ante la autoridad. Te dejamos la queja escrita y los pasos; quien la presenta eres tú.',
   'Prometer resultados. Pides lo que te corresponde y la empresa o el banco decide.',
 ];
+/** Cada columna agrupa frases de NUNCA por su índice; el texto no se toca. */
+export const CONFIANZA: readonly { titulo: string; nunca: readonly number[]; privacidad?: true }[] = [
+  { titulo: 'Nada sale sin tu sí', nunca: [1, 3] },
+  { titulo: 'Tus datos, tuyos', nunca: [0], privacidad: true },
+  { titulo: 'Sin promesas', nunca: [2, 4] },
+];
 /** Otra redacción que la del pie, para no repetir su texto. */
 export const NOTA_LIMITES = 'En esta demostración, los envíos llegan a un buzón de prueba.';
-
-// ── S3 · Equipo (los nombres y oficios salen de textos.ts) ───────────────────────────────
-export const MENSAJERO = { nombre: 'Mensajero', oficio: 'Envía la carta cuando la apruebas' } as const;

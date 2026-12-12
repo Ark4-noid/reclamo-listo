@@ -9,7 +9,9 @@ const CLAVE = 'rl.casos.v1';
 const VENCIDO = 'caso_vencido_00000000000000';
 const MENSAJE = 'Si hay casos con ese correo, te llegan en unos minutos.';
 
-const botonMisCasos = (page: Page) => page.getByRole('banner').getByRole('link', { name: /^Mis casos/ });
+// La navegación ya no cuenta todos los casos (ficha 12: la insignia solo avisa de pendientes, y hoy no hay dato).
+const botonMisCasos = (page: Page) =>
+  page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: /^Mis casos/ });
 // Marca 2.0: la lista va en grupos («Te toca a ti», «En curso», «Cerrados»); cada fila es un <li data-caso>.
 const filas = (page: Page) => page.getByRole('main').locator('li[data-caso]');
 
@@ -49,7 +51,7 @@ test.describe('Mis casos', () => {
     await page.goto('/');
     await expect(botonMisCasos(page)).toHaveAccessibleName('Mis casos');
     await abrirCaso(page, id);
-    await expect(botonMisCasos(page)).toHaveAccessibleName('Mis casos · 1');
+    await expect(botonMisCasos(page)).toHaveAccessibleName('Mis casos');
 
     await page.goto('/mis-casos');
     await expect(filas(page)).toHaveCount(1);
@@ -86,7 +88,6 @@ test.describe('Mis casos', () => {
     await expect(vencida).toContainText('Este caso ya no está guardado.');
     await vencida.getByRole('button', { name: 'Quitar Casa Norte de este dispositivo' }).click();
     await expect(filas(page)).toHaveCount(2);
-    await expect(botonMisCasos(page)).toHaveAccessibleName('Mis casos · 2');
   });
 
   test('EV-43 · quitar de este dispositivo no borra el caso', async ({ page, request }) => {

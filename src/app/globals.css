@@ -525,6 +525,47 @@
 }
 
 /* =========================================================
+   Bloque E · flujos fuera de maqueta (suscripciones, cobros, vuelos, plazos, acciones y estados)
+   Reglas nuevas, solo con tokens. Reemplazan en estos flujos a .aviso-ambar, .aviso-rojo y .enlace del MVP.
+   ========================================================= */
+@layer components {
+  /* Aviso dentro de una tarjeta: tinte del estado, texto del estado y borde del mismo tono. */
+  .rl-aviso { border: 1px solid transparent; border-radius: var(--ui-radius-md); padding: 12px 14px; }
+  .rl-aviso--turn { background: var(--ui-turn-bg); color: var(--ui-turn-fg); border-color: color-mix(in srgb, var(--ui-turn-fg) 35%, transparent); }
+  .rl-aviso--error { background: var(--ui-error-bg); color: var(--ui-error-fg); border-color: color-mix(in srgb, var(--ui-error-fg) 45%, transparent); }
+  /* Enlace de texto con zona de toque de 44 px: tinta subrayada, como el botón fantasma del libro. */
+  .rl-enlace {
+    display: inline-flex; align-items: center; min-height: 44px; min-width: 44px;
+    font-weight: 700; color: var(--ui-primary); text-decoration: underline; text-underline-offset: 4px;
+  }
+  .rl-enlace:disabled { cursor: not-allowed; color: var(--ui-muted); }
+  /* Burbuja de pregunta de un agente: papel con una esquina corta hacia el personaje. */
+  .rl-burbuja {
+    background: var(--ui-surface); border: 1px solid var(--ui-line); box-shadow: var(--ui-shadow-sm);
+    border-radius: 6px var(--ui-radius-lg) var(--ui-radius-lg) var(--ui-radius-lg);
+  }
+  @media (min-width: 40rem) {
+    .rl-burbuja { border-radius: var(--ui-radius-lg) var(--ui-radius-lg) var(--ui-radius-lg) 6px; }
+  }
+  /* Cifra protagonista de un flujo (compensación, fecha de un plazo): serif 400, nunca en negrita. */
+  .rl-cifra { font-family: var(--ui-font-display); font-weight: 400; letter-spacing: -0.01em; line-height: 1; color: var(--ui-text); }
+}
+
+/* =========================================================
+   Bloque C · navegación (src/components/marco)
+   En celular hay una sola barra fija abajo. Si la pantalla trae la suya (deshacer, aprobar), la barra
+   de pestañas se esconde y el marco suelta el espacio que le guardaba.
+   Una barra fija de acción nueva se anuncia con el atributo data-barra-accion.
+   ========================================================= */
+@media (width < 64rem) {
+  .rl-marco { padding-bottom: calc(3.5rem + env(safe-area-inset-bottom)); }
+  body:has(:is([data-barra-accion], [data-barra-deshacer], #contenido .sticky.bottom-0, #contenido .fixed.bottom-0)) {
+    .rl-pestanas { display: none; }
+    .rl-marco { padding-bottom: 0; }
+  }
+}
+
+/* =========================================================
    Marca 2.0 · Bloque B: flujo principal del caso
    Reglas nuevas, al final para ganarle por orden a las de arriba sin reescribirlas.
    ========================================================= */

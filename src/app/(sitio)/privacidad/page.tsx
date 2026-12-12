@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Ban, Clock, EyeOff, Trash2 } from 'lucide-react';
+import { TituloPantalla } from '@/components/caso/TituloPantalla';
 import { Tarjeta } from '@/components/ui/Tarjeta';
 
 export const metadata: Metadata = { title: 'Privacidad · Reclamo Listo' };
@@ -24,17 +24,19 @@ const NO_PEDIMOS = [
 export default function Privacidad() {
   return (
     <main className="mx-auto grid w-full max-w-[1120px] gap-8 px-4 pt-6 pb-10 md:px-6 lg:px-8 lg:pt-8">
-      <header className="grid max-w-[68ch] gap-3">
-        <h1 className="text-3xl font-bold text-balance lg:text-4xl">Privacidad</h1>
-        <p className="text-lg text-muted">
-          Guardamos lo justo para hacer tu trámite y lo borramos solo. <strong className="text-text">Tu reclamo no se publica.</strong>
-        </p>
-      </header>
+      <TituloPantalla
+        bajada={
+          <>
+            Guardamos lo justo para hacer tu trámite y lo borramos solo. <strong className="text-text">Tu reclamo no se publica.</strong>
+          </>
+        }
+      >
+        Privacidad
+      </TituloPantalla>
 
       <div className="grid gap-5 lg:grid-cols-2 lg:gap-8">
         <Tarjeta como="section" aria-labelledby="guardamos" className="grid content-start gap-3">
-          <h2 id="guardamos" className="flex items-center gap-2.5 text-xl font-bold">
-            <Clock aria-hidden className="size-[22px] shrink-0 text-primary" />
+          <h2 id="guardamos" className="text-2xl">
             Qué guardamos y por cuánto tiempo
           </h2>
           <dl className="grid">
@@ -53,8 +55,7 @@ export default function Privacidad() {
         </Tarjeta>
 
         <Tarjeta como="section" aria-labelledby="no-pedimos" className="grid content-start gap-3">
-          <h2 id="no-pedimos" className="flex items-center gap-2.5 text-xl font-bold">
-            <Ban aria-hidden className="size-[22px] shrink-0 text-primary" />
+          <h2 id="no-pedimos" className="text-2xl">
             Qué no te pedimos
           </h2>
           <ul className="grid gap-2">
@@ -69,8 +70,7 @@ export default function Privacidad() {
         </Tarjeta>
 
         <Tarjeta como="section" aria-labelledby="quitar" className="grid content-start gap-3">
-          <h2 id="quitar" className="flex items-center gap-2.5 text-xl font-bold">
-            <Trash2 aria-hidden className="size-[22px] shrink-0 text-primary" />
+          <h2 id="quitar" className="text-2xl">
             Cómo quitar un caso de este dispositivo
           </h2>
           <p className="max-w-[68ch]">
@@ -80,8 +80,7 @@ export default function Privacidad() {
         </Tarjeta>
 
         <Tarjeta como="section" aria-labelledby="publica" className="grid content-start gap-3">
-          <h2 id="publica" className="flex items-center gap-2.5 text-xl font-bold">
-            <EyeOff aria-hidden className="size-[22px] shrink-0 text-primary" />
+          <h2 id="publica" className="text-2xl">
             Tu reclamo no se publica
           </h2>
           <p className="max-w-[68ch]">

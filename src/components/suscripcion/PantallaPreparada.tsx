@@ -5,6 +5,7 @@ import type { ContactoSuscripcionPeticion, Suscripcion } from '@/contracts';
 import { useEffect, useState, type FormEvent } from 'react';
 import { BellRing, Hand, Zap } from 'lucide-react';
 import { guardarPersona, leerPersona } from '../borrador';
+import { TituloPantalla } from '../caso/TituloPantalla';
 import { Boton } from '../ui/Boton';
 import { Campo } from '../ui/Campo';
 import { ChipEstado } from '../ui/ChipEstado';
@@ -88,14 +89,9 @@ export function PantallaPreparada({ suscripcion, onContacto }: Props) {
   return (
     <div className="grid animate-aparecer items-start gap-5 lg:grid-cols-[7fr_5fr] lg:gap-8">
       <div className="grid gap-4">
-        <div className="grid gap-2">
-          <h1 className="text-[28px] leading-[1.2] font-bold tracking-[-0.02em] text-balance lg:text-[34px] lg:leading-[1.15]">
-            {TITULO_PREPARADA}
-          </h1>
-          <p className="max-w-[60ch] text-lg text-muted">{BAJADA_PREPARADA}</p>
-        </div>
+        <TituloPantalla destacada="captura" bajada={BAJADA_PREPARADA}>{TITULO_PREPARADA}</TituloPantalla>
 
-        <LineaTiempoSuscripcion hitos={lineaDeTiempo(suscripcion)} />
+        <LineaTiempoSuscripcion hitos={lineaDeTiempo(suscripcion)} teToca />
 
         <Tarjeta como="section" turno className="grid gap-3" aria-labelledby="titulo-te-toca">
           <h2 id="titulo-te-toca" className="sr-only">¿A quién le avisamos?</h2>
@@ -126,9 +122,9 @@ export function PantallaPreparada({ suscripcion, onContacto }: Props) {
               error={errores.correo}
             />
             {pidioDecidir && (
-              <p role="status" className="aviso-ambar">Para decidir, primero dinos a quién avisamos.</p>
+              <p role="status" className="rl-aviso rl-aviso--turn">Para decidir, primero dinos a quién avisamos.</p>
             )}
-            {problema && <p role="alert" className="aviso-rojo">{problema}</p>}
+            {problema && <p role="alert" className="rl-aviso rl-aviso--error">{problema}</p>}
             <Boton type="submit" disabled={enviando} className="lg:justify-self-start">
               <BellRing aria-hidden />
               {enviando ? 'Enviando…' : 'Avísame aquí'}

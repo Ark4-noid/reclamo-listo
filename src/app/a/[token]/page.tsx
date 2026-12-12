@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import type { OpcionAccion } from '@/contracts';
 import { AvisoAccion } from '@/components/acciones/AvisoAccion';
 import { ConfirmarAccion } from '@/components/acciones/ConfirmarAccion';
 import { MarcoAccion } from '@/components/acciones/MarcoAccion';
@@ -19,6 +20,9 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false, nocache: true },
   referrer: 'no-referrer',
 };
+
+/** E.7: la cursiva va en lo que la persona ya resolvió; «no te han respondido» no la lleva. */
+const DESTACADA_DECISION: Partial<Record<OpcionAccion, string>> = { resuelto: 'resolvió', cancelar: 'cancelas', mantener: 'mantienes' };
 
 type Props = {
   params: Promise<{ token: string }>;
@@ -62,7 +66,7 @@ export default async function PaginaAccion({ params, searchParams }: Props) {
       break;
     case 'decidido':
       contenido = (
-        <AvisoAccion kicker={titulo(e.vista)} titulo={yaDecidido(e.decision)} salida={{ href: e.destino, texto: abrir(e.vista.t) }} />
+        <AvisoAccion kicker={titulo(e.vista)} titulo={yaDecidido(e.decision)} destacada={DESTACADA_DECISION[e.decision]} salida={{ href: e.destino, texto: abrir(e.vista.t) }} />
       );
       break;
     case 'en_curso':
