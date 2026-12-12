@@ -13,6 +13,7 @@ import { TextoEscalamiento } from './TextoEscalamiento';
 import { TRAMITE } from './escalamiento/tramite';
 import { urlPdf } from './clienteApi';
 import { cuandoSeEnvio } from './cuandoSeEnvio';
+import { textoCopia, textoRecordatorio } from './promesaCorreo';
 import { FilaPunteada, ListaPunteada } from './ui/FilaPunteada';
 
 type Props = {
@@ -52,7 +53,7 @@ export function PantallaEnviado({ caso, onYaRespondieron }: Props) {
         <LineaTiempo
           hitos={[
             { estado: 'hecho', cuando: cuandoSeEnvio(envio.enviadoEn ?? caso.actualizadoEn, caso.pais, new Date()), texto: `Carta enviada a ${envio.para}` },
-            { estado: 'pendiente', cuando: fechaRecordatorio, texto: 'Te recordamos revisar si te respondieron. Respondes desde el correo.' },
+            { estado: 'pendiente', cuando: fechaRecordatorio, texto: textoRecordatorio(seguimiento) },
             { estado: 'eventual', cuando: 'Si no responden', texto: tramite.yaEscrito },
           ]}
         />
@@ -72,6 +73,8 @@ export function PantallaEnviado({ caso, onYaRespondieron }: Props) {
             <FilaPunteada etiqueta="Adjuntos">reclamo.pdf, {nombreFotoDe(caso.tipo)}.jpg</FilaPunteada>
             <FilaPunteada etiqueta="Te responden a">{caso.persona.correo}</FilaPunteada>
           </ListaPunteada>
+          {/* B2: solo se dice que hubo copia si de verdad salió hacia la persona. */}
+          <p className="text-[15px] text-muted">{textoCopia(envio, caso.persona.correo)}</p>
           {/* El aviso de demostración queda a la vista: sin él, parecería que la carta llegó a la empresa. */}
           <p className="flex items-start gap-2 rounded-md bg-turn-bg p-3 text-[15px] text-turn-fg">
             <FlaskConical aria-hidden className="mt-0.5 size-[18px] shrink-0" />

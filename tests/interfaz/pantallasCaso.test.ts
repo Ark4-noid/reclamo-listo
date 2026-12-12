@@ -96,7 +96,9 @@ describe('textos ante la autoridad', () => {
       .concat(readdirSync(join(dir, 'caso')).map(f => readFileSync(join(dir, 'caso', f), 'utf8')))
       .join('\n');
     expect(fuentes).not.toMatch(/con un toque/i);
-    expect(fuentes).toContain('Respondes desde el correo');
+    // El texto del recordatorio vive en promesaCorreo.ts: solo se promete el correo si de verdad se programó (B2).
+    expect(readFileSync(join(dir, 'promesaCorreo.ts'), 'utf8')).toContain('Respondes desde el correo');
+    expect(readFileSync(join(dir, 'PantallaEnviado.tsx'), 'utf8')).toContain('textoRecordatorio(seguimiento)');
     expect(readFileSync(join(dir, 'PantallaEnviado.tsx'), 'utf8')).toContain('buzón de prueba');
   });
 });

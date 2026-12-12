@@ -10,6 +10,7 @@ import { TituloPantalla } from '@/components/caso/TituloPantalla';
 import { urlPdf } from '@/components/clienteApi';
 import { cuandoSeEnvio } from '@/components/cuandoSeEnvio';
 import { LineaTiempo } from '@/components/LineaTiempo';
+import { textoCopia, textoRecordatorio } from '@/components/promesaCorreo';
 import { TextoEscalamiento } from '@/components/TextoEscalamiento';
 import { PasosBanco } from './PasosBanco';
 
@@ -36,11 +37,11 @@ export function EnviadoCobro({ caso, onYaRespondieron }: Props) {
         <LineaTiempo
           hitos={[
             banco
-              ? { estado: 'hecho', cuando, texto: `Guardamos tu solicitud y te mandamos una copia a ${caso.persona.correo}` }
+              ? { estado: 'hecho', cuando, texto: envio.copiaALaPersona ? `Guardamos tu solicitud y te mandamos una copia a ${caso.persona.correo}` : 'Guardamos tu solicitud. Descárgala en PDF para presentarla.' }
               : { estado: 'hecho', cuando, texto: `Carta enviada a ${envio.para}` },
             banco
               ? { estado: 'pendiente', cuando: 'Ahora', texto: 'Preséntala en el canal de aclaraciones de tu banco: su aplicación, su sitio o una sucursal.' }
-              : { estado: 'pendiente', cuando: recordatorio, texto: 'Te recordamos revisar si te respondieron. Respondes desde el correo.' },
+              : { estado: 'pendiente', cuando: recordatorio, texto: textoRecordatorio(seguimiento) },
             { estado: 'eventual', cuando: banco ? 'Si tu banco no responde' : 'Si no responden', texto: `Tienes el texto listo para tu queja ante ${organismo}; la presentas tú.` },
           ]}
         />
@@ -53,6 +54,8 @@ export function EnviadoCobro({ caso, onYaRespondieron }: Props) {
           <p><b>Para:</b> {envio.para} (buzón de prueba)</p>
           <p><b>Asunto:</b> {envio.asunto}</p>
           <p><b>Adjuntos:</b> reclamo.pdf (sin tu captura)</p>
+          {/* B2: solo se dice que hubo copia si de verdad salió hacia la persona. */}
+          <p className="text-muted">{textoCopia(envio, caso.persona.correo)}</p>
           <p className="mt-2 flex items-start gap-2 rounded-md bg-primary-soft p-3">
             <FlaskConical aria-hidden className="mt-0.5 size-4 shrink-0" />
             <span><b>Modo demostración:</b> el correo se envía a un buzón de prueba, no {banco ? 'a tu banco' : 'al comercio'}.</span>

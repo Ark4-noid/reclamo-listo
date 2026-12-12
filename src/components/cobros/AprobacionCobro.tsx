@@ -17,7 +17,7 @@ import { ListaMovimientos } from './ListaMovimientos';
 import { PasosBanco } from './PasosBanco';
 import { PlazoBanco } from './PlazoBanco';
 import { TarjetaVia } from './TarjetaVia';
-import { AVISO_DEMO, AVISO_PRIVACIDAD, avisoBuzon, loQueVimos, tituloCobro } from './textosCobro';
+import { AVISO_DEMO, AVISO_PRIVACIDAD, avisoBuzon, ayudaCorreo, loQueVimos, tituloCobro } from './textosCobro';
 
 type Props = { caso: Caso; hoy: Fecha; alCambiar: () => void };
 
@@ -94,7 +94,7 @@ export function AprobacionCobro({ caso, hoy, alCambiar }: Props) {
             <div className="flex flex-col gap-3">
               <Campo {...campos.nombre} etiqueta="Tu nombre" value={nombre} onChange={e => setNombre(e.target.value)} />
               <Campo {...campos.correo} etiqueta="Tu correo" value={correo} onChange={e => setCorreo(e.target.value)}
-                ayuda="Te mandamos una copia y el recordatorio." />
+                ayuda={ayudaCorreo(banco)} />
             </div>
           )}
           {pasos && <PasosEnvio resultado={pasos} />}
