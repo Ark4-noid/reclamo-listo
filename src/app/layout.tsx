@@ -7,8 +7,12 @@ export const metadata: Metadata = {
   title: 'Reclamo Listo',
   description: 'Sube una foto. Nosotros hacemos el trámite.',
   icons: {
-    icon: [{ url: '/icono.svg', type: 'image/svg+xml' }],
-    apple: [{ url: '/apple-icon.png', sizes: '180x180', type: 'image/png' }],
+    // «?v=2»: los navegadores guardan el ícono por URL; así se descarta el de la marca anterior.
+    icon: [
+      { url: '/icono.svg?v=2', type: 'image/svg+xml' },
+      { url: '/favicon.ico?v=2', sizes: '48x48' },
+    ],
+    apple: [{ url: '/apple-icon.png?v=2', sizes: '180x180', type: 'image/png' }],
   },
 };
 
