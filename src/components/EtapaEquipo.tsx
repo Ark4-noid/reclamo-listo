@@ -49,7 +49,7 @@ export function EtapaEquipo({ numero, id, estado, tarjetas, aLaVez, pais, nivel 
 
   if (estado === 'activa') {
     return (
-      <section ref={seccion} aria-label={`Etapa ${numero}: ${nombre}, en curso`} data-etapa={estado} className="rl-rail-i flex scroll-mt-4 animate-aparecer flex-col gap-3">
+      <section ref={seccion} aria-label={`Etapa ${numero}: ${nombre}, en curso`} data-etapa={estado} className="rl-rail-i flex scroll-mt-32 animate-aparecer flex-col gap-3">
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-1">
           <NumeroEtapa numero={numero} estado={estado} />
           <Titulo className="font-sans text-[15px] font-bold tracking-normal text-text">{nombre}</Titulo>

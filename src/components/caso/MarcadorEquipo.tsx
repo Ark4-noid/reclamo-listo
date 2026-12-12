@@ -44,7 +44,9 @@ export function MarcadorEquipo({ tablero }: Props) {
   const ahora = fraseAhora(tablero);
 
   return (
-    <div className="rl-marcador flex flex-col gap-2.5">
+    // En celular queda fijo arriba, en una barra de vidrio (el tablero es el único lugar con vidrio, §11):
+    // así, con scroll, siempre se ve quién trabaja (dirección v2 §4.4, punto 9).
+    <div className="rl-marcador sticky top-0 z-10 -mx-4 flex flex-col gap-2 border-b border-glass-line bg-glass px-4 py-3 backdrop-blur-[20px] md:-mx-6 md:px-6 lg:static lg:mx-0 lg:gap-2.5 lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <p className="text-base tabular-nums text-text">
           <span className="font-bold">{listos} de {tarjetas.length}</span> listos
@@ -55,7 +57,7 @@ export function MarcadorEquipo({ tablero }: Props) {
           ))}
         </div>
       </div>
-      {ahora && <p aria-hidden data-ahora={ahora} className="rl-ahora" />}
+      {ahora && <p aria-hidden data-ahora={ahora} className="rl-ahora max-lg:truncate" />}
     </div>
   );
 }
