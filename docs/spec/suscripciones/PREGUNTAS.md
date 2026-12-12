@@ -1,5 +1,7 @@
 # Preguntas para Daniel
 
+> **Histórico:** describe el plan del día 10-12-2026; el comportamiento actual está en [la arquitectura técnica](../../tecnica/arquitectura.md). Sus estimaciones, banderas de despliegue y contratos propuestos no son una descripción del estado actual.
+
 Ninguna bloquea el paquete N0. Cada una trae el supuesto con el que se sigue trabajando.
 
 ## Decisiones que conviene confirmar

@@ -1,5 +1,7 @@
 # L0 · Verificación de la base legal contra el texto oficial
 
+> **Histórico:** describe el plan del día 11-12-2026; el comportamiento actual está en [la arquitectura técnica](../../tecnica/arquitectura.md). Sus estimaciones, banderas de despliegue y contratos propuestos no son una descripción del estado actual.
+
 Corte L0, 11-12-2026. Cada norma marcada ◐ en `06`, `07` y `08` se leyó en una **fuente oficial**; ninguna reproducción privada cuenta como verificación. Los datos quedan en `src/legal/plazos.ts`, `src/legal/vuelos.mx.ts` y `src/legal/cobros.ts`, cada uno con `fuenteUrl`, `version`, `citaTextual` y `verificadoEl`. La prueba `tests/legal/normasVerificadas.test.ts` lo exige.
 
 ## Cómo se leyó

@@ -1,3 +1,5 @@
+> **Histórico:** describe la revisión de diseño del día 10-12-2026; el comportamiento actual está en [la arquitectura técnica](../tecnica/arquitectura.md). Los hallazgos y respuestas se conservan como evidencia de esa etapa, no como una lista de defectos vigentes.
+
 Revisión crítica de «Cancela a tiempo» — PR #33
 
 Revisé los ocho documentos de origin/spec-suscripciones, commit cfcebb2bd45d27e6026cb9e82b116567b4c7754a, contra origin/main c4cf0501fcf9aebc4be58076c65570f60a0eddb3 y su código de contratos, agentes, orquestación, servicios y rutas. Es una revisión de diseño: no ejecuté un módulo que todavía no existe ni modifiqué el repositorio. La separación Suscripcion/Caso es acertada y EventoCaso admite la secuencia propuesta si solo se usa caso.estado=procesando y caso.listo al cerrar; no hace falta ampliar EstadoCaso ni NormaId.

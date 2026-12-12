@@ -1,5 +1,7 @@
 # Recorrido en el navegador contra producción (servicios reales)
 
+> **Histórico:** describe el ensayo o informe del día 10-12-2026; el comportamiento actual está en [la arquitectura técnica](../tecnica/arquitectura.md). Las pruebas, errores y banderas de producción descritos corresponden a ese momento.
+
 10 de diciembre de 2026. Dos corridas, y solo dos, del flujo núcleo en `https://reclamo-listo-omega.vercel.app`, en Chromium a 390 px (Pixel 7), con `demo/mx` (relato escrito y `ticket-coppel.png`). Persona: Mariana Torres con un correo de `example.com`, que no está entre los destinatarios permitidos: no recibe copia ni recordatorio.
 
 Se hizo con un script suelto de Playwright, fuera de la suite: [`demo/recorrido/recorrido-real.mjs`](../../demo/recorrido/recorrido-real.mjs). No toca `playwright.config.ts` ni las pruebas con servicios falsos. **Cada corrida crea un caso y envía un correo real al buzón de demostración**: no se repite sin necesidad.

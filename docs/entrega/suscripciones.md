@@ -1,5 +1,7 @@
 # «Cancela a tiempo»: demo y prueba de punta a punta (paquete N4)
 
+> **Histórico:** describe el ensayo o informe del día 11-12-2026; el comportamiento actual está en [la arquitectura técnica](../tecnica/arquitectura.md). Las pruebas, errores y banderas de producción descritos corresponden a ese momento.
+
 Módulo de suscripciones, detrás de `SUSCRIPCIONES=1` (apagada en producción). Spec: `docs/spec/suscripciones/`.
 
 ## Caso de demo

@@ -1,5 +1,7 @@
 # 02 · Agentes y contratos (núcleo)
 
+> **Histórico:** describe el plan del día 10-12-2026; el comportamiento actual está en [la arquitectura técnica](../../tecnica/arquitectura.md). Sus estimaciones, banderas de despliegue y contratos propuestos no son una descripción del estado actual.
+
 Principio de construcción: **agregado nuevo, archivos nuevos**. `Suscripcion` no es un `Caso`. No se cambia ningún esquema, estado, transición ni invariante de reclamos, ni `EstadoCaso` ni `NormaId`. Lo compartido se usa tal cual: `EventoCaso`, `AgenteId`, `Persona`, `Efecto`, `Fecha`, `ServicioCorreo`, los filtros de `orchestrator/filtros.ts`, `leerPaginaSegura`, `crearPresupuesto`, `hoyEn` y el almacén de Redis con sus guiones actuales.
 
 Valen los principios de `../03-agentes.md`: el modelo propone y el código comprueba; lo que se muestra es lo que ocurrió; todo contenido externo es dato; lo que no hace un modelo se rotula.

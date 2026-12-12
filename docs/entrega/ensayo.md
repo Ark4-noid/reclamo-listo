@@ -1,5 +1,7 @@
 # Lista de comprobación del ensayo
 
+> **Histórico:** describe el ensayo o informe del día 10-12-2026; el comportamiento actual está en [la arquitectura técnica](../tecnica/arquitectura.md). Las pruebas, errores y banderas de producción descritos corresponden a ese momento.
+
 Para los ensayos del viernes (19:30–21:00), la toma de respaldo y la grabación del sábado. Sale de `docs/spec/01-guion-demo.md`, `docs/spec/08-riesgos.md` (sección 5) y los criterios de aceptación de `docs/spec/00-alcance.md`.
 
 Se ensaya en el **despliegue de Vercel**, con servicios reales, en 390 px. Un ensayo vale solo si se recorre completo sin tocar la consola. **Tres ensayos seguidos sin fallas** antes de grabar; si uno falla, la cuenta vuelve a cero.

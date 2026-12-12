@@ -1,5 +1,7 @@
 # 07 · Plan de construcción
 
+> **Histórico:** describe el plan del día 10-12-2026; el comportamiento actual está en [la arquitectura técnica](../tecnica/arquitectura.md). Sus estimaciones, banderas de despliegue y contratos propuestos no son una descripción del estado actual.
+
 Un paquete 0 que va primero y solo; después, cuatro paquetes en paralelo que no comparten archivos; un paquete 5 opcional. Cada paquete lo construye un orquestador distinto.
 
 **Orden de valor**: primero el caso de México completo con relato escrito. Todo lo demás (voz, Chile, panel) entra después, y solo si eso ya funciona.

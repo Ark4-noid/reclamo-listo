@@ -1,5 +1,7 @@
 # 01 · Flujo y pantallas
 
+> **Histórico:** describe el plan del día 10-12-2026; el comportamiento actual está en [la arquitectura técnica](../../tecnica/arquitectura.md). Sus estimaciones, banderas de despliegue y contratos propuestos no son una descripción del estado actual.
+
 Dos páginas nuevas y un enlace en el inicio. Mismas reglas de `../05-ui.md`: teléfono (390 px), una columna, «tú», sin jerga, área táctil de 44 px.
 
 - `/suscripcion` — Registrar la suscripción.

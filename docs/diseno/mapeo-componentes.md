@@ -1,5 +1,7 @@
 # Mapeo de componentes: libro de marca 2.0 y maquetas V3 contra el repo
 
+> **Histórico:** describe el encargo o la decisión de diseño del día 11-12-2026; el comportamiento actual está en [la arquitectura técnica](../tecnica/arquitectura.md). Las rutas y los componentes pueden haber cambiado después.
+
 Pasos 1 y 2 de `docs/diseno/encargo-alineacion.md`. Rama `marca-calida`, sin cambios de código. Fecha: 11-12-2026.
 
 Fuentes leídas completas: `docs/marca/libro-de-marca-2.html`, las 10 maquetas de `docs/diseno/v3/`, `landing.html`, `src/app/tokens.css`, `src/app/globals.css`, `src/app/fuentes.ts`, `src/components/marca/*`, `docs/spec/v2/03-marca-en-app.md` y el `git diff main...marca-calida --stat`. Del repo se leyeron enteros los archivos de `marca`, `marco`, `ui`, `landing`, `entrada` (CSS), `TarjetaAgente`, `HojaCarta`, `LineaTiempo`, `TituloPantalla`, `Kicker`; del resto (`caso`, `aprobacion`, `misCasos`, `plazos`, `cobros`, `vuelo`, `suscripcion`, `acciones`, `escalamiento`, páginas de `src/app`) se revisaron todas las líneas con clases, títulos, colores y estilos.

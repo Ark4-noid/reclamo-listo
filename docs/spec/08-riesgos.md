@@ -1,5 +1,7 @@
 # 08 · Riesgos y planes B
 
+> **Histórico:** describe el plan del día 10-12-2026; el comportamiento actual está en [la arquitectura técnica](../tecnica/arquitectura.md). Sus estimaciones, banderas de despliegue y contratos propuestos no son una descripción del estado actual.
+
 Ordenados por impacto en el video. Cada plan B ya está previsto en la spec. Los respaldos se validan igual que el camino principal y se identifican en pantalla.
 
 ## 1. Riesgos del flujo

@@ -1,5 +1,7 @@
 # Spec del módulo «Cancela a tiempo» (suscripciones)
 
+> **Histórico:** describe el plan del día 10-12-2026; el comportamiento actual está en [la arquitectura técnica](../../tecnica/arquitectura.md). Sus estimaciones, banderas de despliegue y contratos propuestos no son una descripción del estado actual.
+
 Segundo trámite de Reclamo Listo: la persona registra una prueba gratis y recibe un aviso un día antes del cobro, con la cancelación ya preparada. Ella solo decide **Cancelar** o **Mantener**.
 
 Esta es la versión de **núcleo recortado**, posterior a la revisión (`../../revision/03-revision-gpt-suscripciones.md`; respuesta punto por punto en `../../revision/04-respuesta-revision-suscripciones.md`). Se apoya en la spec principal (`../00-alcance.md` a `../09-panel-deska.md`) y no la reemplaza.

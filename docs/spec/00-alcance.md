@@ -1,5 +1,7 @@
 # 00 · Alcance del MVP
 
+> **Histórico:** describe el plan del día 10-12-2026; el comportamiento actual está en [la arquitectura técnica](../tecnica/arquitectura.md). Sus estimaciones, banderas de despliegue y contratos propuestos no son una descripción del estado actual.
+
 > Reclamo Listo — Deskathon 2026, equipo Shinsekai. Entrega interna: sábado 12-12 a las 13:00 (Santiago). Entrega oficial: 15:00.
 
 ## 1. Objetivo

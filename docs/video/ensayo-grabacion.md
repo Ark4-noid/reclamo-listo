@@ -1,5 +1,7 @@
 # Ensayo del grabador · 11 de diciembre de 2026
 
+> **Histórico:** describe el plan o ensayo de video del día 11-12-2026; el comportamiento actual está en [la arquitectura técnica](../tecnica/arquitectura.md). El video de entrega está enlazado en el README; este archivo no certifica el montaje final.
+
 El script está en [`scripts/video/grabar-recorrido.ts`](../../scripts/video/grabar-recorrido.ts).
 Uso, límites y preparación del envío: [`scripts/video/README.md`](../../scripts/video/README.md).
 

@@ -1,5 +1,7 @@
 # Registro de cambios del repositorio
 
+> **Histórico:** describe la revisión del repositorio del día 12-12-2026; el comportamiento actual está en [la arquitectura técnica](tecnica/arquitectura.md). La auditoría documentada corresponde a ese corte; no certifica cambios posteriores.
+
 Qué se quitó del árbol, qué se dejó de versionar y por qué. La historia de git no se reescribió: todo lo que aparece aquí se puede recuperar con `git log -- <ruta>` y `git show <commit>:<ruta>`.
 
 ## 12-12-2026 · Orden antes de hacer público el repositorio (rama `docs/repo-v2`)

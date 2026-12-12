@@ -1,5 +1,7 @@
 # Respuesta a la revisión de la spec (10-12-2026)
 
+> **Histórico:** describe la revisión de diseño del día 10-12-2026; el comportamiento actual está en [la arquitectura técnica](../tecnica/arquitectura.md). Los hallazgos y respuestas se conservan como evidencia de esa etapa, no como una lista de defectos vigentes.
+
 Responde a `01-revision-gpt-spec.md`. Se aplicaron los 16 puntos. No se rechazó ninguno; cuatro se aplicaron con un matiz, explicado abajo.
 
 ## 1. Qué se aplicó

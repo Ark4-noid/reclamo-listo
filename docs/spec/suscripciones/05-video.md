@@ -1,5 +1,7 @@
 # 05 · El módulo en el video
 
+> **Histórico:** describe el plan del día 10-12-2026; el comportamiento actual está en [la arquitectura técnica](../../tecnica/arquitectura.md). Sus estimaciones, banderas de despliegue y contratos propuestos no son una descripción del estado actual.
+
 **El video principal queda intacto.** El guion de `../01-guion-demo.md` no pierde ni un plano: aprobación, correo con PDF, recordatorio, Profeco y el panel de Deska se conservan completos. Son la evidencia del resultado obligatorio.
 
 El módulo entra de dos formas:

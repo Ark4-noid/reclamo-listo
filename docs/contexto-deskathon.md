@@ -1,5 +1,7 @@
 # Deskathon 2026 — tema y reglas (capturado el 10-12-2026, 16:17 Santiago)
 
+> **Histórico:** describe la captura de reglas del día 10-12-2026; el comportamiento actual está en [la arquitectura técnica](tecnica/arquitectura.md). No certifica el estado actual del evento ni de la entrega.
+
 Fuente: https://deskathon.deska.dev/en-vivo y /preguntas. Vigilancia de cambios activa hasta las 18:30.
 
 ## Tema: «Agentes para todos»

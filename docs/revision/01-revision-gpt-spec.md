@@ -1,3 +1,5 @@
+> **Histórico:** describe la revisión de diseño del día 10-12-2026; el comportamiento actual está en [la arquitectura técnica](../tecnica/arquitectura.md). Los hallazgos y respuestas se conservan como evidencia de esa etapa, no como una lista de defectos vigentes.
+
 **informe-revision-reclamo-listo.md**
 
 Es viable en 40 horas con un caso mexicano completo y recortes desde el inicio.  

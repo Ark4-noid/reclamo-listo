@@ -1,5 +1,7 @@
 # Preguntas para Daniel
 
+> **Histórico:** describe el plan del día 10-12-2026; el comportamiento actual está en [la arquitectura técnica](../tecnica/arquitectura.md). Sus estimaciones, banderas de despliegue y contratos propuestos no son una descripción del estado actual.
+
 Las tres primeras **bloquean la prueba de humo del paquete 0**, que corre el jueves en la noche. Cada una trae el supuesto con el que se siguió trabajando.
 
 Los valores de las claves van directo a las variables de entorno de Vercel y a `.env.local`. No se pegan en el repositorio ni en los documentos.
