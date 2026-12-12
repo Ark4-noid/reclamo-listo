@@ -36,7 +36,7 @@ type Props = {
 };
 
 // Contenido a lo ancho del marco: máximo 1120 px y margen de 16, 24 o 32 px (docs/spec/v2/02-ui-responsiva.md §1).
-const CONTENEDOR = 'mx-auto flex w-full max-w-[1120px] flex-col gap-5 px-4 pt-3 pb-12 md:px-6 lg:gap-8 lg:px-8 lg:pt-4 lg:pb-16';
+const CONTENEDOR = 'mx-auto flex w-full overflow-x-clip max-w-[1120px] flex-col gap-5 px-4 pt-3 pb-12 md:px-6 lg:gap-8 lg:px-8 lg:pt-4 lg:pb-16';
 
 /** En un vuelo, «no pudimos leer el ticket» no aplica: lo que falta es una foto del pase de abordar. */
 function errorDelTipo(caso: { tipo: string }, error: { codigo: CodigoError; mensaje: string }) {

@@ -39,7 +39,7 @@ export function EtapaEquipo({ numero, id, estado, tarjetas, aLaVez, pais, nivel 
 
   if (estado === 'pendiente') {
     return (
-      <section aria-label={`Etapa ${numero}: ${nombre}, todavía no empieza`} className="flex items-center gap-2.5 px-1 py-1 text-muted">
+      <section aria-label={`Etapa ${numero}: ${nombre}, todavía no empieza`} data-etapa={estado} className="rl-rail-i flex items-center gap-2.5 px-1 py-1 text-muted">
         <NumeroEtapa numero={numero} estado={estado} />
         <Titulo className="font-sans text-[15px] font-bold tracking-normal">{nombre}</Titulo>
         <p className="ml-auto text-right text-[15px]">{tarjetas.map(t => AGENTES[t.agente].nombre).join(' · ')}</p>
@@ -49,7 +49,7 @@ export function EtapaEquipo({ numero, id, estado, tarjetas, aLaVez, pais, nivel 
 
   if (estado === 'activa') {
     return (
-      <section ref={seccion} aria-label={`Etapa ${numero}: ${nombre}, en curso`} className="flex scroll-mt-4 animate-aparecer flex-col gap-3">
+      <section ref={seccion} aria-label={`Etapa ${numero}: ${nombre}, en curso`} data-etapa={estado} className="rl-rail-i flex scroll-mt-32 animate-aparecer flex-col gap-3">
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-1">
           <NumeroEtapa numero={numero} estado={estado} />
           <Titulo className="font-sans text-[15px] font-bold tracking-normal text-text">{nombre}</Titulo>
@@ -63,7 +63,7 @@ export function EtapaEquipo({ numero, id, estado, tarjetas, aLaVez, pais, nivel 
   }
 
   return (
-    <section aria-label={`Etapa ${numero}: ${nombre}, terminada`} className="rl-card">
+    <section aria-label={`Etapa ${numero}: ${nombre}, terminada`} data-etapa={estado} className="rl-rail-i rl-card">
       <button
         type="button"
         onClick={() => setAbierta(a => !a)}
