@@ -1,162 +1,102 @@
 # Documentación de Reclamo Listo
 
-**Vigente.** Inventario revisado el 12-12-2026 contra `origin/main` (`99022d3`). Si un documento contradice al código, manda el código. No se eliminó ningún documento del hackathon.
+Inventario revisado el **12-12-2026** contra `origin/main`, **`b210f34` (PR #125)**. Incluye los **61 Markdown versionados** de este PR: 60 existentes y el registro nuevo de capturas. Las capacidades se cotejaron con el código; las capturas proceden de producción.
 
 ## Empieza aquí
 
-| Lo que necesitas | Referencia |
-|---|---|
-| Entender el producto en cinco minutos | [README](../README.md) |
-| Usarlo paso a paso | [Guía con video](https://reclamo-listo-omega.vercel.app/guia) y [app](https://reclamo-listo-omega.vercel.app/app) |
-| Entender y ejecutar el código | [Arquitectura técnica vigente](tecnica/arquitectura.md): stack, secuencia, módulos, estados, Redis, entorno y pruebas |
-| Ver qué se presenta al jurado | [Descripción de la entrega](entrega/descripcion.md) y [video](https://youtu.be/ikdZcMwqHCc) |
-| Cargar los paneles | [LEEME de Deska](../deska-panel/LEEME.md) |
+- [Producto y ejecución local](../README.md).
+- [Arquitectura vigente](tecnica/arquitectura.md): agentes, rutas, caminos, contratos, entorno y pruebas.
+- [Kit para probar](../demo/kit/PASO-A-PASO.md) y [guía de la app](https://reclamo-listo-omega.vercel.app/guia#kit-pruebas).
+- [Capturas actuales y alcance del ensayo](capturas/README.md).
+- [Descripción de entrega](entrega/descripcion.md) y [paneles de Deska](../deska-panel/LEEME.md).
 
-**Estados del inventario:** «Vigente» describe el código cotejado; «Actualizado» corrige documentación que estaba desactualizada; «Histórico» conserva un plan, captura o informe fechado. Un plan histórico sirve para entender decisiones, pero no sustituye los contratos de `src/contracts/`.
+## Inventario por archivo
 
-La carpeta de especificaciones es **`docs/spec/`**. No existe una carpeta `spec/` en la raíz de este corte.
+**Estados:** «al día» no necesitó cambios; «actualizado en este PR» corrige o añade una referencia vigente; «histórico» conserva un plan o evidencia de su fecha. Los planes históricos no son instrucciones del comportamiento actual. Una nota de remisión corregida no convierte un plan antiguo en especificación vigente.
 
-## Referencias actuales
-
-| Documento | Estado y resultado de la revisión |
-|---|---|
-| [README](../README.md) | **Actualizado**: recorrido corto, enlaces de entrega, diferencias de caminos, retención y acceso por enlace |
-| [Este índice](README.md) | **Actualizado**: inventario completo y separación de implementación e historia |
-| [Arquitectura técnica](tecnica/arquitectura.md) | **Vigente, nueva**: referencia técnica basada en código, con diagramas Mermaid |
-| [Descripción de entrega](entrega/descripcion.md) | **Actualizado**: capacidades condicionadas por datos y banderas; sin prometer todas las salidas para todos los caminos |
-| [LEEME de Deska](../deska-panel/LEEME.md) | **Actualizado**: acciones y versiones del paquete cotejadas; sin afirmar publicación ni envío real al comercio |
-| [Libro de marca 2.0](marca/libro-de-marca-2.html) | **Vigente como referencia de marca**; los estilos implementados están en `src/app/tokens.css`, `fuentes.ts` y componentes |
-
-## Planes de producto y contratos históricos
-
-Las especificaciones se conservan con una nota visible arriba. Sus correcciones de revisión mandaban sobre planes anteriores **en esa etapa**; para desarrollar hoy, consulta primero la arquitectura y el código.
-
-### MVP
-
-| Documento | Estado | Fecha de origen |
+| Archivo | Estado | Qué cambió o se verificó |
 |---|---|---|
-| [`spec/00-alcance.md`](spec/00-alcance.md) | Histórico | 10-12-2026 |
-| [`spec/01-guion-demo.md`](spec/01-guion-demo.md) | Histórico | 10-12-2026 |
-| [`spec/02-arquitectura.md`](spec/02-arquitectura.md) | Histórico | 10-12-2026 |
-| [`spec/03-agentes.md`](spec/03-agentes.md) | Histórico | 10-12-2026 |
-| [`spec/04-base-legal.md`](spec/04-base-legal.md) | Histórico | 10-12-2026 |
-| [`spec/05-ui.md`](spec/05-ui.md) | Histórico | 10-12-2026 |
-| [`spec/06-api-y-contratos.md`](spec/06-api-y-contratos.md) | Histórico | 10-12-2026 |
-| [`spec/07-plan-construccion.md`](spec/07-plan-construccion.md) | Histórico | 10-12-2026 |
-| [`spec/08-riesgos.md`](spec/08-riesgos.md) | Histórico | 10-12-2026 |
-| [`spec/09-panel-deska.md`](spec/09-panel-deska.md) | Histórico | 10-12-2026 |
-| [`spec/PREGUNTAS.md`](spec/PREGUNTAS.md) | Histórico | 10-12-2026 |
-| [`spec/README.md`](spec/README.md) | Histórico | 10-12-2026 |
+| [`README.md`](../README.md) | actualizado en este PR | Entrada única, ejemplos precargados, marca, rutas, capturas y comando de enlaces. |
+| [`demo/kit/LEEME.md`](../demo/kit/LEEME.md) | actualizado en este PR | Enlaces de ejemplo; carga automática; ensayo anterior fechado como evidencia histórica. |
+| [`demo/kit/PASO-A-PASO.md`](../demo/kit/PASO-A-PASO.md) | actualizado en este PR | Botones reales, siete roles, vía comercio/banco y seguimiento informado por la persona; copia del zip sincronizada. |
+| [`deska-panel/LEEME.md`](../deska-panel/LEEME.md) | actualizado en este PR | Corte actual y uso del kit; envío de demo y recuperación del enlace sin repetirlo. |
+| [`docs/README.md`](README.md) | actualizado en este PR | Inventario de todos los Markdown y criterios de conservación. |
+| [`docs/capturas/README.md`](capturas/README.md) | actualizado en este PR | Registro nuevo de capturas reales, procedencia, dimensiones y límites del ensayo. |
+| [`docs/contexto-deskathon.md`](contexto-deskathon.md) | histórico | Conserva Deskathon 2026 — tema y reglas (capturado el 10-12-2026, 16:17 Santiago), con nota histórica y enlace a arquitectura. |
+| [`docs/diseno/decisiones-alineacion.md`](diseno/decisiones-alineacion.md) | histórico | Conserva Decisiones para alinear la app a la marca 2.0, con nota histórica y enlace a arquitectura. |
+| [`docs/diseno/encargo-alineacion.md`](diseno/encargo-alineacion.md) | histórico | Conserva Encargo: alinear toda la app Reclamo Listo al libro de marca 2.0 (estilo cálido con personajes), con nota histórica y enlace a arquitectura. |
+| [`docs/diseno/mapeo-componentes.md`](diseno/mapeo-componentes.md) | histórico | Conserva Mapeo de componentes: libro de marca 2.0 y maquetas V3 contra el repo, con nota histórica y enlace a arquitectura. |
+| [`docs/entrega/descripcion.md`](entrega/descripcion.md) | actualizado en este PR | Corte PR #125, kit disponible y marco de páginas informativas. |
+| [`docs/entrega/ensayo.md`](entrega/ensayo.md) | histórico | Conserva Lista de comprobación del ensayo, con nota histórica y enlace a arquitectura. |
+| [`docs/entrega/errores.md`](entrega/errores.md) | histórico | Conserva Errores y observaciones por paquete, con nota histórica y enlace a arquitectura. |
+| [`docs/entrega/recorrido-real.md`](entrega/recorrido-real.md) | histórico | Conserva Recorrido en el navegador contra producción (servicios reales), con nota histórica y enlace a arquitectura. |
+| [`docs/entrega/suscripciones.md`](entrega/suscripciones.md) | histórico | Conserva «Cancela a tiempo»: demo y prueba de punta a punta (paquete N4), con nota histórica y enlace a arquitectura. |
+| [`docs/metodologia.md`](metodologia.md) | histórico | Conserva Cómo lo construimos, con nota histórica y enlace a arquitectura. |
+| [`docs/registro-de-cambios-del-repo.md`](registro-de-cambios-del-repo.md) | histórico | Conserva Registro de cambios del repositorio, con nota histórica y enlace a arquitectura. |
+| [`docs/revision/01-revision-gpt-spec.md`](revision/01-revision-gpt-spec.md) | histórico | Conserva la revisión independiente del MVP del 10-12-2026 y su nota de alcance histórico. |
+| [`docs/revision/02-respuesta-a-revision.md`](revision/02-respuesta-a-revision.md) | histórico | Conserva Respuesta a la revisión de la spec (10-12-2026), con nota histórica y enlace a arquitectura. |
+| [`docs/revision/03-revision-gpt-suscripciones.md`](revision/03-revision-gpt-suscripciones.md) | histórico | Conserva la revisión independiente de suscripciones del 10-12-2026 y su nota de alcance histórico. |
+| [`docs/revision/04-respuesta-revision-suscripciones.md`](revision/04-respuesta-revision-suscripciones.md) | histórico | Conserva Respuesta a la revisión de «Cancela a tiempo» (PR #33), con nota histórica y enlace a arquitectura. |
+| [`docs/spec/00-alcance.md`](spec/00-alcance.md) | histórico | Conserva 00 · Alcance del MVP, con nota histórica y enlace a arquitectura. |
+| [`docs/spec/01-guion-demo.md`](spec/01-guion-demo.md) | histórico | Conserva 01 · Guion del video y caso de demo, con nota histórica y enlace a arquitectura. |
+| [`docs/spec/02-arquitectura.md`](spec/02-arquitectura.md) | histórico | Conserva 02 · Arquitectura, con nota histórica y enlace a arquitectura. |
+| [`docs/spec/03-agentes.md`](spec/03-agentes.md) | histórico | Conserva 03 · Agentes, con nota histórica y enlace a arquitectura. |
+| [`docs/spec/04-base-legal.md`](spec/04-base-legal.md) | histórico | Conserva 04 · Base legal, con nota histórica y enlace a arquitectura. |
+| [`docs/spec/05-ui.md`](spec/05-ui.md) | histórico | Conserva el MVP; nota corregida para remitir a las rutas actuales. |
+| [`docs/spec/06-api-y-contratos.md`](spec/06-api-y-contratos.md) | histórico | Conserva 06 · API y contratos, con nota histórica y enlace a arquitectura. |
+| [`docs/spec/07-plan-construccion.md`](spec/07-plan-construccion.md) | histórico | Conserva 07 · Plan de construcción, con nota histórica y enlace a arquitectura. |
+| [`docs/spec/08-riesgos.md`](spec/08-riesgos.md) | histórico | Conserva 08 · Riesgos y planes B, con nota histórica y enlace a arquitectura. |
+| [`docs/spec/09-panel-deska.md`](spec/09-panel-deska.md) | histórico | Conserva 09 · Panel de Deska (opcional, última prioridad), con nota histórica y enlace a arquitectura. |
+| [`docs/spec/PREGUNTAS.md`](spec/PREGUNTAS.md) | histórico | Conserva Preguntas para Daniel, con nota histórica y enlace a arquitectura. |
+| [`docs/spec/README.md`](spec/README.md) | histórico | Conserva Especificación del MVP — Reclamo Listo, con nota histórica y enlace a arquitectura. |
+| [`docs/spec/suscripciones/00-alcance.md`](spec/suscripciones/00-alcance.md) | histórico | Conserva 00 · Alcance del módulo «Cancela a tiempo» (núcleo), con nota histórica y enlace a arquitectura. |
+| [`docs/spec/suscripciones/01-flujo-y-pantallas.md`](spec/suscripciones/01-flujo-y-pantallas.md) | histórico | Conserva 01 · Flujo y pantallas, con nota histórica y enlace a arquitectura. |
+| [`docs/spec/suscripciones/02-agentes-y-contratos.md`](spec/suscripciones/02-agentes-y-contratos.md) | histórico | Conserva 02 · Agentes y contratos (núcleo), con nota histórica y enlace a arquitectura. |
+| [`docs/spec/suscripciones/03-plan-construccion.md`](spec/suscripciones/03-plan-construccion.md) | histórico | Conserva 03 · Plan de construcción (núcleo), con nota histórica y enlace a arquitectura. |
+| [`docs/spec/suscripciones/04-riesgos.md`](spec/suscripciones/04-riesgos.md) | histórico | Conserva 04 · Riesgos y planes B (núcleo), con nota histórica y enlace a arquitectura. |
+| [`docs/spec/suscripciones/05-video.md`](spec/suscripciones/05-video.md) | histórico | Conserva 05 · El módulo en el video, con nota histórica y enlace a arquitectura. |
+| [`docs/spec/suscripciones/PREGUNTAS.md`](spec/suscripciones/PREGUNTAS.md) | histórico | Conserva Preguntas para Daniel, con nota histórica y enlace a arquitectura. |
+| [`docs/spec/suscripciones/README.md`](spec/suscripciones/README.md) | histórico | Conserva Spec del módulo «Cancela a tiempo» (suscripciones), con nota histórica y enlace a arquitectura. |
+| [`docs/spec/v2/00-decisiones.md`](spec/v2/00-decisiones.md) | histórico | Conserva 00 · Decisiones, con nota histórica y enlace a arquitectura. |
+| [`docs/spec/v2/01-flujo.md`](spec/v2/01-flujo.md) | histórico | Conserva 01 · Flujo: entrada única y menos toques, con nota histórica y enlace a arquitectura. |
+| [`docs/spec/v2/02-ui-responsiva.md`](spec/v2/02-ui-responsiva.md) | histórico | Conserva 02 · Interfaz responsiva, con nota histórica y enlace a arquitectura. |
+| [`docs/spec/v2/03-marca-en-app.md`](spec/v2/03-marca-en-app.md) | histórico | Conserva 03 · La marca en la app, con nota histórica y enlace a arquitectura. |
+| [`docs/spec/v2/04-mis-casos.md`](spec/v2/04-mis-casos.md) | histórico | Conserva 04 · Mis casos, sin cuenta, con nota histórica y enlace a arquitectura. |
+| [`docs/spec/v2/05-correos-con-acciones.md`](spec/v2/05-correos-con-acciones.md) | histórico | Conserva 05 · Correos con acciones, con nota histórica y enlace a arquitectura. |
+| [`docs/spec/v2/06-garantia-retracto.md`](spec/v2/06-garantia-retracto.md) | histórico | Conserva 06 · Función 1: garantía y retracto («Tus plazos»), con nota histórica y enlace a arquitectura. |
+| [`docs/spec/v2/07-vuelos-mx.md`](spec/v2/07-vuelos-mx.md) | histórico | Conserva 07 · Función 2: vuelo retrasado o cancelado (México), con nota histórica y enlace a arquitectura. |
+| [`docs/spec/v2/08-cobros-indebidos.md`](spec/v2/08-cobros-indebidos.md) | histórico | Conserva 08 · Función 3: cobros indebidos o duplicados, con nota histórica y enlace a arquitectura. |
+| [`docs/spec/v2/09-plan.md`](spec/v2/09-plan.md) | histórico | Conserva 09 · Plan de construcción, con nota histórica y enlace a arquitectura. |
+| [`docs/spec/v2/10-cambios-de-revision.md`](spec/v2/10-cambios-de-revision.md) | histórico | Conserva 10 · Cambios tras la revisión de la spec, con nota histórica y enlace a arquitectura. |
+| [`docs/spec/v2/L0-verificacion.md`](spec/v2/L0-verificacion.md) | histórico | Conserva L0 · Verificación de la base legal contra el texto oficial, con nota histórica y enlace a arquitectura. |
+| [`docs/spec/v2/PREGUNTAS.md`](spec/v2/PREGUNTAS.md) | histórico | Conserva Preguntas para Daniel (v2), con nota histórica y enlace a arquitectura. |
+| [`docs/spec/v2/README.md`](spec/v2/README.md) | histórico | Conserva Especificación v2 — Reclamo Listo, con nota histórica y enlace a arquitectura. |
+| [`docs/tecnica/arquitectura.md`](tecnica/arquitectura.md) | actualizado en este PR | Diagramas de caminos y rutas; marca implementada; privacidad del buzón; progreso de vuelo. |
+| [`docs/video/ensayo-grabacion.md`](video/ensayo-grabacion.md) | histórico | Conserva Ensayo del grabador · 11 de diciembre de 2026, con nota histórica y enlace a arquitectura. |
+| [`docs/video/guion.md`](video/guion.md) | histórico | Conserva Guion del video · v2, con nota histórica y enlace a arquitectura. |
+| [`docs/video/produccion.md`](video/produccion.md) | histórico | Conserva Producción del video, con nota histórica y enlace a arquitectura. |
+| [`scripts/video/README.md`](../scripts/video/README.md) | histórico | Nota histórica añadida: selectores y tomas del video anterior; no repetir envíos para capturas. |
+| [`tests/e2e-integracion/README.md`](../tests/e2e-integracion/README.md) | histórico | Resultados fechados de 6cdbd43/7c6ad20; comando de integración cotejado, sin cambiar pruebas. |
 
-### Suscripciones
+## Diseños e imágenes históricas
 
-| Documento | Estado | Fecha de origen |
-|---|---|---|
-| [`spec/suscripciones/00-alcance.md`](spec/suscripciones/00-alcance.md) | Histórico | 10-12-2026 |
-| [`spec/suscripciones/01-flujo-y-pantallas.md`](spec/suscripciones/01-flujo-y-pantallas.md) | Histórico | 10-12-2026 |
-| [`spec/suscripciones/02-agentes-y-contratos.md`](spec/suscripciones/02-agentes-y-contratos.md) | Histórico | 10-12-2026 |
-| [`spec/suscripciones/03-plan-construccion.md`](spec/suscripciones/03-plan-construccion.md) | Histórico | 10-12-2026 |
-| [`spec/suscripciones/04-riesgos.md`](spec/suscripciones/04-riesgos.md) | Histórico | 10-12-2026 |
-| [`spec/suscripciones/05-video.md`](spec/suscripciones/05-video.md) | Histórico | 10-12-2026 |
-| [`spec/suscripciones/PREGUNTAS.md`](spec/suscripciones/PREGUNTAS.md) | Histórico | 10-12-2026 |
-| [`spec/suscripciones/README.md`](spec/suscripciones/README.md) | Histórico | 10-12-2026 |
+El [boceto](boceto/boceto.html) y las [maquetas V3](diseno/v3/) conservan sus avisos históricos visibles. Sus rutas, botones y diagramas pertenecen al diseño de esa etapa. Las [capturas del boceto](boceto/capturas/) y [del ensayo del 10 de diciembre](entrega/capturas-real/) se mantienen como evidencia fechada. El [libro de marca](marca/libro-de-marca-2.html) es referencia de diseño; [los tokens implementados](../src/app/tokens.css) determinan los colores efectivos.
 
-### Versión ampliada
+Las [cifras del repositorio](cifras-repositorio.json) y [metodología](metodologia.md) son mediciones fechadas. No se recalcularon ni se renderizó el video para esta revisión. La nota de metodología sobre 99022d3 se refiere a ese corte anterior, no a main actual.
 
-| Documento | Estado | Fecha de origen |
-|---|---|---|
-| [`spec/v2/00-decisiones.md`](spec/v2/00-decisiones.md) | Histórico | 11-12-2026 |
-| [`spec/v2/01-flujo.md`](spec/v2/01-flujo.md) | Histórico | 11-12-2026 |
-| [`spec/v2/02-ui-responsiva.md`](spec/v2/02-ui-responsiva.md) | Histórico | 11-12-2026 |
-| [`spec/v2/03-marca-en-app.md`](spec/v2/03-marca-en-app.md) | Histórico | 11-12-2026 |
-| [`spec/v2/04-mis-casos.md`](spec/v2/04-mis-casos.md) | Histórico | 11-12-2026 |
-| [`spec/v2/05-correos-con-acciones.md`](spec/v2/05-correos-con-acciones.md) | Histórico | 11-12-2026 |
-| [`spec/v2/06-garantia-retracto.md`](spec/v2/06-garantia-retracto.md) | Histórico | 11-12-2026 |
-| [`spec/v2/07-vuelos-mx.md`](spec/v2/07-vuelos-mx.md) | Histórico | 11-12-2026 |
-| [`spec/v2/08-cobros-indebidos.md`](spec/v2/08-cobros-indebidos.md) | Histórico | 11-12-2026 |
-| [`spec/v2/09-plan.md`](spec/v2/09-plan.md) | Histórico | 11-12-2026 |
-| [`spec/v2/10-cambios-de-revision.md`](spec/v2/10-cambios-de-revision.md) | Histórico | 11-12-2026 |
-| [`spec/v2/L0-verificacion.md`](spec/v2/L0-verificacion.md) | Histórico | 11-12-2026 |
-| [`spec/v2/PREGUNTAS.md`](spec/v2/PREGUNTAS.md) | Histórico | 11-12-2026 |
-| [`spec/v2/README.md`](spec/v2/README.md) | Histórico | 11-12-2026 |
+## Verificar enlaces e imágenes
 
-### Revisiones independientes
+Desde la raíz, sin instalar dependencias:
 
-| Documento | Estado | Fecha de origen |
-|---|---|---|
-| [`revision/01-revision-gpt-spec.md`](revision/01-revision-gpt-spec.md) | Histórico | 10-12-2026 |
-| [`revision/02-respuesta-a-revision.md`](revision/02-respuesta-a-revision.md) | Histórico | 10-12-2026 |
-| [`revision/03-revision-gpt-suscripciones.md`](revision/03-revision-gpt-suscripciones.md) | Histórico | 10-12-2026 |
-| [`revision/04-respuesta-revision-suscripciones.md`](revision/04-respuesta-revision-suscripciones.md) | Histórico | 10-12-2026 |
+```sh
+node scripts/verificar-enlaces-docs.mjs
+```
 
-### Diseño
+El [verificador](../scripts/verificar-enlaces-docs.mjs) recorre todos los Markdown de `git ls-files`; comprueba enlaces e imágenes Markdown, referencias y etiquetas HTML de enlace/imagen. Valida rutas respetando mayúsculas y anclas de Markdown/HTML; admite paréntesis en rutas del App Router y destinos codificados. Omite bloques de código y comentarios, que contienen ejemplos. Los archivos nuevos deben estar añadidos a Git para incluirlos. Las URL externas se cuentan, sin hacer peticiones de red; no se afirma que el script compruebe servicios externos. Las rutas públicas principales sí se recorrieron con Playwright.
 
-| Documento | Estado | Fecha de origen |
-|---|---|---|
-| [`diseno/decisiones-alineacion.md`](diseno/decisiones-alineacion.md) | Histórico | 11-12-2026 |
-| [`diseno/encargo-alineacion.md`](diseno/encargo-alineacion.md) | Histórico | 11-12-2026 |
-| [`diseno/mapeo-componentes.md`](diseno/mapeo-componentes.md) | Histórico | 11-12-2026 |
+## Límites que siguen documentados
 
-### Ensayos y evidencia de entrega
-
-| Documento | Estado | Fecha de origen |
-|---|---|---|
-| [`entrega/ensayo.md`](entrega/ensayo.md) | Histórico | 10-12-2026 |
-| [`entrega/errores.md`](entrega/errores.md) | Histórico | 10-12-2026 |
-| [`entrega/recorrido-real.md`](entrega/recorrido-real.md) | Histórico | 10-12-2026 |
-| [`entrega/suscripciones.md`](entrega/suscripciones.md) | Histórico | 11-12-2026 |
-
-### Video
-
-| Documento | Estado | Fecha de origen |
-|---|---|---|
-| [`video/ensayo-grabacion.md`](video/ensayo-grabacion.md) | Histórico | 11-12-2026 |
-| [`video/guion.md`](video/guion.md) | Histórico | 11-12-2026 |
-| [`video/produccion.md`](video/produccion.md) | Histórico | 11-12-2026 |
-
-### Contexto y construcción
-
-| Documento | Estado | Fecha de origen |
-|---|---|---|
-| [`contexto-deskathon.md`](contexto-deskathon.md) | Histórico | 10-12-2026 |
-| [`metodologia.md`](metodologia.md) | Histórico | 11-12-2026 |
-| [`registro-de-cambios-del-repo.md`](registro-de-cambios-del-repo.md) | Histórico | 12-12-2026 |
-
-## Maquetas, capturas y cifras
-
-Las maquetas HTML son documentos históricos del diseño del 11-12-2026 y llevan una nota visible. No son pantallas ejecutables de la app actual.
-
-| Documento | Estado |
-|---|---|
-| [`boceto/boceto.html`](boceto/boceto.html) | Histórico: maqueta del 11-12-2026 |
-| [`diseno/v3/landing.html`](diseno/v3/landing.html) | Histórico: maqueta del 11-12-2026 |
-| [`diseno/v3/V3-Carta.dc.html`](diseno/v3/V3-Carta.dc.html) | Histórico: maqueta del 11-12-2026 |
-| [`diseno/v3/V3-Equipo.dc.html`](diseno/v3/V3-Equipo.dc.html) | Histórico: maqueta del 11-12-2026 |
-| [`diseno/v3/V3-Esc-Carta.dc.html`](diseno/v3/V3-Esc-Carta.dc.html) | Histórico: maqueta del 11-12-2026 |
-| [`diseno/v3/V3-Esc-Caso.dc.html`](diseno/v3/V3-Esc-Caso.dc.html) | Histórico: maqueta del 11-12-2026 |
-| [`diseno/v3/V3-Esc-Inicio.dc.html`](diseno/v3/V3-Esc-Inicio.dc.html) | Histórico: maqueta del 11-12-2026 |
-| [`diseno/v3/V3-Esc-Seguimiento.dc.html`](diseno/v3/V3-Esc-Seguimiento.dc.html) | Histórico: maqueta del 11-12-2026 |
-| [`diseno/v3/V3-Inicio.dc.html`](diseno/v3/V3-Inicio.dc.html) | Histórico: maqueta del 11-12-2026 |
-| [`diseno/v3/V3-Pregunta.dc.html`](diseno/v3/V3-Pregunta.dc.html) | Histórico: maqueta del 11-12-2026 |
-| [`diseno/v3/V3-Seguimiento.dc.html`](diseno/v3/V3-Seguimiento.dc.html) | Histórico: maqueta del 11-12-2026 |
-| [`diseno/v3/V3-Veredicto.dc.html`](diseno/v3/V3-Veredicto.dc.html) | Histórico: maqueta del 11-12-2026 |
-
-| Evidencia | Estado y alcance |
-|---|---|
-| [Cifras del repositorio](cifras-repositorio.json) | **Histórico**: captura del 11-12-2026 a las 14:49, commit `5acd916`. Se conserva el JSON original; no es el total actual ni el del video final |
-| [Metodología](metodologia.md) | **Histórico con nota actualizada**: conserva el relato del proceso y separa las cifras de cada corte |
-| [Capturas de marca 2.0](capturas/marca2/) | **Vigentes como ilustración** del README; son imágenes estáticas, no evidencia de todas las banderas del despliegue |
-| [Capturas del boceto](boceto/capturas/) | **Histórico**: acompañan la maqueta de la v2 |
-| [Capturas del recorrido real](entrega/capturas-real/) | **Histórico**: evidencia de los ensayos del 10-12-2026, no del estado del servidor hoy |
-
-## Qué se corrigió y qué no se puede certificar desde el código
-
-- Las notas ⚠ del equipo del MVP, la interfaz, la entrada de foto y «Mis casos» ahora remiten a una referencia vigente. Se conservan sus escenarios originales como historia.
-- El README y la arquitectura distinguen siete roles de las llamadas a modelos reales, cuatro documentos de entrada de la opción Plazos, y tres mecanismos distintos de avisos.
-- La retención ya no se resume en «todo dura 14 días»: hay entradas de una hora, casos de 14 días, suscripciones de 45 y plazos durables.
-- Se registraron dos diferencias de producto que requieren cambios de código: Plazos anuncia borrado de foto aunque se conserva con TTL de 14 días; el seguimiento bancario se programa a 45 días aunque su caso vence a los 14. La [arquitectura](tecnica/arquitectura.md) explica ambos límites.
-- La selección de cargos requiere una decisión de la persona. Vuelos exige evidencia del pase y aplica condiciones. Suscripciones usa una solicitud propia, sin el PDF del reclamo.
-- La visibilidad del repositorio, la aprobación de paneles y la recepción de correo son estados externos. Las banderas del despliegue tampoco se deducen de los valores predeterminados del código.
-- No se cambian informes antiguos para declarar resueltos todos sus hallazgos. Cada informe conserva fecha y alcance; las pruebas actuales son la evidencia de este corte.
-
-No se añadieron claves ni valores de secretos. No se modificaron `src/`, `tests/` ni configuraciones.
+- Las banderas de despliegue, la recepción del correo y la aprobación del Marketplace son estados externos, no promesas deducidas del repo.
+- Los casos completos son accesibles por enlace; el destino operativo del correo se representa como «El buzón de prueba».
+- La retención de foto en Plazos y la diferencia entre el aviso bancario a 45 días y el caso a 14 siguen descritas en [arquitectura](tecnica/arquitectura.md). Esta revisión no cambia su implementación.
+- No se cambiaron código de la app, pruebas, configuración, dependencias ni variables del despliegue.

@@ -1,6 +1,6 @@
 # Arquitectura técnica de Reclamo Listo
 
-**Vigente.** Cotejada el 12-12-2026 con `origin/main`, commit `99022d3`. El código manda sobre los planes de `docs/spec/`. Esta página describe capacidades del repositorio; las banderas del despliegue deciden cuáles están disponibles.
+**Vigente.** Cotejada el 12-12-2026 con `origin/main`, commit `b210f34` (PR #125). El código manda sobre los planes de `docs/spec/`. Esta página describe capacidades del repositorio; las banderas del despliegue deciden cuáles están disponibles.
 
 ## El recorrido en cinco minutos
 
@@ -12,12 +12,13 @@ Hay **cuatro caminos de entrada**: compra, suscripción, vuelo y cobro. **Plazos
 flowchart LR
   A[Foto y relato o voz] --> B[Clasificar y confirmar]
   B --> C[Procesar por tipo]
-  C --> D[Datos, ley y carta]
+  C --> D[Compra, vuelo o cobro: datos, ley y carta]
   D --> E[Aprobación humana]
   E --> F[PDF y correo de demo]
   F --> G[Seguimiento y pasos para escalar]
-  B --> H[Guardar solo plazos]
-  B --> I[Preparar cancelación y aviso]
+  C --> H[Compra: guardar solo plazos]
+  C --> I[Suscripción: solicitud preparada]
+  I --> J[Contacto opcional y aviso para decidir]
 ```
 
 Para probarlo: [app](https://reclamo-listo-omega.vercel.app/app), [guía con video](https://reclamo-listo-omega.vercel.app/guia), [video](https://youtu.be/ikdZcMwqHCc) y [descripción de entrega](../entrega/descripcion.md). El [inventario documental](../README.md) distingue las referencias actuales de los planes históricos.
@@ -61,6 +62,40 @@ flowchart TD
 ```
 
 Es un mapa de responsabilidades, no una regla de dependencias unidireccionales: `services/tipos` y `orchestrator` comparten utilidades. Las rutas reciben el contenedor de [`src/lib/container.ts`](../../src/lib/container.ts). El [registro de módulos](../../src/services/tipos/index.ts) concentra las diferencias de `defecto`, `retracto`, `plazos`, `vuelo` y `cobro`; suscripciones tiene agregado y orquestador propios. `src/fakes/` permite ejecutar la interfaz sin servicios externos.
+
+## Interfaz, marca y rutas
+
+La landing tiene **una entrada**: «Subir una foto», «Hablarlo» y «Escribirlo». Bajo ella aparecen **Ticket · Suscripción · Vuelo · Cobro**, que cargan ejemplos del kit. Las pestañas de caminos, el carrusel y los personajes son secciones informativas; no crean cinco formularios distintos.
+
+| Grupo y marco | Rutas públicas | Navegación |
+|---|---|---|
+| [`(landing)`](../../src/app/(landing)/layout.tsx), `MarcoLanding` | `/`, `/guia`, `/como-funciona`, `/privacidad` | Encabezado superior y pie, sin barra lateral |
+| [`(sitio)`](../../src/app/(sitio)/layout.tsx), `MarcoSitio` | `/app`, `/caso/:id`, `/mis-casos`, `/plazos/:id`, `/suscripcion`, `/suscripcion/:id` | Marco de aplicación; barra lateral en escritorio |
+| [`a/:token`](../../src/app/a/[token]/page.tsx) | `/a/:token` | Confirmación de la acción del correo |
+| [`(demo)`](../../src/app/(demo)/) | `/demo/cine-demo/ayuda`, `/demo/cine-demo/cancelar`, `/demo/cine-demo/pausar`, `/demo/aero-demo/ayuda` | Páginas ficticias del servicio de demostración |
+
+Los grupos entre paréntesis organizan el código y **no aparecen en la URL**. Mover Guía, Cómo funciona y Privacidad al grupo `(landing)` cambió su marco, no sus enlaces públicos.
+
+```mermaid
+flowchart TD
+  R[App Router] --> L[Grupo landing: MarcoLanding]
+  R --> A[Grupo sitio: MarcoSitio]
+  L --> P[Inicio, Guía, Cómo funciona, Privacidad]
+  A --> C[App, casos, Plazos, suscripción, Mis casos]
+  P --> E[EntradaUnica compartida en Inicio y App]
+  C --> E
+  G[Guía: kit-pruebas] --> Q[App con ejemplo=id]
+  Q --> K[PNG y relato desde casos.json]
+  K --> E
+```
+
+La [guía](https://reclamo-listo-omega.vercel.app/guia#kit-pruebas) ofrece «Probar este caso», «Descargar PNG», «Copiar» y el zip completo. [`casos.json`](../../demo/kit/casos.json) comparte los seis identificadores: `compra`, `suscripcion`, `vuelo`, `vuelo-sin-fecha`, `cobro` y `plazos`. `EntradaUnica` lee `?ejemplo=<id>`, carga la imagen de `public/demo/kit/` y el relato, y retira el parámetro de la URL. El modo Plazos se elige después con «Solo guardar mis plazos»; el parámetro no cambia por sí solo el tipo de trámite. [Instrucciones del kit](../../demo/kit/PASO-A-PASO.md).
+
+La marca 2.0 usa títulos **Instrument Serif 400** (normal y cursiva), interfaz **Figtree**, carta **Source Serif 4** y folios **Atkinson Hyperlegible Mono**, servidas localmente desde [`fuentes.ts`](../../src/app/fuentes.ts). Tinta `#1B1A17`, tarjeta `#FFFCF6`, coral `#FF7A59` como acento y coral de texto `#A83C24`. El libro de marca usa papel `#F4EEE3`; el fondo claro **implementado** en [`tokens.css`](../../src/app/tokens.css) es `--ui-bg: #F6F1E7`. El tema oscuro sigue al sistema; la carta fuerza claro. El [favicon](../../public/favicon.ico) y el [icono SVG](../../public/icono.svg) usan la identidad actual.
+
+### Progreso del vuelo en el navegador
+
+[`PreguntasVuelo`](../../src/components/vuelo/PreguntasVuelo.tsx) conserva respuestas e historial en `localStorage`, por **caso y versión de datos**. Al recargar restaura las respuestas que siguen siendo válidas y permite volver con «Atrás». No comparte ese borrador entre dispositivos. Tras un envío correcto lo elimina; un error de red permite reintentar. Si el almacenamiento no está disponible, las respuestas siguen funcionando en memoria, pero no sobreviven a la recarga.
 
 ## De la foto a un camino
 
@@ -271,6 +306,8 @@ No hay cuentas ni autorización por usuario. Quien conoce la URL puede acceder a
 El [Mensajero](../../src/services/mensajero.ts) es código, fuera de los siete roles con nombre. Revalida la carta y su versión, toma un candado y congela persona, destino, carta y PDF. Registra cada efecto **antes** de llamar a Resend y reutiliza su clave al reintentar. Si un envío pendiente lleva más de 23 horas y su resultado es incierto, evita reenviar; el estado no constituye prueba adicional de entrega. La app prioriza no duplicar cartas.
 
 El [servicio de correo](../../src/services/correo.ts) solo admite modo demostración. La carta va a `DEMO_INBOX`. Copias y avisos solo salen si el correo pertenece a `DEMO_INBOX` o `ALLOWED_RECIPIENTS`; una lista vacía no abre el envío a cualquiera. El canal real encontrado se muestra como referencia.
+
+La interfaz identifica el destino operativo como **«El buzón de prueba»**. Su dirección se queda en el servidor: [`json`](../../src/lib/http.ts) redacta las respuestas JSON que la contengan, incluidos campos de correo y textos anidados. El PDF usa un destino genérico. Esto no oculta todos los datos de la persona del caso ni convierte el enlace en privado; el canal público encontrado por el Detective sigue siendo una referencia visible. No registres ni publiques el valor de `DEMO_INBOX`.
 
 Hay tres mecanismos distintos:
 

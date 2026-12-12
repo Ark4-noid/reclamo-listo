@@ -1,5 +1,7 @@
 # Video: animaciones y montaje
 
+> **Histórico:** instrucciones de producción del video del 11-12-2026; las tomas, selectores y tiempos corresponden a esa etapa. No certifican la landing ni la interfaz actual. Para usar la app hoy consulta [la arquitectura vigente](../../docs/tecnica/arquitectura.md) y el [kit de prueba](../../demo/kit/LEEME.md). No ejecutes una grabación antigua para regenerar capturas actuales: puede enviar correos reales.
+
 Código del video de `docs/video/guion.md`, según la especificación de `docs/video/produccion.md`. Los renders, los cuadros, la voz y las tomas **no van a git**: viven en la carpeta de salida (`--salida`, la variable `RECLAMO_VIDEO_DIR` o `video-salida/` en la raíz).
 
 ## Piezas

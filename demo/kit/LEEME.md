@@ -1,13 +1,15 @@
 # Probar Reclamo Listo en cinco minutos
 
-No necesitas documentos propios. Descarga una imagen, abre **[la app](https://reclamo-listo-omega.vercel.app/app)**
-y elige **«Subir una foto»**. Si pide un relato, copia el archivo de texto indicado en **«Escribirlo»** o léelo en **«Hablarlo»**.
-También puedes descargar las imágenes y copiar los relatos desde **[la guía](https://reclamo-listo-omega.vercel.app/guia#kit-pruebas)** una vez desplegado este cambio.
+No necesitas documentos propios. En **[la guía](https://reclamo-listo-omega.vercel.app/guia#kit-pruebas)**, toca **«Probar este caso»**: abre la app con la imagen y el relato cargados. Bajo la entrada de la landing y de `/app` también tienes **Ticket · Suscripción · Vuelo · Cobro**.
+
+Si prefieres subirlo tú, descarga una imagen, abre **[la app](https://reclamo-listo-omega.vercel.app/app)** y elige **«Subir una foto»**. Si pide un relato, copia el archivo de texto indicado en **«Escribirlo»** o léelo en **«Hablarlo»**.
 
 Todos los datos de transacciones y personas son inventados. Los documentos no tienen valor fiscal, bancario ni de viaje.
 Si apruebas una carta, llega a un buzón de prueba, nunca a la empresa. Para el recorrido completo, paso a paso, lee **[PASO-A-PASO.md](PASO-A-PASO.md)** o descarga **[todo el kit en un zip](https://reclamo-listo-omega.vercel.app/demo/kit/kit-reclamo-listo.zip)**.
 
 ## Recorrido rápido
+
+Enlaces directos: [compra](https://reclamo-listo-omega.vercel.app/app?ejemplo=compra), [suscripción](https://reclamo-listo-omega.vercel.app/app?ejemplo=suscripcion), [vuelo](https://reclamo-listo-omega.vercel.app/app?ejemplo=vuelo), [vuelo sin fecha](https://reclamo-listo-omega.vercel.app/app?ejemplo=vuelo-sin-fecha), [cobro](https://reclamo-listo-omega.vercel.app/app?ejemplo=cobro) y [Plazos](https://reclamo-listo-omega.vercel.app/app?ejemplo=plazos). Para Plazos toca después **«Solo guardar mis plazos»**; cargar el ejemplo no selecciona automáticamente esa opción.
 
 | Camino | Imagen para descargar y subir | Relato para copiar o leer | Qué esperar | Tiempo orientativo |
 |---|---|---|---|---|
@@ -26,6 +28,8 @@ La compra/entrega es del **10/12/2026**: el plazo de dos meses mostrado por la a
 La prueba de Cine Demo tiene fechas fijas y termina el **19/12/2026**; después de ese día la app puede mostrar el cobro como pasado.
 
 ## Resultado en producción
+
+La tabla siguiente es **evidencia histórica del ensayo de las 13:22–13:26**: no describe la carga automática añadida después en el PR #125 ni certifica el final de los caminos. Para las pantallas actuales y la comprobación documental posterior, consulta el [registro de capturas](../../docs/capturas/README.md).
 
 Verificado el **12/12/2026, entre las 13:22 y las 13:26 de Santiago**, con Playwright Chromium en
 `https://reclamo-listo-omega.vercel.app/app`. Se eligió «Subir una foto» y se cargaron los PNG desde disco.
