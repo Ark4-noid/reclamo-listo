@@ -11,8 +11,8 @@ const NOTA_DEMO = 'Versión de demostración: los correos van a un buzón de pru
 const AVISO_CORTO = 'Reclamo Listo no es un estudio de abogados y esto no es asesoría legal.';
 
 /** Colores del libro de marca, como los devuelve getComputedStyle. */
-const FONDO = { light: 'rgb(247, 245, 240)', dark: 'rgb(13, 23, 22)' } as const;
-const PRIMARIO = { light: 'rgb(14, 107, 99)', dark: 'rgb(79, 199, 184)' } as const;
+const FONDO = { light: 'rgb(246, 241, 231)', dark: 'rgb(22, 19, 15)' } as const;
+const PRIMARIO = { light: 'rgb(27, 26, 23)', dark: 'rgb(244, 238, 227)' } as const;
 const BLANCO = 'rgb(255, 255, 255)';
 
 const PAGINAS_PROPIAS = ['/como-funciona', '/privacidad'] as const;
@@ -89,11 +89,11 @@ test.describe('Marca · tokens y modo oscuro', () => {
       ms.map(m => `${m.getAttribute('media')} ${m.getAttribute('content')}`),
     );
     expect(temas).toEqual(
-      expect.arrayContaining(['(prefers-color-scheme: light) #F7F5F0', '(prefers-color-scheme: dark) #0D1716']),
+      expect.arrayContaining(['(prefers-color-scheme: light) #F6F1E7', '(prefers-color-scheme: dark) #16130F']),
     );
   });
 
-  test('EV-34 · títulos en Bricolage, texto en Atkinson, sin pedir nada a Google Fonts', async ({ page }) => {
+  test('EV-34 · títulos en Instrument Serif, texto en Figtree, sin pedir nada a Google Fonts', async ({ page }) => {
     const aGoogle: string[] = [];
     page.on('request', r => {
       if (/fonts\.(googleapis|gstatic)\.com/.test(r.url())) aGoogle.push(r.url());
@@ -102,12 +102,12 @@ test.describe('Marca · tokens y modo oscuro', () => {
     await page.evaluate(() => document.fonts.ready);
     const titulo = await estilo(page, 'h1', 'font-family');
     const cuerpo = await estilo(page, 'body', 'font-family');
-    expect(titulo).toMatch(/Bricolage.Grotesque/);
-    expect(cuerpo).toMatch(/Atkinson.Hyperlegible.Next/);
+    expect(titulo).toMatch(/Instrument.Serif/);
+    expect(cuerpo).toMatch(/Figtree/);
     // Que la familia se haya cargado de verdad, no solo que esté declarada.
     const cargadas = await page.evaluate(() => [...document.fonts].filter(f => f.status === 'loaded').map(f => f.family));
-    expect(cargadas.some(f => /Bricolage.Grotesque/.test(f)), cargadas.join(', ')).toBe(true);
-    expect(cargadas.some(f => /Atkinson.Hyperlegible.Next/.test(f)), cargadas.join(', ')).toBe(true);
+    expect(cargadas.some(f => /Instrument.Serif/.test(f)), cargadas.join(', ')).toBe(true);
+    expect(cargadas.some(f => /Figtree/.test(f)), cargadas.join(', ')).toBe(true);
     expect(aGoogle, 'ninguna petición a Google Fonts en tiempo de ejecución').toEqual([]);
   });
 
@@ -118,7 +118,7 @@ test.describe('Marca · tokens y modo oscuro', () => {
     const icono = await request.get('/icono.svg');
     expect(icono.status()).toBe(200);
     expect(icono.headers()['content-type']).toContain('image/svg+xml');
-    expect(await icono.text()).toContain('#0E6B63');
+    expect(await icono.text()).toContain('#FF7A59');
     expect((await request.get('/apple-icon.png')).status()).toBe(200);
   });
 });
@@ -261,7 +261,7 @@ test.describe('Pantallas existentes con la marca nueva', () => {
       await expect(hoja).toBeVisible();
       expect(await hoja.evaluate(el => getComputedStyle(el).backgroundColor), 'EV-32').toBe(BLANCO);
       const tinta = await hoja.evaluate(el => getComputedStyle(el).color);
-      expect(tinta, 'el texto de la carta es tinta, no el claro del modo oscuro').toBe('rgb(19, 32, 31)');
+      expect(tinta, 'el texto de la carta es tinta, no el claro del modo oscuro').toBe('rgb(27, 26, 23)');
       expect(await estilo(page, 'body', 'background-color')).toBe(FONDO[esquema]);
       await sinInfraccionesDeContraste(page, `aprobación (${esquema})`);
     });

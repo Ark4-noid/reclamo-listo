@@ -1,7 +1,8 @@
+import type { CSSProperties } from 'react';
 import { Check, CircleAlert, LoaderCircle, TriangleAlert } from 'lucide-react';
 import type { Pais } from '@/contracts';
 import { ChipEstado, type EstadoChip } from '@/components/ui/ChipEstado';
-import { IconoAgente } from './caso/IconoAgente';
+import { Personaje, colorPersonaje } from './marca/Personaje';
 import { IconoHerramienta } from './IconoHerramienta';
 import type { EstadoTarjeta, Tarjeta } from './reductorEventos';
 import { AGENTES, ESTADO_TARJETA, HERRAMIENTA_NOMBRE, dominioDe, oficioDe } from './textos';
@@ -50,8 +51,11 @@ export function TarjetaAgente({ tarjeta, pais, titulo: Titulo = 'h3' }: Props) {
       {/* Avatar, nombre y chip en una fila que se parte: si el texto crece (200 %) o la tarjeta es angosta,
           el chip baja a su propia línea y el nombre y el oficio conservan su ancho de lectura. */}
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span className="rl-av shrink-0">
-          <IconoAgente agente={tarjeta.agente} />
+        <span
+          className="rl-av shrink-0"
+          style={{ '--rl-av-bg': colorPersonaje(tarjeta.agente).tinte } as CSSProperties}
+        >
+          <Personaje agente={tarjeta.agente} />
         </span>
         <div className="min-w-0 flex-1 basis-[11ch]">
           <Titulo className="rl-agent-n break-words">{agente.nombre}</Titulo>

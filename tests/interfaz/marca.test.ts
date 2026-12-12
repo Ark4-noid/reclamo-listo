@@ -22,15 +22,15 @@ function valorEn(css: string, selector: string, variable: string): string | unde
 }
 
 describe('tokens de color (EV-30)', () => {
-  it('claro: papel #F7F5F0 y petróleo #0E6B63', () => {
-    expect(valorEn(tokens, ':root, [data-theme="light"]', '--ui-bg')).toBe('#F7F5F0');
-    expect(valorEn(tokens, ':root, [data-theme="light"]', '--ui-primary')).toBe('#0E6B63');
+  it('claro (marca 2.0): crema #F6F1E7 y tinta #1B1A17', () => {
+    expect(valorEn(tokens, ':root, [data-theme="light"]', '--ui-bg')).toBe('#F6F1E7');
+    expect(valorEn(tokens, ':root, [data-theme="light"]', '--ui-primary')).toBe('#1B1A17');
   });
 
-  it('oscuro, solo por el sistema: #0D1716 y #4FC7B8', () => {
+  it('oscuro, solo por el sistema: #16130F y #F4EEE3', () => {
     const oscuro = tokens.slice(tokens.indexOf('@media (prefers-color-scheme: dark)'));
-    expect(valorEn(oscuro, ':root:not([data-theme="light"])', '--ui-bg')).toBe('#0D1716');
-    expect(valorEn(oscuro, ':root:not([data-theme="light"])', '--ui-primary')).toBe('#4FC7B8');
+    expect(valorEn(oscuro, ':root:not([data-theme="light"])', '--ui-bg')).toBe('#16130F');
+    expect(valorEn(oscuro, ':root:not([data-theme="light"])', '--ui-primary')).toBe('#F4EEE3');
   });
 
   it('no hay tema oscuro por atributo: el oscuro no se elige, sigue al sistema (EV-31)', () => {
@@ -77,9 +77,26 @@ describe('sin blancos escritos a mano (EV-35)', () => {
 });
 
 describe('favicon (EV-36)', () => {
-  it('public/icono.svg es el ticket de la marca sobre petróleo', () => {
+  it('public/icono.svg es el ticket de la marca en tinta sobre coral', () => {
     const icono = readFileSync('public/icono.svg', 'utf8');
-    expect(icono).toContain('fill="#0E6B63"');
-    expect(icono).toContain('fill="#F7F5F0"');
+    expect(icono).toContain('fill="#FF7A59"');
+    expect(icono).toContain('fill="#1B1A17"');
+  });
+});
+
+describe('personajes del equipo (marca 2.0)', () => {
+  const personajes = readFileSync('src/components/marca/Personaje.tsx', 'utf8');
+  const agentes = ['coordinador', 'escucha', 'lector', 'derechos', 'detective', 'redactor', 'revisor'];
+  for (const agente of agentes) {
+    it(`${agente} tiene dibujo, color y tinte en los dos modos`, () => {
+      expect(personajes).toMatch(new RegExp(`\\n  ${agente}:\\n    '<`));
+      expect(valorEn(tokens, ':root, [data-theme="light"]', `--ui-ag-${agente}`)).toMatch(/^#/);
+      expect(valorEn(tokens, ':root, [data-theme="light"]', `--ui-ag-${agente}-bg`)).toMatch(/^#/);
+      const oscuro = tokens.slice(tokens.indexOf('@media (prefers-color-scheme: dark)'));
+      expect(valorEn(oscuro, ':root:not([data-theme="light"])', `--ui-ag-${agente}-bg`)).toMatch(/^#/);
+    });
+  }
+  it('el personaje es decorativo: el nombre va en texto al lado', () => {
+    expect(personajes).toContain('aria-hidden');
   });
 });

@@ -84,7 +84,7 @@
 .segmentos { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
 .segmentos i { height: 4px; border-radius: 2px; background: var(--ui-surface-2); }
 .segmentos i[data-estado='listo'] { background: var(--ui-primary); }
-.segmentos i[data-estado='activo'] { background: var(--ui-live, #B87708); }
+.segmentos i[data-estado='activo'] { background: var(--ui-live, #D9542F); }
 .ahora { font: 600 18px/1.3 var(--ui-font-display); }
 @media (min-width: 1024px) {
   .ahora { font-size: 20px; }
@@ -94,7 +94,7 @@
 .riel { display: grid; gap: 14px; }
 .etapa { display: grid; gap: 8px; padding-left: 14px; border-left: 2px solid var(--ui-line); }
 .etapa[data-estado='listo'] { border-left-color: var(--ui-primary); }
-.etapa[data-estado='trabajando'] { border-left-color: var(--ui-live, #B87708); }
+.etapa[data-estado='trabajando'] { border-left-color: var(--ui-live, #D9542F); }
 .etapaNombre { font-size: 14px; font-weight: 700; }
 .etapaNombre span { font-weight: 400; color: var(--ui-muted); }
 .pareja { display: grid; gap: 8px; }
@@ -116,7 +116,7 @@
 /* En espera: atenuada con el borde punteado y el fondo, sin transparencia (el texto conserva su contraste AA). */
 .agente[data-estado='espera'] { border-style: dashed; background: transparent; }
 .agente[data-estado='espera'] .avatar { color: var(--ui-muted); }
-.agente[data-estado='trabajando'] { border-color: var(--ui-live, #B87708); }
+.agente[data-estado='trabajando'] { border-color: var(--ui-live, #D9542F); }
 .avatar {
   position: relative;
   display: grid;
@@ -128,6 +128,7 @@
   color: var(--ui-primary);
 }
 .avatar svg { width: 20px; height: 20px; }
+.avatar svg:global(.rl-pj) { width: 34px; height: 34px; }
 .agente[data-estado='listo'] .avatar { background: var(--ui-done-bg); color: var(--ui-done-fg); }
 /* Órbita: un arco de 90° en --ui-live que gira; con movimiento reducido, punteado y quieto. */
 .agente[data-estado='trabajando'] .avatar::after {
@@ -136,13 +137,13 @@
   inset: -4px;
   border-radius: 50%;
   border: 2px solid transparent;
-  border-top-color: var(--ui-live, #B87708);
+  border-top-color: var(--ui-live, #D9542F);
 }
 @media (prefers-reduced-motion: no-preference) {
   .agente[data-estado='trabajando'] .avatar::after { animation: orbita 1.1s linear infinite; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .agente[data-estado='trabajando'] .avatar::after { border-style: dashed; border-color: var(--ui-live, #B87708); }
+  .agente[data-estado='trabajando'] .avatar::after { border-style: dashed; border-color: var(--ui-live, #D9542F); }
 }
 @keyframes orbita { to { transform: rotate(360deg); } }
 .agenteTexto { display: grid; min-width: 0; font-size: 15px; line-height: 1.35; }
@@ -161,7 +162,7 @@
 }
 .mensajero svg { width: 18px; height: 18px; color: var(--ui-primary); flex: none; }
 .mensajero b { color: var(--ui-text); }
-.mensajero[data-estado='turno'] { border-color: var(--ui-live, #B87708); background: var(--ui-turn-bg); color: var(--ui-turn-fg); }
+.mensajero[data-estado='turno'] { border-color: var(--ui-live, #D9542F); background: var(--ui-turn-bg); color: var(--ui-turn-fg); }
 .mensajero[data-estado='turno'] b { color: inherit; }
 
 /* ── S4 · La diferencia: la carta en papel y el código, lado a lado ──────────────────────── */
@@ -180,13 +181,13 @@
   .serif { font-size: 18px; line-height: 30px; }
 }
 .cifra { text-decoration: underline 2px var(--ui-primary); text-underline-offset: 4px; font-variant-numeric: tabular-nums; }
-/* Bloque de código oscuro en ambos modos: #ECF2F0 sobre #13201F (16:1). */
+/* Bloque de código oscuro en ambos modos: #F4EEE3 sobre #1B1A17 (15:1). */
 .codigo {
   margin: 0;
   padding: 24px;
   border-radius: var(--ui-radius-sm);
-  background: #13201F;
-  color: #ECF2F0;
+  background: #1B1A17;
+  color: #F4EEE3;
   border: 1px solid var(--ui-line);
   font: 500 15px/1.75 var(--ui-font-mono);
   /* Sin scroll horizontal en 375: las líneas largas saltan. */
@@ -245,7 +246,7 @@
   gap: 14px;
   padding: 24px;
   border: 1px solid var(--ui-line);
-  border-left: 4px solid var(--ui-live, #B87708);
+  border-left: 4px solid var(--ui-live, #D9542F);
   border-radius: var(--ui-radius-sm);
   background: var(--ui-surface);
 }
@@ -263,7 +264,7 @@
   font: 700 18px/1 var(--ui-font-display);
   background: var(--ui-primary);
   color: var(--ui-on-primary);
-  box-shadow: 0 0 0 4px rgb(244 192 78 / .35), var(--ui-shadow-glow, none);
+  box-shadow: 0 0 0 4px rgb(255 122 89 / .28), var(--ui-shadow-glow, none);
 }
 .botonAprobar svg { width: 22px; height: 22px; }
 
@@ -288,7 +289,7 @@
   border-radius: var(--ui-radius-sm);
   border: 1px solid var(--ui-line);
 }
-.caso[data-turno] { border-left: 4px solid var(--ui-live, #B87708); }
+.caso[data-turno] { border-left: 4px solid var(--ui-live, #D9542F); }
 .casoTexto { display: grid; gap: 2px; min-width: 0; font-size: 15px; line-height: 1.35; }
 .casoTexto span { color: var(--ui-muted); font-variant-numeric: tabular-nums; }
 .caso :global(.rl-chip) { height: 26px; font-size: 13px; }

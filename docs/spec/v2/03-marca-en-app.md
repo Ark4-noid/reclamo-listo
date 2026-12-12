@@ -1,6 +1,6 @@
 # 03 · La marca en la app
 
-Fuente: el libro de marca v1.0 (fuera del repositorio). Aquí queda lo que la app necesita. Los tokens usan el prefijo neutro `--ui-`: si cambia el nombre de la marca, no cambian.
+Fuente: el libro de marca 2.0 (`docs/marca/libro-de-marca-2.html`); la v1.0 quedó fuera del repositorio. Aquí queda lo que la app necesita. Los tokens usan el prefijo neutro `--ui-`: si cambia el nombre de la marca, no cambian.
 
 ## 1. Archivos
 
@@ -15,22 +15,25 @@ Fuente: el libro de marca v1.0 (fuera del repositorio). Aquí queda lo que la ap
 
 ## 2. Color
 
+Marca 2.0 (diciembre 2026): **cálida, con el equipo como personajes**. Fuente: `docs/marca/libro-de-marca-2.html`. Reemplaza al petróleo y el maíz de la v1.0 sin cambiar el nombre de ningún token.
+
 | Token | Claro | Oscuro | Uso |
 |---|---|---|---|
-| `--ui-bg` | `#F7F5F0` | `#0D1716` | Fondo (papel) |
-| `--ui-surface` | `#FFFFFF` | `#142221` | Tarjetas y campos |
-| `--ui-surface-2` | `#EFECE4` | `#1C2E2C` | Fondo secundario |
-| `--ui-line` | `#DAD5C9` | `#2B403D` | Divisores |
-| `--ui-control` | `#7C8A87` | `#5E7470` | Bordes de campos |
-| `--ui-text` | `#13201F` | `#ECF2F0` | Texto (tinta) |
-| `--ui-muted` | `#4C5A58` | `#A6B6B3` | Texto secundario |
-| `--ui-primary` | `#0E6B63` | `#4FC7B8` | Petróleo: marca, botón principal, enlaces |
-| `--ui-primary-hover` | `#0A5550` | `#7ED8CC` | |
-| `--ui-on-primary` | `#FFFFFF` | `#04201D` | Texto sobre petróleo |
-| `--ui-primary-soft` | `#DDF0EC` | `#12332F` | Fondo de la ley y de la selección |
-| `--ui-accent` | `#F4C04E` | `#F4C04E` | Maíz: lo que te toca a ti. **Nunca como texto** |
-| `--ui-on-accent` | `#13201F` | `#13201F` | Texto sobre maíz |
-| `--ui-focus` | `#0E6B63` | `#F4C04E` | Anillo de foco |
+| `--ui-bg` | `#F6F1E7` | `#16130F` | Fondo (crema) |
+| `--ui-surface` | `#FFFCF6` | `#201C16` | Tarjetas y campos |
+| `--ui-surface-2` | `#EFE8DA` | `#2A251D` | Fondo secundario |
+| `--ui-line` | `#E2D9C8` | `#3B342A` | Divisores |
+| `--ui-control` | `#857D6E` | `#7A7264` | Bordes de campos (3:1 o más) |
+| `--ui-text` | `#1B1A17` | `#F4EEE3` | Texto (tinta) |
+| `--ui-muted` | `#5F594E` | `#B8AE9D` | Texto secundario |
+| `--ui-primary` | `#1B1A17` | `#F4EEE3` | Botón principal (píldora de tinta), enlaces subrayados |
+| `--ui-primary-hover` | `#3A372F` | `#FFFFFF` | |
+| `--ui-on-primary` | `#FFFCF6` | `#16130F` | Texto sobre el botón principal |
+| `--ui-primary-soft` | `#FBEBCB` | `#3A2E18` | Resaltado ámbar: la ley, la selección, el dato que importa |
+| `--ui-brand-text` | `#A83C24` | `#FF9C80` | Coral para texto: «listo» del logo y la cursiva de los títulos |
+| `--ui-accent` | `#FF7A59` | `#FF8A6B` | Coral: lo que te toca a ti. **Nunca como texto** |
+| `--ui-on-accent` | `#1B1A17` | `#16130F` | Texto sobre coral |
+| `--ui-focus` | `#1B1A17` | `#FF8A6B` | Anillo de foco |
 | `--ui-paper` | `#FFFFFF` | `#FFFFFF` | La hoja de la carta, siempre blanca |
 | `--ui-rec` | `#C2262E` | `#E5484D` | Micrófono grabando |
 
@@ -38,13 +41,25 @@ Estados del trámite (texto / fondo), siempre con **ícono y palabra**, nunca so
 
 | Estado | Claro | Oscuro |
 |---|---|---|
-| En preparación | `#5B34C9` / `#EEE8FD` | `#B9A6FF` / `#261D47` |
-| Te toca a ti | `#8A5300` / `#FFF0C7` | `#FFCF6B` / `#3A2A06` |
-| Enviado | `#1F55C4` / `#E3ECFD` | `#8FB4FF` / `#142A52` |
-| Resuelto | `#18733D` / `#DDF3E4` | `#6FDC98` / `#10351F` |
+| En preparación | `#6A4BD1` / `#E9E1FC` | `#B9A6FF` / `#261D47` |
+| Te toca a ti | `#A23A1C` / `#FFE4DA` | `#FFB39E` / `#3D1E14` |
+| Enviado | `#2E5BC9` / `#DEE8FD` | `#8FB4FF` / `#142A52` |
+| Resuelto | `#1B7247` / `#DDF1E5` | `#7FD9A6` / `#12331F` |
 | Con un problema | `#B4232A` / `#FDE4E3` | `#FF9A94` / `#43161A` |
 
-**El maíz** marca lo que le toca a la persona: el borde de la tarjeta donde debe decidir, el punto del paso actual, el anillo de foco en oscuro. No se usa en botones principales (son petróleo) ni como color de texto.
+**El equipo** (`--ui-ag-*` y `--ui-ag-*-bg`): cada personaje tiene su color y su tinte. Nunca como texto.
+
+| Agente | Personaje | Color | Tinte claro | Tinte oscuro |
+|---|---|---|---|---|
+| Coordinador | búho con brújula | `#E0608A` | `#FBE0EA` | `#3A1E29` |
+| Escucha | conejo con ondas | `#FF7A59` | `#FFE4DA` | `#3D1E14` |
+| Lector | mapache con lentes | `#E9A93A` | `#FBEBCB` | `#3A2E18` |
+| Derechos | tortuga con § | `#3FA676` | `#DDF1E5` | `#12331F` |
+| Detective | perro con gorro y lupa | `#C98A3E` | `#F6E3C8` | `#36281A` |
+| Redactor | pulpo con lápiz | `#8B6CEB` | `#E9E1FC` | `#261D47` |
+| Revisor | gato con visto | `#4C7DF0` | `#DEE8FD` | `#142A52` |
+
+**El coral** marca lo que le toca a la persona: el borde de la tarjeta donde debe decidir (`--ui-live`, `#D9542F` en claro, 3,6:1 frente al papel) y el anillo de «Aprobar y enviar». No se usa en botones principales (son de tinta) ni como color de texto: para texto existe `--ui-brand-text`.
 
 ### Migración sin tocar cada componente
 
@@ -63,13 +78,14 @@ Así toda la app cambia de marca y gana modo oscuro con un solo archivo. Los com
 
 ## 3. Tipografía
 
-| Familia | Uso | `next/font/google` | Variable |
+| Familia | Uso | Archivo (`next/font/local`) | Variable |
 |---|---|---|---|
-| Bricolage Grotesque (400-800) | Títulos y wordmark (800) | `Bricolage_Grotesque` | `--font-bricolage` |
-| Atkinson Hyperlegible Next (400-800) | Interfaz y correos | `Atkinson_Hyperlegible_Next` | `--font-atkinson` |
-| Source Serif 4 (400, 600) | La carta en pantalla | `Source_Serif_4` | `--font-source-serif` |
-| Atkinson Hyperlegible Mono (400, 600) | Folios | `Atkinson_Hyperlegible_Mono` | `--font-atkinson-mono` |
+| Instrument Serif (400 y cursiva) | Títulos. La palabra que importa va en cursiva coral (`<em>`) | `instrument-serif.woff2`, `instrument-serif-italic.woff2` | `--font-instrument-serif` |
+| Figtree (300-900) | Interfaz, botones, correos y el «reclamo» del logo (800) | `figtree.woff2` | `--font-figtree` |
+| Source Serif 4 (400, 600) | La carta en pantalla | `source-serif-4.woff2` | `--font-source-serif` |
+| Atkinson Hyperlegible Mono (400, 600) | Folios | `atkinson-hyperlegible-mono.woff2` | `--font-atkinson-mono` |
 
+- Instrument Serif solo trae el peso 400: `html` lleva `font-synthesis-weight: none`, así un título con `font-extrabold` se ve en su peso real y no en una negrita falsa.
 - `display: 'swap'`, subconjunto `latin`. Las variables se ponen en `<html>` y `tokens.css` las referencia: `--ui-font-display: var(--font-bricolage), system-ui, sans-serif`.
 - Solo se precarga la de interfaz y la de títulos. La serif y la mono van con `preload: false`.
 - Si `next/font/google` no trae alguna familia en la versión instalada, se usa `next/font/local` con los archivos OFL en `src/app/fuentes/`. No se enlaza a Google Fonts desde el HTML.
@@ -88,17 +104,18 @@ Así toda la app cambia de marca y gana modo oscuro con un solo archivo. Los com
 
 ## 5. Logo, favicon e íconos
 
-- **Símbolo**: ticket de cuatro dientes con visto, en una retícula de 48 unidades. Ticket en `--ui-logo-ticket`, glifo en `--ui-logo-glyph` (maíz en claro; en oscuro el ticket es petróleo luz y el glifo toma el color del fondo).
-- **Wordmark**: «reclamo» en tinta y «listo» en petróleo, Bricolage Grotesque 800, interletra −0,02 em. Es texto: se lee con lector de pantalla y se puede seleccionar.
+- **Símbolo**: ticket de cuatro dientes con visto, en una retícula de 48 unidades. Ticket en `--ui-logo-ticket` (tinta; crema en oscuro), visto en `--ui-logo-glyph` (coral).
+- **Wordmark**: «reclamo» en tinta, Figtree 800, interletra −0,02 em, y «listo» en Instrument Serif cursiva, coral de texto. Es texto: se lee con lector de pantalla y se puede seleccionar.
 - **Tamaño mínimo**: símbolo 20 px; logo horizontal 96 px de ancho.
-- **Favicon** (`icon.svg`): ticket simplificado de dos dientes en papel sobre un cuadro petróleo de esquinas redondeadas. **Ícono de app** (`apple-icon.png`, 180 px): el mismo con cuatro dientes.
-- **Íconos de interfaz**: `lucide-react`, trazo 2, tamaño 20 o 24. Cada agente tiene su herramienta: Escucha `AudioLines`, Lector `ReceiptText`, Coordinador `Workflow`, Derechos `BookOpenCheck`, Detective `Search`, Redactor `PenLine`, Revisor `ShieldCheck`, Mensajero `Send`.
+- **Favicon** (`public/icono.svg`): ticket de tinta con visto crema sobre un cuadro coral de esquinas redondeadas. **Ícono de app** (`apple-icon.png`, 180 px): el mismo con cuatro dientes.
+- **Personajes** (`src/components/marca/Personaje.tsx`): el avatar de cada agente en las tarjetas del equipo y en la demo de la landing es su personaje (tabla de §2). Parpadean y, mientras trabajan, flotan apenas; con movimiento reducido quedan quietos. Son decorativos (`aria-hidden`): el nombre siempre va en texto.
+- **Íconos de interfaz**: `lucide-react`, trazo 2, tamaño 20 o 24. Donde el agente aparece dentro de una línea de texto (historial de traspasos) sigue el ícono de su herramienta: Escucha `AudioLines`, Lector `ReceiptText`, Coordinador `Workflow`, Derechos `BookOpenCheck`, Detective `Search`, Redactor `PenLine`, Revisor `ShieldCheck`, Mensajero `Send`.
 - Los emojis de la interfaz actual (📷, 🧪, ⏩, ✓) se reemplazan por íconos.
 - El panel de Deska «Mis reclamos» recibe el ícono nuevo (`deska-panel/mis-reclamos/icon.svg`) sin cambiar su `id`.
 
 ## 6. Componentes base
 
-Se copian del libro como clases `.rl-*` dentro de `@layer components`: `rl-btn` (primario, secundario, fantasma, peligro), `rl-field`, `rl-input`, `rl-chip` (cinco estados), `rl-card`, `rl-agent`, `rl-mic`, `rl-paper`. Radios: campos 10 px, botones 14 px, tarjetas 20 px. Movimiento: 120, 200 y 320 ms, con `prefers-reduced-motion` en cero.
+Se copian del libro como clases `.rl-*` dentro de `@layer components`: `rl-btn` (primario, secundario, fantasma, peligro), `rl-field`, `rl-input`, `rl-chip` (cinco estados), `rl-card`, `rl-agent`, `rl-mic`, `rl-paper`. Radios: campos 10 px, botones en píldora (999 px), tarjetas 20 px. Movimiento: 120, 200 y 320 ms, con `prefers-reduced-motion` en cero.
 
 ## 7. Accesibilidad (AA)
 
@@ -111,10 +128,10 @@ Se copian del libro como clases `.rl-*` dentro de `@layer components`: `rl-btn` 
 
 ## 8. Escenarios verificables
 
-- **EV-30** Con el sistema en oscuro, el fondo de la página es `#0D1716` y el botón principal `#4FC7B8`. Con el sistema en claro, `#F7F5F0` y `#0E6B63`.
+- **EV-30** Con el sistema en oscuro, el fondo de la página es `#16130F` y el botón principal `#F4EEE3`. Con el sistema en claro, `#F6F1E7` y `#1B1A17`.
 - **EV-31** No existe ningún interruptor de tema ni se escribe una preferencia de tema en el navegador.
 - **EV-32** La hoja de la carta tiene fondo blanco en los dos modos.
 - **EV-33** `axe` sin infracciones de contraste en inicio, equipo, aprobación, enviado y Mis casos, en claro y en oscuro.
-- **EV-34** Los títulos usan Bricolage Grotesque y el texto Atkinson Hyperlegible Next (familia computada), sin ninguna petición a `fonts.googleapis.com` en tiempo de ejecución.
+- **EV-34** Los títulos usan Instrument Serif y el texto Figtree (familia computada), sin ninguna petición a `fonts.googleapis.com` en tiempo de ejecución.
 - **EV-35** `rg -n "text-white|bg-white" src` no encuentra usos fuera de la hoja de la carta.
 - **EV-36** El favicon se ve en la pestaña y `metadata.icons` apunta al archivo nuevo.

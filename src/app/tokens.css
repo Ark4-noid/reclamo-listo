@@ -1,11 +1,12 @@
-/* tokens.css · marca v1.0 · prefijo neutro --ui- (no cambia si cambia el nombre).
-   Copia del bloque del libro de marca con dos cambios de la spec v2 (docs/spec/v2/03-marca-en-app.md):
+/* tokens.css · marca 2.0 «cálida, con el equipo como personajes» · prefijo neutro --ui- (no cambia si cambia el nombre).
+   Valores del libro de marca 2.0 (docs/marca/libro-de-marca-2.html), con dos reglas de la spec v2 (docs/spec/v2/03-marca-en-app.md):
    - Las familias vienen de next/font (variables --font-* puestas en <html> por src/app/layout.tsx).
    - El oscuro sigue SOLO al sistema: no hay [data-theme="dark"]. [data-theme="light"] fuerza claro en un contenedor
      (la hoja de la carta y la vista previa del PDF). */
 :root {
-  --ui-font-display: var(--font-bricolage, 'Bricolage Grotesque'), system-ui, sans-serif;
-  --ui-font-body: var(--font-atkinson, 'Atkinson Hyperlegible Next'), system-ui, sans-serif;
+  /* Títulos: Instrument Serif (solo 400 y cursiva). Interfaz y wordmark: Figtree. */
+  --ui-font-display: var(--font-instrument-serif, 'Instrument Serif'), Georgia, 'Times New Roman', serif;
+  --ui-font-body: var(--font-figtree, 'Figtree'), system-ui, sans-serif;
   --ui-font-serif: var(--font-source-serif, 'Source Serif 4'), Georgia, 'Times New Roman', serif;
   --ui-font-mono: var(--font-atkinson-mono, 'Atkinson Hyperlegible Mono'), ui-monospace, Consolas, monospace;
   --ui-text-xs: 0.875rem; --ui-leading-xs: 1.25rem;
@@ -46,70 +47,87 @@
 /* Claro (por defecto) */
 :root, [data-theme="light"] {
   color-scheme: light;
-  --ui-bg: #F7F5F0;
-  --ui-surface: #FFFFFF;
-  --ui-surface-2: #EFECE4;
-  --ui-line: #DAD5C9;
-  --ui-control: #7C8A87;
-  --ui-text: #13201F;
-  --ui-muted: #4C5A58;
-  --ui-primary: #0E6B63;
-  --ui-primary-hover: #0A5550;
-  --ui-on-primary: #FFFFFF;
-  --ui-primary-soft: #DDF0EC;
-  --ui-accent: #F4C04E;
-  --ui-on-accent: #13201F;
-  --ui-focus: #0E6B63;
+  --ui-bg: #F6F1E7;
+  --ui-surface: #FFFCF6;
+  --ui-surface-2: #EFE8DA;
+  --ui-line: #E2D9C8;
+  --ui-control: #857D6E;
+  --ui-text: #1B1A17;
+  --ui-muted: #5F594E;
+  --ui-primary: #1B1A17;
+  --ui-primary-hover: #3A372F;
+  --ui-on-primary: #FFFCF6;
+  --ui-primary-soft: #FBEBCB;
+  --ui-accent: #FF7A59;
+  --ui-on-accent: #1B1A17;
+  --ui-focus: #1B1A17;
   --ui-paper: #FFFFFF;
   --ui-rec: #C2262E;
-  --ui-logo-ticket: #0E6B63;
-  --ui-logo-glyph: #F4C04E;
-  --ui-prep-fg: #5B34C9;
-  --ui-prep-bg: #EEE8FD;
-  --ui-turn-fg: #8A5300;
-  --ui-turn-bg: #FFF0C7;
-  --ui-sent-fg: #1F55C4;
-  --ui-sent-bg: #E3ECFD;
-  --ui-done-fg: #18733D;
-  --ui-done-bg: #DDF3E4;
+  --ui-logo-ticket: #1B1A17;
+  --ui-logo-glyph: #FF7A59;
+  --ui-brand-text: #A83C24;   /* coral para texto: «listo» del wordmark y cursivas de títulos (5,2:1 o más) */
+  /* El equipo: cada personaje con su color y su tinte (nunca como texto) */
+  --ui-ag-coordinador: #E0608A; --ui-ag-coordinador-bg: #FBE0EA;
+  --ui-ag-escucha: #FF7A59;     --ui-ag-escucha-bg: #FFE4DA;
+  --ui-ag-lector: #E9A93A;      --ui-ag-lector-bg: #FBEBCB;
+  --ui-ag-derechos: #3FA676;    --ui-ag-derechos-bg: #DDF1E5;
+  --ui-ag-detective: #C98A3E;   --ui-ag-detective-bg: #F6E3C8;
+  --ui-ag-redactor: #8B6CEB;    --ui-ag-redactor-bg: #E9E1FC;
+  --ui-ag-revisor: #4C7DF0;     --ui-ag-revisor-bg: #DEE8FD;
+  --ui-prep-fg: #6A4BD1;
+  --ui-prep-bg: #E9E1FC;
+  --ui-turn-fg: #A23A1C;
+  --ui-turn-bg: #FFE4DA;
+  --ui-sent-fg: #2E5BC9;
+  --ui-sent-bg: #DEE8FD;
+  --ui-done-fg: #1B7247;
+  --ui-done-bg: #DDF1E5;
   --ui-error-fg: #B4232A;
   --ui-error-bg: #FDE4E3;
-  --ui-shadow-sm: 0 1px 2px rgba(19,32,31,.06), 0 1px 3px rgba(19,32,31,.08);
-  --ui-shadow-md: 0 6px 16px -4px rgba(19,32,31,.14), 0 2px 4px rgba(19,32,31,.06);
-  --ui-shadow-lg: 0 20px 44px -14px rgba(19,32,31,.24);
-  --ui-shadow-paper: 0 1px 2px rgba(19,32,31,.08), 0 14px 34px -12px rgba(19,32,31,.26);
+  --ui-shadow-sm: 0 1px 2px rgba(27,26,23,.06), 0 1px 3px rgba(27,26,23,.08);
+  --ui-shadow-md: 0 6px 16px -4px rgba(27,26,23,.14), 0 2px 4px rgba(27,26,23,.06);
+  --ui-shadow-lg: 0 20px 44px -14px rgba(27,26,23,.24);
+  --ui-shadow-paper: 0 1px 2px rgba(27,26,23,.08), 0 14px 34px -12px rgba(27,26,23,.26);
 }
 
 /* Oscuro: sigue al sistema. Un contenedor con data-theme="light" conserva los valores claros */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --ui-bg: #0D1716;
-    --ui-surface: #142221;
-    --ui-surface-2: #1C2E2C;
-    --ui-line: #2B403D;
-    --ui-control: #5E7470;
-    --ui-text: #ECF2F0;
-    --ui-muted: #A6B6B3;
-    --ui-primary: #4FC7B8;
-    --ui-primary-hover: #7ED8CC;
-    --ui-on-primary: #04201D;
-    --ui-primary-soft: #12332F;
-    --ui-accent: #F4C04E;
-    --ui-on-accent: #13201F;
-    --ui-focus: #F4C04E;
+    --ui-bg: #16130F;
+    --ui-surface: #201C16;
+    --ui-surface-2: #2A251D;
+    --ui-line: #3B342A;
+    --ui-control: #7A7264;
+    --ui-text: #F4EEE3;
+    --ui-muted: #B8AE9D;
+    --ui-primary: #F4EEE3;
+    --ui-primary-hover: #FFFFFF;
+    --ui-on-primary: #16130F;
+    --ui-primary-soft: #3A2E18;
+    --ui-accent: #FF8A6B;
+    --ui-on-accent: #16130F;
+    --ui-focus: #FF8A6B;
     --ui-paper: #FFFFFF;
     --ui-rec: #E5484D;
-    --ui-logo-ticket: #4FC7B8;
-    --ui-logo-glyph: #0D1716;
+    --ui-logo-ticket: #F4EEE3;
+    --ui-logo-glyph: #FF8A6B;
+    --ui-brand-text: #FF9C80;
+    --ui-ag-coordinador-bg: #3A1E29;
+    --ui-ag-escucha-bg: #3D1E14;
+    --ui-ag-lector-bg: #3A2E18;
+    --ui-ag-derechos-bg: #12331F;
+    --ui-ag-detective-bg: #36281A;
+    --ui-ag-redactor-bg: #261D47;
+    --ui-ag-revisor-bg: #142A52;
     --ui-prep-fg: #B9A6FF;
     --ui-prep-bg: #261D47;
-    --ui-turn-fg: #FFCF6B;
-    --ui-turn-bg: #3A2A06;
+    --ui-turn-fg: #FFB39E;
+    --ui-turn-bg: #3D1E14;
     --ui-sent-fg: #8FB4FF;
     --ui-sent-bg: #142A52;
-    --ui-done-fg: #6FDC98;
-    --ui-done-bg: #10351F;
+    --ui-done-fg: #7FD9A6;
+    --ui-done-bg: #12331F;
     --ui-error-fg: #FF9A94;
     --ui-error-bg: #43161A;
     --ui-shadow-sm: 0 1px 2px rgba(0,0,0,.4);
@@ -148,38 +166,39 @@
   --ui-stagger-step: 60ms;    /* escalonado de listas */
   --ui-blur-glass: 20px;
 
-  /* Luz: colores crudos. Nunca como texto ni como relleno de botones */
-  --ui-maiz: #F4C04E;
-  --ui-brasa: #E8892B;        /* Maíz tostado: solo dentro del resplandor */
+  /* Luz: colores crudos. Nunca como texto ni como relleno de botones.
+     Marca 2.0: «maíz» pasa a ser el ámbar del Lector y «brasa» el coral de Escucha. */
+  --ui-maiz: #E9A93A;
+  --ui-brasa: #FF7A59;
 }
 
 /* Claro */
 :root, [data-theme="light"] {
-  --ui-glow-a: rgb(244 192 78 / .42);   /* núcleo Maíz */
-  --ui-glow-b: rgb(232 137 43 / .22);   /* Brasa, borde cálido */
-  --ui-glow-c: rgb(14 107 99 / .14);    /* Petróleo, sombra fría */
-  --ui-glass: rgb(255 255 255 / .74);
-  --ui-glass-line: rgb(19 32 31 / .08);
+  --ui-glow-a: rgb(233 169 58 / .36);   /* núcleo ámbar */
+  --ui-glow-b: rgb(255 122 89 / .24);   /* coral, borde cálido */
+  --ui-glow-c: rgb(139 108 235 / .12);  /* violeta del Redactor, sombra fría */
+  --ui-glass: rgb(255 252 246 / .78);
+  --ui-glass-line: rgb(27 26 23 / .08);
   --ui-glass-hi: rgb(255 255 255 / .90);           /* filo superior, inset 1px */
-  --ui-live: #B87708;                              /* línea del agente activo (no es texto) */
-  --ui-gain-bg: #F4C04E;  --ui-gain-fg: #13201F;   /* la cifra «en juego» */
-  --ui-shadow-glow: 0 0 0 1px rgb(184 119 8 / .35), 0 12px 40px -12px rgb(232 137 43 / .45);
-  --ui-shadow-3d: 0 2px 4px rgb(19 32 31 / .06), 0 30px 60px -20px rgb(19 32 31 / .30), 0 60px 120px -40px rgb(14 107 99 / .25);
+  --ui-live: #D9542F;                              /* línea del agente activo (no es texto): 3,6:1 frente al papel */
+  --ui-gain-bg: #FBEBCB;  --ui-gain-fg: #1B1A17;   /* la cifra «en juego»: el resaltado ámbar */
+  --ui-shadow-glow: 0 0 0 1px rgb(217 84 47 / .30), 0 12px 40px -12px rgb(255 122 89 / .45);
+  --ui-shadow-3d: 0 2px 4px rgb(27 26 23 / .06), 0 30px 60px -20px rgb(27 26 23 / .26), 0 60px 120px -40px rgb(201 138 62 / .25);
 }
 
 /* Oscuro: sigue al sistema, como el resto */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --ui-glow-a: rgb(244 192 78 / .55);
-    --ui-glow-b: rgb(232 137 43 / .38);
-    --ui-glow-c: rgb(79 199 184 / .16);
-    --ui-glass: rgb(16 28 27 / .74);
-    --ui-glass-line: rgb(236 242 240 / .10);
+    --ui-glow-a: rgb(233 169 58 / .40);
+    --ui-glow-b: rgb(255 122 89 / .32);
+    --ui-glow-c: rgb(139 108 235 / .18);
+    --ui-glass: rgb(32 28 22 / .78);
+    --ui-glass-line: rgb(244 238 227 / .10);
     --ui-glass-hi: rgb(255 255 255 / .06);
-    --ui-live: #F4C04E;
-    --ui-gain-bg: #F4C04E;  --ui-gain-fg: #13201F;
-    --ui-shadow-glow: 0 0 0 1px rgb(244 192 78 / .45), 0 16px 48px -12px rgb(244 192 78 / .35);
-    --ui-shadow-3d: 0 2px 4px rgb(0 0 0 / .5), 0 30px 60px -20px rgb(0 0 0 / .8), 0 60px 140px -40px rgb(244 192 78 / .18);
+    --ui-live: #FF8A6B;
+    --ui-gain-bg: #E9A93A;  --ui-gain-fg: #16130F;
+    --ui-shadow-glow: 0 0 0 1px rgb(255 138 107 / .45), 0 16px 48px -12px rgb(255 138 107 / .32);
+    --ui-shadow-3d: 0 2px 4px rgb(0 0 0 / .5), 0 30px 60px -20px rgb(0 0 0 / .8), 0 60px 140px -40px rgb(233 169 58 / .16);
   }
 }
 

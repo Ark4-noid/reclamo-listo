@@ -57,7 +57,7 @@
 .traer { grid-area: traer; min-width: 0; }
 .bajar { grid-area: bajar; align-self: end; }
 
-/* Rótulo: Atkinson Mono 14 px, mayúsculas, petróleo. */
+/* Rótulo: Atkinson Mono 14 px, mayúsculas, tinta. */
 .rotulo {
   font: 700 14px/1.3 var(--ui-font-mono);
   letter-spacing: var(--ui-tracking-eyebrow, 0.08em);

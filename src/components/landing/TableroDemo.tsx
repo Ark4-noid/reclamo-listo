@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Send } from 'lucide-react';
 import type { AgenteId } from '@/contracts';
-import { IconoAgente } from '../caso/IconoAgente';
+import { Personaje } from '../marca/Personaje';
 import { AGENTES, ETAPA_NOMBRE } from '../textos';
 import { MENSAJERO } from './textosLanding';
 import css from './landing.module.css';
@@ -127,7 +127,7 @@ function TarjetaDemo({ tarjeta, estado }: { tarjeta: Tarjeta; estado: Estado }) 
   return (
     <div className={css.agente} data-estado={estado}>
       <span className={css.avatar}>
-        {estado === 'listo' ? <Check strokeWidth={3} /> : <IconoAgente agente={tarjeta.agente} className="size-5" />}
+        {estado === 'listo' ? <Check strokeWidth={3} /> : <Personaje agente={tarjeta.agente} tam={34} />}
       </span>
       <span className={css.agenteTexto}>
         <b>{nombre}</b>
