@@ -1,31 +1,44 @@
+import type { CSSProperties } from 'react';
+import { Personaje, colorPersonaje } from '../marca/Personaje';
 import { AGENTES } from '../textos';
 import { EncabezadoSeccion } from './EncabezadoSeccion';
 import { Seccion } from './Seccion';
-import { TableroDemo } from './TableroDemo';
-import { MENSAJERO } from './textosLanding';
+import { EQUIPO } from './textosLanding';
 import css from './landing.module.css';
 
-// Orden del trabajo: Coordinador → Entender → Investigar → Escribir → Mensajero.
-const PAPELES = [
-  AGENTES.coordinador, AGENTES.lector, AGENTES.escucha, AGENTES.derechos, AGENTES.detective, AGENTES.redactor, AGENTES.revisor, MENSAJERO,
-] as const;
-
-/** S3 · El equipo: el tablero es decorativo; los 8 papeles se leen en una lista. */
+/** El equipo: una ficha por agente con tres niveles de texto (quién, qué hace, cómo habla). Ficha 78 del mapeo. */
 export function SeccionEquipo() {
   return (
-    <Seccion id="equipo" etiqueta="titulo-equipo" className={css.dosColumnas}>
-      <EncabezadoSeccion id="titulo-equipo" titulo="Un equipo de agentes hace el trámite.">
-        Mientras trabajan ves quién está en qué: uno lee el ticket, otro busca el artículo que aplica, otro escribe la carta y
-        el Revisor compara cada fecha y cada monto antes de que la leas.
+    <Seccion id="equipo" etiqueta="titulo-equipo">
+      <EncabezadoSeccion
+        id="titulo-equipo"
+        rotulo="El equipo"
+        titulo={
+          <>
+            Conoce a quienes llevan <em>tu caso</em>.
+          </>
+        }
+      >
+        Cada uno hace una sola cosa. Se pasan tu caso de mano en mano hasta que la carta está lista para que la leas.
       </EncabezadoSeccion>
-      <ol className="sr-only">
-        {PAPELES.map(p => (
-          <li key={p.nombre}>
-            {p.nombre}: {p.oficio}.
-          </li>
-        ))}
+      <ol className={css.equipo}>
+        {EQUIPO.map(({ agente, frase }, i) => {
+          const { nombre, oficio } = AGENTES[agente];
+          return (
+            <li key={agente} className={css.ficha} style={{ '--tinte': colorPersonaje(agente).tinte } as CSSProperties}>
+              <Personaje agente={agente} tam={96} />
+              <div className={css.fichaTexto}>
+                <p className={css.orden}>
+                  {i + 1} de {EQUIPO.length}
+                </p>
+                <h3 className={css.nombre}>{nombre}</h3>
+                <p className={css.oficio}>{oficio}</p>
+                <p className={css.frase}>{frase}</p>
+              </div>
+            </li>
+          );
+        })}
       </ol>
-      <TableroDemo />
     </Seccion>
   );
 }
