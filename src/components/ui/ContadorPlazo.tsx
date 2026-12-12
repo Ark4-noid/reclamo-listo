@@ -22,7 +22,7 @@ type Props = {
   estado?: EstadoContador;
   /** Cifra de 38 px (46 px en escritorio), para la tarjeta de veredicto. Sin esto, 28 px. */
   grande?: boolean;
-  /** Enlace a la ley que respalda el plazo; va junto a la fecha. */
+  /** Enlace a la ley que respalda el plazo; va en su propia línea, con 44 px de alto para tocarlo. */
   children?: ReactNode;
   className?: string;
 };
@@ -49,11 +49,9 @@ export function ContadorPlazo({ titulo, dias, para, fecha, nota, desde, vence, e
           {para && <> {para}</>}
         </p>
       )}
-      <p className="text-[15px] text-muted">
-        {fecha}
-        {children && <>{' · '}{children}</>}
-      </p>
+      <p className="text-[15px] text-muted">{fecha}</p>
       {nota && <p className="text-[15px] text-muted">{nota}</p>}
+      {children && <div className="text-[15px]">{children}</div>}
       {resto !== null && desde && vence && (
         <div aria-hidden className="mt-1 flex flex-col gap-1">
           <div className="flex h-2 justify-end overflow-hidden rounded-full bg-surface-2">

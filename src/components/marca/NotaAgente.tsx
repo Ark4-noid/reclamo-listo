@@ -5,7 +5,7 @@ import { Personaje, colorPersonaje } from './Personaje';
 
 type Props = {
   agente: AgenteId;
-  /** Lo que dice el agente. Va después de su nombre: «Revisor: …». */
+  /** Lo que dice el agente. Va después de su nombre: «Revisor. …». */
   children: ReactNode;
   /** Lado del personaje en píxeles. */
   tam?: number;
@@ -14,7 +14,7 @@ type Props = {
 
 /**
  * Nota de agente (libro de marca 2.0): franja con el tinte del agente, su personaje sin círculo y
- * «Nombre: frase» en 16 px. Una por pantalla, y nunca como único lugar de algo que la persona debe hacer.
+ * «Nombre. Frase» en 16 px. Una por pantalla, y nunca como único lugar de algo que la persona debe hacer.
  * El nombre va en `--ui-text` 800; el color del agente solo está en el dibujo y en el tinte.
  */
 export function NotaAgente({ agente, children, tam = 48, className }: Props) {
@@ -28,7 +28,7 @@ export function NotaAgente({ agente, children, tam = 48, className }: Props) {
     >
       <Personaje agente={agente} tam={tam} />
       <span className="min-w-0 break-words">
-        <b className="font-extrabold">{AGENTES[agente].nombre}:</b> {children}
+        <b className="font-extrabold">{AGENTES[agente].nombre}.</b> {children}
       </span>
     </p>
   );

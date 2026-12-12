@@ -1,6 +1,5 @@
 import { ChevronDown, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { TituloBloque } from '../TituloBloque';
 import { Tarjeta } from '../ui/Tarjeta';
 
 type Props = {
@@ -17,7 +16,10 @@ export function Plegable({ id, titulo, icono: Icono, plegado, children }: Props)
   if (!plegado) {
     return (
       <Tarjeta como="section" aria-labelledby={id} className="flex flex-col gap-3">
-        <TituloBloque id={id} icono={Icono}>{titulo}</TituloBloque>
+        <h2 id={id} className="flex items-center gap-2.5 font-sans text-[17px] leading-snug font-bold tracking-normal">
+          <Icono aria-hidden className="size-[18px] flex-none text-muted" strokeWidth={2} />
+          {titulo}
+        </h2>
         {children}
       </Tarjeta>
     );
@@ -25,7 +27,7 @@ export function Plegable({ id, titulo, icono: Icono, plegado, children }: Props)
   return (
     <details className="rl-card group" data-plegable={id}>
       <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2.5 rounded-lg px-4 py-3 font-bold [&::-webkit-details-marker]:hidden">
-        <Icono aria-hidden className="size-[18px] flex-none text-primary" strokeWidth={2} />
+        <Icono aria-hidden className="size-[18px] flex-none text-muted" strokeWidth={2} />
         <span id={id}>{titulo}</span>
         <ChevronDown aria-hidden className="ml-auto size-[18px] flex-none text-muted transition-transform group-open:rotate-180" strokeWidth={2} />
       </summary>

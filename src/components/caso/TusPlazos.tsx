@@ -1,9 +1,7 @@
-import { Clock } from 'lucide-react';
 import type { NormaVista } from '@/contracts';
 import { fechaLarga } from '@/lib/fechas';
-import { ChipEstado } from '@/components/ui/ChipEstado';
+import { ContadorPlazo } from '@/components/ui/ContadorPlazo';
 import { conMayuscula } from '../textos';
-import { Kicker } from './Kicker';
 import type { PlazoVisible } from './plazosVisibles';
 
 type Props = {
@@ -19,39 +17,35 @@ function cuando(p: PlazoVisible): string {
   return `Hasta el ${fecha}`;
 }
 
-/** «Tus plazos» (con la función de plazos). Sin plazos, no se muestra nada. */
+/**
+ * «Tus plazos» (con la función de plazos). Cada plazo es un contador del libro: «Te quedan N días», la fecha
+ * con su certeza, la barra si el caso trae el inicio del plazo y el enlace a la ley. Sin plazos, no se muestra nada.
+ */
 export function TusPlazos({ plazos, normas }: Props) {
   if (plazos.length === 0) return null;
   return (
     <section aria-labelledby="titulo-plazos" className="flex flex-col gap-2.5">
-      <Kicker id="titulo-plazos">Tus plazos</Kicker>
+      <h2 id="titulo-plazos" className="text-[22px] leading-tight">Tus plazos</h2>
       <ul className="flex flex-col gap-2.5">
         {plazos.map(p => {
           const norma = normas.find(n => n.id === p.norma);
           return (
-            <li key={p.clave} className="rl-card flex flex-wrap items-center justify-between gap-3 p-4 lg:p-5">
-              <div className="min-w-0">
-                <p className="font-bold">{p.titulo}</p>
-                <p className="text-[15px] text-muted">
-                  {cuando(p)}
-                  {norma && (
-                    <>
-                      {' · '}
-                      <a href={norma.fuenteUrl} target="_blank" rel="noopener noreferrer" className="font-bold text-primary underline underline-offset-4">
-                        {conMayuscula(norma.cita)}
-                      </a>
-                    </>
-                  )}
-                </p>
-                {p.certeza !== 'confirmada' && <p className="text-[15px] text-muted">Estimación: no contamos feriados.</p>}
-              </div>
-              {p.diasRestantes !== null && p.diasRestantes > 0 && (
-                <ChipEstado
-                  estado="enviado"
-                  icono={Clock}
-                  texto={p.diasRestantes === 1 ? 'Queda 1 día' : `Quedan ${p.diasRestantes} días`}
-                />
-              )}
+            <li key={p.clave} className="rl-card p-4 lg:p-5">
+              <ContadorPlazo
+                titulo={p.titulo}
+                dias={p.diasRestantes}
+                fecha={cuando(p)}
+                nota={p.certeza !== 'confirmada' ? 'Estimación: no contamos feriados.' : undefined}
+                desde={p.desde}
+                vence={p.vence}
+                estado={p.estado}
+              >
+                {norma && (
+                  <a href={norma.fuenteUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-bold text-text underline underline-offset-4">
+                    {conMayuscula(norma.cita)}
+                  </a>
+                )}
+              </ContadorPlazo>
             </li>
           );
         })}
