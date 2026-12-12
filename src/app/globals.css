@@ -391,17 +391,51 @@
 
 /* =========================================================
    Marca 2.0 · Personajes del equipo (src/components/marca/Personaje.tsx)
-   Parpadean cada tanto y, si están trabajando, flotan apenas. Sin movimiento si el sistema lo pide.
+   Parpadean cada tanto, respiran apenas y reaccionan al puntero o al foco de su control. Cada personaje
+   lleva su propia fase y su propio ciclo (fijos, por agente) para que no se muevan al unísono. Si están
+   trabajando, flotan. Sin movimiento si el sistema lo pide.
    ========================================================= */
 @keyframes rl-parpadeo { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
 @keyframes rl-flotar { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
-.rl-pj { display: block; overflow: visible; flex: none; }
-.rl-pj .eye { transform-box: fill-box; transform-origin: center; animation: rl-parpadeo 4.6s infinite; }
-.rl-pj .eye + .eye { animation-delay: .04s; }
+@keyframes rl-respirar { from { transform: scale(1); } to { transform: scale(1.012, 1.03); } }
+@keyframes rl-saludar {
+  0% { transform: none; }
+  30% { transform: translateY(-5%) rotate(-7deg); }
+  65% { transform: translateY(0) rotate(5deg); }
+  100% { transform: none; }
+}
+.rl-pj { display: block; overflow: visible; flex: none; --pj-fase: 0s; --pj-ojos: 4.6s; --pj-aire: 3.8s; }
+.rl-pj[data-personaje="coordinador"] { --pj-fase: -0.6s; --pj-ojos: 5.3s; --pj-aire: 4.2s; }
+.rl-pj[data-personaje="escucha"] { --pj-fase: -2.9s; --pj-ojos: 4.1s; --pj-aire: 3.4s; }
+.rl-pj[data-personaje="lector"] { --pj-fase: -1.7s; --pj-ojos: 6.1s; --pj-aire: 4.6s; }
+.rl-pj[data-personaje="derechos"] { --pj-fase: -3.8s; --pj-ojos: 7.2s; --pj-aire: 5.4s; }
+.rl-pj[data-personaje="detective"] { --pj-fase: -0.2s; --pj-ojos: 4.7s; --pj-aire: 3.6s; }
+.rl-pj[data-personaje="redactor"] { --pj-fase: -2.3s; --pj-ojos: 5.7s; --pj-aire: 4.9s; }
+.rl-pj[data-personaje="revisor"] { --pj-fase: -1.1s; --pj-ojos: 3.9s; --pj-aire: 4s; }
+/* El cuerpo respira desde la base; el dibujo entero (svg) queda libre para flotar. */
+.rl-pj .pj-cuerpo {
+  transform-box: view-box;
+  transform-origin: 50% 100%;
+  animation: rl-respirar var(--pj-aire) var(--ui-ease-in-out) var(--pj-fase) infinite alternate;
+}
+.rl-pj .eye {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: rl-parpadeo var(--pj-ojos) var(--pj-fase) infinite;
+  transition: transform var(--ui-dur-base) var(--ui-ease-out);
+}
+.rl-pj .eye + .eye { animation-delay: calc(var(--pj-fase) + .04s); }
 .is-working .rl-pj, .rl-pj--flota { animation: rl-flotar 2.4s var(--ui-ease-in-out) infinite; }
+/* Reacción: saluda una vez cuando el puntero pasa por él o por su tarjeta, o cuando su control toma el foco. */
+:is(a, button, summary, label):focus-visible .rl-pj .pj-cuerpo { animation: rl-saludar .7s var(--ui-ease-out) 1; }
+@media (hover: hover) {
+  .rl-pj:hover .pj-cuerpo,
+  :is(a, button, summary, label, li, figcaption):hover > .rl-pj .pj-cuerpo,
+  :is(a, button, summary, label, li, figcaption):hover > span > .rl-pj .pj-cuerpo { animation: rl-saludar .7s var(--ui-ease-out) 1; }
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .rl-pj .eye, .is-working .rl-pj, .rl-pj--flota { animation: none; }
+  .rl-pj .eye, .rl-pj .pj-cuerpo, .is-working .rl-pj, .rl-pj--flota { animation: none; }
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
