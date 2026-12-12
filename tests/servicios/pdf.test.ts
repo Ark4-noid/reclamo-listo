@@ -10,6 +10,20 @@ import { PAGINA } from '@/services/pdf';
 const pdf = crearServicioPdf();
 const huella = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 
+it.each(['4111111111111111', '11.111.111-1', 'TEST900101ABC', 'https://example.com/private'])('excluye el folio sensible %s del PDF completo', async folio => {
+  const ejemplo = casoEjemplo();
+  const caso = casoEjemplo({ hechos: { ...ejemplo.hechos!, folio } });
+  const texto = todo(extraer(await pdf.generar(caso)));
+  expect(texto).not.toContain(folio);
+  expect(texto).not.toContain('Folio del');
+});
+
+it('conserva un folio de compra legítimo en el PDF', async () => {
+  const ejemplo = casoEjemplo();
+  const caso = casoEjemplo({ hechos: { ...ejemplo.hechos!, folio: 'TCK-123456' } });
+  expect(todo(extraer(await pdf.generar(caso)))).toContain('TCK-123456');
+});
+
 type Trozo = { texto: string; x: number; y: number; tamano: number; fuente: string };
 
 /** Lee los textos dibujados en cada página: descomprime los flujos y decodifica los operadores de texto. */

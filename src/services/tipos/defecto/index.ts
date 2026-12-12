@@ -9,6 +9,7 @@ import { cartaDePlantilla } from './plantillas';
 import { procesarDefecto } from './procesar';
 import { resumenDefecto } from './resumen';
 import { validarCartaDeCaso } from './validadores';
+import { folioSeguro } from './bloques';
 
 function datosCarta(caso: Caso) {
   const { hechos, derecho } = caso;
@@ -29,13 +30,14 @@ export const moduloDefecto: ModuloTipo = {
   },
   documento(caso, carta) {
     const h = caso.hechos;
+    const folio = folioSeguro(h?.folio ?? null);
     return {
       titulo: 'Reclamo de consumo', tituloDatos: 'DATOS DE LA COMPRA',
       filas: h ? [
         ['Tienda', h.tienda], ['Producto', h.producto],
         ['Fecha de compra', fechaLarga(h.fechaCompra)], ['Fecha de recepción', fechaLarga(h.fechaRecepcion)],
         ...(h.precio !== null ? [['Monto pagado', montoConMoneda(h.precio, h.moneda)] as [string, string]] : []),
-        ...(h.folio ? [[`Folio del ${PAISES[caso.pais ?? h.pais].comprobante}`, h.folio] as [string, string]] : []),
+        ...(folio ? [[`Folio del ${PAISES[caso.pais ?? h.pais].comprobante}`, folio] as [string, string]] : []),
       ] : [],
       parrafos: parrafosCarta(carta),
     };
