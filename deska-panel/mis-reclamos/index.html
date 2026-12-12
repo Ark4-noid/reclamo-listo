@@ -13,9 +13,22 @@
   <main>
     <p id="aviso" class="aviso" role="status" hidden></p>
     <p id="cargando" class="centro">Consultando tus reclamos…</p>
-    <p id="vacio" class="centro" hidden>Pega aquí el enlace de tu reclamo</p>
+    <div id="vacio" class="centro vacio" hidden>
+      <!-- El Detective (copia del dibujo de la app). Es decorativo: el texto va al lado. -->
+      <span class="avatar"><svg class="pj" viewBox="0 0 120 120" width="64" height="64" aria-hidden="true" focusable="false"><ellipse cx="60" cy="70" rx="33" ry="31" fill="#F0C27E"/><ellipse cx="27" cy="70" rx="10" ry="21" fill="#B97F3E" transform="rotate(18 27 70)"/><ellipse cx="93" cy="70" rx="10" ry="21" fill="#B97F3E" transform="rotate(-18 93 70)"/><path d="M30 50Q60 14 90 50Z" fill="#7A5A3A"/><path d="M58 22l-6-8M62 22l6-8" stroke="#7A5A3A" stroke-width="4" stroke-linecap="round"/><ellipse cx="60" cy="50" rx="36" ry="6.5" fill="#5E4329"/><g class="eye"><circle cx="48" cy="64" r="5" fill="#1B1A17"/><circle cx="49.7" cy="62.3" r="1.7" fill="#fff"/></g><g class="eye"><circle cx="72" cy="64" r="5" fill="#1B1A17"/><circle cx="73.7" cy="62.3" r="1.7" fill="#fff"/></g><ellipse cx="38" cy="74" rx="6" ry="3.5" fill="#FF8FA3" opacity=".45"/><ellipse cx="82" cy="74" rx="6" ry="3.5" fill="#FF8FA3" opacity=".45"/><ellipse cx="60" cy="82" rx="15" ry="11" fill="#FBE3BC"/><ellipse cx="60" cy="77" rx="5.5" ry="3.8" fill="#1B1A17"/><path d="M55 85Q60 89 65 85" fill="none" stroke="#1B1A17" stroke-width="2.6" stroke-linecap="round"/><circle cx="101" cy="96" r="11" fill="rgba(255,255,255,.65)" stroke="#1B1A17" stroke-width="4"/><path d="M93 104l-8 9" stroke="#1B1A17" stroke-width="5" stroke-linecap="round"/></svg></span>
+      <h1 class="titular">Aún no sigues ningún <em>reclamo</em></h1>
+      <p id="vacio-texto">Pega aquí el enlace de tu reclamo</p>
+    </div>
     <ul id="lista" class="lista" hidden></ul>
   </main>
+
+  <!-- Íconos de estado del libro de marca (retícula de 24). app.js los copia dentro de cada chip. -->
+  <template id="iconos">
+    <svg data-icono="reloj" viewBox="0 0 24 24" focusable="false"><path d="M12 7v5l3 2"/></svg>
+    <svg data-icono="aviso" viewBox="0 0 24 24" focusable="false"><path d="M12 7v6M12 16.5h.01"/></svg>
+    <svg data-icono="enviado" viewBox="0 0 24 24" focusable="false"><path d="M4 12l16-7-7 16-2-7z"/></svg>
+    <svg data-icono="visto" viewBox="0 0 24 24" focusable="false"><path d="M6 12l4 4 8-8"/></svg>
+  </template>
 
   <form id="agregar" class="agregar" novalidate>
     <label for="enlace">Agregar reclamo</label>
