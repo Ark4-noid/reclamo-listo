@@ -29,7 +29,7 @@ describe('decidir', () => {
     expect(() => Suscripcion.parse(suscripcion)).not.toThrow();
     expect(pasos).toEqual([
       { paso: 'aviso', ok: true, texto: 'Aviso retirado' },
-      { paso: 'solicitud', ok: true, texto: `Solicitud enviada a ${BUZON}` },
+      { paso: 'solicitud', ok: true, texto: 'Solicitud enviada al buzón de prueba' },
     ]);
     expect(await leer(b, id)).toEqual(suscripcion);
 
@@ -98,7 +98,7 @@ describe('decidir', () => {
         expect(() => Suscripcion.parse(suscripcion)).not.toThrow();
         expect(pasos[0]).toEqual({ paso: 'aviso', ok: false, texto: 'No pudimos retirar el aviso programado' });
         expect(solicitudes(b)).toHaveLength(opcion === 'cancelar' ? 1 : 0);
-        if (opcion === 'cancelar') expect(pasos[1]).toEqual({ paso: 'solicitud', ok: true, texto: `Solicitud enviada a ${BUZON}` });
+        if (opcion === 'cancelar') expect(pasos[1]).toEqual({ paso: 'solicitud', ok: true, texto: 'Solicitud enviada al buzón de prueba' });
         expect(await leer(b, id)).toEqual(suscripcion);
 
         // Repetir devuelve lo mismo sin tocar al proveedor; la opción contraria sigue excluida.

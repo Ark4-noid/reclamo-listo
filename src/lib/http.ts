@@ -15,8 +15,15 @@ export function respuestaError(codigo: CodigoError, problemas?: ProblemaCarta[])
 }
 
 export function json(datos: unknown, status = 200): Response {
-  // El snapshot binario es privado del envío y del descargador PDF, no del sondeo público.
-  const cuerpo = JSON.stringify(datos, (clave, valor: unknown) => clave === 'pdfBase64' ? undefined : valor);
+  // Transport destinations stay on the server; retain valid email shapes for existing client contracts.
+  const inbox = process.env.DEMO_INBOX?.trim();
+  const inboxPattern = inbox ? new RegExp(inbox.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi') : null;
+  const cuerpo = JSON.stringify(datos, (clave, valor: unknown) => {
+    if (clave === 'pdfBase64') return undefined;
+    if (clave === 'para' && typeof valor === 'string' && /^[^@\s]+@[^@\s]+$/.test(valor)) return 'buzon-de-prueba@example.invalid';
+    if (typeof valor === 'string' && inbox && valor.toLowerCase() === inbox.toLowerCase()) return 'buzon-de-prueba@example.invalid';
+    return typeof valor === 'string' && inboxPattern ? valor.replace(inboxPattern, 'el buzón de prueba') : valor;
+  });
   return new Response(cuerpo, { status, headers: { 'Cache-Control': 'no-store', 'Content-Type': 'application/json' } });
 }
 

@@ -71,7 +71,7 @@ export function rotuloAdelanto(aviso: Pick<Aviso, 'adelantado' | 'segundosAdelan
 export function notaDelAviso(aviso: Pick<Aviso, 'para' | 'correo'>): string {
   if (aviso.correo === null) return 'En la demostración no enviamos el aviso a este correo. Guarda el enlace y vuelve ese día.';
   if (aviso.correo.estado === 'fallo') return 'No pudimos programar el correo. Guarda el enlace y vuelve ese día.';
-  return `Te escribimos a ${aviso.para}.`;
+  return 'El aviso se envía al buzón de prueba.';
 }
 
 /** Tras decidir: existe solo si el aviso programado no se pudo cancelar y puede llegar igual. */

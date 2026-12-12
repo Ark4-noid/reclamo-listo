@@ -58,7 +58,7 @@ describe('el aviso', () => {
 
   it('la nota dice si hay correo, si no está permitido o si falló', () => {
     const aviso = suscripcionEjemplo().aviso!;
-    expect(notaDelAviso(aviso)).toBe(`Te escribimos a ${aviso.para}.`);
+    expect(notaDelAviso(aviso)).toBe('El aviso se envía al buzón de prueba.');
     expect(notaDelAviso({ ...aviso, correo: null })).toBe('En la demostración no enviamos el aviso a este correo. Guarda el enlace y vuelve ese día.');
     expect(notaDelAviso({ ...aviso, correo: { estado: 'fallo', clave: 'k', idProveedor: null, en: null } }))
       .toBe('No pudimos programar el correo. Guarda el enlace y vuelve ese día.');

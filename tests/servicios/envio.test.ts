@@ -77,7 +77,7 @@ describe('aprobarYEnviar', () => {
     expect(caso.estado).toBe('enviado');
     expect(respuesta.pasos).toEqual([
       { paso: 'pdf', ok: true, texto: 'PDF generado' },
-      { paso: 'correo', ok: true, texto: `Correo enviado a ${BUZON}` },
+      { paso: 'correo', ok: true, texto: 'Correo enviado al buzón de prueba' },
       { paso: 'seguimiento', ok: true, texto: 'Recordatorio para el 18 de diciembre de 2026' },
     ]);
   });

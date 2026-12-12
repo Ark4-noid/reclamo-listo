@@ -101,7 +101,7 @@ for (const zona of ZONAS) test.describe(zona, () => {
     expect(caso.cobro).toMatchObject({ via: 'comercio', montoReclamado: 1299, senalados: [4], fechaCorte: CORTE, limite: LIMITE });
     expect(caso.cobro.anioSupuesto).toBeUndefined();
     expect(caso.pais).toBe('MX');
-    expect(caso.envio.para).toBe('tienda-demo@example.com');
+    expect(caso.envio.para).toBe('buzon-de-prueba@example.invalid');
     // EV-90: ningún dato del caso lleva 8 dígitos seguidos. Se excluyen solo identificadores técnicos aleatorios
     // (id, corrida, claves de envío y la huella del PDF), que pueden traer dígitos por azar.
     const TECNICOS = new Set(['id', 'runId', 'pdfSha256', 'clave', 'idProveedor']);

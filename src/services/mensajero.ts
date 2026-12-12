@@ -68,7 +68,7 @@ export function pasosDe(caso: Caso): PasoEnvio[] {
   const enviado = envio?.correo.estado === 'hecho';
   return [
     { paso: 'pdf', ok: envio !== null, texto: envio ? 'PDF generado' : 'PDF sin generar' },
-    { paso: 'correo', ok: enviado, texto: envio && enviado ? `Correo enviado a ${envio.para}` : 'Correo sin enviar' },
+    { paso: 'correo', ok: enviado, texto: envio && enviado ? 'Correo enviado al buzón de prueba' : 'Correo sin enviar' },
     {
       paso: 'seguimiento',
       ok: seguimiento !== null,
