@@ -61,12 +61,12 @@ export function FormularioSuscripcion() {
   return (
     <form onSubmit={e => void enviar(e)} noValidate className="grid gap-5">
       <Tarjeta como="section" className="grid gap-3" aria-labelledby="paso-captura">
-        <h2 id="paso-captura" className="text-xl font-bold">1. Sube la captura del correo</h2>
+        <h2 id="paso-captura" className="text-2xl">1. Sube la captura del correo</h2>
         <SelectorCaptura onCambio={setCaptura} deshabilitado={enviando} />
       </Tarjeta>
 
       <Tarjeta como="section" className="grid gap-3" aria-labelledby="paso-aviso">
-        <h2 id="paso-aviso" className="text-xl font-bold">2. ¿A quién le avisamos?</h2>
+        <h2 id="paso-aviso" className="text-2xl">2. ¿A quién le avisamos?</h2>
         <Campo
           etiqueta="Tu nombre"
           type="text"
@@ -90,7 +90,7 @@ export function FormularioSuscripcion() {
       </Tarjeta>
 
       <div className="grid gap-2.5">
-        {error && <p role="alert" className="aviso-rojo">{error}</p>}
+        {error && <p role="alert" className="rl-aviso rl-aviso--error">{error}</p>}
         <Boton type="submit" bloque disabled={!listo || enviando}>
           {enviando ? 'Enviando…' : <><BellRing aria-hidden /> Avísame a tiempo</>}
         </Boton>

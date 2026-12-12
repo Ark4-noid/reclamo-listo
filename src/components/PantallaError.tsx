@@ -7,6 +7,7 @@ import { ChipEstado } from '@/components/ui/ChipEstado';
 import { EnlaceBoton } from '@/components/ui/EnlaceBoton';
 import { Tarjeta } from '@/components/ui/Tarjeta';
 import { TituloPantalla } from './caso/TituloPantalla';
+import { CabezaEstado } from './flujos/CabezaEstado';
 import type { ErrorVisible } from './useCaso';
 
 type Props = {
@@ -40,7 +41,8 @@ export function PantallaError({ error, onReintentar, children }: Props) {
 
   return (
     <Tarjeta className="mx-auto flex w-full max-w-[560px] animate-aparecer flex-col gap-4">
-      <ChipEstado estado="problema" className="self-start" />
+      {/* El Coordinador da la cara por el equipo. Título de error: sin cursiva (regla de E.7). */}
+      <CabezaEstado agente="coordinador"><ChipEstado estado="problema" /></CabezaEstado>
       <TituloPantalla>No pudimos terminar tu reclamo</TituloPantalla>
       <p role="alert" className="text-lg text-pretty">{error.mensaje}</p>
       {volver

@@ -5,11 +5,12 @@ import {
   AlarmClock, ArrowLeft, Ban, Banknote, CalendarClock, Clock, Cloud, Hourglass, Info, PlaneTakeoff, Timer, Users, Wrench,
   type LucideIcon,
 } from 'lucide-react';
-import type { Caso, RespuestasDatos } from '@/contracts';
+import type { AgenteId, Caso, RespuestasDatos } from '@/contracts';
 import {
   OPCIONES_CAUSA, OPCIONES_DURACION, OPCIONES_ELECCION, preguntasPendientes, situacionParcial, type CampoVuelo,
 } from '@/services/vuelos/datos';
 import { ErrorApi } from '../clienteApi';
+import { BurbujaFlujo } from '../flujos/BurbujaFlujo';
 import { Boton } from '../ui/Boton';
 import { CampoFechaVuelo } from './CampoFechaVuelo';
 import { CampoPrecio } from './CampoPrecio';
@@ -54,6 +55,27 @@ const TITULO: Record<CampoVuelo, string> = {
   minutosRetraso: '¿Cuánto se retrasó tu vuelo?',
   causa: '¿Qué causa te dio la aerolínea?',
   eleccion: '¿Qué prefieres?',
+};
+
+/** Palabra en cursiva de cada pregunta (regla de E.7: la que lleva la respuesta). */
+const DESTACADA: Record<CampoVuelo, string> = {
+  fechaVuelo: 'día',
+  precioBoleto: 'Cuánto',
+  minutosRetraso: 'retrasó',
+  causa: 'causa',
+  eleccion: 'prefieres',
+};
+
+/**
+ * Quién pregunta, según su oficio: el Lector pide lo que no encontró en el pase; el Escucha, lo que pasó;
+ * Derechos, lo que la ley necesita para fijar la compensación y lo que deja elegir.
+ */
+const PREGUNTA_DE: Record<CampoVuelo, AgenteId> = {
+  fechaVuelo: 'lector',
+  precioBoleto: 'lector',
+  minutosRetraso: 'escucha',
+  causa: 'derechos',
+  eleccion: 'derechos',
 };
 
 /**
@@ -143,12 +165,16 @@ export function PreguntasVuelo({ caso, onRespondido }: Props) {
       <TarjetaPaseRecibido resumen={caso.clasificacion?.tipo === 'pase_abordar' ? caso.clasificacion.resumen : null} />
       {actual === null ? (
         <div className="grid gap-3">
-          <h1 id="titulo-vuelo-pregunta" ref={titulo} tabIndex={-1} className="text-3xl font-bold text-balance outline-none lg:text-4xl">
-            {enviando ? 'Guardando tus respuestas…' : 'Listo, ya tenemos tus respuestas'}
-          </h1>
+          <BurbujaFlujo
+            agente="coordinador"
+            idTitulo="titulo-vuelo-pregunta"
+            refTitulo={titulo}
+            pregunta={enviando ? 'Guardando tus respuestas…' : 'Listo, ya tenemos tus respuestas'}
+            destacada={enviando ? undefined : 'respuestas'}
+          />
           {error && (
             <>
-              <p role="alert" className="aviso-rojo">{error}</p>
+              <p role="alert" className="rl-aviso rl-aviso--error">{error}</p>
               <Boton onClick={() => void enviar(locales)} disabled={enviando}>Intentar de nuevo</Boton>
             </>
           )}
@@ -156,13 +182,17 @@ export function PreguntasVuelo({ caso, onRespondido }: Props) {
       ) : (
         <div className="grid gap-4">
           <p className="text-[15px] font-bold text-muted">Pregunta {historial.length + 1} de {total}</p>
-          <h1 id="titulo-vuelo-pregunta" ref={titulo} tabIndex={-1} className="text-3xl font-bold text-balance outline-none lg:text-4xl">
-            {TITULO[actual]}
-          </h1>
-          <p className="text-lg text-muted">{lead[actual]}</p>
+          <BurbujaFlujo
+            agente={PREGUNTA_DE[actual]}
+            idTitulo="titulo-vuelo-pregunta"
+            refTitulo={titulo}
+            pregunta={TITULO[actual]}
+            destacada={DESTACADA[actual]}
+            bajada={lead[actual]}
+          />
           {/* En las preguntas de opciones, el aviso del servidor se marca y recibe el foco. */}
           {errorFuera && (
-            <p id={`campo-${actual}`} tabIndex={-1} role="alert" className="aviso-rojo outline-none" data-error-campo={actual}>{errorFuera}</p>
+            <p id={`campo-${actual}`} tabIndex={-1} role="alert" className="rl-aviso rl-aviso--error outline-none" data-error-campo={actual}>{errorFuera}</p>
           )}
           {actual === 'fechaVuelo' && (
             <CampoFechaVuelo key="fecha" inicial={locales.fechaVuelo ?? (errorCampo?.campo === 'fechaVuelo' && typeof errorCampo.valor === 'string' ? errorCampo.valor : null)} errorExterno={errorDe('fechaVuelo')}

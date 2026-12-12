@@ -4,10 +4,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronDown, TriangleAlert } from 'lucide-react';
 import type { EventoCaso } from '@/contracts';
 import { HistorialTraspasos } from '../HistorialTraspasos';
-import type { EstadoEtapa } from '../reductorEventos';
+import { Personaje } from '../marca/Personaje';
+import type { EstadoEtapa, Tarjeta } from '../reductorEventos';
+import { TarjetaAgente } from '../TarjetaAgente';
 import { AGENTES } from '../textos';
-import { TarjetaSuscripcion } from './TarjetaSuscripcion';
-import { resumenDe, rotuloDe, tableroSuscripcion, type EtapaSuscripcion } from './etapasSuscripcion';
+import { OFICIO_SUSCRIPCION, datosDe, resumenDe, rotuloDe, tableroSuscripcion, type AgenteSuscripcion, type EtapaSuscripcion } from './etapasSuscripcion';
 
 type Props = {
   eventos: readonly EventoCaso[];
@@ -15,8 +16,25 @@ type Props = {
   runId: string | null;
 };
 
+/**
+ * La tarjeta de agente de la app, con el oficio propio de este trámite. El rótulo del resultado
+ * («Servicio de demostración», «Por reglas»…) se pinta aparte de sus datos.
+ */
+function TarjetaDelTramite({ tarjeta }: { tarjeta: Tarjeta }) {
+  const sinRotulo = tarjeta.resultado ? { ...tarjeta, resultado: { ...tarjeta.resultado, datos: datosDe(tarjeta) } } : tarjeta;
+  return (
+    <TarjetaAgente
+      tarjeta={sinRotulo}
+      pais="MX"
+      titulo="h4"
+      oficio={OFICIO_SUSCRIPCION[tarjeta.agente as AgenteSuscripcion]}
+      rotulo={rotuloDe(tarjeta)}
+    />
+  );
+}
+
 function Numero({ numero, estado }: { numero: number; estado: EstadoEtapa }) {
-  const color = estado === 'pendiente' ? 'bg-borde text-tinta-suave' : 'bg-acento text-on-primary';
+  const color = estado === 'pendiente' ? 'bg-surface-2 text-muted' : 'bg-primary text-on-primary';
   return (
     <span aria-hidden className={`grid size-8 shrink-0 place-items-center rounded-full text-base font-bold ${color}`}>
       {estado === 'cerrada' ? <Check className="size-4.5" strokeWidth={3} /> : numero}
@@ -38,9 +56,9 @@ function Etapa({ numero, etapa }: { numero: number; etapa: EtapaSuscripcion }) {
 
   if (estado === 'pendiente') {
     return (
-      <section aria-label={`Etapa ${numero}: ${nombre}, todavía no empieza`} className="flex items-center gap-3 px-1 py-1 text-tinta-suave">
+      <section aria-label={`Etapa ${numero}: ${nombre}, todavía no empieza`} className="flex items-center gap-3 px-1 py-1 text-muted">
         <Numero numero={numero} estado={estado} />
-        <h3 className="font-semibold">{nombre}</h3>
+        <h3 className="text-xl">{nombre}</h3>
         <p className="ml-auto text-right">{tarjetas.map(t => AGENTES[t.agente].nombre).join(' · ')}</p>
       </section>
     );
@@ -51,44 +69,45 @@ function Etapa({ numero, etapa }: { numero: number; etapa: EtapaSuscripcion }) {
       <section ref={seccion} aria-label={`Etapa ${numero}: ${nombre}, en curso`} className="flex scroll-mt-32 animate-aparecer flex-col gap-3">
         <div className="flex items-center gap-3 px-1">
           <Numero numero={numero} estado={estado} />
-          <h3 className="text-lg font-semibold">{nombre}</h3>
+          <h3 className="text-2xl">{nombre}</h3>
         </div>
         <div className="grid gap-3 min-[560px]:grid-cols-2">
-          {tarjetas.map(t => <TarjetaSuscripcion key={t.agente} tarjeta={t} />)}
+          {tarjetas.map(t => <TarjetaDelTramite key={t.agente} tarjeta={t} />)}
         </div>
       </section>
     );
   }
 
   return (
-    <section aria-label={`Etapa ${numero}: ${nombre}, terminada`} className="rounded-2xl border border-borde bg-papel">
-      <button type="button" onClick={() => setAbierta(a => !a)} aria-expanded={abierta} className="flex min-h-13 w-full items-start gap-3 p-3 text-left">
+    <section aria-label={`Etapa ${numero}: ${nombre}, terminada`} className="rl-card shadow-none">
+      <button type="button" onClick={() => setAbierta(a => !a)} aria-expanded={abierta} className="flex min-h-13 w-full items-start gap-3 rounded-lg p-3 text-left">
         <Numero numero={numero} estado={estado} />
         <span className="min-w-0 flex-1">
-          <span className="block font-semibold">{nombre}</span>
+          <span className="block font-display text-xl leading-8">{nombre}</span>
           {!abierta && tarjetas.map(t => {
             const conProblema = t.estado === 'problema';
             const respaldo = t.aviso !== null && !conProblema;
             const rotulo = rotuloDe(t);
             return (
-              <span key={t.agente} className="mt-0.5 flex items-start gap-1.5">
-                {conProblema || respaldo
-                  ? <TriangleAlert aria-hidden className={`mt-1 size-4 shrink-0 ${conProblema ? 'text-rojo' : 'text-ambar'}`} />
-                  : <span aria-hidden className="shrink-0">{AGENTES[t.agente].icono}</span>}
-                <span className="min-w-0 break-words text-tinta-suave">
-                  <span className="font-semibold text-tinta">{AGENTES[t.agente].nombre}:</span> {resumenDe(t)}
-                  {rotulo && <span className="font-semibold text-ambar"> · {rotulo}</span>}
+              <span key={t.agente} className="mt-1.5 flex items-start gap-2">
+                <Personaje agente={t.agente} tam={24} />
+                <span className="min-w-0 break-words text-muted">
+                  <span className="font-extrabold text-text">{AGENTES[t.agente].nombre}:</span> {resumenDe(t)}
+                  {rotulo && <span className="font-bold text-turn-fg"> · {rotulo}</span>}
+                  {(conProblema || respaldo) && (
+                    <TriangleAlert aria-hidden className={`ml-1.5 inline size-4 align-[-2px] ${conProblema ? 'text-error-fg' : 'text-turn-fg'}`} />
+                  )}
                 </span>
               </span>
             );
           })}
         </span>
         <span className="sr-only">{abierta ? 'Ocultar el detalle' : 'Ver el detalle'}</span>
-        <ChevronDown aria-hidden className={`mt-1 size-5 shrink-0 text-tinta-suave transition-transform ${abierta ? 'rotate-180' : ''}`} />
+        <ChevronDown aria-hidden className={`mt-1 size-5 shrink-0 text-muted transition-transform ${abierta ? 'rotate-180' : ''}`} />
       </button>
       {abierta && (
         <div className="grid gap-3 px-3 pb-3 min-[560px]:grid-cols-2">
-          {tarjetas.map(t => <TarjetaSuscripcion key={t.agente} tarjeta={t} />)}
+          {tarjetas.map(t => <TarjetaDelTramite key={t.agente} tarjeta={t} />)}
         </div>
       )}
     </section>

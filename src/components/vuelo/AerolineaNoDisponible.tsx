@@ -3,6 +3,7 @@ import { ChipEstado } from '@/components/ui/ChipEstado';
 import { EnlaceBoton } from '@/components/ui/EnlaceBoton';
 import { Tarjeta } from '@/components/ui/Tarjeta';
 import { TituloPantalla } from '../caso/TituloPantalla';
+import { CabezaEstado } from '../flujos/CabezaEstado';
 
 /**
  * El pase se leyó bien, pero su aerolínea no está en la lista de canales. No es una foto ilegible:
@@ -11,7 +12,8 @@ import { TituloPantalla } from '../caso/TituloPantalla';
 export function AerolineaNoDisponible() {
   return (
     <Tarjeta className="mx-auto flex w-full max-w-[560px] animate-aparecer flex-col gap-4" data-aerolinea-no-disponible>
-      <ChipEstado estado="problema" className="self-start" />
+      <CabezaEstado agente="coordinador"><ChipEstado estado="problema" /></CabezaEstado>
+      {/* «No disponible»: sin cursiva (regla de E.7). */}
       <TituloPantalla>Esta aerolínea todavía no está disponible</TituloPantalla>
       <p role="alert" className="text-lg text-pretty">
         Leímos tu pase de abordar, pero por ahora solo preparamos reclamos para las aerolíneas con las que ya

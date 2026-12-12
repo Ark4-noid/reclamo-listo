@@ -63,7 +63,7 @@ export function SelectorCaptura({ onCambio, deshabilitado = false }: Props) {
       />
 
       {foto && miniatura ? (
-        <div className="flex items-center gap-3 rounded-md border border-line bg-surface p-3">
+        <div className="flex items-center gap-3 rounded-md border border-line bg-surface-2 p-3">
           {/* Vista previa local de la captura elegida: no pasa por el optimizador de imágenes. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={miniatura} alt="Captura del correo de bienvenida" className="size-20 shrink-0 rounded-sm border border-line object-cover" />
@@ -77,7 +77,7 @@ export function SelectorCaptura({ onCambio, deshabilitado = false }: Props) {
         </button>
       )}
 
-      {estado.motivo && <p role="alert" className="aviso-rojo">{TEXTO_ERROR[estado.motivo]}</p>}
+      {estado.motivo && <p role="alert" className="rl-aviso rl-aviso--error">{TEXTO_ERROR[estado.motivo]}</p>}
 
       <p className="text-[15px] text-muted">
         Guardamos la captura 45 días. Si muestra datos de tu tarjeta, tápalos. No pedimos contraseñas.

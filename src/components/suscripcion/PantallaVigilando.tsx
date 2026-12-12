@@ -5,6 +5,7 @@ import type { Suscripcion } from '@/contracts';
 import { useEffect, useState } from 'react';
 import { Zap } from 'lucide-react';
 import { BotonCopiar } from '../BotonCopiar';
+import { TituloPantalla } from '../caso/TituloPantalla';
 import { Boton } from '../ui/Boton';
 import { clasesBoton } from '../ui/clasesBoton';
 import { DondeSeCancela } from './DondeSeCancela';
@@ -33,14 +34,9 @@ export function PantallaVigilando({ suscripcion, onDecidirAhora }: Props) {
   return (
     <div className="grid animate-aparecer items-start gap-5 lg:grid-cols-[7fr_5fr] lg:gap-8">
       <div className="grid gap-4">
-        <div className="grid gap-2">
-          <h1 className="text-[28px] leading-[1.2] font-bold tracking-[-0.02em] text-balance lg:text-[34px] lg:leading-[1.15]">
-            Listo. Te avisamos el {diaDelAviso(aviso)}.
-          </h1>
-          <p className="max-w-[60ch] text-lg text-muted">
-            Un día antes del cobro, con la cancelación lista. No cancelamos nada sin que tú lo decidas.
-          </p>
-        </div>
+        <TituloPantalla bajada="Un día antes del cobro, con la cancelación lista. No cancelamos nada sin que tú lo decidas.">
+          Listo. Te avisamos el <em>{diaDelAviso(aviso)}</em>.
+        </TituloPantalla>
 
         <RotuloAdelanto aviso={aviso} conFechaReal />
         <LineaTiempoSuscripcion hitos={lineaDeTiempo(suscripcion)} />

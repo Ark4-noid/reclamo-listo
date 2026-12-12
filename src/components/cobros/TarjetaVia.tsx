@@ -1,4 +1,6 @@
 import type { Cobro } from '@/contracts';
+import { Kicker } from '@/components/caso/Kicker';
+import { Personaje } from '@/components/marca/Personaje';
 import { Tarjeta } from '@/components/ui/Tarjeta';
 import { textoVia } from './textosCobro';
 
@@ -9,10 +11,14 @@ export function TarjetaVia({ cobro, ocupado, alCambiar }: Props) {
   const v = textoVia(cobro);
   return (
     <Tarjeta turno className="flex flex-col gap-2" aria-labelledby="titulo-via" como="section">
-      <p className="text-[13px] font-bold uppercase tracking-[0.08em] text-muted">La vía que elegimos</p>
-      <h2 id="titulo-via" className="text-xl font-bold">{v.titulo}</h2>
+      {/* A dónde va el reclamo lo busca el Detective. */}
+      <div className="flex items-center gap-2.5">
+        <Personaje agente="detective" tam={32} />
+        <Kicker como="p">La vía que elegimos</Kicker>
+      </div>
+      <h2 id="titulo-via" className="text-2xl">{v.titulo}</h2>
       <p className="text-[15px]">{v.texto}</p>
-      <button type="button" className="enlace min-h-11 self-start text-left" disabled={ocupado} onClick={() => alCambiar(v.nuevo)}>
+      <button type="button" className="rl-enlace self-start text-left" disabled={ocupado} onClick={() => alCambiar(v.nuevo)}>
         {v.cambiar}
       </button>
     </Tarjeta>

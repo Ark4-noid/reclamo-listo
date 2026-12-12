@@ -27,10 +27,14 @@ type Props = {
   pais: Pais;
   /** Nivel del nombre: un nivel bajo el título de su etapa (h3 bajo un h2, h4 bajo un h3). */
   titulo?: 'h3' | 'h4';
+  /** Oficio propio del trámite (suscripciones). Sin él, el oficio del caso según el país. */
+  oficio?: string;
+  /** Rótulo del resultado («Servicio de demostración», «Por reglas»…), junto a su texto. */
+  rotulo?: string | null;
 };
 
 /** Tarjeta de un integrante del equipo (.rl-agent del boceto) con sus pasos, avisos y resultado. */
-export function TarjetaAgente({ tarjeta, pais, titulo: Titulo = 'h3' }: Props) {
+export function TarjetaAgente({ tarjeta, pais, titulo: Titulo = 'h3', oficio, rotulo }: Props) {
   const agente = AGENTES[tarjeta.agente];
   const { estado } = tarjeta;
   const trabajando = estado === 'trabajando';
@@ -59,7 +63,7 @@ export function TarjetaAgente({ tarjeta, pais, titulo: Titulo = 'h3' }: Props) {
         </span>
         <div className="min-w-0 flex-1 basis-[11ch]">
           <Titulo className="rl-agent-n break-words">{agente.nombre}</Titulo>
-          <p className="rl-agent-o">{oficioDe(tarjeta.agente, pais)}</p>
+          <p className="rl-agent-o">{oficio ?? oficioDe(tarjeta.agente, pais)}</p>
         </div>
         <ChipEstado
           estado={CHIP[estado]}
@@ -118,6 +122,7 @@ export function TarjetaAgente({ tarjeta, pais, titulo: Titulo = 'h3' }: Props) {
           {tarjeta.resultado && (
             <div className="animate-aparecer rounded-md bg-primary-soft p-3">
               <p className="font-bold text-text">{tarjeta.resultado.texto}</p>
+              {rotulo && <p className="mt-1.5 inline-flex rounded-full bg-turn-bg px-2.5 py-1 text-[14px] leading-tight font-bold text-turn-fg">{rotulo}</p>}
               {tarjeta.resultado.datos.length > 0 && (
                 <dl className="mt-1.5 grid grid-cols-[auto_1fr] gap-x-2.5 gap-y-0.5">
                   {tarjeta.resultado.datos.map(dato => (

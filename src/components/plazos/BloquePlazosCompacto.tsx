@@ -1,4 +1,5 @@
 import type { Plazo } from '@/contracts';
+import { Kicker } from '@/components/caso/Kicker';
 import { ItemPlazo } from './ItemPlazo';
 import { plazoMasProximo } from './plazosAprobacion';
 
@@ -13,13 +14,13 @@ export function BloquePlazosCompacto({ plazos }: Props) {
   if (!proximo) return null;
   return (
     <section aria-labelledby="bloque-plazos" className="flex flex-col gap-1">
-      <h2 id="bloque-plazos" className="text-sm font-bold uppercase tracking-wide text-muted">Tus plazos</h2>
+      <Kicker id="bloque-plazos">Tus plazos</Kicker>
       <ul className="flex flex-col gap-2">
         <ItemPlazo plazo={proximo} conFuente={false} />
       </ul>
       {plazos.length > 1 && (
         <details>
-          <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold text-primary underline underline-offset-2">
+          <summary className="rl-enlace cursor-pointer">
             Ver todos tus plazos
           </summary>
           <ul className="flex flex-col gap-2 pt-1">

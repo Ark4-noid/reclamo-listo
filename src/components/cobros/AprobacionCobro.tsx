@@ -4,6 +4,8 @@ import { Lock, Send } from 'lucide-react';
 import { useState } from 'react';
 import { Persona, type Caso, type Fecha, type PasoEnvio } from '@/contracts';
 import { ErrorApi } from '@/components/clienteApi';
+import { Kicker } from '@/components/caso/Kicker';
+import { TituloPantalla } from '@/components/caso/TituloPantalla';
 import { PasosEnvio } from '@/components/PasosEnvio';
 import { Boton } from '@/components/ui/Boton';
 import { Campo } from '@/components/ui/Campo';
@@ -28,6 +30,9 @@ export function AprobacionCobro({ caso, hoy, alCambiar }: Props) {
   const [error, setError] = useState<string | null>(null);
   if (!cobro || !carta) return null;
   const banco = cobro.via === 'banco';
+  const titulo = tituloCobro(cobro);
+  // E.7: la palabra que lleva el resultado («lista», «repetido», «listo»).
+  const destacada = ['repetido', 'lista', 'listo'].find(palabra => titulo.includes(palabra));
   const fuera = (caso.respuestas.senalados ?? []).filter(n => !cobro.senalados.includes(n)).length;
 
   async function cambiarVia(reconoceComercio: 'si' | 'no') {
@@ -59,8 +64,7 @@ export function AprobacionCobro({ caso, hoy, alCambiar }: Props) {
   return (
     <div className="flex flex-col gap-5 lg:gap-8">
       <div className="flex flex-col gap-2.5">
-        <h1 className="text-3xl font-bold tracking-[-0.02em] text-balance lg:text-4xl">{tituloCobro(cobro)}</h1>
-        <p className="text-lg text-muted">{loQueVimos(cobro)}</p>
+        <TituloPantalla destacada={destacada} bajada={loQueVimos(cobro)}>{titulo}</TituloPantalla>
         {fuera > 0 && (
           <p role="note" className="text-[15px]">
             Dejamos fuera {fuera === 1 ? 'un cargo' : `${fuera} cargos`} de otro comercio: cada carta va a un solo comercio. Para reclamarlos, haz otro reclamo.
@@ -70,9 +74,9 @@ export function AprobacionCobro({ caso, hoy, alCambiar }: Props) {
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-8">
         <div className="flex min-w-0 flex-col gap-5">
           <Tarjeta relleno={false} className="overflow-hidden" como="section" aria-labelledby="titulo-movimientos">
-            <h2 id="titulo-movimientos" className="px-3.5 pt-3.5 pb-2 text-[13px] font-bold uppercase tracking-[0.08em] text-muted">
+            <Kicker id="titulo-movimientos" className="px-4 pt-4 pb-2">
               Tu estado de cuenta · comparamos {cobro.movimientos.length} cobros
-            </h2>
+            </Kicker>
             <ListaMovimientos cobro={cobro} />
           </Tarjeta>
           <CartaCobro carta={carta} nombre={caso.persona?.nombre ?? (nombre.trim() || '[Tu nombre]')} normas={caso.normas} />
@@ -90,7 +94,7 @@ export function AprobacionCobro({ caso, hoy, alCambiar }: Props) {
             </div>
           )}
           {pasos && <PasosEnvio resultado={pasos} />}
-          {error && <p role="alert" className="aviso-rojo">{error}</p>}
+          {error && <p role="alert" className="rl-aviso rl-aviso--error">{error}</p>}
           <Boton bloque disabled={ocupado} onClick={() => void aprobar()}>
             <Send aria-hidden className="size-5" />{banco ? 'Aprobar y guardar mi solicitud' : 'Aprobar y enviar'}
           </Boton>

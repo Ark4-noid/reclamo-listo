@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import { Kicker } from '@/components/caso/Kicker';
 import { Boton } from '@/components/ui/Boton';
 import { Campo } from '@/components/ui/Campo';
 import { Tarjeta } from '@/components/ui/Tarjeta';
@@ -57,12 +58,13 @@ export function ResumenCompra(p: Props) {
 
   return (
     <Tarjeta como="section" aria-labelledby="compra-titulo" className="flex flex-col gap-3">
-      <h2 id="compra-titulo" className="text-sm font-bold uppercase tracking-wide text-muted">Lo que entendimos</h2>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
+      <Kicker id="compra-titulo">Lo que entendimos</Kicker>
+      {/* Filas clave-valor con separador punteado (fila 29 del mapeo). */}
+      <dl className="grid">
         {filas.map(([dt, dd]) => (
-          <div key={dt} className="contents">
-            <dt className="text-muted">{dt}</dt>
-            <dd className="font-semibold break-words">{dd}</dd>
+          <div key={dt} className="flex min-w-0 items-baseline justify-between gap-4 border-line py-2 [&+&]:border-t [&+&]:border-dashed">
+            <dt className="shrink-0 text-[15px] text-muted">{dt}</dt>
+            <dd className="min-w-0 text-right font-bold break-words">{dd}</dd>
           </div>
         ))}
       </dl>
