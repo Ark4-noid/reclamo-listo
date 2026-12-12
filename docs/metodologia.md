@@ -3,10 +3,10 @@
 Reclamo Listo se construyó en la Deskathon 2026, del jueves 10 al sábado 12 de diciembre. El primer commit es del jueves 10 a las 17:35 (hora de Santiago). Somos dos personas del equipo Shinsekai. **Las personas decidimos qué hacer y aprobamos cada paso importante; agentes de IA hicieron casi todo el trabajo.** Este documento cuenta cómo, sin ocultar lo que falló.
 
 <!-- cifras:inicio -->
-Cifras al sábado 12 de diciembre de 2026 a las 04:04 (hora de Santiago), calculadas por `scripts/video/cifras.py` y guardadas en [`cifras-repositorio.json`](cifras-repositorio.json): 486 commits en `main`, 111 pull requests fusionados y 2,418 pruebas automáticas que pasan en la CI de `main` ([corrida 48939640511](https://github.com/Ark4-noid/reclamo-listo/actions/runs/48939640511)). Se recalculan con cada render del video.
+Cifras al viernes 11 de diciembre de 2026 a las 14:49 (hora de Santiago), calculadas por `scripts/video/cifras.py` y guardadas en [`cifras-repositorio.json`](cifras-repositorio.json): 213 commits en `main`, 76 pull requests fusionados y 1,664 pruebas automáticas que pasan en la CI de `main` ([corrida 48838959111](https://github.com/Ark4-noid/reclamo-listo/actions/runs/48838959111)). Se recalculan con cada render del video.
 <!-- cifras:fin -->
 
-Comprobación local el mismo sábado sobre ese commit (`43838f0`): `npx vitest run` da 2,418 pruebas que pasan y 2 omitidas en 134 archivos, igual que la CI. Las pruebas de punta a punta con Playwright no corren en la CI; `npx playwright test --list` cuenta 227 en sus siete configuraciones: 137 en `playwright.config.ts`, 26 en `entrada`, 19 en `integracion`, 18 en `cobros`, 12 en `acciones`, 10 en `vuelos` y 5 en `plazos`.
+Comprobación local del sábado 12 sobre `43838f0`, el último commit de `main` antes de ordenar el repositorio: `npx vitest run` da 2,418 pruebas que pasan y 2 omitidas en 134 archivos. Las cifras de arriba son las del video y se congelan justo antes de la entrega. Las pruebas de punta a punta con Playwright no corren en la CI; `npx playwright test --list` cuenta 227 en sus siete configuraciones: 137 en `playwright.config.ts`, 26 en `entrada`, 19 en `integracion`, 18 en `cobros`, 12 en `acciones`, 10 en `vuelos` y 5 en `plazos`.
 
 ## 1. El flujo
 
