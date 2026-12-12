@@ -1,7 +1,8 @@
 // Qué pasó con el reclamo cuando la persona escala (QA del 12-12, N1). La queja ante la autoridad no puede
 // afirmar un hecho falso: «no he recibido respuesta» solo se escribe si de verdad no respondieron.
-// Sin dependencias: lo usan las plantillas de escalamiento de todos los tipos.
-import type { Caso, RespuestaEmpresa } from '@/contracts';
+// Las plantillas de todos los tipos cierran la frase del envío con `conRespuestaEmpresa`; si después la persona
+// dice que sí le respondieron, `escalamientoTrasEnvio` cambia ese cierre por `fraseNoSirve`.
+import type { Caso } from '@/contracts';
 
 export const SIN_RESPUESTA = ' y no he recibido respuesta.';
 
@@ -11,11 +12,11 @@ export function fraseNoSirve(quien = 'La empresa'): string {
 }
 
 /**
- * Cierra la frase «El … envié un reclamo por escrito a la empresa» con lo que pasó.
- * `frase` va sin punto final; `quien` es el sujeto de la respuesta («La empresa», «La aerolínea»).
+ * Cierra la frase «El … envié un reclamo por escrito a la empresa» como se sabe al procesar: aún sin respuesta.
+ * `frase` va sin punto final.
  */
-export function conRespuestaEmpresa(frase: string, respuesta: RespuestaEmpresa = 'sin_respuesta', quien = 'La empresa'): string {
-  return respuesta === 'no_sirve' ? `${frase}. ${fraseNoSirve(quien)}` : `${frase}${SIN_RESPUESTA}`;
+export function conRespuestaEmpresa(frase: string): string {
+  return `${frase}${SIN_RESPUESTA}`;
 }
 
 /** Texto de «Mis casos» para un caso escalado: dice por qué se escaló, sin afirmar que no hubo respuesta si la hubo. */

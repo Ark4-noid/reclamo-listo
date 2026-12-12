@@ -528,7 +528,7 @@ export function crearModuloPlazos(opciones: OpcionesModuloPlazos = {}): ModuloTi
       };
     },
 
-    escalamiento(caso, hoy, respuesta): Escalamiento {
+    escalamiento(caso, hoy): Escalamiento {
       const pais = caso.pais ?? 'MX';
       if (pais !== 'MX') throw new ErrorReclamo('CAMINO_NO_DISPONIBLE');
       const h = caso.hechos ?? hechosDeRetracto(caso, pais);
@@ -536,7 +536,7 @@ export function crearModuloPlazos(opciones: OpcionesModuloPlazos = {}): ModuloTi
       const texto = [
         `Mi nombre es ${caso.persona?.nombre.trim() || MARCA_NOMBRE}. Presento una queja contra ${h.tienda}.`,
         bloqueCompraDe(h),
-        conRespuestaEmpresa(`Hice esta compra a distancia. El ${fechaLarga(hoy)} envié por escrito a la empresa la revocación de mi consentimiento`, respuesta),
+        conRespuestaEmpresa(`Hice esta compra a distancia. El ${fechaLarga(hoy)} envié por escrito a la empresa la revocación de mi consentimiento`),
         `Con base en el ${n.cita}, solicito el reintegro del precio pagado.`,
         PROFECO.marcadorDomicilio,
       ].join('\n\n');

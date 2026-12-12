@@ -313,8 +313,8 @@ export const moduloVuelo: ModuloTipo = {
     return { programadoPara, correo: { asunto: `Hoy toca revisar tu reclamo a ${aerolinea}`, texto } };
   },
   resumen: (caso, urlBase) => moduloDefecto.resumen(caso, urlBase),
-  escalamiento(caso, hoy, respuesta) {
+  escalamiento(caso, hoy) {
     const { vuelo, hechos } = exigirVuelo(caso);
-    return escalamientoVuelo({ vuelo, hechos, nombre: caso.persona?.nombre ?? '[Tu nombre]', hoy, respuesta });
+    return escalamientoVuelo({ vuelo, hechos, nombre: caso.persona?.nombre ?? '[Tu nombre]', hoy });
   },
 };

@@ -2,7 +2,7 @@
 // La queja ante la autoridad y «Mis casos» dicen lo que de verdad pasó; nunca queda escrito un hecho falso.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { Caso, SeguimientoPeticion, type RespuestaEmpresa } from '@/contracts';
+import { Caso, SeguimientoPeticion } from '@/contracts';
 import { casoV2Ejemplo } from '@/fakes/casosV2Ejemplo';
 import { crearMensajero, responderSeguimiento } from '@/services';
 import { escalamientoTrasEnvio } from '@/services/respuestaEmpresa';
@@ -74,45 +74,64 @@ describe('respuesta al seguimiento: sin respuesta y «no me sirve» son hechos d
   });
 });
 
-describe('plantillas de escalamiento de cada tipo (N1)', () => {
+describe('la queja de cada tipo, al escalar (N1)', () => {
   const HOY = '2026-12-12';
+  const ENVIADO = '2026-12-15T18:00:00.000Z';
   const defecto = casoV2Ejemplo('defecto');
-  const textos = (respuesta?: RespuestaEmpresa): Record<string, string> => ({
-    defecto: armarEscalamiento({ hechos: defecto.hechos!, derecho: defecto.derecho!, normas: [], nombre: 'Mariana Torres', hoy: HOY, respuesta }).texto,
-    cobro: obtenerModuloTipo('cobro').escalamiento(casoV2Ejemplo('cobro'), HOY, respuesta).texto,
-    vuelo: escalamientoVuelo({ vuelo: casoV2Ejemplo('vuelo').vuelo!, hechos: defecto.hechos!, nombre: 'Mariana Torres', hoy: HOY, respuesta }).texto,
-    retracto: obtenerModuloTipo('plazos').escalamiento(casoV2Ejemplo('plazos'), HOY, respuesta).texto,
+  const envio = { ...casoV2Ejemplo('defecto', { persona: PERSONA }).envio, enviadoEn: ENVIADO } as Caso['envio'];
+  /** Un caso de cada tipo con la queja tal como la deja su plantilla al procesar: sin firma y con la fecha del día. */
+  const casos = (): Caso[] => {
+    const cobro = casoV2Ejemplo('cobro');
+    const vuelo = casoV2Ejemplo('vuelo');
+    const retracto = casoV2Ejemplo('plazos');
+    return [
+      { ...defecto, escalamiento: armarEscalamiento({ hechos: defecto.hechos!, derecho: defecto.derecho!, normas: [], nombre: '[Tu nombre]', hoy: HOY }) },
+      { ...cobro, escalamiento: obtenerModuloTipo('cobro').escalamiento(cobro, HOY) },
+      { ...vuelo, escalamiento: escalamientoVuelo({ vuelo: vuelo.vuelo!, hechos: defecto.hechos!, nombre: '[Tu nombre]', hoy: HOY }) },
+      { ...retracto, escalamiento: obtenerModuloTipo('plazos').escalamiento(retracto, HOY) },
+    ].map(c => ({ ...c, persona: PERSONA, envio }));
+  };
+
+  it('al procesar, todas dicen que no hubo respuesta: es lo único que se sabe entonces', () => {
+    for (const c of casos()) expect(c.escalamiento!.texto, c.tipo).toMatch(FALSO);
   });
 
-  it('sin indicar el motivo (al procesar) o con «sin respuesta», dicen que no hubo respuesta', () => {
-    for (const respuesta of [undefined, 'sin_respuesta'] as const) {
-      for (const [tipo, texto] of Object.entries(textos(respuesta))) expect(texto, tipo).toMatch(FALSO);
+  it('con «sin respuesta» conservan esa frase; solo cambian el nombre y la fecha', () => {
+    for (const c of casos()) {
+      const texto = escalamientoTrasEnvio(c, 'sin_respuesta')!.texto;
+      expect(texto, c.tipo).toMatch(FALSO);
+      expect(texto, c.tipo).toContain(`Mi nombre es ${PERSONA.nombre}.`);
+      expect(texto, c.tipo).toContain('El 15 de diciembre de 2026 envié ');
+      expect(texto, c.tipo).not.toContain('El 12 de diciembre de 2026 envié ');
     }
   });
 
   it('con «no me sirve», ninguna afirma que no hubo respuesta y todas dicen que la respuesta no resuelve', () => {
-    for (const [tipo, texto] of Object.entries(textos('no_sirve'))) {
-      expect(texto, tipo).not.toMatch(FALSO);
-      expect(texto, tipo).toContain(VERDAD);
-      expect(texto.length, tipo).toBeLessThanOrEqual(2500);
+    for (const c of casos()) {
+      const e = escalamientoTrasEnvio(c, 'no_sirve')!;
+      expect(e.texto, c.tipo).not.toMatch(FALSO);
+      expect(e.texto, c.tipo).toContain(`${c.tipo === 'vuelo' ? 'La aerolínea' : 'La empresa'} ${VERDAD}`);
+      expect(e.texto.length, c.tipo).toBeLessThanOrEqual(2500);
+      // Lo demás del trámite no cambia, y volver a aplicarla no cambia nada.
+      expect({ ...e, texto: '' }, c.tipo).toEqual({ ...c.escalamiento!, texto: '' });
+      expect(escalamientoTrasEnvio({ ...c, escalamiento: e }, 'no_sirve'), c.tipo).toEqual(e);
     }
-    expect(textos('no_sirve').vuelo).toContain(`La aerolínea ${VERDAD}`);
   });
 
   it('la frase se arma en un solo lugar', () => {
     expect(conRespuestaEmpresa('El 12 envié un reclamo')).toBe('El 12 envié un reclamo y no he recibido respuesta.');
-    expect(conRespuestaEmpresa('El 12 envié un reclamo', 'no_sirve')).toBe(`El 12 envié un reclamo. La empresa ${VERDAD}`);
     expect(textoEscalado({ seguimiento: null })).toBe('Sin respuesta. Siguiente paso preparado');
   });
 
-  it('si el módulo no puede rearmar la queja, el texto guardado se corrige para no afirmar un hecho falso', () => {
-    const guardado = { ...defecto.escalamiento!, texto: 'Mi nombre es Ana. El 12 de diciembre de 2026 envié un reclamo por escrito a la empresa y no he recibido respuesta.\n\nSolicito una solución.' };
-    // Sin envío registrado no hay fecha con la que rearmar: se usa el texto guardado.
-    const caso = { ...defecto, envio: null, escalamiento: guardado };
-    expect(escalamientoTrasEnvio(caso, 'sin_respuesta')).toEqual(guardado);
-    const corregido = escalamientoTrasEnvio(caso, 'no_sirve')!;
-    expect(corregido.texto).not.toMatch(FALSO);
-    expect(corregido.texto).toContain(`a la empresa. La empresa ${VERDAD}\n\nSolicito una solución.`);
-    expect(escalamientoTrasEnvio({ ...caso, escalamiento: null }, 'no_sirve')).toBeNull();
+  it('solo toca el nombre, la fecha del envío y el cierre de la frase: el resto del texto guardado queda igual', () => {
+    const guardado = { ...defecto.escalamiento!, texto: 'Mi nombre es [Tu nombre]. El 21 de noviembre de 2026 compré una pantalla.\n\nEl 12 de diciembre de 2026 envié un reclamo por escrito a la empresa y no he recibido respuesta.\n\nSolicito una solución.' };
+    const caso = { ...defecto, persona: PERSONA, envio, escalamiento: guardado };
+    expect(escalamientoTrasEnvio(caso, 'no_sirve')!.texto).toBe(
+      `Mi nombre es ${PERSONA.nombre}. El 21 de noviembre de 2026 compré una pantalla.\n\nEl 15 de diciembre de 2026 envié un reclamo por escrito a la empresa. La empresa ${VERDAD}\n\nSolicito una solución.`,
+    );
+    // Sin firma ni envío registrados no hay con qué completar: queda tal cual.
+    const sinDatos = { ...defecto, persona: null, envio: null, escalamiento: guardado };
+    expect(escalamientoTrasEnvio(sinDatos, 'sin_respuesta')).toBe(guardado);
+    expect(escalamientoTrasEnvio({ ...sinDatos, escalamiento: null }, 'no_sirve')).toBeNull();
   });
 });

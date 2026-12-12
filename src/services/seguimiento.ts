@@ -1,6 +1,6 @@
 // Respuesta de la persona al seguimiento (docs/spec/02-arquitectura.md, sección 8):
 // «Sí, se resolvió» → resuelto · «No me han respondido» y «Me respondieron, pero no me sirve» → escalado.
-// Al escalar, la queja se vuelve a armar con lo que pasó: nunca dice «no he recibido respuesta» si hubo respuesta.
+// Al escalar, la queja se completa con lo que pasó: nunca dice «no he recibido respuesta» si hubo respuesta.
 // Si el aviso programado sigue pendiente de salir, se cancela en Resend.
 //
 // Solo la PRIMERA respuesta se aplica: leer, cancelar y guardar ocurren con el candado de envío

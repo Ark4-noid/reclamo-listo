@@ -313,7 +313,7 @@ export const AprobarRespuesta = z.object({ caso: Caso, pasos: z.array(PasoEnvio)
 export const SeguimientoPeticion = z.object({ respuesta: z.enum(['resuelto', 'sin_respuesta', 'no_sirve']) });
 ```
 
-- `200` → `{ caso: Caso }`. `resuelto` → estado `resuelto`; `sin_respuesta` y `no_sirve` → estado `escalado`. Al escalar, `escalamiento.texto` se vuelve a armar con el motivo real: con `no_sirve` dice que la empresa respondió y que la respuesta no resuelve el problema, nunca «no he recibido respuesta».
+- `200` → `{ caso: Caso }`. `resuelto` → estado `resuelto`; `sin_respuesta` y `no_sirve` → estado `escalado`. Al enviar y al escalar, `escalamiento.texto` se completa sobre el texto guardado (nombre firmado, fecha del envío y motivo real): con `no_sirve` dice que la empresa respondió y que la respuesta no resuelve el problema, nunca «no he recibido respuesta».
 - Se acepta desde `enviado` y desde `toca_seguimiento`. Repetir la misma respuesta devuelve el caso tal cual.
 - Si el aviso programado sigue pendiente, **se cancela** en Resend y queda `aviso.estado = cancelado`.
 - `409` `ESTADO_INVALIDO` en otros estados.

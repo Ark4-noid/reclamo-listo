@@ -49,7 +49,7 @@ export const moduloDefecto: ModuloTipo = {
     };
   },
   resumen: resumenDefecto,
-  escalamiento(caso, hoy, respuesta) {
-    return armarEscalamiento({ ...datosCarta(caso), nombre: caso.persona?.nombre ?? '[Tu nombre]', hoy, respuesta });
+  escalamiento(caso, hoy) {
+    return armarEscalamiento({ ...datosCarta(caso), nombre: caso.persona?.nombre ?? '[Tu nombre]', hoy });
   },
 };

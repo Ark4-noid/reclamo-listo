@@ -34,7 +34,7 @@ function parrafoCompra(hechos: Hechos): string {
   return partes.join(' ');
 }
 
-export const armarEscalamiento: ArmarEscalamiento = ({ hechos, derecho, normas, nombre, hoy, respuesta }) => {
+export const armarEscalamiento: ArmarEscalamiento = ({ hechos, derecho, normas, nombre, hoy }) => {
   if (hechos.pais !== 'MX') throw new Error(`armarEscalamiento: el país ${hechos.pais} no está construido`);
 
   const citables = derecho.escenario === 'fuera_de_alcance' ? [] : normas;
@@ -51,7 +51,7 @@ export const armarEscalamiento: ArmarEscalamiento = ({ hechos, derecho, normas, 
   const texto = [
     `Mi nombre es ${nombre.trim()}. Presento una queja contra ${hechos.tienda.trim()}.`,
     parrafoCompra(hechos),
-    conRespuestaEmpresa(`El ${fechaLarga(hoy)} envié un reclamo por escrito a la empresa`, respuesta),
+    conRespuestaEmpresa(`El ${fechaLarga(hoy)} envié un reclamo por escrito a la empresa`),
     parrafoSolicitud,
     PROFECO.marcadorDomicilio,
   ].join('\n\n');

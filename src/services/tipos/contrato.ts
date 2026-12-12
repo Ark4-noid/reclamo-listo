@@ -2,7 +2,7 @@
 import type { Agentes } from '@/agents/tipos';
 import type {
   AgregadoPlazos, Audio, Carta, Caso, Contexto, Escalamiento, EventoNuevo, Fecha, Imagen, ProblemaCarta,
-  PlazoRespuestaCarta, RespuestaEmpresa, RespuestasDatos, ResumenCaso, TipoCaso,
+  PlazoRespuestaCarta, RespuestasDatos, ResumenCaso, TipoCaso,
 } from '@/contracts';
 
 export type DatoFaltante = { campo: keyof RespuestasDatos; pregunta: string };
@@ -74,6 +74,6 @@ export interface ModuloTipo extends DatosTipo {
   documento(caso: Caso, carta: Carta): DocumentoTipo;
   avisos(caso: Caso, entrada: EntradaAvisosTipo): PlanAvisosTipo;
   resumen(caso: Caso, urlBase: string): ResumenCaso;
-  /** `hoy`: la fecha en que salió la carta (al procesar, la del día). `respuesta`: por qué se escala. */
-  escalamiento(caso: Caso, hoy: Fecha, respuesta?: RespuestaEmpresa): Escalamiento;
+  /** Se arma al procesar. Tras el envío lo completa `escalamientoTrasEnvio` (nombre, fecha y si hubo respuesta). */
+  escalamiento(caso: Caso, hoy: Fecha): Escalamiento;
 }

@@ -295,6 +295,4 @@ export type CartaDePlantilla = (e: { hechos: Hechos; derecho: AnalisisDerecho; n
 export type AnalisisPorReglas = (hechos: Hechos, hoy: Fecha) => AnalisisDerecho;
 /** Por qué se escala: la empresa no respondió, o respondió y la respuesta no resuelve el problema. */
 export type RespuestaEmpresa = 'sin_respuesta' | 'no_sirve';
-export type ArmarEscalamiento = (e: {
-  hechos: Hechos; derecho: AnalisisDerecho; normas: Norma[]; nombre: string; hoy: Fecha; respuesta?: RespuestaEmpresa;
-}) => Escalamiento;
+export type ArmarEscalamiento = (e: { hechos: Hechos; derecho: AnalisisDerecho; normas: Norma[]; nombre: string; hoy: Fecha }) => Escalamiento;
