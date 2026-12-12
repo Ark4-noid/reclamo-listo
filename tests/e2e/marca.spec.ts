@@ -18,7 +18,7 @@ const BLANCO = 'rgb(255, 255, 255)';
 const PAGINAS_PROPIAS = ['/como-funciona', '/privacidad'] as const;
 const PAGINAS_CON_MARCO = ['/', ...PAGINAS_PROPIAS] as const;
 // La landing (/) lleva su propio marco, sin barra lateral ni pestañas (tests/e2e/guia.spec.ts): la barra es de la app.
-const PAGINAS_CON_BARRA = ['/app'] as const;
+const PAGINAS_CON_BARRA: readonly string[] = ['/app'];
 
 /** El encabezado del marco: la fila de arriba en celular y la barra lateral desde 1024 px. */
 const marco = (page: Page) =>
