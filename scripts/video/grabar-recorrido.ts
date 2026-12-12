@@ -25,7 +25,13 @@ const takes = {
 };
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const defaultOutput = process.env.VIDEO_OUTPUT_DIR ?? 'D:/work/New folder (2)/trabajo/reclamo-listo-video/tomas';
+// Carpeta de trabajo de las tomas, fuera del repo. No hay ruta local por defecto: sin VIDEO_OUTPUT_DIR una grabación se detiene.
+const defaultOutput = process.env.VIDEO_OUTPUT_DIR?.trim() || undefined;
+const MISSING_OUTPUT_DIR = 'Missing VIDEO_OUTPUT_DIR: set it to the takes folder outside the repo, for example "$CARPETA_TRABAJO/reclamo-listo-video/tomas"';
+function requiredOutputDir(): string {
+  if (!defaultOutput) throw new Error(MISSING_OUTPUT_DIR);
+  return defaultOutput;
+}
 const args = process.argv.slice(2);
 const option = (name: string) => {
   const index = args.indexOf(name);
@@ -34,7 +40,8 @@ const option = (name: string) => {
   if (!value || value.startsWith('--')) throw new Error(`Missing value for ${name}`);
   return value;
 };
-const output = path.resolve(option('--output') ?? defaultOutput);
+// --probe no escribe nada, así que puede correr sin carpeta; una grabación exige VIDEO_OUTPUT_DIR (ver main).
+const output = path.resolve(option('--output') ?? defaultOutput ?? root);
 const base = new URL(process.env.BASE_URL ?? 'https://reclamo-listo-omega.vercel.app');
 const recipient = process.env.DEMO_RECIPIENT?.trim().toLowerCase();
 // Existing no-send demo identity: docs/spec/01-guion-demo.md and playwright.config.ts.
@@ -81,7 +88,7 @@ function command(binary: string, commandArgs: string[]): string {
 
 function reserveProductionRun(): void {
   // Shared across --output directories. A failed run also counts; no automatic retries.
-  const budgetDir = path.resolve(defaultOutput);
+  const budgetDir = path.resolve(requiredOutputDir());
   mkdirSync(budgetDir, { recursive: true });
   const ledger = path.join(budgetDir, '.video-production-runs.json');
   const lock = `${ledger}.lock`;
@@ -343,6 +350,7 @@ async function main(): Promise<void> {
   const probe = args.includes('--probe');
   const allowlist = process.env.ALLOWED_RECIPIENTS?.split(',').map(email => email.trim().toLowerCase());
   if (!probe && recipient && !allowlist?.includes(recipient)) throw new Error('DEMO_RECIPIENT requires a verified runtime ALLOWED_RECIPIENTS entry; no app writes');
+  if (!probe) requiredOutputDir();
   if (!probe && existsSync(path.join(output, 'marcas.json'))) throw new Error('Output already contains a run; choose a fresh --output directory');
   // la nota de voz del micrófono simulado: --wav, el WAV posicional o la variable RECLAMO_NOTA_VOZ (la de Mariana es sintética)
   let wav = option('--wav') ?? args.find((arg, i) => /\.wav$/i.test(arg) && (i === 0 || !args[i - 1]?.startsWith('--'))) ??
@@ -379,7 +387,7 @@ async function main(): Promise<void> {
 }
 
 main().catch(error => {
-  const safe = error instanceof Error && /^(Missing value|Unknown argument|Invalid DEMO_RECIPIENT|DEMO_RECIPIENT requires|Output already contains|Production budget exhausted|BASE_URL must|WAV duration must|ffmpeg failed|ffprobe failed)/.test(error.message);
+  const safe = error instanceof Error && /^(Missing value|Missing VIDEO_OUTPUT_DIR|Unknown argument|Invalid DEMO_RECIPIENT|DEMO_RECIPIENT requires|Output already contains|Production budget exhausted|BASE_URL must|WAV duration must|ffmpeg failed|ffprobe failed)/.test(error.message);
   console.error(safe ? error.message : 'Recording could not finish. Inspect marcas.json and the private raw recording; no automatic retry.');
   process.exitCode = 1;
 });

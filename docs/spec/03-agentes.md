@@ -1,5 +1,7 @@
 # 03 · Agentes
 
+> **Nota del 12-12-2026: el equipo actual tiene siete integrantes.** `AgenteId` (`src/contracts/agentes.ts`) suma el Coordinador, que trabaja con reglas en código (`src/services/tipos/defecto/cruce.ts`), a los seis agentes con modelo. Desde la v2 el Lector tiene además dos variantes, para pases de abordar (`lectorPase.ts`) y estados de cuenta (`lectorMovimientos.ts`), y el módulo de suscripciones tiene su propio Lector y Detective (`src/agents/suscripcion/`). El resto del documento describe el MVP.
+
 Seis agentes y un orquestador en código. Cada agente es una función `async` en `src/agents/<nombre>.ts` que recibe datos tipados, llama a un modelo con el AI SDK v5 y devuelve un objeto validado con Zod. Esquemas y firmas viven en `src/contracts/agentes.ts` (paquete 0).
 
 Principios:

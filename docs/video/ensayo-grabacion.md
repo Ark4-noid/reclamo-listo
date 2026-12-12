@@ -5,8 +5,7 @@ Uso, límites y preparación del envío: [`scripts/video/README.md`](../../scrip
 
 ## Material entregado
 
-Carpeta local, fuera de Git:
-`D:\work\New folder (2)\trabajo\reclamo-listo-video\tomas\`.
+Carpeta local, fuera de Git: `$CARPETA_TRABAJO/reclamo-listo-video/tomas/` (la que indica `VIDEO_OUTPUT_DIR`).
 
 La toma seleccionada empezó a las **13:33 de Santiago** (`16:33 UTC`). Todo procede
 de `https://reclamo-listo-omega.vercel.app`; no se usó `next dev` ni se cambió

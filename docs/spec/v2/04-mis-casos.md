@@ -1,5 +1,7 @@
 # 04 · Mis casos, sin cuenta
 
+> **Nota del 12-12-2026: EV-40 y EV-41 están desactualizados.** El encabezado ya no muestra contador: el botón se llama «Mis casos» a secas (`tests/e2e/misCasos.spec.ts`). El caso se agrega a la lista al abrir `/caso/:id` o `/suscripcion/:id` (`src/components/misCasos/RegistrarCaso.tsx`); la página `/plazos/:id` no lo agrega. Manda el código.
+
 > **Modificado por la revisión:** límites de abuso (R3), índice por correo (R4), resumen público (R6), secretos (R9). Ver [10-cambios-de-revision.md](10-cambios-de-revision.md), que manda sobre este documento.
 
 No hay cuenta ni inicio de sesión. Quien tiene el enlace de un caso puede verlo (enlace con identificador largo y aleatorio, como hoy). «Mis casos» solo ayuda a no perder esos enlaces.
