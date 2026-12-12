@@ -3,8 +3,10 @@
 Reclamo Listo se construyó en la Deskathon 2026, del jueves 10 al sábado 12 de diciembre. El primer commit es del jueves 10 a las 17:35 (hora de Santiago). Somos dos personas del equipo Shinsekai. **Las personas decidimos qué hacer y aprobamos cada paso importante; agentes de IA hicieron casi todo el trabajo.** Este documento cuenta cómo, sin ocultar lo que falló.
 
 <!-- cifras:inicio -->
-Cifras al viernes 11 de diciembre de 2026 a las 14:49 (hora de Santiago), calculadas por `scripts/video/cifras.py` y guardadas en [`cifras-repositorio.json`](cifras-repositorio.json): 213 commits en `main`, 76 pull requests fusionados y 1,664 pruebas automáticas que pasan en la CI de `main` ([corrida 48838959111](https://github.com/Ark4-noid/reclamo-listo/actions/runs/48838959111)). Se recalculan con cada render del video.
+Cifras al sábado 12 de diciembre de 2026 a las 04:04 (hora de Santiago), calculadas por `scripts/video/cifras.py` y guardadas en [`cifras-repositorio.json`](cifras-repositorio.json): 486 commits en `main`, 111 pull requests fusionados y 2,418 pruebas automáticas que pasan en la CI de `main` ([corrida 48939640511](https://github.com/Ark4-noid/reclamo-listo/actions/runs/48939640511)). Se recalculan con cada render del video.
 <!-- cifras:fin -->
+
+Comprobación local el mismo sábado sobre ese commit (`43838f0`): `npx vitest run` da 2,418 pruebas que pasan y 2 omitidas en 134 archivos, igual que la CI. Las pruebas de punta a punta con Playwright no corren en la CI; `npx playwright test --list` cuenta 227 en sus siete configuraciones: 137 en `playwright.config.ts`, 26 en `entrada`, 19 en `integracion`, 18 en `cobros`, 12 en `acciones`, 10 en `vuelos` y 5 en `plazos`.
 
 ## 1. El flujo
 
@@ -26,7 +28,7 @@ flowchart TD
 
 | Rol | Quién | Qué hace |
 |---|---|---|
-| **Personas** | Daniel (dirección) y el equipo | Eligen la idea, toman las decisiones de producto y aprueban lo irreversible: publicar, enviar a revisión o gastar |
+| **Personas** | Daniel (dirección) y David | Eligen la idea, toman las decisiones de producto y aprueban lo irreversible: publicar, enviar a revisión o gastar |
 | **Orquestador** | Claude Code en la app de escritorio | Convierte cada pedido en una spec, la divide en cortes, la entrega al director, revisa lo que vuelve y responde lo que puede sin molestar a las personas |
 | **Vigía** | Un agente con navegador | Desde el arranque capturó el tema, la rúbrica y las reglas, y revisó cada cierto tiempo las páginas «En vivo» y «Preguntas» para avisar de cambios. Así quedaron por escrito, desde el primer día, dos reglas que cambiaban el plan: el video es de hasta 2 minutos (antes decía 3) y el código debe empezar en el evento |
 | **Director** | Un agente en Orca | Lanza un worker por corte, cada uno en su propio worktree de git; ordena la cola, revisa los PR, pide cambios y fusiona |
@@ -77,7 +79,9 @@ La voz de Mariana en la nota de voz es sintética (ElevenLabs) y su caso es fict
 
 La regla de honestidad del video: **las animaciones explican, pero nunca reemplazan una pantalla de la app.** Todo lo que el video dice que Reclamo Listo hace aparece también en una grabación real.
 
-`⚠ actualizar el sábado`: herramienta de animación elegida y tiempo por cuadro, número de tomas grabadas y qué cambió entre el corte de respaldo y el final.
+**Herramienta de animación.** Se intentó primero HyperFrames, pero su CLI pide Node 22.19 o más y la máquina tenía 22.12. Se usó el render mínimo del motor de los videos de divulgación: HTML determinista, Chromium sin interfaz en varios procesos y 1920 × 1080 a 30 cuadros por segundo. Medido en esa máquina: unos 0,3 s por cuadro y proceso; con 12 procesos, 20 s de animación (600 cuadros) salen en unos 14 s. Detalle en [`scripts/video/README.md`](../scripts/video/README.md).
+
+`⚠ pendiente`: número de tomas grabadas y qué cambió entre el corte de respaldo y el final. Las tomas y los cortes viven fuera de git, así que no se pueden medir desde el repositorio.
 
 ## 6. Qué falló (y qué hicimos)
 
