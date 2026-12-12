@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
-import { MarcoConCasos } from '@/components/misCasos/MarcoConCasos';
+import { MarcoSitio } from '@/components/marco/MarcoSitio';
+import { misEnlacesActivos } from '@/lib/env';
 
-// Marco común de la app: encabezado y pie en todas las páginas del sitio.
-// MarcoConCasos es el MarcoSitio de C1 con el contador de «Mis casos» de este navegador (C5).
+// Marco común de la app: navegación y pie en todas las páginas del sitio.
 export default function LayoutSitio({ children }: { children: ReactNode }) {
-  return <MarcoConCasos>{children}</MarcoConCasos>;
+  return <MarcoSitio recuperarPorCorreo={misEnlacesActivos()}>{children}</MarcoSitio>;
 }

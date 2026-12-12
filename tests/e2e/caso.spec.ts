@@ -9,6 +9,8 @@ type Esquema = 'light' | 'dark';
 const ESQUEMAS: readonly Esquema[] = ['light', 'dark'];
 const CELULAR = { width: 375, height: 812 };
 const ESCRITORIO = { width: 1280, height: 900 };
+// Desde 1280 px el marco pone una barra lateral de 260 px: el contenido se centra en lo que queda.
+const BARRA_LATERAL = 260;
 const CAPTURAS = process.env.CAPTURAS === '1';
 
 const MOTIVO_ERROR = 'No pudimos leer la fecha en tu ticket. Sube otra foto, con buena luz y sin reflejos.';
@@ -292,7 +294,7 @@ test.describe('C4a · pantallas de reclamo', () => {
         expect(tarjeta.width, 'tarjeta de 560 px como máximo').toBeLessThanOrEqual(560);
         if (vista === ESCRITORIO) {
           expect(Math.abs(si.y - no.y), 'escritorio: lado a lado').toBeLessThan(2);
-          expect(tarjeta.x + tarjeta.width / 2, 'escritorio: centrada').toBeCloseTo(ESCRITORIO.width / 2, -1);
+          expect(tarjeta.x + tarjeta.width / 2, 'escritorio: centrada en el contenido').toBeCloseTo((BARRA_LATERAL + ESCRITORIO.width) / 2, -1);
         } else {
           expect(no.y, 'celular: uno debajo del otro').toBeGreaterThan(si.y + si.height - 1);
           expect(si.width, 'celular: a todo el ancho de la tarjeta').toBeGreaterThan(tarjeta.width - 60);
