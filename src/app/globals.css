@@ -523,3 +523,40 @@
     }
   }
 }
+
+/* =========================================================
+   Marca 2.0 · Bloque B: flujo principal del caso
+   Reglas nuevas, al final para ganarle por orden a las de arriba sin reescribirlas.
+   ========================================================= */
+@layer components {
+  /* ── Tarjeta de agente (decisiones 9 y 12): sin vidrio ni órbita. La activa lleva un anillo de 2 px del
+     color de su agente (--rl-ag, que pone TarjetaAgente); el estado también va escrito en el chip. ── */
+  .rl-agent.is-working {
+    background: var(--ui-surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border-color: var(--rl-ag, var(--ui-live));
+    box-shadow: 0 0 0 2px var(--rl-ag, var(--ui-live)), var(--ui-shadow-sm);
+  }
+  .is-working .rl-av::after { border-color: transparent; animation: none; }
+  /* Al quedar lista conserva el tinte de su agente (antes lo pisaba el verde de «listo»). */
+  .rl-agent.is-done .rl-av { background: var(--rl-av-bg, var(--ui-surface-2)); color: var(--ui-primary); }
+  /* En espera: sin opacidad. El nombre va en --ui-muted (AA) y el dibujo se ve entero. */
+  .rl-agent[data-estado="espera"] .rl-av { opacity: 1; }
+
+  /* ── La hoja de la carta: radio 8 (libro). ── */
+  .rl-paper { border-radius: 8px; }
+
+  /* ── Tarjeta de tinta (seguimiento): fondo --ui-primary y texto --ui-on-primary; en oscuro se invierte sola.
+     La cursiva del título hereda el color (el coral de texto no alcanza contraste sobre tinta) y el foco
+     se dibuja con el color del texto para que se vea sobre el fondo. ── */
+  .rl-tinta { background: var(--ui-primary); color: var(--ui-on-primary); border-color: var(--ui-primary); }
+  .rl-tinta h1 em, .rl-tinta h2 em { color: inherit; }
+  .rl-tinta :focus-visible { outline-color: var(--ui-on-primary); }
+  .rl-tinta .rl-btn--claro { background: var(--ui-surface); color: var(--ui-text); }
+  .rl-tinta .rl-btn--claro:hover:not(:disabled) { background: var(--ui-surface-2); }
+  .rl-tinta .rl-btn--claro:disabled { opacity: .6; }
+  .rl-tinta .rl-btn--borde { background: transparent; color: var(--ui-on-primary); border-color: var(--ui-on-primary); }
+  .rl-tinta .rl-btn--borde:hover:not(:disabled) { background: color-mix(in srgb, var(--ui-on-primary) 12%, transparent); }
+  .rl-tinta .rl-btn--borde:disabled { background: transparent; color: var(--ui-on-primary); border-color: var(--ui-on-primary); opacity: .6; }
+}

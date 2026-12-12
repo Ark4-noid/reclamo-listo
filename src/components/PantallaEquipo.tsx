@@ -25,8 +25,8 @@ export function PantallaEquipo({ eventos, runId, pais, reconectando, relato }: P
   const tablero = useMemo(() => reducirEventos(eventos, runId), [eventos, runId]);
   return (
     <div className="flex flex-col gap-5 lg:gap-7">
-      <TituloPantalla bajada="Toma cerca de un minuto. Puedes cerrar la página y volver: seguimos trabajando.">
-        Tu equipo está trabajando
+      <TituloPantalla destacada="en tu caso" bajada="Toma cerca de un minuto. Puedes cerrar la página y volver: seguimos trabajando.">
+        Tu equipo está en tu caso.
       </TituloPantalla>
       {reconectando && <p role="status" className="rl-chip rl-chip--turn self-start">Reconectando…</p>}
       <MarcadorEquipo tablero={tablero} />
