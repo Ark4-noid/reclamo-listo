@@ -143,3 +143,20 @@ describe('filas de Mis casos', () => {
     expect(maximo).toBe(10);
   });
 });
+
+// QA del 12-12, C2: la fila de un caso resuelto decía «Resuelto» en el chip y otra vez en el texto.
+describe('fila de un caso resuelto', () => {
+  it('no repite la palabra del chip', async () => {
+    const { SIGUIENTE_RESUELTO } = await import('@/components/misCasos/estadoCaso');
+    const fila = filaDeResumenCaso({ estado: 'resuelto', estadoTexto: 'Resuelto', tienda: 'Aero Demo' });
+    expect(fila).toMatchObject({ chip: 'resuelto', siguiente: SIGUIENTE_RESUELTO });
+    expect(SIGUIENTE_RESUELTO).not.toMatch(/^Resuelto/);
+  });
+
+  it('los demás textos del resumen pasan tal cual', () => {
+    expect(filaDeResumenCaso({ estado: 'enviado', estadoTexto: 'Enviado. Te recordamos revisar el 18 de diciembre', tienda: null }))
+      .toMatchObject({ siguiente: 'Enviado. Te recordamos revisar el 18 de diciembre' });
+    expect(filaDeResumenCaso({ estado: 'resuelto', estadoTexto: 'Resuelto el 12 de diciembre', tienda: null }))
+      .toMatchObject({ siguiente: 'Resuelto el 12 de diciembre' });
+  });
+});

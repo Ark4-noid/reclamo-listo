@@ -32,8 +32,13 @@ const CHIP_SUSCRIPCION: Record<EstadoSuscripcion, { chip: EstadoChip; chipTexto?
   error: { chip: 'problema' },
 };
 
+/** Lo que dice la fila de un caso resuelto junto al chip «Resuelto»: no repite la palabra del chip. */
+export const SIGUIENTE_RESUELTO = 'Caso cerrado. No queda nada por hacer.';
+
 export function filaDeResumenCaso(r: Pick<ResumenCaso, 'estado' | 'estadoTexto' | 'tienda'>): EstadoFila {
-  return { tipo: 'listo', ...CHIP_CASO[r.estado], siguiente: r.estadoTexto, titulo: r.tienda };
+  // El resumen público dice «Resuelto» y el chip también: la fila se leía «Resuelto · Resuelto».
+  const siguiente = r.estado === 'resuelto' && r.estadoTexto.trim() === 'Resuelto' ? SIGUIENTE_RESUELTO : r.estadoTexto;
+  return { tipo: 'listo', ...CHIP_CASO[r.estado], siguiente, titulo: r.tienda };
 }
 
 export function filaDeResumenSuscripcion(r: Pick<ResumenSuscripcion, 'estado' | 'estadoTexto' | 'servicio'>): EstadoFila {
