@@ -5,7 +5,7 @@ import type { CasoGuardado } from '@/contracts';
 import { EnlaceBoton } from '@/components/ui/EnlaceBoton';
 import { Tarjeta } from '@/components/ui/Tarjeta';
 import { quitarCaso } from './casosGuardados';
-import { llaveCaso, ordenarCasos } from './estadoCaso';
+import { llaveCaso, ordenarCasos, teToca } from './estadoCaso';
 import { COLUMNAS, FilaCaso } from './FilaCaso';
 import { FormularioMisEnlaces } from './FormularioMisEnlaces';
 import { QuitarDeEsteDispositivo } from './QuitarDeEsteDispositivo';
@@ -25,6 +25,7 @@ export function PantallaMisCasos({ enlacesActivos }: Props) {
   const disponible = useAlmacenDisponible();
   const estados = useEstadosCasos(casos);
   const ordenados = casos ? ordenarCasos(casos, estados) : null;
+  const necesitan = ordenados ? ordenados.filter(c => teToca(estados.get(llaveCaso(c)))).length : 0;
 
   return (
     <main className="mx-auto grid w-full max-w-[1120px] gap-6 px-4 pt-6 pb-10 md:px-6 lg:gap-8 lg:px-8 lg:pt-8">
@@ -56,8 +57,14 @@ export function PantallaMisCasos({ enlacesActivos }: Props) {
 
           {ordenados && ordenados.length > 0 && (
             <>
+              {/* Resumen (dirección v2 §6, fila 8). Sin monto: el resumen público de cada caso no lo trae. */}
+              <p className="text-[17px] text-muted tabular-nums">
+                <b className="text-text">{ordenados.length} {ordenados.length === 1 ? 'caso' : 'casos'}</b>
+                {necesitan > 0 && (
+                  <> · <b className="text-text">{necesitan}</b> {necesitan === 1 ? 'necesita' : 'necesitan'} algo de ti</>
+                )}
+              </p>
               <div aria-hidden className={`hidden px-3.5 text-[13px] font-bold tracking-[0.06em] text-muted uppercase lg:grid ${COLUMNAS}`}>
-                <span />
                 <span>Caso</span>
                 <span>Estado</span>
                 <span>Qué sigue</span>
