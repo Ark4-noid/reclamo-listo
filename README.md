@@ -100,13 +100,17 @@ Lo que sostiene el diseño:
 
 ## Capturas
 
-Tomadas por las pruebas de punta a punta el 11-12-2026, antes de aplicar el libro de marca 2.0 a toda la app. La versión vigente es la de producción. Hay más en [`docs/capturas/`](docs/capturas/), en celular (375 px) y escritorio (1280 px), en tema claro y oscuro.
+La app actual, con el libro de marca 2.0, en escritorio (1440 px) y celular (375 px). Están en [`docs/capturas/marca2/`](docs/capturas/marca2/).
 
-| Inicio | El equipo trabaja |
+![Entrada: sube una foto y cuéntanos qué pasó](docs/capturas/marca2/entrada-1440-claro.png)
+
+| El equipo trabaja | En tema oscuro |
 |---|---|
-| ![Inicio: subir una foto y contar qué pasó](docs/capturas/v2-c2b/inicio-1280-claro.png) | ![Tablero del equipo: Derechos y Detective trabajan a la vez](docs/capturas/v2-c4a/equipo-1280-claro.jpg) |
-| **Tú apruebas** | **Enviado** |
-| ![Pantalla de aprobación con la carta](docs/capturas/v2-c3/aprobacion-1280-claro.jpg) | ![Confirmación de envío](docs/capturas/v2-c4a/enviado-1280-claro.jpg) |
+| ![El equipo trabaja en tu caso, paso a paso](docs/capturas/marca2/equipo-1440-claro.png) | ![El equipo trabaja, en tema oscuro](docs/capturas/marca2/equipo-1440-oscuro.png) |
+| **El veredicto, en el celular** | **La carta y la aprobación** |
+| ![Veredicto de Derechos: sí tienes derecho a reclamar y cuántos días te quedan](docs/capturas/marca2/veredicto-375-claro.png) | ![La carta completa, el veredicto, lo que entendimos y el botón «Aprobar y enviar»](docs/capturas/marca2/aprobacion-1440-claro.png) |
+| **Enviado** | **Mis casos** |
+| ![Confirmación de envío](docs/capturas/marca2/enviado-1440-claro.png) | ![Mis casos, guardados en este navegador](docs/capturas/marca2/mis-casos-1440-claro.png) |
 
 ## Arquitectura en breve
 

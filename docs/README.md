@@ -127,7 +127,7 @@ Contratos de cada ruta: [`spec/06-api-y-contratos.md`](spec/06-api-y-contratos.m
 | [`boceto/boceto.html`](boceto/boceto.html) | Boceto navegable de la v2, aprobado el 11-12; capturas en [`boceto/capturas/`](boceto/capturas/) |
 | [`spec/v2/02-ui-responsiva.md`](spec/v2/02-ui-responsiva.md) | Layout de cada pantalla en celular y escritorio |
 | [`spec/v2/03-marca-en-app.md`](spec/v2/03-marca-en-app.md) | Tokens, fuentes, logo, modo oscuro y accesibilidad en la app |
-| [`capturas/`](capturas/) | Capturas de las pruebas de punta a punta por corte de la v2 (c1 a c9), en 375 y 1280 px, claro y oscuro |
+| [`capturas/marca2/`](capturas/marca2/) | Capturas de la app con la marca 2.0, en escritorio y celular, claro y oscuro |
 
 ## Especificación
 

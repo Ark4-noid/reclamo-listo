@@ -12,7 +12,27 @@ Qué se quitó del árbol, qué se dejó de versionar y por qué. La historia de
 | `docs/capturas/v2-c8/sin-fecha-aprobacion-375.png` | Duplicado exacto de `docs/capturas/v2-c8/aprobacion-375-claro.png` (mismo blob de git) | Igual que el anterior |
 | `tests/e2e/.gitkeep` | Archivo suelto: la carpeta `tests/e2e/` ya tiene nueve pruebas versionadas | `rg` no encuentra referencias |
 
-Las dos capturas de `sin-fecha-aprobacion` las vuelven a escribir `tests/e2e-vuelos/fecha.spec.ts` y `escritorio-fecha.spec.ts` al correr. Si salen iguales a las de `aprobacion-*-claro`, no hace falta volver a subirlas.
+Las dos capturas de `sin-fecha-aprobacion` (y luego toda `docs/capturas/v2-*`, ver abajo) las vuelven a escribir `tests/e2e-vuelos/fecha.spec.ts` y `escritorio-fecha.spec.ts` al correr. Si salen iguales a las de `aprobacion-*-claro`, no hace falta volver a subirlas.
+
+### Capturas reemplazadas por las de la marca 2.0
+
+| Qué | Motivo |
+|---|---|
+| `docs/capturas/v2-c1/`, `v2-c2b/`, `v2-c3/`, `v2-c4a/`, `v2-c4b/`, `v2-c5/`, `v2-c7/`, `v2-c8/` y `v2-c9/` (116 archivos, unos 39 MB) | Eran de la app antes de aplicar el libro de marca 2.0 y ya no las usa ningún documento: el README muestra las nuevas de `docs/capturas/marca2/`. `rg` solo las encuentra como salida de las pruebas de Playwright, que las escriben y no las leen |
+
+Siete capturas nuevas en `docs/capturas/marca2/` (entrada, equipo en claro y en oscuro, veredicto, carta y aprobación, enviado y mis casos), copiadas de la carpeta de diseño y optimizadas con `sharp` a PNG con paleta: entre 23 y 152 KB cada una. La de la entrada y la del veredicto son recortes de la parte de arriba de la página completa.
+
+Las pruebas de `tests/e2e*/` siguen escribiendo sus capturas en `docs/capturas/v2-*/` al correr. Esa ruta queda en `.gitignore`, como `test-results/`, para que no vuelvan a entrar al árbol.
+
+### Rutas locales reemplazadas
+
+| Archivo | Cambio |
+|---|---|
+| `scripts/video/grabar-recorrido.ts` | La carpeta de salida tenía por defecto una ruta de la máquina de Daniel. Ahora sale de `VIDEO_OUTPUT_DIR`; si falta, una grabación se detiene antes de tocar la app con «Missing VIDEO_OUTPUT_DIR» y un ejemplo. `--probe` sigue corriendo sin ella, porque no escribe nada |
+| `scripts/video/README.md` | Las rutas de ejemplo usan `$CARPETA_TRABAJO` y se documenta que `VIDEO_OUTPUT_DIR` es obligatoria para grabar |
+| `docs/video/ensayo-grabacion.md` | La carpeta de las tomas se nombra como `$CARPETA_TRABAJO/reclamo-listo-video/tomas/` |
+
+Ningún archivo versionado conserva rutas absolutas de la máquina (`git ls-files` más `rg` sin resultados).
 
 ### Ya fuera del árbol, sigue en la historia
 
