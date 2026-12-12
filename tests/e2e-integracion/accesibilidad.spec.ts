@@ -24,7 +24,7 @@ test('axe: real claim screens, including team, approval and sent', async ({ page
   await scan(page, info, 'type-question');
   await page.getByRole('button', { name: /Un ticket o boleta/ }).click();
   await startWritten(page);
-  await expect(page.getByRole('heading', { name: 'Tu equipo está trabajando' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Tu equipo está en tu caso.' })).toBeVisible();
   await scan(page, info, 'team');
   await expect(approval(page)).toBeVisible({ timeout: 90_000 });
   await scan(page, info, 'approval');

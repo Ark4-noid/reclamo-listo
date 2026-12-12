@@ -53,12 +53,20 @@ async function llenarFormulario(page: Page): Promise<void> {
   await page.getByLabel('Tu correo').fill(PERSONA.correo);
 }
 
-/** El traspaso «Coordinador → Derechos» del historial, con el texto real del mensaje. */
-function traspasoADerechos(page: Page) {
-  return page.getByRole('button')
+/**
+ * El mensaje «Coordinador, para Derechos» del hilo «Lo que hizo tu equipo», con el texto real.
+ * El hilo muestra los últimos cuatro mensajes: si ya hay más, «Ver todo» abre el resto.
+ */
+async function traspasoADerechosVisible(page: Page): Promise<void> {
+  const mensaje = page.getByRole('region', { name: 'Lo que hizo tu equipo' }).getByRole('listitem')
     .filter({ hasText: 'Coordinador' })
-    .filter({ hasText: 'Derechos' })
+    .filter({ hasText: 'para Derechos' })
     .filter({ hasText: 'comprada el 21 de noviembre en Coppel' });
+  await expect(async () => {
+    const verTodo = page.getByRole('button', { name: /^Ver todo/ });
+    if (await verTodo.isVisible()) await verTodo.click();
+    await expect(mensaje).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 10_000 });
 }
 
 /** En celular, «Lo que entendimos», «Lo que dice la ley» y «A dónde va» van plegados (v2, 02-ui-responsiva.md §3). */
@@ -125,7 +133,7 @@ test.describe('Navegador · caso de México en 390 px', () => {
     const id = idDelCaso(page);
 
     // --- El equipo trabaja ---
-    await expect(page.getByRole('heading', { name: 'Tu equipo está trabajando' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Tu equipo está en tu caso.' })).toBeVisible();
     await expect(page.getByText('Toma cerca de un minuto. Puedes cerrar la página y volver: seguimos trabajando.')).toBeVisible();
     for (const paso of ['Contar', 'El equipo trabaja', 'Tú apruebas', 'Enviado']) {
       await expect(page.getByRole('listitem').filter({ hasText: paso }).first()).toBeVisible();
@@ -136,7 +144,7 @@ test.describe('Navegador · caso de México en 390 px', () => {
     // CA-09 y CA-11: el paso real de Derechos, con Detective abierto a su lado.
     await expect(page.getByText('Consultando la Ley Federal de Protección al Consumidor')).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText('Detective').first()).toBeVisible();
-    await expect(traspasoADerechos(page)).toBeVisible();
+    await traspasoADerechosVisible(page);
     await sinDesbordeHorizontal(page);
 
     // --- CA-21: recarga a mitad de la corrida ---
@@ -144,12 +152,12 @@ test.describe('Navegador · caso de México en 390 px', () => {
     expect(antes.caso).toMatchObject({ estado: 'procesando', corridas: 1 });
     expect(llamadasProcesar, 'la página llamó una vez a procesar, con el caso en recibido').toHaveLength(1);
     await page.reload();
-    await expect(page.getByRole('heading', { name: 'Tu equipo está trabajando' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Tu equipo está en tu caso.' })).toBeVisible();
     // Lo ya hecho se recupera con la lectura del caso y sigue a la vista después de recargar.
-    await expect(traspasoADerechos(page)).toBeVisible();
+    await traspasoADerechosVisible(page);
 
     // --- Tú apruebas ---
-    await expect(page.getByRole('heading', { name: 'Tu reclamo está listo. Revísalo.' })).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByRole('heading', { name: 'Tu carta está lista.' })).toBeVisible({ timeout: 60_000 });
     await expect(page.getByText('Reclamo a Coppel', { exact: true })).toBeVisible();
     const listo = await leer(page.request, id);
     expect(listo.caso, 'la recarga no duplicó la corrida').toMatchObject({ estado: 'listo_para_aprobar', corridas: 1, runId: antes.caso.runId });
@@ -184,7 +192,7 @@ test.describe('Navegador · caso de México en 390 px', () => {
     // --- CA-05: doble toque en «Aprobar y enviar» ---
     expect(llamadasAprobar, 'CA-16: nada se aprueba solo').toHaveLength(0);
     await page.getByRole('button', { name: 'Aprobar y enviar' }).dblclick();
-    await expect(page.getByRole('heading', { name: 'Listo. Tu reclamo fue enviado.' })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('heading', { name: 'Tu carta va en camino.' })).toBeVisible({ timeout: 20_000 });
     expect(llamadasAprobar, 'el segundo toque no vuelve a llamar a la API').toHaveLength(1);
     expect(await estados(llamadasAprobar)).toEqual([200]);
 
@@ -210,7 +218,7 @@ test.describe('Navegador · caso de México en 390 px', () => {
     await sinDesbordeHorizontal(page);
 
     // --- Toca seguimiento: llega sola (CA-07) si el recordatorio está cerca; si no, por el enlace ---
-    const titulo = page.getByRole('heading', { name: '¿Te respondió Coppel?' });
+    const titulo = page.getByRole('heading', { name: '¿Ya te respondió Coppel?' });
     const faltan = segundosParaElRecordatorio(enviado);
     if (faltan <= ESPERA_MAXIMA_RECORDATORIO_S) {
       await expect(titulo, 'la página abierta cambia sola, sin recargar').toBeVisible({ timeout: (faltan + 15) * 1000 });
@@ -261,9 +269,9 @@ test.describe('Navegador · caso de México en 390 px', () => {
     await page.waitForURL(/\/caso\/[^/]+$/);
     const id = idDelCaso(page);
 
-    await expect(page.getByRole('heading', { name: 'Tu reclamo está listo. Revísalo.' })).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByRole('heading', { name: 'Tu carta está lista.' })).toBeVisible({ timeout: 60_000 });
     await page.getByRole('button', { name: 'Aprobar y enviar' }).click();
-    await expect(page.getByRole('heading', { name: 'Listo. Tu reclamo fue enviado.' })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('heading', { name: 'Tu carta va en camino.' })).toBeVisible({ timeout: 20_000 });
 
     // Sin esperar la fecha: «¿Ya te respondieron?» lleva al seguimiento.
     await page.getByText('¿Ya te respondieron?').click();

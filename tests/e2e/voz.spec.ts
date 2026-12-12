@@ -68,8 +68,8 @@ test.describe('Navegador · inicio con nota de voz', () => {
     expect((await leer(page.request, id)).caso).toMatchObject({ relatoEscrito: null, tieneAudio: true });
 
     // El caso sigue el mismo camino que con el relato escrito. El audio no se guarda.
-    await expect(page.getByRole('heading', { name: 'Tu equipo está trabajando' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Tu reclamo está listo. Revísalo.' })).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByRole('heading', { name: 'Tu equipo está en tu caso.' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Tu carta está lista.' })).toBeVisible({ timeout: 60_000 });
     const listo = await leer(page.request, id);
     expect(listo.caso).toMatchObject({ estado: 'listo_para_aprobar', corridas: 1, relatoEscrito: null });
     expect(listo.caso.relato?.transcripcion).toBeTruthy();

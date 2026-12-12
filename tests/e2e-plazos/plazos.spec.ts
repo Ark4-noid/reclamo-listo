@@ -145,7 +145,7 @@ test('retracto → aprobar → enviado, con la carta estándar del artículo 56 
       await page.setViewportSize({ width: ancho, height: ancho === 375 ? 812 : 900 });
       await page.emulateMedia({ colorScheme: esquema });
       await page.goto(`/caso/${casoId}`);
-      await expect(page.getByRole('heading', { name: 'Tu reclamo está listo. Revísalo.' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Tu carta está lista.' })).toBeVisible();
       const bloque = page.getByRole('region', { name: 'Tus plazos' });
       await expect(bloque).toBeVisible();
       await expect(bloque.locator('li:visible')).toHaveCount(1);

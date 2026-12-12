@@ -29,7 +29,7 @@ test('real claim: classify, three seconds, undo, manual type, team, UI approval 
   await page.waitForURL(/\/caso\/[^/]+$/);
   expect(startedAt - chosenAt, 'The real iniciar request waits for the three-second undo window').toBeGreaterThanOrEqual(2_900);
   const id = new URL(page.url()).pathname.split('/').at(-1)!;
-  await expect(page.getByRole('heading', { name: 'Tu equipo está trabajando' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Tu equipo está en tu caso.' })).toBeVisible();
   await expect(approval(page)).toBeVisible({ timeout: 90_000 });
   expect(starts).toHaveLength(1);
   expect((await leer(page.request, id)).caso).toMatchObject({ persona: null, corridas: 1, estado: 'listo_para_aprobar' });

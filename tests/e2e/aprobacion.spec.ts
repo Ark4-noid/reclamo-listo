@@ -9,8 +9,8 @@ import { PERSONA, casoListo } from './apoyo/caso';
 import { CLAVE_PRUEBA_EDICION } from '@/components/aprobacion/edicionCarta';
 
 const CLAVE_PERSONA = 'reclamo-listo:persona';
-const TITULO = 'Tu reclamo está listo. Revísalo.';
-const ENVIADO = 'Listo. Tu reclamo fue enviado.';
+const TITULO = 'Tu carta está lista.';
+const ENVIADO = 'Tu carta va en camino.';
 const CAPTURAS = 'docs/capturas/v2-c3';
 
 type Esquema = 'light' | 'dark';
