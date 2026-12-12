@@ -22,7 +22,7 @@ Código del video de `docs/video/guion.md`, según la especificación de `docs/v
 ## Uso
 
 ```sh
-export RECLAMO_VIDEO_DIR="D:/work/New folder (2)/trabajo/reclamo-listo-video"   # o --salida en cada paso
+export RECLAMO_VIDEO_DIR="$CARPETA_TRABAJO/reclamo-listo-video"   # carpeta de trabajo fuera del repo; o --salida en cada paso
 python -I scripts/video/voz.py                                  # opcional: narración provisoria
 python -I scripts/video/render.py B C1 C2 C3 C4 D E G H --palabras "$RECLAMO_VIDEO_DIR/voz"   # G recalcula las cifras (git y gh: ~20 s)
 python -I scripts/video/cifras.py                               # solo las cifras (o render.py G --cifras-guardadas para no recalcular)
@@ -57,6 +57,7 @@ del proyecto, Chromium de Playwright, `ffmpeg` y `ffprobe` en `PATH`.
 npm ci
 npx playwright install chromium
 npx tsx scripts/video/grabar-recorrido.ts --probe
+$env:VIDEO_OUTPUT_DIR = "$env:CARPETA_TRABAJO\reclamo-listo-video\tomas"   # obligatoria para grabar
 npx tsx scripts/video/grabar-recorrido.ts
 ```
 
@@ -90,7 +91,7 @@ WhatsApp), modelo `eleven_v4`, con el texto exacto de `demo/mx/relato.txt`. Qued
 de la voz: `voz/mariana-nota.wav` (mono, 48 kHz, para el micrófono simulado) y `voz/mariana-nota.mp3`.
 
 ```powershell
-$env:RECLAMO_NOTA_VOZ = 'D:\work\New folder (2)\trabajo\reclamo-listo-video\voz\mariana-nota.wav'
+$env:RECLAMO_NOTA_VOZ = "$env:CARPETA_TRABAJO\reclamo-listo-video\voz\mariana-nota.wav"
 npx tsx scripts/video/grabar-recorrido.ts
 ```
 Se convierte a PCM mono de 48 kHz y Chromium lo entrega al micrófono simulado. La
@@ -103,10 +104,11 @@ en `raw/microphone.wav`. El operador aporta la grabación de Daniel.
 
 ### Salida y continuidad
 
-Salida predeterminada:
-`D:\work\New folder (2)\trabajo\reclamo-listo-video\tomas\`.
-Se puede elegir otra carpeta vacía con `--output`; `VIDEO_OUTPUT_DIR` cambia la
-carpeta predeterminada. Nunca sobrescribe una corrida con `marcas.json`.
+La carpeta de salida la da la variable `VIDEO_OUTPUT_DIR`, fuera del repo (por ejemplo
+`$CARPETA_TRABAJO/reclamo-listo-video/tomas`). Es obligatoria para grabar: ahí queda también el
+registro de corridas de producción. Sin ella, el script se detiene con «Missing VIDEO_OUTPUT_DIR» antes
+de tocar la app; solo `--probe` corre sin ella. Se puede elegir otra carpeta vacía para una corrida
+con `--output`. Nunca sobrescribe una corrida con `marcas.json`.
 
 - `raw/recorrido-completo.webm`: original continuo C1–C4, sin cortes ni aceleración.
 - `recorrido-completo.mp4`: conversión H.264 del original completo.
