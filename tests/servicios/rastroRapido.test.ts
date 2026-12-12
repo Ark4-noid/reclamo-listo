@@ -43,7 +43,7 @@ describe('contrato: rastro del clasificador rápido', () => {
   });
 
   it('/privacidad informa el segundo servicio de clasificación (revisión #94, punto 1)', () => {
-    const pagina = readFileSync('src/app/(sitio)/privacidad/page.tsx', 'utf8').replace(/\s+/g, ' ');
+    const pagina = readFileSync('src/app/(landing)/privacidad/page.tsx', 'utf8').replace(/\s+/g, ' ');
     expect(pagina).toContain('un segundo servicio de clasificación, TypeSafe, ve la foto solo para decir qué tipo de documento es');
   });
 
