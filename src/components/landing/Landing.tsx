@@ -1,28 +1,28 @@
 import type { ConfigEntrada } from '../entrada/motorEntrada';
-import { SeccionAprobar } from './SeccionAprobar';
+import { Apertura } from './Apertura';
 import { SeccionCaminos } from './SeccionCaminos';
+import { SeccionCarta } from './SeccionCarta';
 import { SeccionCierre } from './SeccionCierre';
-import { SeccionCodigo } from './SeccionCodigo';
-import { SeccionDeska } from './SeccionDeska';
+import { SeccionComo } from './SeccionComo';
 import { SeccionEquipo } from './SeccionEquipo';
 import { SeccionLimites } from './SeccionLimites';
-import { SeccionSeguimiento } from './SeccionSeguimiento';
-import { caminosEncendidos } from './textosLanding';
 import css from './landing.module.css';
 
 type Props = { config: ConfigEntrada };
 
-/** La landing debajo del héroe (direccion.md §5, S2 a S9). El héroe es la entrada única. */
+/**
+ * La landing V3 debajo de la entrada de la app (decisión 2 de docs/diseno/decisiones-alineacion.md):
+ * anclas y manifiesto, equipo, cómo trabaja, carta, para qué sirve, confianza y cierre.
+ */
 export function Landing({ config }: Props) {
   return (
     <div className={css.landing}>
-      <SeccionCaminos caminos={caminosEncendidos(config)} />
+      <Apertura />
       <SeccionEquipo />
-      <SeccionCodigo />
-      <SeccionAprobar />
-      <SeccionSeguimiento conChile={config.paisesHabilitados.includes('CL')} />
+      <SeccionComo />
+      <SeccionCarta />
+      <SeccionCaminos config={config} />
       <SeccionLimites />
-      <SeccionDeska />
       <SeccionCierre />
     </div>
   );

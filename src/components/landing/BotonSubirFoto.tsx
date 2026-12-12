@@ -1,7 +1,6 @@
 'use client';
 
 import type { MouseEvent } from 'react';
-import { Camera } from 'lucide-react';
 import css from './landing.module.css';
 
 /** Primer botón visible y habilitado de la zona de foto: «Tomar foto» en celular, «Elegir archivo» en escritorio. */
@@ -10,7 +9,7 @@ function botonDeLaZona(): HTMLButtonElement | null {
   return Array.from(botones).find(b => b.offsetParent !== null) ?? null;
 }
 
-/** S9 · «Subir una foto»: un enlace a #entrada que lleva el foco a la zona de foto (no abre el selector). */
+/** Cierre · «Empezar mi reclamo»: un enlace a #entrada que lleva el foco a la zona de foto (no abre el selector). */
 export function BotonSubirFoto() {
   const ir = (e: MouseEvent<HTMLAnchorElement>) => {
     const boton = botonDeLaZona();
@@ -23,9 +22,8 @@ export function BotonSubirFoto() {
   };
 
   return (
-    <a href="#entrada" onClick={ir} className={`rl-btn rl-btn--primary ${css.botonCierre}`}>
-      <Camera aria-hidden />
-      Subir una foto
+    <a href="#entrada" onClick={ir} className={`rl-btn rl-btn--secondary ${css.botonCierre}`}>
+      Empezar mi reclamo
     </a>
   );
 }
