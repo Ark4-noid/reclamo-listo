@@ -314,7 +314,7 @@ test.describe('Pantallas existentes con la marca nueva', () => {
     await expect(marco(page).getByRole('link', { name: 'Volver a Mis casos' })).toHaveAttribute('href', '/mis-casos');
     // La barra de acción queda pegada al borde de abajo, sin otra barra encima ni debajo.
     const caja = (await aprobarBoton.boundingBox())!;
-    expect(caja.y + caja.height).toBeGreaterThan(812 - 40);
+    expect(caja.y + caja.height, 'el botón y su nota ocupan el pie de la pantalla').toBeGreaterThan(812 - 160);
     await sinDesbordeHorizontal(page);
   });
 
