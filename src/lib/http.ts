@@ -21,8 +21,10 @@ export function json(datos: unknown, status = 200): Response {
   const cuerpo = JSON.stringify(datos, (clave, valor: unknown) => {
     if (clave === 'pdfBase64') return undefined;
     if (clave === 'para' && typeof valor === 'string' && /^[^@\s]+@[^@\s]+$/.test(valor)) return 'buzon-de-prueba@example.invalid';
-    if (typeof valor === 'string' && inbox && valor.toLowerCase() === inbox.toLowerCase()) return 'buzon-de-prueba@example.invalid';
-    return typeof valor === 'string' && inboxPattern ? valor.replace(inboxPattern, 'el buzón de prueba') : valor;
+    if (typeof valor !== 'string' || !inbox || !valor.toLowerCase().includes(inbox.toLowerCase())) return valor;
+    if (['correo', 'correoContacto', 'cc', 'responderA', 'email'].includes(clave)) return 'buzon-de-prueba@example.invalid';
+    // Preserve text length and URL-safe characters for schemas with minimum/maximum bounds.
+    return inboxPattern ? valor.replace(inboxPattern, 'x'.repeat(inbox.length)) : valor;
   });
   return new Response(cuerpo, { status, headers: { 'Cache-Control': 'no-store', 'Content-Type': 'application/json' } });
 }

@@ -32,7 +32,7 @@ it('keeps transport enums and shapes while hiding all transport email destinatio
   const before = JSON.stringify(data);
   const response = await json(data).json();
   expect(response).toMatchObject({ evento: { tipo: 'agente.mensaje', para: 'redactor' }, aviso: { para: placeholder },
-    decision: { para: null }, persona: { correo: placeholder }, pasos: [{ texto: 'Enviado a el buzón de prueba' }] });
+    decision: { para: null }, persona: { correo: placeholder }, pasos: [{ texto: `Enviado a ${'x'.repeat(inbox.length)}` }] });
   expect(JSON.stringify(response)).not.toContain(inbox);
   expect(response).not.toHaveProperty('pdfBase64');
   expect(JSON.stringify(data)).toBe(before);
@@ -80,4 +80,41 @@ it('unexpected errors never return the transport inbox to the caller', async () 
   } finally {
     log.mockRestore();
   }
+});
+
+it('preserves valid overlapping email addresses as whole email values', async () => {
+  const caso = casoEjemploEnviado();
+  caso.persona!.correo = `x${inbox}`;
+  const original = CasoConEventos.parse({ caso, eventos: [], ahora: now.toISOString(), seguimientoPrevisto: null });
+  const response = await json(original).json();
+  expect(CasoConEventos.parse(response).caso.persona!.correo).toBe(placeholder);
+  expect(caso.persona!.correo).toBe(`x${inbox}`);
+});
+
+it('preserves the subscription contact email schema when it overlaps the inbox', async () => {
+  const suscripcion = suscripcionEjemploEnviada();
+  suscripcion.solicitud!.correoContacto = `x${inbox}`;
+  const original = SuscripcionConEventos.parse({ suscripcion, eventos: [], ahora: now.toISOString() });
+  const response = await json(original).json();
+  expect(SuscripcionConEventos.parse(response).suscripcion.solicitud!.correoContacto).toBe(placeholder);
+});
+
+it('does not expand bounded text when the configured inbox is short', async () => {
+  vi.stubEnv('DEMO_INBOX', 'a@b.co');
+  const caso = casoEjemploEnviado();
+  caso.persona!.nombre = `a@b.co${'x'.repeat(74)}`;
+  const original = CasoConEventos.parse({ caso, eventos: [], ahora: now.toISOString(), seguimientoPrevisto: null });
+  const response = await json(original).json();
+  expect(CasoConEventos.parse(response).caso.persona!.nombre.length).toBe(80);
+  expect(JSON.stringify(response)).not.toContain('a@b.co');
+  expect(caso.persona!.nombre.length).toBe(80);
+});
+
+it('keeps URL-shaped strings valid when they contain the inbox literally', async () => {
+  vi.stubEnv('DEMO_INBOX', 'a@b.co');
+  const original = { enlace: 'https://a@b.co', texto: 'a@b.co' };
+  const response = await json(original).json();
+  expect(new URL(response.enlace).protocol).toBe('https:');
+  expect(response.texto.length).toBe(original.texto.length);
+  expect(JSON.stringify(response)).not.toContain('a@b.co');
 });
