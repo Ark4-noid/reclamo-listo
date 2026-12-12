@@ -492,17 +492,15 @@
 }
 
 /* =========================================================
-   v2 · Títulos de pantalla (dirección §6, fila 5)
-   Todo H1 del <main> de la app (dentro del marco #contenido) usa el tracking display y,
-   desde lg, la escala 5xl. Las páginas (demo), que imitan servicios ajenos, quedan fuera.
+   Títulos de pantalla (libro de marca 2.0)
+   Todo H1 del <main> de la app (dentro del marco #contenido) usa, desde lg, la escala 5xl.
+   El tracking es el de la regla base de títulos (−0,01 em); aquí no se toca.
+   Las páginas (demo), que imitan servicios ajenos, quedan fuera.
    Va en la capa utilities con un :not(.clase) para ganarle (por especificidad) a las
-   utilidades de tamaño y tracking que cada pantalla escribió en su H1. Para escapar de
-   esta regla, la clase .rl-hero-title (el héroe de la landing).
+   utilidades de tamaño que cada pantalla escribió en su H1. Para escapar de esta regla,
+   la clase .rl-hero-title (el héroe de la landing).
    ========================================================= */
 @layer utilities {
-  :where(#contenido main, main#contenido) h1:not(.rl-hero-title) {
-    letter-spacing: var(--ui-tracking-display);
-  }
   @media (min-width: 64rem) {
     :where(#contenido main, main#contenido) h1:not(.rl-hero-title) {
       font-size: var(--ui-text-5xl);
