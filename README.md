@@ -10,7 +10,7 @@ Reclamo Listo te ayuda a reclamar por una compra en México. Subes una foto y cu
 - **[Guía de uso con video](https://reclamo-listo-omega.vercel.app/guia)** · [Video](https://youtu.be/ikdZcMwqHCc) · [MP4 en el repositorio](public/video/reclamo-listo.mp4)
 - **[Arquitectura técnica](docs/tecnica/arquitectura.md)** · [Descripción de la entrega](docs/entrega/descripcion.md) · [Inventario de documentación](docs/README.md)
 
-Deskathon 2026, «Agentes para todos». Equipo **SHINSEKAI**, Daniel y David.
+Deskathon 2026, «Agentes para todos». Equipo **SHINSEKAI**: Daniel Suares.
 
 ## Qué puedes hacer
 
