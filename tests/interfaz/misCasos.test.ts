@@ -4,7 +4,7 @@ import {
   CLAVE_CASOS, MAXIMO_CASOS, almacenDisponible, guardarCaso, interpretarCasos, leerCasos, quitarCaso, quitarTodos,
 } from '@/components/misCasos/casosGuardados';
 import {
-  enParalelo, filaDeResumenCaso, filaDeResumenSuscripcion, ordenarCasos, llaveCaso, type EstadoFila,
+  enParalelo, filaDeResumenCaso, filaDeResumenSuscripcion, grupoDe, ordenarCasos, llaveCaso, type EstadoFila,
 } from '@/components/misCasos/estadoCaso';
 
 /** localStorage mínimo en memoria. `roto` simula el modo privado estricto (lanza al escribir). */
@@ -119,6 +119,16 @@ describe('filas de Mis casos', () => {
       [llaveCaso(c(1, 10)), { tipo: 'vencido' }],
     ]);
     expect(ordenarCasos(casos, estados).map(x => x.id)).toEqual([ID(3), ID(2), ID(4), ID(1)]);
+  });
+
+  it('grupos: lo que espera a la persona, lo que sigue su curso y lo que ya terminó', () => {
+    expect(grupoDe(filaDeResumenCaso({ estado: 'listo_para_aprobar', estadoTexto: '', tienda: null }))).toBe('te-toca');
+    expect(grupoDe(filaDeResumenCaso({ estado: 'enviado', estadoTexto: '', tienda: null }))).toBe('en-curso');
+    expect(grupoDe(filaDeResumenCaso({ estado: 'error', estadoTexto: '', tienda: null }))).toBe('en-curso');
+    expect(grupoDe(filaDeResumenCaso({ estado: 'resuelto', estadoTexto: '', tienda: null }))).toBe('cerrados');
+    expect(grupoDe({ tipo: 'vencido' })).toBe('cerrados');
+    expect(grupoDe({ tipo: 'cargando' })).toBe('en-curso');
+    expect(grupoDe(undefined)).toBe('en-curso');
   });
 
   it('las lecturas van con tope de 10 a la vez', async () => {
