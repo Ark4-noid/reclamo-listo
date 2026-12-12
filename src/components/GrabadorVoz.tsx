@@ -1,17 +1,25 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Check, Mic, Play, Square, Trash2 } from 'lucide-react';
 import {
   BITS_POR_SEGUNDO, MAXIMO_ALCANZADO, MAXIMO_SEGUNDOS, SIN_MICROFONO,
   armarNota, duracionTexto, elegirMime, type NotaDeVoz,
 } from './grabacion';
+import { Personaje } from './marca/Personaje';
 import { pedirMicrofono } from './pedirMicrofono';
 
 type Props = {
   nota: NotaDeVoz | null;
   onCambio: (nota: NotaDeVoz | null) => void;
   deshabilitado?: boolean;
+  /**
+   * `marca`: la presentación del libro de marca 2.0 (entrada única): botón «Hablarlo» con texto, fila de grabación
+   * con Escucha y «Detener» escrito. Sin valor, el botón redondo del formulario anterior. La grabación es la misma.
+   */
+  variante?: 'clasico' | 'marca';
+  /** Solo con `marca`: lo que va al lado de «Hablarlo» mientras no se graba (por ejemplo, «Escribirlo»). */
+  junto?: ReactNode;
 };
 
 type Grabacion = { grabadora: MediaRecorder; microfono: MediaStream; inicio: number; partes: Blob[] };
@@ -21,7 +29,7 @@ function mimeDelNavegador(): string | null {
   return elegirMime(mime => MediaRecorder.isTypeSupported(mime));
 }
 
-export function GrabadorVoz({ nota, onCambio, deshabilitado = false }: Props) {
+export function GrabadorVoz({ nota, onCambio, deshabilitado = false, variante = 'clasico', junto }: Props) {
   // Si el navegador puede grabar solo se sabe después de montar.
   const [mime, setMime] = useState<string | null>(null);
   const [grabando, setGrabando] = useState(false);
@@ -150,7 +158,61 @@ export function GrabadorVoz({ nota, onCambio, deshabilitado = false }: Props) {
     onCambio(null);
   };
 
-  if (!mime) return null;
+  if (!mime) return variante === 'marca' && junto ? <div className="grid">{junto}</div> : null;
+
+  if (variante === 'marca') {
+    const iconoBoton = 'grid size-11 shrink-0 place-items-center rounded-full border-2 border-control bg-surface text-text hover:bg-surface-2 disabled:cursor-not-allowed disabled:border-line disabled:text-muted';
+    return (
+      <div className="flex flex-col gap-2.5">
+        {grabando && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5 rounded-lg bg-surface-2 p-3">
+            <Personaje agente="escucha" tam={40} />
+            <span aria-hidden className="size-3 shrink-0 rounded-full bg-rec motion-safe:animate-pulse" />
+            <p role="timer" className="flex-1 font-bold whitespace-nowrap tabular-nums">Grabando… {duracionTexto(segundos)}</p>
+            {/* Si no cabe al lado (celular angosto), «Detener» baja y ocupa el ancho. */}
+            <button type="button" className="rl-btn rl-btn--secondary min-h-12 flex-1 basis-32 px-4" onClick={detener}>
+              <Square aria-hidden className="fill-current" />
+              Detener
+            </button>
+          </div>
+        )}
+        {!grabando && nota && (
+          <div className="flex flex-wrap items-center gap-2.5 rounded-lg bg-done-bg p-3">
+            <p className="mr-auto flex items-center gap-2 font-bold text-done-fg">
+              <Check aria-hidden className="size-5 shrink-0" strokeWidth={3} />
+              Nota de voz lista ({duracionTexto(nota.segundos)})
+            </p>
+            {/* Solo sonido: la grabación de la persona no tiene subtítulos. */}
+            {escucha && <audio ref={audio} src={escucha} preload="metadata" className="hidden" />}
+            <div className="flex items-center gap-2">
+              <button type="button" className={iconoBoton} aria-label="Escuchar" title="Escuchar la nota de voz" onClick={escuchar} disabled={deshabilitado}>
+                <Play aria-hidden className="size-5 fill-current" />
+              </button>
+              <button type="button" className={iconoBoton} aria-label="Grabar de nuevo" title="Grabar de nuevo" onClick={() => void grabar()} disabled={deshabilitado}>
+                <Mic aria-hidden className="size-5" />
+              </button>
+              <button type="button" className={iconoBoton} aria-label="Borrar la nota de voz" title="Borrar la nota de voz" onClick={descartar} disabled={deshabilitado}>
+                <Trash2 aria-hidden className="size-5" />
+              </button>
+            </div>
+          </div>
+        )}
+        {!grabando && (
+          <div className={!nota && junto ? 'grid grid-cols-2 gap-2.5' : 'grid gap-2.5'}>
+            {!nota && (
+              <button type="button" className="rl-btn rl-btn--secondary min-h-12" onClick={() => void grabar()} disabled={deshabilitado || pidiendo}>
+                <Mic aria-hidden />
+                Hablarlo
+              </button>
+            )}
+            {junto}
+          </div>
+        )}
+        {aviso && !grabando && <p role="status" className="rounded-md bg-turn-bg p-3 text-turn-fg">{aviso}</p>}
+        {error && <p role="alert" className="rounded-md bg-error-bg p-3 text-error-fg">{error}</p>}
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-2.5">

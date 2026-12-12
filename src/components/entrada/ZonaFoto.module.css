@@ -1,40 +1,26 @@
-/* Zona de foto (direccion.md §4.3, con la addenda §11: superficies sólidas, borde de 1 px, sin efectos)
-   y la lectura de la foto (§6, fila 11, sin 3D: la única pieza en 3D de la app es la carta). */
+/* Zona de foto (libro de marca 2.0: un botón, sin caja de arrastre) y la lectura de la foto. */
 
-/* ── Zona de arrastre (escritorio) ──────────────────────────────────────────────────── */
-.ventana {
-  display: grid;
-  justify-items: center;
-  gap: 14px;
-  padding: 32px 24px;
-  text-align: center;
-  border: 1px solid var(--ui-control);
-  border-radius: var(--ui-radius-sm);
-  background: var(--ui-surface-2);
-  transition: background var(--ui-dur-fast, 120ms) var(--ui-ease-out, ease-out), border-color var(--ui-dur-fast, 120ms) var(--ui-ease-out, ease-out);
-}
-@media (min-width: 1024px) {
-  .ventana { padding: 40px 32px; }
-}
-.ventana[data-arrastrando] { background: var(--ui-primary-soft); border-color: var(--ui-primary); }
-/* Celular (puntero grueso sin uno fino): no hay arrastre; van «Tomar foto» y la galería. */
+/* ── El botón de la foto: 56 px, en tinta. El texto cambia según el puntero ───────────── */
+.foto { min-height: 56px; font-size: 18px; }
+.soloTactil, .soloPuntero { align-items: center; gap: 8px; }
+.soloTactil { display: none; }
+.soloPuntero { display: inline-flex; }
+/* La pista de arrastrar y pegar es un párrafo, no una fila. */
+.pista { display: block; font-size: 14px; line-height: 1.5; color: var(--ui-muted); }
+.pista b { color: var(--ui-text); }
+/* Celular (puntero grueso sin uno fino): no hay arrastre ni pegado. */
 @media (pointer: coarse) and (not (any-pointer: fine)) {
-  .ventana { display: none; }
+  .soloTactil { display: inline-flex; }
+  .soloPuntero { display: none; }
 }
-.icono { color: var(--ui-primary); }
-.icono svg { display: block; width: 28px; height: 28px; }
 .tecla {
   display: inline-block;
   padding: 0 6px;
   border: 1px solid var(--ui-control);
   border-radius: var(--ui-radius-xs);
   background: var(--ui-surface);
-  font: 600 14px/1.5 var(--ui-font-mono);
+  font: 600 13px/1.5 var(--ui-font-mono);
 }
-
-/* ── Celular: «Tomar foto» de 56 px a lo ancho y «Elegir de mis fotos» de 48 px ───────────── */
-.tomar { min-height: 56px; font-size: 18px; }
-.elegir { min-height: 48px; }
 
 /* ── Lectura de la foto: la miniatura aparece y una línea baja mientras dice «Leyendo tu foto…» ── */
 .marcoFoto { position: relative; display: block; flex: none; }

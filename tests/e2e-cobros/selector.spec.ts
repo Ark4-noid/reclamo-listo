@@ -15,10 +15,12 @@ async function sinInfraccionesSerias(page: Page) {
 /** Relato y foto en la entrada única; con `elegir`, «No es eso» y «Un estado de cuenta». Termina en /caso/:id. */
 async function entrarPorSelector(page: Page, o: { elegir?: boolean } = {}): Promise<string> {
   await page.goto('/');
+  // Marca 2.0: en el primer paso el campo de texto aparece al tocar «Escribirlo».
+  await page.getByRole('button', { name: 'Escribirlo', exact: true }).click();
   await page.getByRole('textbox', { name: 'Cuéntanos qué pasó' }).fill(RELATO);
   const selector = page.waitForEvent('filechooser');
-  // En celular la puerta es «Tomar foto»; en escritorio, «Elegir archivo».
-  await page.getByRole('button', { name: /^(Tomar foto|Elegir archivo)$/ }).first().click();
+  // En celular la puerta es «Tomar o subir una foto»; en escritorio, «Subir una foto».
+  await page.getByRole('button', { name: /^(Tomar o subir una foto|Subir una foto)$/ }).first().click();
   await (await selector).setFiles(FOTO);
   if (o.elegir) {
     await page.getByRole('button', { name: 'No es eso' }).click({ timeout: 30_000 });

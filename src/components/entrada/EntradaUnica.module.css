@@ -26,7 +26,7 @@
   }
 }
 
-/* ── Héroe (§5 S1): rótulo → H1 → bajada → zona → confianza en celular; 6/12 y 6/12 en escritorio ── */
+/* ── Héroe (§5 S1): rótulo → H1 → bajada → zona → confianza en celular; 5/11 y 6/11 en escritorio ── */
 .heroe {
   grid-template-areas: 'rotulo' 'titulo' 'bajada' 'zona' 'confianza' 'traer';
   row-gap: 14px;
@@ -34,8 +34,9 @@
 @media (min-width: 1024px) {
   .heroe {
     min-height: calc(100svh - 64px - 40px);
-    grid-template-columns: 6fr 6fr;
-    column-gap: 48px;
+    /* 5/11 y 6/11: con la barra lateral del marco (260 px desde 1280) la zona de arrastre conserva 420 px o más (EV-22). */
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    column-gap: 40px;
     row-gap: 22px;
     grid-template-areas:
       'rotulo .'
@@ -65,19 +66,12 @@
   color: var(--ui-primary);
 }
 
-/* H1 del héroe: 40 px a 375; en escritorio, tres líneas de un solo color (§11.7). */
-.tituloHeroe {
-  font-weight: 800;
-  font-size: var(--ui-text-hero, clamp(2.5rem, 1.45rem + 4.4vw, 5rem));
-  line-height: var(--ui-leading-hero, 1.02);
-  letter-spacing: var(--ui-tracking-hero, -0.045em);
+/* H1 del héroe: «¿Qué te pasó hoy?» en Instrument Serif 400 (la familia y el peso vienen de la regla base
+   de h1); 44 px a 375 y 64 px en escritorio. Es corto: cabe en una línea de media rejilla. */
+.tituloHeroe h1 {
+  font-size: clamp(2.75rem, 2.2rem + 2.4vw, 4rem);
+  line-height: 1.05;
   text-wrap: balance;
-}
-/* «Sube una foto.» / «Nosotros hacemos» / «el trámite.». A 80 px la segunda línea no cabe en media
-   rejilla (504 px): «Nosotros hacemos» mide 8,1 em, así que el tope es 60 px. */
-@media (min-width: 1024px) {
-  .tituloHeroe { font-size: min(var(--ui-text-hero, 5rem), 3.75rem); }
-  .linea, .salto { display: block; }
 }
 
 /* Bajada: en celular, tres líneas como máximo (la zona de foto queda a la vista en 812 px de alto). */
@@ -105,16 +99,27 @@
 .lineaTraer { font-size: 15px; line-height: 1.5; color: var(--ui-muted); }
 .lineaTraer b { color: var(--ui-text); }
 
-/* La tarjeta de la entrada: superficie sólida con borde de 1 px. La luz va detrás (el héroe es uno de
-   los dos lugares donde vive, §11.1). */
-.escenario { position: relative; isolation: isolate; }
+/* La tarjeta de la entrada: la protagonista (radio 28, uno de los dos lugares donde vive). Sin luz detrás.
+   Escucha se asoma por arriba, así que la zona deja su alto libre. En escritorio no pasa de 560 px. */
+.escenario { position: relative; padding-top: 52px; }
 .tarjeta {
-  border-radius: var(--ui-radius-md);
-  padding: 20px;
+  position: relative;
+  border-radius: var(--ui-radius-protagonista);
+  padding: 52px 20px 20px;
   box-shadow: var(--ui-shadow-sm);
 }
+.asomado { position: absolute; top: -52px; left: 20px; }
+.fraseEscucha {
+  font: italic 400 22px/1.25 var(--ui-font-display);
+  letter-spacing: -0.01em;
+  color: var(--ui-text);
+  text-wrap: balance;
+}
 @media (min-width: 1024px) {
-  .tarjeta { padding: 28px; }
+  .escenario { max-width: 560px; justify-self: end; width: 100%; }
+  .tarjeta { padding: 56px 28px 28px; }
+  .asomado { left: 28px; }
+  .fraseEscucha { font-size: 24px; }
 }
 
 /* Enlace hacia la sección del equipo (solo escritorio). */
@@ -125,7 +130,7 @@
     align-items: center;
     min-height: 44px;
     font-weight: 700;
-    color: var(--ui-primary);
+    color: var(--ui-text);
     text-decoration: underline;
     text-underline-offset: 4px;
   }

@@ -37,7 +37,7 @@ export function FormularioMisEnlaces() {
 
   return (
     <section aria-labelledby="mis-enlaces" className="grid gap-3">
-      <h2 id="mis-enlaces" className="font-display text-[19px] leading-tight font-bold">
+      <h2 id="mis-enlaces" className="text-[22px] leading-tight">
         Envíame mis enlaces
       </h2>
       <p className="rl-help">

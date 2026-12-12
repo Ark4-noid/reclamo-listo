@@ -3,7 +3,11 @@ import { BellRing, CreditCard, Plane, ReceiptText, type LucideIcon } from 'lucid
 import type { Pais } from '@/contracts';
 import type { TipoElegible } from './motorEntrada';
 
-export const TITULO_INICIO = 'Sube una foto. Nosotros hacemos el trámite.';
+export const TITULO_INICIO = '¿Qué te pasó hoy?';
+/** La palabra del título que va en cursiva (libro de marca 2.0). */
+export const TITULO_INICIO_DESTACADA = 'pasó';
+/** Lo que dice Escucha, asomado a la tarjeta de entrada. */
+export const FRASE_ESCUCHA = 'Cuéntamelo como a una amiga. Yo armo el reclamo con el equipo.';
 export const BAJADA_INICIO =
   'Un ticket de algo que salió malo, una prueba gratis que te van a cobrar, un vuelo cancelado. Lo leemos, lo escribimos y lo enviamos cuando tú lo apruebes.';
 export const FRASE_CONFIANZA = 'Sin cuenta, sin banco, sin contraseñas.';

@@ -348,7 +348,7 @@ test.describe('Pantallas existentes con la marca nueva', () => {
     await aprobacion(await aprobar(api, id));
     for (const esquema of ESQUEMAS) {
       await abrir(page, `/caso/${id}`, esquema);
-      await expect(page.getByRole('heading', { level: 1, name: 'Listo. Tu reclamo fue enviado.' })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: 'Tu carta va en camino.' })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Aprobar y enviar' })).toHaveCount(0);
       await sinInfraccionesDeContraste(page, `enviado (${esquema})`);
       // Sin barra de acción, vuelven las pestañas.
@@ -367,7 +367,7 @@ test.describe('EV-33 · el equipo trabajando', () => {
         /* sin respuesta: la corrida no avanza mientras se audita */
       });
       await abrir(page, `/caso/${id}`, esquema);
-      await expect(page.getByRole('heading', { level: 1, name: 'Tu equipo está trabajando' })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: 'Tu equipo está en tu caso.' })).toBeVisible();
       await sinInfraccionesDeContraste(page, `equipo (${esquema})`);
     });
   }

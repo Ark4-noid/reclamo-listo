@@ -6,6 +6,7 @@ const PlazoLeido = z.object({
   id: z.string().optional(),
   titulo: z.string().min(1).max(60),
   vence: z.iso.date().nullable(),
+  desde: z.iso.date().nullable().optional(),
   estado: z.string().optional(),
   diasRestantes: z.number().int().nullable().optional(),
   norma: z.string().optional(),
@@ -17,6 +18,10 @@ export type PlazoVisible = {
   titulo: string;
   /** AAAA-MM-DD. */
   vence: string;
+  /** Inicio del plazo (AAAA-MM-DD), para la barra del contador. Null si el caso no lo trae. */
+  desde: string | null;
+  /** Cómo se pinta el contador: sale del estado del plazo, sin cálculo nuevo. */
+  estado: 'normal' | 'por_vencer' | 'vencido';
   diasRestantes: number | null;
   norma: string | null;
   certeza: 'confirmada' | 'estimada' | 'minimo_legal';
@@ -36,6 +41,8 @@ export function plazosVisibles(caso: unknown): PlazoVisible[] {
       clave: r.data.id ?? `plazo-${i}`,
       titulo: r.data.titulo,
       vence: r.data.vence,
+      desde: r.data.desde ?? null,
+      estado: r.data.estado === 'por_vencer' || r.data.estado === 'vencido' ? r.data.estado : 'normal',
       diasRestantes: r.data.diasRestantes ?? null,
       norma: r.data.norma ?? null,
       certeza: r.data.certeza ?? 'confirmada',

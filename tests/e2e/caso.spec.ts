@@ -194,7 +194,7 @@ test.describe('C4a · pantallas de reclamo', () => {
     const id = await crearCaso(api);
     await page.setViewportSize(ESCRITORIO);
     await abrir(page, `/caso/${id}`, 'light');
-    await expect(page.getByRole('heading', { level: 1, name: 'Tu equipo está trabajando' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Tu equipo está en tu caso.' })).toBeVisible();
     await expect(page.getByText('En preparación', { exact: true })).toBeVisible();
     for (const paso of ['Contar', 'El equipo trabaja', 'Tú apruebas', 'Enviado']) {
       await expect(page.getByRole('list', { name: 'Pasos de tu reclamo' }).getByText(new RegExp(`^${paso}`))).toBeVisible();
@@ -218,7 +218,7 @@ test.describe('C4a · pantallas de reclamo', () => {
     await page.setViewportSize(CELULAR);
     for (const esquema of ESQUEMAS) {
       await abrir(page, `/caso/${await crearCaso(api)}`, esquema);
-      await expect(page.getByRole('heading', { level: 1, name: 'Tu equipo está trabajando' })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: 'Tu equipo está en tu caso.' })).toBeVisible();
       // Celular: solo el paso actual, con su número; las etapas apiladas, sin la columna «Lo que nos diste».
       await expect(page.getByText(/^Paso 2 de 4 · El equipo trabaja$/)).toBeVisible();
       await expect(page.getByRole('heading', { name: 'Lo que nos diste' })).toHaveCount(0);
@@ -247,7 +247,7 @@ test.describe('C4a · pantallas de reclamo', () => {
       await page.setViewportSize(vista);
       for (const esquema of ESQUEMAS) {
         await abrir(page, `/caso/${enviado}`, esquema);
-        const titulo = page.getByRole('heading', { level: 1, name: 'Listo. Tu reclamo fue enviado.' });
+        const titulo = page.getByRole('heading', { level: 1, name: 'Tu carta va en camino.' });
         await expect(titulo).toBeVisible();
         await expect(page.getByText('Enviado', { exact: true }).first()).toBeVisible();
         await expect(page.getByText(/Respondes desde el correo\./)).toBeVisible();
@@ -285,7 +285,7 @@ test.describe('C4a · pantallas de reclamo', () => {
       for (const esquema of ESQUEMAS) {
         await abrir(page, `/caso/${enviado}`, esquema);
         await page.getByRole('button', { name: '¿Ya te respondieron?' }).click();
-        const titulo = page.getByRole('heading', { level: 1, name: '¿Te respondió Coppel?' });
+        const titulo = page.getByRole('heading', { level: 1, name: '¿Ya te respondió Coppel?' });
         await expect(titulo).toBeVisible();
         await expect(page.getByText('Te toca a ti', { exact: true }).first()).toBeVisible();
         const si = await caja(page, page.getByRole('button', { name: 'Sí, se resolvió' }));
@@ -308,7 +308,7 @@ test.describe('C4a · pantallas de reclamo', () => {
     await mantenerEnviado(page, escalado);
     await page.setViewportSize(CELULAR);
     await abrir(page, `/caso/${escalado}`, 'light');
-    await expect(page.getByRole('heading', { level: 1, name: 'Listo. Tu reclamo fue enviado.' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Tu carta va en camino.' })).toBeVisible();
 
     /** Avanza con Tab hasta el control con ese nombre (máximo 40 pasos) y lo activa con Enter. */
     const tabHasta = async (rol: 'button' | 'link', nombre: string) => {
@@ -324,7 +324,7 @@ test.describe('C4a · pantallas de reclamo', () => {
     };
 
     await tabHasta('button', '¿Ya te respondieron?');
-    await expect(page.getByRole('heading', { level: 1, name: '¿Te respondió Coppel?' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: '¿Ya te respondió Coppel?' })).toBeVisible();
     await tabHasta('button', 'No me han respondido');
     // La respuesta pasa por el servidor: en una máquina cargada puede tardar más que la espera por defecto.
     await expect(page.getByRole('heading', { level: 1, name: 'Sigamos: tu queja ante Profeco está lista' })).toBeVisible({ timeout: 20_000 });

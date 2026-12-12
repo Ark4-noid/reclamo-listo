@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ClipboardList, FileText, FlaskConical, PenLine, Scale, Send } from 'lucide-react';
 import { avisoLegalDe, conMayuscula, destinatarioDe, type Caso, type Pais, type Persona } from '@/contracts';
-import { fechaSinAnio, monto } from '@/lib/fechas';
+import { fechaLarga, fechaSinAnio, monto } from '@/lib/fechas';
 import { AccionAprobar } from './aprobacion/AccionAprobar';
+import { AlAprobar } from './aprobacion/AlAprobar';
 import { CARTA_CAMBIO, EditorCarta } from './aprobacion/EditorCarta';
 import { PaisSinCerteza } from './aprobacion/PaisSinCerteza';
 import { Plegable } from './aprobacion/Plegable';
@@ -13,6 +14,8 @@ import {
   textoFalta, versionEsperadaDatos, type BorradorPersona,
 } from './aprobacion/reglasAprobacion';
 import { TarjetaTuTurno } from './aprobacion/TarjetaTuTurno';
+import { TarjetaVeredicto, hayVeredicto } from './aprobacion/TarjetaVeredicto';
+import { TituloPantalla } from './caso/TituloPantalla';
 import { useEsEscritorio } from './caso/useEsEscritorio';
 import { BloqueCanal } from './BloqueCanal';
 import { BloqueLey } from './BloqueLey';
@@ -188,6 +191,13 @@ export function PantallaAprobacion({
     document.getElementById('campo-nombre')?.focus();
   }
 
+  const adjunto = documentoTipo ? `tu ${documentoTipo}` : tuComprobante(pais);
+  // El veredicto y el resaltado son del caso de compra: los otros tipos traen su propio contenido (ranura).
+  const veredicto = !contenidoTipo && hayVeredicto(derecho) ? <TarjetaVeredicto derecho={derecho} normas={caso.normas} /> : null;
+  const resaltar = hechosTipo
+    ? []
+    : [fechaLarga(hechos.fechaCompra), ...(hechos.precio !== null ? [monto(hechos.precio, hechos.moneda)] : [])];
+
   const accion = (
     <AccionAprobar
       envio={envio}
@@ -195,8 +205,15 @@ export function PantallaAprobacion({
       deshabilitado={bloqueo !== null}
       nota={nota}
       onAprobar={aprobar}
+      secundario={edicionCarta ? (
+        <Boton variante="secundario" onClick={() => setEditando(true)} disabled={editando || ocupado} aria-expanded={editando}>
+          <PenLine aria-hidden strokeWidth={2} />
+          Editar la carta
+        </Boton>
+      ) : undefined}
     />
   );
+  const alAprobar = porCorreo ? <AlAprobar adjunto={adjunto} recordatorio={fechaRecordatorio} /> : null;
 
   const loQueEntendimos = (
     <Plegable id="titulo-hechos" titulo="Lo que entendimos" icono={ClipboardList} plegado={!escritorio}>
@@ -228,14 +245,17 @@ export function PantallaAprobacion({
   const panel = (
     <>
       {escritorio && tuTurno}
+      {escritorio && alAprobar}
+      {escritorio && veredicto}
       {loQueEntendimos}
       <Plegable id="titulo-ley" titulo="Lo que dice la ley" icono={Scale} plegado={!escritorio}>
-        <BloqueLey derecho={derecho} normas={caso.normas} pais={pais} />
+        <BloqueLey derecho={derecho} normas={caso.normas} pais={pais} sinExplicacion={veredicto !== null} />
       </Plegable>
       <Plegable id="titulo-canal" titulo="A dónde va" icono={Send} plegado>
         <BloqueCanal canal={canal} tienda={hechos.tienda} tipo={caso.tipo} />
       </Plegable>
       {!escritorio && tuTurno}
+      {!escritorio && alAprobar}
       <p className="text-[14px] text-muted">
         <FlaskConical aria-hidden className="mr-1.5 inline-block size-4 align-[-3px]" strokeWidth={2} />
         <span className="font-semibold">Modo demostración:</span> el correo se envía a un buzón de prueba, no a {destinatarioDe(caso.tipo)}.
@@ -246,38 +266,26 @@ export function PantallaAprobacion({
 
   return (
     <div className="flex animate-aparecer flex-col gap-5 lg:gap-6">
-      <header className="flex flex-col gap-2">
-        <h1 className="text-3xl font-bold text-balance lg:text-4xl">Tu reclamo está listo. Revísalo.</h1>
-        {escritorio ? (
-          <p className="text-lg text-muted">
-            {pide ? 'Lee la carta. Si está bien, pon tu nombre y tu correo y la enviamos.' : 'Lee la carta. Si está bien, la enviamos.'}
-          </p>
-        ) : (
-          <p className="break-words text-muted">
-            {hechos.producto} · {hechos.tienda}
-            {hechos.precio !== null && <> · {monto(hechos.precio, hechos.moneda)}</>}
-          </p>
-        )}
-      </header>
+      <TituloPantalla
+        destacada="lista"
+        bajada={escritorio
+          ? (pide ? 'Lee la carta. Si está bien, pon tu nombre y tu correo y la enviamos.' : 'Lee la carta. Si está bien, la enviamos.')
+          : <span className="break-words">{hechos.producto} · {hechos.tienda}{hechos.precio !== null && <> · {monto(hechos.precio, hechos.moneda)}</>}</span>}
+      >
+        Tu carta está lista.
+      </TituloPantalla>
 
       {paisSinCerteza(caso) && <PaisSinCerteza pais={pais} onCambiar={cambiarPais} deshabilitado={ocupado} />}
 
       <div className="grid gap-5 lg:grid-cols-12 lg:items-start lg:gap-8">
         <div className="flex min-w-0 flex-col gap-4 lg:col-span-7">
           {!escritorio && contenidoTipo}
-          <HojaCarta carta={carta} firma={firmaDe(caso, borrador)} pais={pais} documento={documentoTipo} />
-          <div className="flex flex-wrap gap-2">
-            {edicionCarta && (
-              <Boton variante="fantasma" onClick={() => setEditando(true)} disabled={editando || ocupado} aria-expanded={editando}>
-                <PenLine aria-hidden strokeWidth={2} />
-                Editar la carta
-              </Boton>
-            )}
-            <a href={urlPdf(caso.id)} target="_blank" rel="noopener noreferrer" className={clasesBoton({ variante: 'fantasma' })}>
-              <FileText aria-hidden strokeWidth={2} />
-              Ver PDF
-            </a>
-          </div>
+          {!escritorio && veredicto}
+          <HojaCarta carta={carta} firma={firmaDe(caso, borrador)} pais={pais} documento={documentoTipo} resaltar={resaltar} />
+          <a href={urlPdf(caso.id)} target="_blank" rel="noopener noreferrer" className={clasesBoton({ variante: 'fantasma', className: 'self-start' })}>
+            <FileText aria-hidden strokeWidth={2} />
+            Ver PDF
+          </a>
           {edicionCarta && editando && (
             <EditorCarta carta={carta} onGuardar={guardarCarta} onCancelar={() => setEditando(false)} onRecargar={recargarCarta} />
           )}
@@ -293,7 +301,7 @@ export function PantallaAprobacion({
       </div>
 
       {!escritorio && (
-        <div ref={barra} className="sticky bottom-0 z-10 -mx-4 border-t border-line bg-surface px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] md:-mx-6 md:px-6">
+        <div ref={barra} data-barra-accion className="sticky bottom-0 z-10 -mx-4 border-t border-line bg-surface px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] md:-mx-6 md:px-6">
           {accion}
         </div>
       )}
