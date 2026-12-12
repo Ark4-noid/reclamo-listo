@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import type { CSSProperties } from 'react';
 import { Personaje, colorPersonaje } from '../marca/Personaje';
 import { AGENTES } from '../textos';
@@ -35,6 +36,11 @@ export function SeccionComo() {
             </li>
           ))}
         </ol>
+        <p>
+          <Link href="/guia" className="inline-flex min-h-11 items-center font-bold text-text underline underline-offset-4">
+            Ver cómo funciona, paso a paso
+          </Link>
+        </p>
       </div>
 
       <div className={css.hilo}>
