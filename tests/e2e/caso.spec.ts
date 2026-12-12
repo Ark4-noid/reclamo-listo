@@ -3,7 +3,7 @@
 // Con CAPTURAS=1 guarda las capturas de cada pantalla a 375 y 1280 px, en claro y en oscuro, en test-results/capturas/v2-c4a.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type APIRequestContext, type Page, type Route } from '@playwright/test';
-import { aprobacion, aprobar, casoListo, crearCaso, responder } from './apoyo/caso';
+import { BUZON_DEMO, aprobacion, aprobar, casoListo, crearCaso, responder } from './apoyo/caso';
 import { carpetaCapturas } from '../apoyo/capturas';
 
 type Esquema = 'light' | 'dark';
@@ -253,7 +253,9 @@ test.describe('C4a · pantallas de reclamo', () => {
         await expect(page.getByText('Enviado', { exact: true }).first()).toBeVisible();
         await expect(page.getByText(/Respondes desde el correo\./)).toBeVisible();
         await expect(page.getByText('Tu queja ante Profeco, ya escrita. La presentas tú.')).toBeVisible();
-        await expect(page.getByText(/\(buzón de prueba\)/)).toBeVisible();
+        await expect(page.getByText(/^el buzón de prueba$/i)).toBeVisible();
+        expect(await page.locator('main').innerText()).not.toContain(BUZON_DEMO);
+        expect(await page.locator('main').innerText()).not.toContain('buzon-de-prueba@example.invalid');
         await expect(page.getByText(/el correo se envía a un buzón de prueba, no a la tienda\./)).toBeVisible();
         await expect(page.getByText('No necesitas cuenta. Este enlace es tu caso: guárdalo.')).toBeVisible();
         await expect(page.getByText(new RegExp(`/caso/${enviado}$`))).toBeVisible();
