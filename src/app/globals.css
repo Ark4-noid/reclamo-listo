@@ -133,6 +133,25 @@
 @keyframes rl-spin { to { transform: rotate(360deg); } }
 @keyframes rl-pulse { 0% { transform: scale(.92); opacity: .6; } 100% { transform: scale(1.25); opacity: 0; } }
 @keyframes rl-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+/* v2 · Aprobación (dirección §4.5, §4.6 y §11): la carta entra en 3D, el anillo late una vez,
+   la barra de «enviando» barre y el visto se dibuja. */
+/* Sin opacidad: la hoja se lee entera desde el primer cuadro (axe no la mide a medio fundido). */
+@keyframes rl-carta-entra {
+  from { transform: perspective(1400px) rotateX(14deg) translateY(40px) scale(.96); box-shadow: var(--ui-shadow-paper); }
+  to { transform: none; box-shadow: var(--ui-shadow-3d); }
+}
+@keyframes rl-anillo {
+  from { box-shadow: 0 0 0 0 rgb(244 192 78 / .7), var(--ui-shadow-glow); }
+  60% { box-shadow: 0 0 0 10px rgb(244 192 78 / 0), var(--ui-shadow-glow); }
+  to { box-shadow: 0 0 0 4px rgb(244 192 78 / .35), var(--ui-shadow-glow); }
+}
+@keyframes rl-barrido { from { background-position: -60% 0; } to { background-position: 160% 0; } }
+@keyframes rl-trazo { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  /* La carta aparece plana y el visto, quieto. */
+  .rl-carta-3d { animation: none; }
+  .rl-visto path { animation: none; stroke-dashoffset: 0; }
+}
 @keyframes aparecer {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
@@ -216,6 +235,26 @@
   .rl-btn--danger:hover:not(:disabled) { background: color-mix(in srgb, var(--ui-error-fg) 85%, var(--ui-text)); }
   .rl-btn--block { width: 100%; }
   .rl-btn--sm { min-height: 44px; font-size: 16px; padding: 0 16px; }
+  /* «Aprobar y enviar»: el único botón de 56 px de la app, con anillo Maíz (dirección §4.6). */
+  .rl-btn--aprobar {
+    position: relative; overflow: hidden; min-height: 56px;
+    /* Interlineado entero (24 px) para que lo que sigue quede en píxeles enteros. */
+    font: 700 18px/24px var(--ui-font-display);
+    box-shadow: 0 0 0 4px rgb(244 192 78 / .35), var(--ui-shadow-glow);
+  }
+  .rl-btn--aprobar svg { width: 22px; height: 22px; }
+  .rl-btn--aprobar:not(:disabled) { animation: rl-anillo 1.6s var(--ui-ease-out) 1; }
+  .rl-btn--aprobar:hover:not(:disabled) { box-shadow: 0 0 0 4px rgb(244 192 78 / .5), var(--ui-shadow-glow); }
+  /* Deshabilitado: como hoy y sin resplandor. */
+  .rl-btn--aprobar:disabled { box-shadow: none; }
+  /* Enviando: una barra Maíz de 3 px barre el borde inferior. */
+  .rl-btn--aprobar[aria-busy="true"]::after {
+    content: ""; position: absolute; inset: auto 0 0 0; height: 3px;
+    background: linear-gradient(90deg, transparent, var(--ui-maiz), transparent) -60% 0 / 40% 100% no-repeat;
+    animation: rl-barrido 1.2s linear infinite;
+  }
+  /* Enviado: el visto se dibuja (el único rebote de la app). */
+  .rl-visto path { stroke-dasharray: 24; stroke-dashoffset: 24; animation: rl-trazo 420ms var(--ui-ease-press) forwards; }
 
   .rl-field { display: grid; gap: 6px; }
   .rl-label { font-weight: 700; font-size: 16px; }
@@ -280,6 +319,8 @@
 
   /* La hoja de la carta: siempre blanca. Su componente la marca con data-theme="light". */
   .rl-paper { background: var(--ui-paper); color: var(--ui-text); border-radius: 6px; box-shadow: var(--ui-shadow-paper); }
+  /* La carta entra en 3D al llegar a Aprobación y se queda con la sombra 3D (dirección §4.5). */
+  .rl-carta-3d { transform-origin: 50% 0; box-shadow: var(--ui-shadow-3d); animation: rl-carta-entra var(--ui-dur-scene) var(--ui-ease-enter) both; }
 
   /* =========================================================
      v2 · La luz de Maíz (docs de dirección de arte v2, §4)
