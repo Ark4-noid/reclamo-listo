@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Info } from 'lucide-react';
 import type { Plazo } from '@/contracts';
+import { TituloPantalla } from '@/components/caso/TituloPantalla';
 import { TarjetaPlazo } from './TarjetaPlazo';
 import { BAJADA_PLAZOS, TEXTO_SOLO_PLAZOS } from './textosPlazos';
 
@@ -23,12 +24,11 @@ export function PanelPlazos({ producto, plazos, soloPlazos, accionDe, lateral, s
   return (
     <div className="flex animate-aparecer flex-col gap-5">
       <header className="flex flex-col gap-2">
-        <h1 className="font-display text-[28px] font-bold leading-tight lg:text-[34px]">
+        <TituloPantalla destacada="plazos" bajada={BAJADA_PLAZOS}>
           {producto ? `Tus plazos para ${producto}` : 'Tus plazos'}
-        </h1>
-        <p className="text-lg text-muted">{BAJADA_PLAZOS}</p>
+        </TituloPantalla>
         {soloPlazos && (
-          <p className="flex items-start gap-2 rounded-xl bg-surface-2 p-3" role="note">
+          <p className="flex items-start gap-2 rounded-md bg-surface-2 p-3" role="note">
             <Info aria-hidden className="mt-0.5 size-5 flex-none" />
             <span>{TEXTO_SOLO_PLAZOS}</span>
           </p>
