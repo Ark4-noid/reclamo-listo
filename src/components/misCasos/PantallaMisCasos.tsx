@@ -6,7 +6,7 @@ import { EnlaceBoton } from '@/components/ui/EnlaceBoton';
 import { Tarjeta } from '@/components/ui/Tarjeta';
 import { quitarCaso } from './casosGuardados';
 import { TituloPantalla } from '@/components/caso/TituloPantalla';
-import { grupoDe, llaveCaso, ordenarCasos, type GrupoCasos } from './estadoCaso';
+import { distintivos, grupoDe, llaveCaso, ordenarCasos, type GrupoCasos } from './estadoCaso';
 import { FilaCaso } from './FilaCaso';
 import { FormularioMisEnlaces } from './FormularioMisEnlaces';
 import { QuitarDeEsteDispositivo } from './QuitarDeEsteDispositivo';
@@ -36,6 +36,8 @@ export function PantallaMisCasos({ enlacesActivos }: Props) {
   const disponible = useAlmacenDisponible();
   const estados = useEstadosCasos(casos);
   const ordenados = casos ? ordenarCasos(casos, estados) : null;
+  // Dos casos de la misma tienda se leían idénticos: llevan la fecha en que se guardaron.
+  const distintivo = distintivos(casos ?? []);
   const grupos = GRUPOS
     .map(g => ({ ...g, casos: (ordenados ?? []).filter(c => grupoDe(estados.get(llaveCaso(c))) === g.id) }))
     .filter(g => g.casos.length > 0);
@@ -74,7 +76,7 @@ export function PantallaMisCasos({ enlacesActivos }: Props) {
                   </h2>
                   <ul className="grid gap-2.5" aria-labelledby={`grupo-${g.id}`}>
                     {g.casos.map(c => (
-                      <FilaCaso key={llaveCaso(c)} caso={c} estado={estados.get(llaveCaso(c))} onQuitar={quitar} />
+                      <FilaCaso key={llaveCaso(c)} caso={c} estado={estados.get(llaveCaso(c))} distintivo={distintivo.get(llaveCaso(c))} onQuitar={quitar} />
                     ))}
                   </ul>
                 </div>

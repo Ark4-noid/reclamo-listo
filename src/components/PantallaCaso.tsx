@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { enfocarTitulo } from './foco';
 import { ESTADOS_ENVIADOS, type CodigoError } from '@/contracts';
 import { EnlaceBoton } from '@/components/ui/EnlaceBoton';
-import { CHIP_DE_VISTA, pasoDeVista, vistaDelCaso } from './caso/vistaCaso';
+import { chipDelCaso, pasoDeVista, vistaDelCaso } from './caso/vistaCaso';
 import { Kicker } from './caso/Kicker';
 import { EncabezadoCaso } from './EncabezadoCaso';
 import { PantallaAprobacion } from './PantallaAprobacion';
@@ -51,6 +52,7 @@ export function PantallaCaso({ id, plazos = false }: Props) {
   const { caso, eventos, estadoConexion, seguimientoPrevisto, error, envio, aprobar, aplicarCaso, responder, reintentar } = useCaso(id);
   // «¿Ya te respondieron?»: pasa a la pregunta de seguimiento sin esperar la fecha.
   const [quiereResponder, setQuiereResponder] = useState(false);
+  const focoAlTitulo = useRef(false);
   // «Tus datos» sobrevive si la aprobación se desmonta (el caso pasa por procesando y vuelve, R17).
   const [borradorPersona, setBorradorPersona] = useBorradorPersona();
 
@@ -71,7 +73,23 @@ export function PantallaCaso({ id, plazos = false }: Props) {
   const pantalla = error && !faltanDatosVuelo ? 'error' : caso === null ? 'cargando' : caso.estado === 'recibido' ? 'procesando' : caso.estado;
   useEffect(() => {
     window.scrollTo({ top: 0 });
+    // N5: si el cambio de pantalla lo provocó un botón que ya no está, el foco pasa al título nuevo.
+    if (focoAlTitulo.current) {
+      focoAlTitulo.current = false;
+      enfocarTitulo();
+    }
   }, [pantalla, quiereResponder]);
+
+  const abrirSeguimiento = () => {
+    focoAlTitulo.current = true;
+    setQuiereResponder(true);
+  };
+  const responderConFoco: typeof responder = async respuesta => {
+    focoAlTitulo.current = true;
+    const fallo = await responder(respuesta);
+    if (fallo !== null) focoAlTitulo.current = false; // la pantalla no cambió: el foco se queda en el botón
+    return fallo;
+  };
 
   if (estadoConexion === 'no_existe') {
     return (
@@ -86,7 +104,9 @@ export function PantallaCaso({ id, plazos = false }: Props) {
 
   const tienda = caso ? (caso.hechos?.tienda ?? caso.boleta?.tienda ?? null) : null;
   const { actual, completo } = pasoDeVista(vista);
-  const encabezado = <EncabezadoCaso tienda={tienda} chip={CHIP_DE_VISTA[vista]} paso={actual} completo={completo} />;
+  // B3: cuando el equipo espera una respuesta (elegir el cobro, los datos del vuelo), el chip dice «Te toca a ti».
+  const esperaPersona = (cobroPideAlgo(caso) && caso?.estado === 'error') || faltanDatosVuelo;
+  const encabezado = <EncabezadoCaso tienda={tienda} chip={chipDelCaso(vista, esperaPersona)} paso={actual} completo={completo} />;
 
   if (!caso) {
     return (
@@ -117,7 +137,7 @@ export function PantallaCaso({ id, plazos = false }: Props) {
     return (
       <main className={CONTENEDOR}>
         {encabezado}
-        <EnviadoCobro caso={caso} onYaRespondieron={() => setQuiereResponder(true)} />
+        <EnviadoCobro caso={caso} onYaRespondieron={abrirSeguimiento} />
       </main>
     );
   }
@@ -146,9 +166,9 @@ export function PantallaCaso({ id, plazos = false }: Props) {
   } else if (vista === 'escalado') {
     contenido = <PantallaEscalado caso={caso} />;
   } else if (vista === 'seguimiento') {
-    contenido = <PantallaSeguimiento caso={caso} onResponder={responder} />;
+    contenido = <PantallaSeguimiento caso={caso} onResponder={responderConFoco} />;
   } else if (vista === 'enviado') {
-    contenido = <PantallaEnviado caso={caso} onYaRespondieron={() => setQuiereResponder(true)} />;
+    contenido = <PantallaEnviado caso={caso} onYaRespondieron={abrirSeguimiento} />;
   } else if (vista === 'aprobacion') {
     // C8 · Vuelos: la misma aprobación, con la cifra y los datos del vuelo en los huecos de C3.
     const Aprobacion = caso.tipo === 'vuelo' ? AprobacionVuelo : PantallaAprobacion;

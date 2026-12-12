@@ -74,5 +74,6 @@ export interface ModuloTipo extends DatosTipo {
   documento(caso: Caso, carta: Carta): DocumentoTipo;
   avisos(caso: Caso, entrada: EntradaAvisosTipo): PlanAvisosTipo;
   resumen(caso: Caso, urlBase: string): ResumenCaso;
+  /** Se arma al procesar. Tras el envío lo completa `escalamientoTrasEnvio` (nombre, fecha y si hubo respuesta). */
   escalamiento(caso: Caso, hoy: Fecha): Escalamiento;
 }

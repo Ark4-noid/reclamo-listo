@@ -1,8 +1,9 @@
 // Corte C5 · Mis casos (docs/spec/v2/04-mis-casos.md, EV-40 a EV-49) en claro y en oscuro, a 375 y 1280 px.
-// Con CAPTURAS=1 guarda las capturas del PR en docs/capturas/v2-c5.
+// Con CAPTURAS=1 guarda las capturas del PR en test-results/capturas/v2-c5.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { casoListo, crearCaso } from './apoyo/caso';
+import { carpetaCapturas } from '../apoyo/capturas';
 
 type Esquema = 'light' | 'dark';
 const CLAVE = 'rl.casos.v1';
@@ -88,16 +89,25 @@ test.describe('Mis casos', () => {
     await expect(vencida).toContainText('Este caso ya no está guardado.');
     await vencida.getByRole('button', { name: 'Quitar Casa Norte de este dispositivo' }).click();
     await expect(filas(page)).toHaveCount(2);
+    // N5: la fila se fue con su botón; el foco queda en el título de la página, no en <body>.
+    await expect(page.getByRole('heading', { level: 1, name: 'Mis casos' })).toBeFocused();
   });
 
   test('EV-43 · quitar de este dispositivo no borra el caso', async ({ page, request }) => {
     const id = await crearCaso(request);
     await abrirCaso(page, id);
     await page.goto('/mis-casos');
-    await page.getByRole('button', { name: 'Quitar casos de este dispositivo' }).click();
+    // N5: el foco sigue a la persona en cada paso; nunca cae en <body>.
+    const quitar = page.getByRole('button', { name: 'Quitar casos de este dispositivo' });
+    await quitar.click();
     await expect(page.getByText('No se borran del servidor', { exact: false })).toBeVisible();
+    await expect(page.getByRole('group', { name: /¿Quitar todos los casos de este dispositivo\?/ })).toBeFocused();
+    await page.getByRole('button', { name: 'Cancelar' }).click();
+    await expect(quitar).toBeFocused();
+    await quitar.click();
     await page.getByRole('button', { name: 'Sí, quitarlos de aquí' }).click();
     await expect(page.getByRole('heading', { name: 'Todavía no tienes casos en este dispositivo.' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Mis casos' })).toBeFocused();
     await expect(page.getByRole('main').getByRole('link', { name: 'Nuevo caso' }).first()).toBeVisible();
     expect(await guardados(page)).toBeNull();
     expect((await request.get(`/api/casos/${id}`)).status()).toBe(200);
@@ -117,6 +127,29 @@ test.describe('Mis casos', () => {
       expect(r.status()).toBe(202);
       expect(await r.text()).toBe('{"ok":true}');
     }
+  });
+
+  test('Envíame mis enlaces · un correo mal escrito no se envía: el campo lo dice y recibe el foco (N4)', async ({ page }) => {
+    await page.goto('/mis-casos');
+    let pedidos = 0;
+    page.on('request', r => { if (r.url().includes('/api/mis-enlaces')) pedidos += 1; });
+    const campo = page.getByLabel('Tu correo');
+    await campo.fill('mal escrito');
+    await page.getByRole('button', { name: 'Envíame mis enlaces' }).click();
+
+    await expect(campo).toHaveAttribute('aria-invalid', 'true');
+    await expect(campo).toBeFocused();
+    await expect(campo).toHaveAccessibleDescription(/Escribe un correo válido, por ejemplo nombre@correo\.com\./);
+    await expect(page.getByText(MENSAJE)).toHaveCount(0);
+    expect(pedidos).toBe(0);
+
+    // Al corregirlo, el error se va y el envío sale como siempre.
+    await campo.fill('nadie@example.com');
+    await expect(campo).not.toHaveAttribute('aria-invalid', 'true');
+    const respuesta = page.waitForResponse('**/api/mis-enlaces');
+    await campo.press('Enter');
+    expect((await respuesta).status()).toBe(202);
+    await expect(page.getByRole('status').filter({ hasText: MENSAJE })).toBeVisible();
   });
 
   test('Este navegador no guarda la lista: lo explica', async ({ page }) => {
@@ -165,7 +198,7 @@ test.describe('Mis casos', () => {
           // El indicador de `next dev` no es parte de la página.
           await page.addStyleTag({ content: 'nextjs-portal { display: none !important; }' });
           await page.screenshot({
-            path: `docs/capturas/v2-c5/mis-casos-${ancho}-${esquema === 'light' ? 'claro' : 'oscuro'}.jpg`,
+            path: `${carpetaCapturas('v2-c5')}/mis-casos-${ancho}-${esquema === 'light' ? 'claro' : 'oscuro'}.jpg`,
             fullPage: true, type: 'jpeg', quality: 80,
           });
         }

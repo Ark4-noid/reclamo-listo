@@ -4,6 +4,7 @@ import type { ArmarEscalamiento, Hechos, Norma } from '@/contracts';
 import { PROFECO, buscarTienda } from '@/legal';
 import { fechaLarga, montoConMoneda } from '@/lib/fechas';
 import { folioSeguro } from './bloques';
+import { conRespuestaEmpresa } from '../fraseRespuesta';
 import { PETICION_TEXTO, fallaSegura } from './plantillas';
 
 /** «los artículos 82, 92 y 93 de la Ley Federal de Protección al Consumidor» */
@@ -50,7 +51,7 @@ export const armarEscalamiento: ArmarEscalamiento = ({ hechos, derecho, normas, 
   const texto = [
     `Mi nombre es ${nombre.trim()}. Presento una queja contra ${hechos.tienda.trim()}.`,
     parrafoCompra(hechos),
-    `El ${fechaLarga(hoy)} envié un reclamo por escrito a la empresa y no he recibido respuesta.`,
+    conRespuestaEmpresa(`El ${fechaLarga(hoy)} envié un reclamo por escrito a la empresa`),
     parrafoSolicitud,
     PROFECO.marcadorDomicilio,
   ].join('\n\n');

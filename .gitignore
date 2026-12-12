@@ -15,7 +15,8 @@ next-env.d.ts
 # Resultados de pruebas
 test-results/
 playwright-report/
-# Capturas que escriben las pruebas e2e en cada corrida (las de la marca 2.0 están en docs/capturas/marca2/)
+# Las pruebas e2e escriben sus capturas en test-results/capturas/. Esta regla queda por las carpetas que dejaron
+# corridas anteriores; las capturas versionadas, las de la marca 2.0, están en docs/capturas/marca2/.
 docs/capturas/v2-*/
 
 # Herramientas locales de agentes (Orca, Engram)

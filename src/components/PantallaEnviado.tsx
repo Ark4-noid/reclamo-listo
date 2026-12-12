@@ -11,9 +11,12 @@ import { plazosVisibles } from './caso/plazosVisibles';
 import { LineaTiempo } from './LineaTiempo';
 import { TextoEscalamiento } from './TextoEscalamiento';
 import { TRAMITE } from './escalamiento/tramite';
+import { TITULO_ENVIADO, TITULO_ENVIADO_DESTACADA } from './textos';
 import { urlPdf } from './clienteApi';
 import { cuandoSeEnvio } from './cuandoSeEnvio';
+import { textoCopia, textoRecordatorio } from './promesaCorreo';
 import { FilaPunteada, ListaPunteada } from './ui/FilaPunteada';
+import { nombreArchivoPdf } from '@/lib/nombrePdf';
 
 type Props = {
   caso: Caso;
@@ -39,7 +42,7 @@ export function PantallaEnviado({ caso, onYaRespondieron }: Props) {
   return (
     <div className="grid animate-aparecer items-start gap-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-8">
       <div className="flex min-w-0 flex-col gap-5 lg:gap-7">
-        <TituloPantalla destacada="en camino">Tu carta va en camino.</TituloPantalla>
+        <TituloPantalla destacada={TITULO_ENVIADO_DESTACADA}>{TITULO_ENVIADO}</TituloPantalla>
         {enJuego !== null && (
           <section aria-labelledby="titulo-en-juego" className="flex flex-col gap-1.5">
             <h2 id="titulo-en-juego" className="font-sans text-[15px] font-bold tracking-normal text-muted">En juego con {hechos.tienda}</h2>
@@ -52,7 +55,7 @@ export function PantallaEnviado({ caso, onYaRespondieron }: Props) {
         <LineaTiempo
           hitos={[
             { estado: 'hecho', cuando: cuandoSeEnvio(envio.enviadoEn ?? caso.actualizadoEn, caso.pais, new Date()), texto: `Carta enviada a ${envio.para}` },
-            { estado: 'pendiente', cuando: fechaRecordatorio, texto: 'Te recordamos revisar si te respondieron. Respondes desde el correo.' },
+            { estado: 'pendiente', cuando: fechaRecordatorio, texto: textoRecordatorio(seguimiento) },
             { estado: 'eventual', cuando: 'Si no responden', texto: tramite.yaEscrito },
           ]}
         />
@@ -72,6 +75,8 @@ export function PantallaEnviado({ caso, onYaRespondieron }: Props) {
             <FilaPunteada etiqueta="Adjuntos">reclamo.pdf, {nombreFotoDe(caso.tipo)}.jpg</FilaPunteada>
             <FilaPunteada etiqueta="Te responden a">{caso.persona.correo}</FilaPunteada>
           </ListaPunteada>
+          {/* B2: solo se dice que hubo copia si de verdad salió hacia la persona. */}
+          <p className="text-[15px] text-muted">{textoCopia(envio, caso.persona.correo)}</p>
           {/* El aviso de demostración queda a la vista: sin él, parecería que la carta llegó a la empresa. */}
           <p className="flex items-start gap-2 rounded-md bg-turn-bg p-3 text-[15px] text-turn-fg">
             <FlaskConical aria-hidden className="mt-0.5 size-[18px] shrink-0" />
@@ -79,7 +84,7 @@ export function PantallaEnviado({ caso, onYaRespondieron }: Props) {
           </p>
         </section>
 
-        <a href={urlPdf(caso.id)} download="reclamo.pdf" className={clasesBoton({ variante: 'secundario', bloque: true })}>
+        <a href={urlPdf(caso.id)} download={nombreArchivoPdf(caso.hechos?.tienda)} className={clasesBoton({ variante: 'secundario', bloque: true })}>
           <Download aria-hidden />
           Descargar PDF
         </a>

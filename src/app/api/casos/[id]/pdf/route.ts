@@ -1,18 +1,12 @@
 import { ESTADOS_CON_CARTA, ErrorReclamo } from '@/contracts';
 import { obtenerContenedor } from '@/lib/container';
 import { manejar } from '@/lib/http';
+import { nombreArchivoPdf } from '@/lib/nombrePdf';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 type Parametros = { params: Promise<{ id: string }> };
-
-function nombreArchivo(tienda: string | undefined): string {
-  const limpio = (tienda ?? '')
-    .normalize('NFD').replace(/[̀-ͯ]/g, '')
-    .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-  return `reclamo-${limpio || 'tienda'}.pdf`;
-}
 
 // GET /api/casos/:id/pdf — se genera cada vez; disponible desde listo_para_aprobar.
 export function GET(_peticion: Request, { params }: Parametros): Promise<Response> {
@@ -28,7 +22,7 @@ export function GET(_peticion: Request, { params }: Parametros): Promise<Respons
       status: 200,
       headers: {
         'Content-Type': 'application/pdf',
-        'Content-Disposition': `inline; filename="${nombreArchivo(caso.hechos?.tienda)}"`,
+        'Content-Disposition': `inline; filename="${nombreArchivoPdf(caso.hechos?.tienda)}"`,
         'Cache-Control': 'no-store',
       },
     });

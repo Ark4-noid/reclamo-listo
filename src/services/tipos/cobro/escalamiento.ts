@@ -3,6 +3,7 @@
 import { ErrorReclamo, type Caso, type Escalamiento, type Fecha } from '@/contracts';
 import { LFPC, PROFECO } from '@/legal';
 import { fechaLarga, montoConMoneda } from '@/lib/fechas';
+import { conRespuestaEmpresa } from '../fraseRespuesta';
 import { bloqueFilas } from './carta';
 
 export const CONDUSEF = {
@@ -56,7 +57,7 @@ export function escalamientoCobro(caso: Caso, hoy: Fecha): Escalamiento {
   const texto = [
     `Mi nombre es ${nombre}. Presento una queja contra ${comercio}.`,
     bloqueFilas(cobro),
-    `El ${fechaLarga(hoy)} envié una carta a la empresa pidiendo la devolución de ${total} y no he recibido respuesta.`,
+    conRespuestaEmpresa(`El ${fechaLarga(hoy)} envié una carta a la empresa pidiendo la devolución de ${total}`),
     `Con base en el artículo 7 de la ${LFPC}, solicito la devolución de ${total}.`,
     PROFECO.marcadorDomicilio,
   ].join('\n\n');

@@ -1,6 +1,7 @@
 // Entrada única en escritorio (1280 px, ratón): arrastrar, pegar con Ctrl+V, dos columnas.
 import { expect, test, type Page } from '@playwright/test';
 import { TICKET, capturar, escribirRelato, simularEntrada, sinDesbordeHorizontal, sinInfraccionesSerias } from './apoyo';
+import { carpetaCapturas } from '../apoyo/capturas';
 
 /** Arma en la página un PNG de verdad y lo entrega como pegado o soltado. */
 async function entregarImagen(page: Page, como: 'paste' | 'drop'): Promise<void> {
@@ -91,18 +92,18 @@ test.describe('Entrada única · escritorio', () => {
       await expect(page.getByText('Arrastra tu foto aquí')).toBeVisible();
       await sinInfraccionesSerias(page, `inicio (${esquema})`);
       await sinDesbordeHorizontal(page);
-      await capturar(page, { path: `docs/capturas/v2-c2b/inicio-1280-${nombre}.png`, fullPage: true });
+      await capturar(page, { path: `${carpetaCapturas('v2-c2b')}/inicio-1280-${nombre}.png`, fullPage: true });
 
       await entregarImagen(page, 'paste');
       await expect(page.getByText('Foto leída')).toBeVisible();
       await escribirRelato(page, 'Compré una pantalla y a las dos semanas dejó de encender.');
       await sinInfraccionesSerias(page, `foto leída (${esquema})`);
-      await capturar(page, { path: `docs/capturas/v2-c2b/foto-leida-1280-${nombre}.png`, fullPage: true });
+      await capturar(page, { path: `${carpetaCapturas('v2-c2b')}/foto-leida-1280-${nombre}.png`, fullPage: true });
 
       await page.getByRole('button', { name: 'No es eso' }).click();
       await expect(page.getByRole('heading', { level: 1, name: '¿Qué es esta foto?' })).toBeVisible();
       await sinInfraccionesSerias(page, `pregunta (${esquema})`);
-      await capturar(page, { path: `docs/capturas/v2-c2b/pregunta-1280-${nombre}.png`, fullPage: true });
+      await capturar(page, { path: `${carpetaCapturas('v2-c2b')}/pregunta-1280-${nombre}.png`, fullPage: true });
     });
   }
 });

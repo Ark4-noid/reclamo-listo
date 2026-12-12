@@ -68,7 +68,8 @@ export type Envio = z.infer<typeof Envio>;
 export const Seguimiento = z.object({
   programadoPara: z.iso.datetime(),
   aviso: Efecto.nullable(),                // clave: `aviso:{casoId}`. null = no se programa (correo no permitido)
-  respuesta: z.enum(['pendiente', 'resuelto', 'sin_respuesta']),
+  // `no_sirve`: la empresa respondió, pero la respuesta no resuelve el problema. También escala.
+  respuesta: z.enum(['pendiente', 'resuelto', 'sin_respuesta', 'no_sirve']),
   respondidoEn: z.iso.datetime().nullable(),
 });
 export type Seguimiento = z.infer<typeof Seguimiento>;

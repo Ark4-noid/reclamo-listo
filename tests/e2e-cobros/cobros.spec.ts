@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { carpetaCapturas } from '../apoyo/capturas';
 
 const FOTO = readFileSync('demo/mx/estado-cuenta-banco-demo.png');
 const PERSONA = { nombre: 'Mariana Torres', correo: 'mariana@example.com' };
@@ -78,10 +79,10 @@ for (const zona of ZONAS) test.describe(zona, () => {
     await expect(page.getByText(/buzón de prueba/).first()).toBeVisible();
     await sinInfraccionesSerias(page);
     const capturar = zona === ZONAS[0];
-    if (capturar) await page.screenshot({ path: `docs/capturas/v2-c9/cobro-${info.project.name === 'celular' ? 375 : 1280}-claro.png`, fullPage: true });
+    if (capturar) await page.screenshot({ path: `${carpetaCapturas('v2-c9')}/cobro-${info.project.name === 'celular' ? 375 : 1280}-claro.png`, fullPage: true });
     await page.emulateMedia({ colorScheme: 'dark' });
     await sinInfraccionesSerias(page);
-    if (capturar) await page.screenshot({ path: `docs/capturas/v2-c9/cobro-${info.project.name === 'celular' ? 375 : 1280}-oscuro.png`, fullPage: true });
+    if (capturar) await page.screenshot({ path: `${carpetaCapturas('v2-c9')}/cobro-${info.project.name === 'celular' ? 375 : 1280}-oscuro.png`, fullPage: true });
     await page.emulateMedia({ colorScheme: 'light' });
 
     // Áreas táctiles de al menos 44 px en el botón principal y el cambio de vía.
@@ -93,6 +94,8 @@ for (const zona of ZONAS) test.describe(zona, () => {
     await page.getByLabel('Tu correo').fill(PERSONA.correo);
     await page.getByRole('button', { name: 'Aprobar y enviar' }).click();
     await expect.poll(async () => (await leerCaso(request, id)).estado, { timeout: 30_000 }).toBe('enviado');
+    // El mismo título de enviado que ticket y vuelo.
+    await expect(page.getByRole('heading', { level: 1, name: 'Tu carta va en camino.' })).toBeVisible({ timeout: 15_000 });
 
     const caso = await leerCaso(request, id);
     expect(caso.cobro).toMatchObject({ via: 'comercio', montoReclamado: 1299, senalados: [4], fechaCorte: CORTE, limite: LIMITE });
@@ -113,6 +116,10 @@ test('revísalo tú: sin señal clara, la persona elige el cobro y la vía del b
   // Nada viene marcado: no se reclama sin selección explícita.
   await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Reclamar estos cobros' })).toBeDisabled();
+  // QA del 12-12, B3: elegir el cobro es un paso normal. El encabezado dice «Te toca a ti», no «Con un problema».
+  await expect(page.locator('main [data-estado="te-toca"]').first()).toHaveText('Te toca a ti');
+  await expect(page.locator('main [data-estado="problema"]')).toHaveCount(0);
+  await expect(page.locator('main')).not.toContainText('Con un problema');
   await sinInfraccionesSerias(page);
   await page.getByRole('checkbox', { name: /Cine Demo/ }).check();
   await page.getByRole('button', { name: 'Reclamar estos cobros' }).click();
@@ -136,6 +143,30 @@ test('revísalo tú: sin señal clara, la persona elige el cobro y la vía del b
   expect(caso.cobro.limite).toBe(new Date(Date.parse(`${caso.cobro.fechaCorte}T00:00:00Z`) + 90 * 86_400_000).toISOString().slice(0, 10));
   expect(caso.cobro).toMatchObject({ fechaCorte: CORTE, limite: LIMITE });
   expect(JSON.stringify(caso)).not.toMatch(/profeco/i);
+});
+
+// QA del 12-12, B1: con el teclado, Enter en «Tu nombre» pasa a «Tu correo» (antes el correo quedaba pegado al nombre).
+test('teclado: Enter en «Tu nombre» pasa a «Tu correo» y Enter en «Tu correo» aprueba', async ({ page, request }) => {
+  const id = await crearCobro(request, 'Me cobraron dos veces en Tienda Centro, quiero que me devuelvan uno.');
+  await page.goto(`/caso/${id}`);
+  await elegir(page, /^Movimiento 4: Tienda Centro/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Encontramos el cobro repetido' })).toBeVisible({ timeout: 90_000 });
+  const nombre = page.getByLabel('Tu nombre');
+  const correo = page.getByLabel('Tu correo');
+  await expect(nombre).toHaveAttribute('enterkeyhint', 'next');
+  await expect(correo).toHaveAttribute('enterkeyhint', 'send');
+  await nombre.click();
+  await page.keyboard.type(PERSONA.nombre);
+  await page.keyboard.press('Enter');
+  await expect(correo).toBeFocused();
+  await page.keyboard.type(PERSONA.correo);
+  await expect(nombre).toHaveValue(PERSONA.nombre);
+  await expect(correo).toHaveValue(PERSONA.correo);
+  // La firma de la carta lleva solo el nombre.
+  await expect(page.locator('main')).not.toContainText(`${PERSONA.nombre}${PERSONA.correo}`);
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => (await leerCaso(request, id)).estado, { timeout: 30_000 }).toBe('enviado');
+  expect((await leerCaso(request, id)).persona).toEqual(PERSONA);
 });
 
 // Revisión #80, hallazgo 5: después de aprobar la vía del banco, la confirmación dice la verdad.

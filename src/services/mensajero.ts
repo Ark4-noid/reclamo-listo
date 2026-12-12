@@ -11,6 +11,7 @@ import {
 } from '@/contracts';
 import { fechaLarga, hoyEn } from '@/lib/fechas';
 import { conBotonesSeguimiento } from '@/services/acciones/botones';
+import { escalamientoTrasEnvio } from './respuestaEmpresa';
 import { obtenerModuloTipo } from './tipos';
 import { cuerpoCarta as cuerpoCartaComun } from './cuerpoCarta';
 import { ErrorResend, destinosPermitidos } from './correo';
@@ -255,8 +256,10 @@ export function crearMensajero(o: OpcionesMensajero): { aprobarYEnviar: AprobarY
         seguimiento = { ...seguimiento, aviso };
       }
 
-      // Paso 11.
-      caso = await deps.casos.guardar(casoId, { seguimiento, estado: 'enviado' });
+      // Paso 11. La queja para la autoridad se armó al procesar, antes de la firma: ahora que la carta salió se
+      // completa con el nombre con que firmó la persona y la fecha del envío (N1b). Es una plantilla, no un efecto.
+      const escalamiento = escalamientoTrasEnvio(caso);
+      caso = await deps.casos.guardar(casoId, { seguimiento, estado: 'enviado', ...(escalamiento ? { escalamiento } : {}) });
       return { caso, pasos: pasosDe(caso) };
     } finally {
       // Con el token de esta adquisición: si el candado venció y lo tomó otra petición, no se lo quita.

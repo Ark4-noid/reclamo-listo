@@ -32,8 +32,13 @@ const CHIP_SUSCRIPCION: Record<EstadoSuscripcion, { chip: EstadoChip; chipTexto?
   error: { chip: 'problema' },
 };
 
+/** Lo que dice la fila de un caso resuelto junto al chip «Resuelto»: no repite la palabra del chip. */
+export const SIGUIENTE_RESUELTO = 'Caso cerrado. No queda nada por hacer.';
+
 export function filaDeResumenCaso(r: Pick<ResumenCaso, 'estado' | 'estadoTexto' | 'tienda'>): EstadoFila {
-  return { tipo: 'listo', ...CHIP_CASO[r.estado], siguiente: r.estadoTexto, titulo: r.tienda };
+  // El resumen público dice «Resuelto» y el chip también: la fila se leía «Resuelto · Resuelto».
+  const siguiente = r.estado === 'resuelto' && r.estadoTexto.trim() === 'Resuelto' ? SIGUIENTE_RESUELTO : r.estadoTexto;
+  return { tipo: 'listo', ...CHIP_CASO[r.estado], siguiente, titulo: r.tienda };
 }
 
 export function filaDeResumenSuscripcion(r: Pick<ResumenSuscripcion, 'estado' | 'estadoTexto' | 'servicio'>): EstadoFila {
@@ -69,6 +74,31 @@ const TIPO_TEXTO: Record<NonNullable<CasoGuardado['subtipo']>, string> = {
 export function tipoTexto(c: Pick<CasoGuardado, 'tipo' | 'subtipo'>): string {
   if (c.tipo === 'suscripcion') return 'Suscripción';
   return c.subtipo ? TIPO_TEXTO[c.subtipo] : 'Reclamo';
+}
+
+/**
+ * Lo que distingue a los casos que en la lista se leen igual (mismo título y mismo tipo, por ejemplo dos
+ * «Coppel · Reclamo»): el día en que se guardaron y, si también coincide, la hora. Los casos únicos no llevan nada.
+ * `zona` es para las pruebas; en el navegador se usa la de la persona.
+ */
+export function distintivos(casos: readonly CasoGuardado[], zona?: string): ReadonlyMap<string, string> {
+  const dia = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short', timeZone: zona });
+  const hora = new Intl.DateTimeFormat('es', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: zona });
+  const grupos = new Map<string, CasoGuardado[]>();
+  for (const c of casos) {
+    const clave = `${tipoTexto(c)}|${c.titulo.trim().toLocaleLowerCase('es')}`;
+    grupos.set(clave, [...(grupos.get(clave) ?? []), c]);
+  }
+  const salida = new Map<string, string>();
+  for (const grupo of grupos.values()) {
+    if (grupo.length < 2) continue;
+    const dias = grupo.map(c => dia.format(new Date(c.guardadoEn)));
+    grupo.forEach((c, i) => {
+      const repetido = dias.filter(d => d === dias[i]).length > 1;
+      salida.set(llaveCaso(c), repetido ? `${dias[i]}, ${hora.format(new Date(c.guardadoEn))}` : dias[i]!);
+    });
+  }
+  return salida;
 }
 
 /** URL del resumen público de cada tipo. */

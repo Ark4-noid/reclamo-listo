@@ -143,3 +143,49 @@ describe('filas de Mis casos', () => {
     expect(maximo).toBe(10);
   });
 });
+
+// QA del 12-12, C2: la fila de un caso resuelto decía «Resuelto» en el chip y otra vez en el texto.
+describe('fila de un caso resuelto', () => {
+  it('no repite la palabra del chip', async () => {
+    const { SIGUIENTE_RESUELTO } = await import('@/components/misCasos/estadoCaso');
+    const fila = filaDeResumenCaso({ estado: 'resuelto', estadoTexto: 'Resuelto', tienda: 'Aero Demo' });
+    expect(fila).toMatchObject({ chip: 'resuelto', siguiente: SIGUIENTE_RESUELTO });
+    expect(SIGUIENTE_RESUELTO).not.toMatch(/^Resuelto/);
+  });
+
+  it('los demás textos del resumen pasan tal cual', () => {
+    expect(filaDeResumenCaso({ estado: 'enviado', estadoTexto: 'Enviado. Te recordamos revisar el 18 de diciembre', tienda: null }))
+      .toMatchObject({ siguiente: 'Enviado. Te recordamos revisar el 18 de diciembre' });
+    expect(filaDeResumenCaso({ estado: 'resuelto', estadoTexto: 'Resuelto el 12 de diciembre', tienda: null }))
+      .toMatchObject({ siguiente: 'Resuelto el 12 de diciembre' });
+  });
+});
+
+// QA del 12-12, C2: dos casos de la misma tienda («Coppel · Reclamo») no se distinguían en la lista.
+describe('casos con el mismo nombre', () => {
+  const guardado = (id: string, titulo: string, guardadoEn: string, subtipo: 'defecto' | 'cobro' = 'defecto') =>
+    ({ tipo: 'reclamo' as const, id: `caso_${id}_0000000000000000`, titulo, subtipo, guardadoEn });
+
+  it('llevan el día en que se guardaron; los únicos no llevan nada', async () => {
+    const { distintivos } = await import('@/components/misCasos/estadoCaso');
+    const a = guardado('a', 'Coppel', '2026-12-10T18:00:00.000Z');
+    const b = guardado('b', 'coppel ', '2026-12-12T18:00:00.000Z');
+    const otro = guardado('c', 'Casa Norte', '2026-12-12T18:00:00.000Z');
+    const cobro = guardado('d', 'Coppel', '2026-12-12T18:00:00.000Z', 'cobro'); // otro tipo: ya se distingue
+    const d = distintivos([a, b, otro, cobro], 'America/Mexico_City');
+    expect(d.get(llaveCaso(a))).toMatch(/^10 dic\.?$/);
+    expect(d.get(llaveCaso(b))).toMatch(/^12 dic\.?$/);
+    expect(d.has(llaveCaso(otro))).toBe(false);
+    expect(d.has(llaveCaso(cobro))).toBe(false);
+  });
+
+  it('si son del mismo día, suman la hora', async () => {
+    const { distintivos } = await import('@/components/misCasos/estadoCaso');
+    const a = guardado('a', 'Coppel', '2026-12-12T15:05:00.000Z');
+    const b = guardado('b', 'Coppel', '2026-12-12T18:40:00.000Z');
+    const d = distintivos([a, b], 'America/Mexico_City');
+    expect(d.get(llaveCaso(a))).toMatch(/^12 dic\.?, 09:05$/);
+    expect(d.get(llaveCaso(b))).toMatch(/^12 dic\.?, 12:40$/);
+    expect(d.get(llaveCaso(a))).not.toBe(d.get(llaveCaso(b)));
+  });
+});

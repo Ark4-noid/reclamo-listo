@@ -2,14 +2,14 @@
 
 import { useState } from 'react';
 import { Check, X } from 'lucide-react';
-import type { Caso } from '@/contracts';
+import type { Caso, RespuestaSeguimiento } from '@/contracts';
 import { fechaSinAnio, hoyEn } from '@/lib/fechas';
 import { Boton } from '@/components/ui/Boton';
 import { ChipEstado } from '@/components/ui/ChipEstado';
 import { Tarjeta } from '@/components/ui/Tarjeta';
 import { TituloPantalla } from './caso/TituloPantalla';
 
-type Respuesta = 'resuelto' | 'sin_respuesta';
+type Respuesta = RespuestaSeguimiento;
 
 type Props = {
   caso: Caso;
@@ -18,8 +18,10 @@ type Props = {
 };
 
 /**
- * Seguimiento: tarjeta de tinta centrada, de 560 px. Conserva las tres respuestas reales (lo que se registra no cambia):
- * botón claro, botón con borde y enlace. En celular van apilados; en escritorio, los dos botones lado a lado.
+ * Seguimiento: tarjeta de tinta centrada, de 560 px, con las tres respuestas reales: botón claro, botón con borde y
+ * enlace. Cada una se registra como lo que es: «Me respondieron, pero no me sirve» no es «No me han respondido» (N1).
+ * En celular van apilados; en escritorio, los dos botones lado a lado. Al responder, la pantalla cambia y
+ * PantallaCaso lleva el foco al título nuevo (N5).
  */
 export function PantallaSeguimiento({ caso, onResponder }: Props) {
   const [enviando, setEnviando] = useState(false);
@@ -64,7 +66,7 @@ export function PantallaSeguimiento({ caso, onResponder }: Props) {
         type="button"
         className="inline-flex min-h-11 items-center self-start text-left font-bold underline underline-offset-4 disabled:opacity-60"
         disabled={enviando}
-        onClick={() => void responder('sin_respuesta')}
+        onClick={() => void responder('no_sirve')}
       >
         Me respondieron, pero no me sirve
       </button>

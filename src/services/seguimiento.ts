@@ -1,5 +1,6 @@
 // Respuesta de la persona al seguimiento (docs/spec/02-arquitectura.md, sección 8):
-// «Sí, se resolvió» → resuelto · «No me han respondido» → escalado.
+// «Sí, se resolvió» → resuelto · «No me han respondido» y «Me respondieron, pero no me sirve» → escalado.
+// Al escalar, la queja se completa con lo que pasó: nunca dice «no he recibido respuesta» si hubo respuesta.
 // Si el aviso programado sigue pendiente de salir, se cancela en Resend.
 //
 // Solo la PRIMERA respuesta se aplica: leer, cancelar y guardar ocurren con el candado de envío
@@ -7,6 +8,7 @@
 // Una respuesta duplicada espera a que la primera termine y devuelve el caso vigente, sin escribir nada.
 import { ErrorReclamo, type Caso, type Efecto, type ResponderSeguimiento } from '@/contracts';
 import { cancelacionRechazada as rechazoDefinitivo } from './correo';
+import { escalamientoTrasEnvio } from './respuestaEmpresa';
 
 /** Espera de una respuesta duplicada mientras otra tiene el candado. */
 const ESPERA_MS = 100;
@@ -73,6 +75,8 @@ export const responderSeguimiento: ResponderSeguimiento = async (casoId, respues
     return await deps.casos.guardar(casoId, {
       estado: destino,
       seguimiento: { ...seguimiento, aviso, respuesta, respondidoEn: ahora.toISOString() },
+      // N1: la queja queda escrita con el motivo real, el nombre firmado y la fecha del envío.
+      ...(respuesta === 'resuelto' ? {} : { escalamiento: escalamientoTrasEnvio(caso, respuesta) }),
     });
   } finally {
     await deps.casos.soltarCandadoEnvio(casoId, candado).catch(() => undefined);

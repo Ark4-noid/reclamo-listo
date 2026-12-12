@@ -5,11 +5,12 @@ import { mkdirSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { CasoConEventos, type Caso } from '@/contracts';
+import { carpetaCapturas } from '../apoyo/capturas';
 
 const TICKET = 'demo/mx/ticket-coppel.png';
 const PERSONA = { nombre: 'Mariana Torres', correo: 'mariana@example.com' };
 const CRON = 'secreto-de-prueba-c7-no-es-real-0000';
-const CAPTURAS = 'docs/capturas/v2-c7';
+const CAPTURAS = carpetaCapturas('v2-c7');
 
 test.describe.configure({ mode: 'serial' });
 

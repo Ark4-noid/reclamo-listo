@@ -3,6 +3,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { capturar, controlesChicos, sinDesbordeHorizontal, sinInfraccionesSerias } from '../e2e-entrada/apoyo';
 import { PERSONA, iniciarVuelo, responderCuatro } from './apoyo';
+import { carpetaCapturas } from '../apoyo/capturas';
 
 async function leerCaso(page: Page, id: string) {
   const r = await page.request.get(`/api/casos/${id}`);
@@ -49,7 +50,7 @@ test.describe('Vuelo retrasado · celular', () => {
     expect(caso).toMatchObject({ estado: 'listo_para_aprobar', corridas: 1, enviosDatos: 1, vuelo: { precioOrigen: 'persona' } });
     await sinInfraccionesSerias(page, 'aprobación del vuelo');
     await sinDesbordeHorizontal(page);
-    await capturar(page, { path: 'docs/capturas/v2-c8/aprobacion-375-claro.png', fullPage: true });
+    await capturar(page, { path: `${carpetaCapturas('v2-c8')}/aprobacion-375-claro.png`, fullPage: true });
 
     // Un solo «Lo que entendimos» (el del vuelo) y el pase de abordar, no «tu ticket».
     await expect(page.getByText('Lo que entendimos', { exact: true })).toHaveCount(1);
@@ -82,7 +83,7 @@ test.describe('Vuelo retrasado · celular', () => {
     await expect(tarjeta.locator('[data-cifra]')).toHaveText('$131.18');
     await expect(tarjeta).toContainText('de descuento para un vuelo posterior al mismo destino. Es un descuento, no dinero en efectivo.');
     await sinInfraccionesSerias(page, 'aprobación con descuento, oscuro');
-    await capturar(page, { path: 'docs/capturas/v2-c8/aprobacion-descuento-375-oscuro.png', fullPage: true });
+    await capturar(page, { path: `${carpetaCapturas('v2-c8')}/aprobacion-descuento-375-oscuro.png`, fullPage: true });
   });
 
   test('EV-123 desde la interfaz: «4 horas exactas» no se convierte en otro tramo; sin cifra y con el artículo', async ({ page }) => {

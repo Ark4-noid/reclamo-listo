@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { ChevronRight, Clock } from 'lucide-react';
 import type { CasoGuardado } from '@/contracts';
 import { Boton } from '@/components/ui/Boton';
+import { enfocarTitulo } from '@/components/foco';
 import { ChipEstado } from '@/components/ui/ChipEstado';
 import { Tarjeta } from '@/components/ui/Tarjeta';
 import { teToca, tipoTexto, urlCaso, type EstadoFila } from './estadoCaso';
@@ -12,6 +13,8 @@ const COLUMNAS = 'lg:grid-cols-[minmax(0,1.5fr)_170px_minmax(0,2fr)_auto] lg:gap
 type Props = {
   caso: CasoGuardado;
   estado: EstadoFila | undefined;
+  /** Fecha (y hora) en que se guardó: solo cuando otro caso de la lista se llama igual. */
+  distintivo?: string;
   onQuitar: (caso: CasoGuardado) => void;
 };
 
@@ -20,7 +23,7 @@ type Props = {
  * Toda la fila abre el caso (el enlace del título se estira sobre la tarjeta). Si el caso venció no hay nada
  * que abrir: la fila ofrece «Quitar».
  */
-export function FilaCaso({ caso, estado, onQuitar }: Props) {
+export function FilaCaso({ caso, estado, distintivo, onQuitar }: Props) {
   const tipo = tipoTexto(caso);
   const titulo = caso.titulo || 'Caso nuevo';
   const vencido = estado?.tipo === 'vencido';
@@ -38,7 +41,7 @@ export function FilaCaso({ caso, estado, onQuitar }: Props) {
         {vencido
           ? titulo
           : <Link href={urlCaso(caso)} className="after:absolute after:inset-0 after:rounded-[inherit]">{titulo}</Link>}
-        {' '}<span className="text-[14px] font-normal text-muted">· {tipo}</span>
+        {' '}<span className="text-[14px] font-normal text-muted">· {tipo}{distintivo && ` · ${distintivo}`}</span>
       </h3>
 
       <div>
@@ -57,7 +60,7 @@ export function FilaCaso({ caso, estado, onQuitar }: Props) {
       </p>
 
       {vencido ? (
-        <Boton variante="secundario" pequeno className="justify-self-start lg:justify-self-end" onClick={() => onQuitar(caso)} aria-label={`Quitar ${titulo} de este dispositivo`}>
+        <Boton variante="secundario" pequeno className="justify-self-start lg:justify-self-end" onClick={() => { onQuitar(caso); enfocarTitulo(); /* N5: la fila desaparece con su botón */ }} aria-label={`Quitar ${titulo} de este dispositivo`}>
           Quitar
         </Boton>
       ) : (

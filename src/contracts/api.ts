@@ -90,7 +90,9 @@ export type AprobarRespuesta = z.infer<typeof AprobarRespuesta>;
 
 // --- POST /api/casos/:id/seguimiento ---------------------------------------
 
-export const SeguimientoPeticion = z.object({ respuesta: z.enum(['resuelto', 'sin_respuesta']) });
+export const RespuestaSeguimiento = z.enum(['resuelto', 'sin_respuesta', 'no_sirve']);
+export type RespuestaSeguimiento = z.infer<typeof RespuestaSeguimiento>;
+export const SeguimientoPeticion = z.object({ respuesta: RespuestaSeguimiento });
 export type SeguimientoPeticion = z.infer<typeof SeguimientoPeticion>;
 
 export const SeguimientoRespuesta = z.object({ caso: Caso });

@@ -1,7 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Caso, Cobro } from '@/contracts';
 import { cobroPideAlgo } from '@/components/cobros/pideAlgo';
 import { SUSPENSION, avisoBuzon, loQueVimos, textoVia, tituloCobro } from '@/components/cobros/textosCobro';
+import { TITULO_ENVIADO, TITULO_ENVIADO_DESTACADA } from '@/components/textos';
 import { casoV2Ejemplo } from '@/fakes/casosV2Ejemplo';
 
 const fila = (n: number, comercio = 'Tienda Centro', monto = 1299) =>
@@ -31,6 +33,16 @@ describe('textos de la interfaz de cobros', () => {
   it('R14: la suspensión del pago es condicional y nunca dice «deja de pagar»', () => {
     expect(SUSPENSION).toMatch(/Confírmalo al presentar tu solicitud/);
     expect(SUSPENSION).not.toMatch(/deja de pagar/i);
+  });
+  it('el título de enviado es uno solo: la carta al comercio usa el de ticket y vuelo', () => {
+    expect(TITULO_ENVIADO).toBe('Tu carta va en camino.');
+    expect(TITULO_ENVIADO).toContain(TITULO_ENVIADO_DESTACADA);
+    const cobro = readFileSync('src/components/cobros/EnviadoCobro.tsx', 'utf8');
+    const comun = readFileSync('src/components/PantallaEnviado.tsx', 'utf8');
+    for (const fuente of [cobro, comun]) expect(fuente).toContain('TITULO_ENVIADO}');
+    expect(cobro).not.toContain('Tu carta fue enviada');
+    // La vía del banco no envía una carta a nadie: conserva su título propio.
+    expect(cobro).toContain('Listo. Tu solicitud de aclaración está guardada.');
   });
   it('solo toma la pantalla en aprobación o cuando la corrida pregunta', () => {
     const listo = casoV2Ejemplo('cobro');

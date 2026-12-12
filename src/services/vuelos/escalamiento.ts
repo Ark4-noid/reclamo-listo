@@ -3,6 +3,7 @@
 import type { Escalamiento, Fecha, Hechos, Vuelo } from '@/contracts';
 import { PROFECO } from '@/legal';
 import { fechaLarga } from '@/lib/fechas';
+import { conRespuestaEmpresa } from '@/services/tipos/fraseRespuesta';
 import { hechosDePlantilla, peticionVuelo } from './carta';
 
 export const TEXTO_ESCALAMIENTO_VUELO = 'Te dejamos la queja escrita y los pasos; la presentas tú.';
@@ -16,7 +17,7 @@ export function escalamientoVuelo(e: { vuelo: Vuelo; hechos: Hechos; nombre: str
   const texto = [
     `Mi nombre es ${nombre.trim()}. Presento una queja contra ${vuelo.aerolinea.trim()}.`,
     `El ${fechaLarga(vuelo.fecha)} debía viajar en el vuelo ${vuelo.numero}${ruta}. ${s ? hechosDePlantilla(s, c) : ''}`.trim(),
-    `El ${fechaLarga(hoy)} envié un reclamo por escrito a la aerolínea y no he recibido respuesta.`,
+    conRespuestaEmpresa(`El ${fechaLarga(hoy)} envié un reclamo por escrito a la aerolínea`),
     c ? `Con base en el artículo 47 Bis de la Ley de Aviación Civil: ${peticion.charAt(0).toLowerCase()}${peticion.slice(1)}` : peticion,
     PROFECO.marcadorDomicilio,
   ].join('\n\n');

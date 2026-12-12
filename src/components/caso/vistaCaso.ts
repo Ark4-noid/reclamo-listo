@@ -54,6 +54,16 @@ export const CHIP_DE_VISTA: Readonly<Record<VistaCaso, EstadoChip | null>> = {
   error: 'problema',
 };
 
+/**
+ * Chip que muestra el subencabezado. `esperaPersona`: la corrida se detuvo a preguntarle algo a la persona
+ * (por ejemplo, cuál cobro reclama). El servidor guarda esa pausa como un error con pregunta, pero para la
+ * persona es un paso normal: «Te toca a ti», no «Con un problema» (QA del 12-12, B3).
+ */
+export function chipDelCaso(vista: VistaCaso, esperaPersona: boolean): EstadoChip | null {
+  if (esperaPersona && (vista === 'error' || vista === 'equipo')) return 'te-toca';
+  return CHIP_DE_VISTA[vista];
+}
+
 /** Paso de la barra (0 a 3: Contar · El equipo trabaja · Tú apruebas · Enviado) y si ya terminó. */
 export function pasoDeVista(vista: VistaCaso): { actual: number; completo: boolean } {
   switch (vista) {

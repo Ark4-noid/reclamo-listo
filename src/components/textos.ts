@@ -29,6 +29,11 @@ export function oficioDe(agente: AgenteId, pais: Pais): string {
   return pais === 'CL' ? oficio.replace('ticket', 'boleta') : oficio;
 }
 
+/** Título de «enviado», el mismo en todos los caminos en que sale una carta (ticket, vuelo y cobro al comercio). */
+export const TITULO_ENVIADO = 'Tu carta va en camino.';
+/** La frase del título que va en cursiva de marca. */
+export const TITULO_ENVIADO_DESTACADA = 'en camino';
+
 export const ESTADO_TARJETA: Readonly<Record<EstadoTarjeta, string>> = {
   espera: 'En espera',
   trabajando: 'Trabajando…',

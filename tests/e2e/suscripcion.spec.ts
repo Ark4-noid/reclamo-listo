@@ -412,6 +412,11 @@ test.describe('Suscripciones · «Cancela a tiempo» con servicios falsos', () =
       await page.goto('/suscripcion/no-existe');
       await expect(page.getByText('No encontramos esta suscripción.')).toBeVisible();
       await expect(page.getByRole('link', { name: /Registrar una/ })).toBeVisible();
+      // QA del 12-12, C3: estado neutro, no el chip rojo «Con un problema».
+      const chip = page.getByRole('main').locator('.rl-chip');
+      await expect(chip).toHaveText('No encontrada');
+      await expect(chip).toHaveClass(/rl-chip--idle/);
+      await expect(page.getByText('Con un problema')).toHaveCount(0);
     });
   });
 });

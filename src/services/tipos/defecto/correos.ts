@@ -1,5 +1,6 @@
 import { cierreCarta, ErrorReclamo, type Caso, type PlazoRespuestaCarta } from '@/contracts';
 import { fechaLarga, hoyEn } from '@/lib/fechas';
+import { ESTILO_BOTON_CORREO } from '@/services/correoMarca';
 const ORGANISMO = { MX: 'Profeco', CL: 'el SERNAC' } as const;
 const escapar = (t: string) => t
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -25,7 +26,7 @@ export function cuerpoAviso(caso: Caso, enviadoEn: string, urlBase: string): { a
     html: [
       '<div style="font-family:Helvetica,Arial,sans-serif;font-size:16px;line-height:1.5;color:#1a1a1f;max-width:560px">',
       `<p style="margin:0 0 20px">${escapar(saludo)}</p>`,
-      `<p style="margin:0 0 20px"><a href="${escapar(enlace)}" style="display:inline-block;background:#0f766e;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:bold">Abrir mi reclamo</a></p>`,
+      `<p style="margin:0 0 20px"><a href="${escapar(enlace)}" style="${ESTILO_BOTON_CORREO}">Abrir mi reclamo</a></p>`,
       `<p style="margin:0;color:#6b6b73">${escapar(cierre)}</p>`,
       '</div>',
     ].join(''),

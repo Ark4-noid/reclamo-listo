@@ -1,6 +1,7 @@
 // Recordatorio (§6, Mensajero): vía banco a 45 días (dictamen, art. 23 fr. II); vía comercio a 5 días hábiles.
 import type { Caso } from '@/contracts';
 import { fechaLarga, hoyEn, instanteSeguimiento } from '@/lib/fechas';
+import { ESTILO_BOTON_CORREO } from '@/services/correoMarca';
 import type { EntradaAvisosTipo, PlanAvisosTipo } from '../contrato';
 
 const DIA_MS = 86_400_000;
@@ -29,7 +30,7 @@ export function avisosCobro(caso: Caso, entrada: EntradaAvisosTipo): PlanAvisosT
       html: [
         '<div style="font-family:Helvetica,Arial,sans-serif;font-size:16px;line-height:1.5;color:#1a1a1f;max-width:560px">',
         `<p style="margin:0 0 20px">${escapar(saludo)}</p>`,
-        `<p style="margin:0 0 20px"><a href="${escapar(enlace)}" style="display:inline-block;background:#0f766e;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:bold">Abrir mi caso</a></p>`,
+        `<p style="margin:0 0 20px"><a href="${escapar(enlace)}" style="${ESTILO_BOTON_CORREO}">Abrir mi caso</a></p>`,
         `<p style="margin:0;color:#6b6b73">${escapar(cierre)}</p>`,
         '</div>',
       ].join(''),

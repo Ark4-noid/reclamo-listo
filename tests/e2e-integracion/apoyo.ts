@@ -116,7 +116,12 @@ export async function scan(page: Page, info: TestInfo, name: string): Promise<vo
   expect.soft(result.violations.filter(v => v.impact === 'serious' || v.impact === 'critical'), name).toEqual([]);
 }
 
-/** Valid image with a filename that exercises the server's unknown-document fake. */
+/**
+ * A real photo that is not a document: a drawn landscape (gradient sky, sun and hills, no text).
+ * It must not reuse the bytes of a demo document: the fake classifier recognizes those by content
+ * before it looks at the filename, so a ticket renamed «paisaje.png» is still a ticket.
+ */
+export const RUTA_PAISAJE = 'tests/fixtures/paisaje.png';
 export function unknownPhoto() {
-  return { name: 'paisaje.png', mimeType: 'image/png', buffer: readFileSync(RUTA_TICKET) };
+  return { name: 'paisaje.png', mimeType: 'image/png', buffer: readFileSync(RUTA_PAISAJE) };
 }

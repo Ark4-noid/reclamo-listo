@@ -38,7 +38,7 @@ export function PantallaEscalado({ caso }: Props) {
         </Tarjeta>
         <div className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-6 lg:self-start">
           <Tarjeta>
-            <AdjuntosTramite casoId={caso.id} documentos={escalamiento.documentos} titulo="h2" idTitulo="titulo-adjuntar" />
+            <AdjuntosTramite casoId={caso.id} tienda={hechos.tienda} documentos={escalamiento.documentos} titulo="h2" idTitulo="titulo-adjuntar" />
           </Tarjeta>
           <Tarjeta>
             <PasosTramite pasos={escalamiento.pasos} titulo="h2" idTitulo="titulo-pasos" />
