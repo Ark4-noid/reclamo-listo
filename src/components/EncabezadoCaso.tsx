@@ -1,5 +1,6 @@
 import { ChipEstado, type EstadoChip } from '@/components/ui/ChipEstado';
 import { BarraPasos } from './BarraPasos';
+import { BotonSonido } from './sonido/BotonSonido';
 
 type Props = {
   tienda: string | null;
@@ -11,7 +12,7 @@ type Props = {
 
 /**
  * Subencabezado de una página de caso, bajo el encabezado común (MarcoSitio): título del caso, chip de estado
- * y barra de cuatro pasos. En escritorio, título y chip a la izquierda y la barra a la derecha, en una línea.
+ * con el botón para silenciar los sonidos y barra de cuatro pasos. En escritorio, título y chip a la izquierda y la barra a la derecha, en una línea.
  * No es un segundo <header>: el banner de la página es el del marco.
  */
 export function EncabezadoCaso({ tienda, chip, paso, completo }: Props) {
@@ -22,6 +23,7 @@ export function EncabezadoCaso({ tienda, chip, paso, completo }: Props) {
           {tienda ? `Reclamo a ${tienda}` : 'Tu reclamo'}
         </p>
         {chip && <ChipEstado estado={chip} />}
+        <BotonSonido />
       </div>
       <BarraPasos actual={paso} completo={completo} />
     </div>
