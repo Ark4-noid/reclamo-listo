@@ -1,4 +1,6 @@
-@import "tailwindcss";
+/* Tailwind solo busca clases en src/. Sin esto revisa toda la carpeta del proyecto (docs, tests, capturas) y,
+   en `next dev`, cualquier archivo nuevo ahí (una captura de las pruebas) recompila los estilos y el servidor. */
+@import "tailwindcss" source("..");
 @import "./tokens.css";
 
 /* dark: sigue al sistema, igual que tokens.css. Dentro de [data-theme="light"] no aplica.
