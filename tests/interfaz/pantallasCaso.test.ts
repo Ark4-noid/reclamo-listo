@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { EstadoCaso } from '@/contracts';
 import { casoEjemplo } from '@/fakes/casoEjemplo';
-import { CHIP_DE_VISTA, pasoDeVista, vistaDelCaso, type VistaCaso } from '@/components/caso/vistaCaso';
+import { CHIP_DE_VISTA, chipDelCaso, pasoDeVista, vistaDelCaso, type VistaCaso } from '@/components/caso/vistaCaso';
 import { plazosVisibles } from '@/components/caso/plazosVisibles';
 import { TRAMITE, bajadaEscalamiento } from '@/components/escalamiento/tramite';
 
@@ -31,6 +31,17 @@ describe('vista, chip y paso del subencabezado', () => {
       seguimiento: 'te-toca', escalado: 'te-toca', resuelto: 'resuelto', error: 'problema',
     };
     expect(CHIP_DE_VISTA).toEqual(esperado);
+  });
+
+  it('B3: mientras el equipo espera una respuesta de la persona, el chip es «Te toca a ti» y no «Con un problema»', () => {
+    // Elegir el cobro: el servidor guarda la pausa como un error con pregunta.
+    expect(chipDelCaso('error', true)).toBe('te-toca');
+    // Datos del vuelo: la corrida todavía no parte.
+    expect(chipDelCaso('equipo', true)).toBe('te-toca');
+    // Un error de verdad sigue marcado como problema, y el resto no cambia.
+    expect(chipDelCaso('error', false)).toBe('problema');
+    for (const v of Object.keys(CHIP_DE_VISTA) as VistaCaso[]) expect(chipDelCaso(v, false)).toBe(CHIP_DE_VISTA[v]);
+    for (const v of ['enviado', 'resuelto', 'cargando'] as const) expect(chipDelCaso(v, true)).toBe(CHIP_DE_VISTA[v]);
   });
 
   it('la barra marca el paso del boceto: equipo 2, aprobación 3, enviado 4 (terminado)', () => {

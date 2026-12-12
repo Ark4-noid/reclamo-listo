@@ -113,6 +113,10 @@ test('revísalo tú: sin señal clara, la persona elige el cobro y la vía del b
   // Nada viene marcado: no se reclama sin selección explícita.
   await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Reclamar estos cobros' })).toBeDisabled();
+  // QA del 12-12, B3: elegir el cobro es un paso normal. El encabezado dice «Te toca a ti», no «Con un problema».
+  await expect(page.locator('main [data-estado="te-toca"]').first()).toHaveText('Te toca a ti');
+  await expect(page.locator('main [data-estado="problema"]')).toHaveCount(0);
+  await expect(page.locator('main')).not.toContainText('Con un problema');
   await sinInfraccionesSerias(page);
   await page.getByRole('checkbox', { name: /Cine Demo/ }).check();
   await page.getByRole('button', { name: 'Reclamar estos cobros' }).click();

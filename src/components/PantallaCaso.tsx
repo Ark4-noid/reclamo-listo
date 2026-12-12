@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { ESTADOS_ENVIADOS, type CodigoError } from '@/contracts';
 import { EnlaceBoton } from '@/components/ui/EnlaceBoton';
-import { CHIP_DE_VISTA, pasoDeVista, vistaDelCaso } from './caso/vistaCaso';
+import { chipDelCaso, pasoDeVista, vistaDelCaso } from './caso/vistaCaso';
 import { Kicker } from './caso/Kicker';
 import { EncabezadoCaso } from './EncabezadoCaso';
 import { PantallaAprobacion } from './PantallaAprobacion';
@@ -86,7 +86,9 @@ export function PantallaCaso({ id, plazos = false }: Props) {
 
   const tienda = caso ? (caso.hechos?.tienda ?? caso.boleta?.tienda ?? null) : null;
   const { actual, completo } = pasoDeVista(vista);
-  const encabezado = <EncabezadoCaso tienda={tienda} chip={CHIP_DE_VISTA[vista]} paso={actual} completo={completo} />;
+  // B3: cuando el equipo espera una respuesta (elegir el cobro, los datos del vuelo), el chip dice «Te toca a ti».
+  const esperaPersona = (cobroPideAlgo(caso) && caso?.estado === 'error') || faltanDatosVuelo;
+  const encabezado = <EncabezadoCaso tienda={tienda} chip={chipDelCaso(vista, esperaPersona)} paso={actual} completo={completo} />;
 
   if (!caso) {
     return (
