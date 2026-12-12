@@ -7,6 +7,7 @@ import { SeccionDespues } from './SeccionDespues';
 import { SeccionEmpezar } from './SeccionEmpezar';
 import { SeccionEquipoGuia } from './SeccionEquipoGuia';
 import { SeccionMisCasosGuia } from './SeccionMisCasosGuia';
+import { SeccionKit } from './SeccionKit';
 import { SeccionPreguntas } from './SeccionPreguntas';
 import { SeccionPrivacidad } from './SeccionPrivacidad';
 import { SeccionQueEs } from './SeccionQueEs';
@@ -31,6 +32,7 @@ export function PantallaGuia({ config }: Props) {
           <VideoGuia />
           <SeccionQueEs />
           <SeccionEmpezar />
+          <SeccionKit />
           <SeccionCaminosGuia config={config} />
           <SeccionEquipoGuia />
           <SeccionCartaGuia />
