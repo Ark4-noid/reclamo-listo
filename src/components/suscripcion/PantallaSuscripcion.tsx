@@ -40,7 +40,8 @@ export function PantallaSuscripcion({ id }: Props) {
     return (
       <main className={PRINCIPAL}>
         <Tarjeta como="section" className="mx-auto grid w-full max-w-[560px] gap-4">
-          <CabezaEstado agente="coordinador"><ChipEstado estado="problema" /></CabezaEstado>
+          {/* No es un problema de la persona ni un error del equipo: el registro no está. Chip neutro, no el rojo. */}
+          <CabezaEstado agente="coordinador"><ChipEstado estado="inactivo" texto="No encontrada" /></CabezaEstado>
           <TituloPantalla>No encontramos esta suscripción.</TituloPantalla>
           <EnlaceBoton href="/suscripcion" bloque><BellRing aria-hidden /> Registrar una</EnlaceBoton>
         </Tarjeta>
