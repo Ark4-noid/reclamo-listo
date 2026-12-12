@@ -19,6 +19,7 @@ import { contenidoPlazos } from './plazos/contenidoPlazos';
 import { VistaPlazosCaso } from './plazos/VistaPlazosCaso';
 import { TableroEquipo } from './TableroEquipo';
 import { olvidarRelato } from './borrador';
+import { useSonidosCaso } from './sonido/useSonidosCaso';
 import { useCaso } from './useCaso';
 import { cobroPideAlgo } from './cobros/pideAlgo';
 import { VistaCobro } from './cobros/VistaCobro';
@@ -63,6 +64,8 @@ export function PantallaCaso({ id, plazos = false }: Props) {
   // También cuando la corrida terminó en FALTA_FECHA: el pase no traía fecha y se le pregunta a la persona.
   const faltanDatosVuelo = caso?.tipo === 'vuelo' && (caso.estado === 'recibido' || pideFechaVuelo(caso)) && preguntasVuelo(caso).length > 0;
   const vista = vistaDelCaso({ caso, hayError: error !== null && !faltanDatosVuelo, quiereResponder });
+  // Tres momentos con sonido: un agente termina, la carta está lista y el reclamo salió.
+  useSonidosCaso({ vista, eventos, runId: caso?.runId ?? null, enviado: envio.fase === 'hecho' });
 
   // Cada pantalla nueva empieza arriba.
   const pantalla = error && !faltanDatosVuelo ? 'error' : caso === null ? 'cargando' : caso.estado === 'recibido' ? 'procesando' : caso.estado;
