@@ -107,7 +107,9 @@ describe('EV-92 y escalamiento ampliado', () => {
       const aprobar = variante === 'real' ? crearMensajero({ buzonDemo: 'buzon-demo@reclamolisto.test', permitidos: [], urlBase: 'https://ejemplo.test' }).aprobarYEnviar : c.aprobarYEnviar;
       await aprobar(caso.id, 1, c.servicios);
       const carta = enviar.mock.calls.find(([m]) => m.claveIdempotencia.startsWith('correo:'))![0];
-      expect(carta.adjuntos?.map(a => a.nombre)).toEqual(tipo === 'cobro' ? ['reclamo.pdf'] : ['reclamo.pdf', variante === 'real' ? 'ticket.png' : 'ticket.jpg']);
+      // En un vuelo la foto es el pase de abordar: el adjunto se llama así, no «ticket».
+      const foto = tipo === 'vuelo' ? 'pase' : 'ticket';
+      expect(carta.adjuntos?.map(a => a.nombre)).toEqual(tipo === 'cobro' ? ['reclamo.pdf'] : ['reclamo.pdf', variante === 'real' ? `${foto}.png` : `${foto}.jpg`]);
       expect(leer).toHaveBeenCalledTimes(tipo === 'cobro' ? 0 : 1);
     }
   });

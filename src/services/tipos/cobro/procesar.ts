@@ -2,7 +2,7 @@
 // Preferimos no detectar a reclamar un cobro legítimo: sin una selección inequívoca, se pregunta.
 import {
   ErrorReclamo, Relato, type AgenteId, type AnalisisDerecho, type CanalReclamo, type Caso, type Cobro,
-  type Fecha, type Hechos,
+  type Fecha, type Hechos, type LecturaMovimientos,
 } from '@/contracts';
 import { diasEntre, fechaSinAnio, montoConMoneda, sumarDias } from '@/lib/fechas';
 import { detectarAnomalias, resolverViaCobro, type DeteccionCobros, type MovimientoCentavos, type SenalCobro } from '@/services/cobros';
@@ -15,7 +15,7 @@ import {
 } from './borde';
 import { esDuplicado } from './carta';
 import { normasDeVia, NORMAS_VIA } from './normas';
-import { plazosBanco } from './plazos';
+import { plazosBanco, textoPlazoSinAnio } from './plazos';
 
 export const SIN_CANAL_BANCO: CanalReclamo = {
   tipo: 'no_encontrado', correo: null, urlFormulario: null, nombreCanal: null, fuenteUrl: null, fuenteTitulo: null,
@@ -25,6 +25,27 @@ export const SIN_CANAL_BANCO: CanalReclamo = {
 
 const corto = (t: string, n: number) => (t.length <= n ? t : `${t.slice(0, n - 1)}…`);
 
+/** The reader only gets a second try if this much is left of its own window after the run's reserve. */
+export const MINIMO_REINTENTO_LECTOR_MS = 10_000;
+
+/**
+ * Why a reading left no charge to claim, or null if it left at least one. Counts and the branch name only:
+ * never a merchant, an amount or a date, so it can go to the logs.
+ */
+export function motivoSinCargos(lectura: LecturaMovimientos, filas: readonly MovimientoCentavos[]): string | null {
+  const positivas = filas.filter(f => f.montoCentavos > 0).length;
+  if (positivas > 0) return null;
+  const negativas = filas.filter(f => f.montoCentavos < 0).length;
+  const otraMoneda = lectura.movimientos.filter(m => m.moneda !== 'MXN').length;
+  const rama = !lectura.legible ? 'ilegible'
+    : !lectura.movimientos.length ? 'sin filas'
+      : negativas > 0 ? 'montos negativos'
+        : otraMoneda > 0 ? 'otra moneda'
+          : 'filas descartadas';
+  return `rama=${rama} · legible=${lectura.legible} · filasLector=${lectura.movimientos.length} · filasSaneadas=${filas.length}`
+    + ` · positivas=${positivas} · negativas=${negativas} · otraMoneda=${otraMoneda}`;
+}
+
 /** Filas que se guardan mientras la persona elige: nunca se reclaman sin su selección (§4, «revísalo tú»). */
 function candidatas(filas: readonly MovimientoCentavos[], deteccion: DeteccionCobros | null, sugeridas: readonly MovimientoCentavos[]): number[] {
   const desdeAnomalias = deteccion?.anomalias.flatMap(a => (a.tipo === 'duplicado' ? a.movimientos.slice(1) : [])) ?? [];
@@ -33,11 +54,12 @@ function candidatas(filas: readonly MovimientoCentavos[], deteccion: DeteccionCo
 }
 
 function cobroDe(filas: readonly MovimientoCentavos[], d: Pick<DeteccionCobros, 'anomalias'>, senalados: number[],
-  via: Cobro['via'], viaOrigen: Cobro['viaOrigen'], hoy: Fecha, fechaCorte: Fecha | null): Cobro {
+  via: Cobro['via'], viaOrigen: Cobro['viaOrigen'], hoy: Fecha, fechaCorte: Fecha | null, anioSupuesto: boolean): Cobro {
   const centavos = senalados.reduce((s, n) => s + (filas.find(f => f.n === n)?.montoCentavos ?? 0), 0);
   const base = {
     movimientos: filas.map(aMovimiento), anomalias: recortarAnomalias(d.anomalias), senalados, via, viaOrigen,
     montoReclamado: aPesos(centavos), limite: null, ...(fechaCorte ? { fechaCorte } : {}),
+    ...(anioSupuesto ? { anioSupuesto: true as const } : {}),
   } satisfies Cobro;
   return { ...base, limite: plazosBanco(base, hoy)?.plazos.find(p => p.plazo === 'aclaracion')?.vence ?? null };
 }
@@ -92,6 +114,7 @@ export async function procesarCobro(caso: Caso, contexto: ContextoTipo): Promise
   // 2. Filas: las ya leídas (la imagen se borra al terminar la primera corrida) o el Lector.
   let filas: MovimientoCentavos[];
   let fechaCorte: Fecha | null = caso.cobro?.fechaCorte ?? null;
+  let anioSupuesto = caso.cobro?.anioSupuesto === true;
   if (caso.cobro) {
     filas = caso.cobro.movimientos.map(deMovimiento);
   } else {
@@ -99,13 +122,29 @@ export async function procesarCobro(caso: Caso, contexto: ContextoTipo): Promise
     if (!imagen) throw new ErrorReclamo('CAPTURA_SIN_MOVIMIENTOS');
     await inicio('lector', 'Leyendo tu estado de cuenta');
     await paso('lector', 'Leo solo fecha, comercio y monto. No leemos tu número de cuenta ni tu saldo.', 'ver_imagen');
-    const lectura = await llamar('lector', TIEMPOS.lector, equipo => {
-      const leer = equipo.lectorMovimientos;
-      if (!leer) throw new ErrorReclamo('CAPTURA_SIN_MOVIMIENTOS');
-      return leer({ imagen, pais: 'MX' });
+    const leer = (intento: number) => llamar('lector', TIEMPOS.lector, equipo => {
+      const lector = equipo.lectorMovimientos;
+      if (!lector) throw new ErrorReclamo('CAPTURA_SIN_MOVIMIENTOS');
+      return lector({ imagen, pais: 'MX', ...(intento > 1 ? { intento } : {}) });
     });
-    if (!lectura.legible) throw new ErrorReclamo('CAPTURA_SIN_MOVIMIENTOS');
-    filas = filasSaneadas(lectura.movimientos, lectura.fechaCorte);
+    let lectura = await leer(1);
+    filas = lectura.legible ? filasSaneadas(lectura.movimientos, lectura.fechaCorte) : [];
+    // A reading without charges used to end here with no trace. Now the branch is logged (counts only, never
+    // content) and, if the run still has time for it, the reader gets one more try before giving up.
+    let motivo = motivoSinCargos(lectura, filas);
+    if (motivo && contexto.restante() - TIEMPOS.lector.reserva >= MINIMO_REINTENTO_LECTOR_MS) {
+      console.warn(`[cobro] lectura sin cargos · intento=1 · reintento · ${motivo}`);
+      seguir();
+      lectura = await leer(2);
+      filas = lectura.legible ? filasSaneadas(lectura.movimientos, lectura.fechaCorte) : [];
+      motivo = motivoSinCargos(lectura, filas);
+      if (!motivo) console.warn('[cobro] lectura sin cargos · intento=2 · recuperada');
+      else console.warn(`[cobro] lectura sin cargos · intento=2 · ${motivo}`);
+    } else if (motivo) {
+      console.warn(`[cobro] lectura sin cargos · intento=1 · sin tiempo para reintentar · ${motivo}`);
+    }
+    if (motivo) throw new ErrorReclamo('CAPTURA_SIN_MOVIMIENTOS');
+    anioSupuesto = lectura.anioSupuesto === true;
     fechaCorte = lectura.fechaCorte && filas.every(f => f.fecha <= lectura.fechaCorte!) && lectura.fechaCorte <= hoy ? lectura.fechaCorte : null;
     await resultado('lector', `Leí ${filas.length} movimientos`, []);
   }
@@ -138,7 +177,7 @@ export async function procesarCobro(caso: Caso, contexto: ContextoTipo): Promise
     const d = { anomalias: (r.deteccion?.anomalias ?? []).filter(a => a.tipo !== 'senalado') };
     const sugeridas = [...sugeridasDelRelato(positivas, senal), ...(r.error?.movimientos ?? [])];
     const pendiente = cobroDe(positivas, d, candidatas(positivas, r.deteccion, sugeridas),
-      viaProvisional.via, viaProvisional.viaOrigen, hoy, fechaCorte);
+      viaProvisional.via, viaProvisional.viaOrigen, hoy, fechaCorte, anioSupuesto);
     guardarParcial({ cobro: pendiente });
     const repetidos = d.anomalias.filter(a => a.tipo === 'duplicado').length;
     await resultado('coordinador', repetidos ? `Encontré ${repetidos} posible${repetidos === 1 ? '' : 's'} repetido${repetidos === 1 ? '' : 's'}. Revísalo tú` : 'Revísalo tú: elige el cobro');
@@ -152,12 +191,12 @@ export async function procesarCobro(caso: Caso, contexto: ContextoTipo): Promise
 
   // 4. Vía: la dice la persona o su relato. Si no, se pregunta con el nombre del comercio.
   if (!conocida) {
-    guardarParcial({ cobro: cobroDe(deteccion.movimientos, deteccion, deteccion.senalados, viaProvisional.via, viaProvisional.viaOrigen, hoy, fechaCorte) });
+    guardarParcial({ cobro: cobroDe(deteccion.movimientos, deteccion, deteccion.senalados, viaProvisional.via, viaProvisional.viaOrigen, hoy, fechaCorte, anioSupuesto) });
     throw new ErrorReclamo('FALTA_RECONOCE_COMERCIO');
   }
   const via = resolverViaCobro({ reconoceComercio: conocida.valor, origen: conocida.origen });
   if (!via.resultado) throw new ErrorReclamo('FALTA_RECONOCE_COMERCIO');
-  const cobro = cobroDe(deteccion.movimientos, deteccion, deteccion.senalados, via.resultado.via, via.resultado.viaOrigen, hoy, fechaCorte);
+  const cobro = cobroDe(deteccion.movimientos, deteccion, deteccion.senalados, via.resultado.via, via.resultado.viaOrigen, hoy, fechaCorte, anioSupuesto);
   guardarParcial({ cobro });
   seguir();
 
@@ -169,7 +208,9 @@ export async function procesarCobro(caso: Caso, contexto: ContextoTipo): Promise
   const limite = cobro.limite ?? sumarDias(fechaOperacion, 90);
   await paso('derechos', aclaracion?.certeza === 'confirmada' ? 'Cuento 90 días naturales desde la fecha de corte.'
     : 'Sin fecha de corte: cuento 90 días desde la operación, como estimación.', 'calcular_plazo');
-  await resultado('derechos', `Aclaración con tu banco: hasta el ${fechaSinAnio(limite)}`);
+  await resultado('derechos', cobro.anioSupuesto
+    ? textoPlazoSinAnio(limite, hoy)
+    : `Aclaración con tu banco: hasta el ${fechaSinAnio(limite)}`);
 
   const comercio = cobro.movimientos.find(m => cobro.senalados.includes(m.n))!.comercio;
   const ids = NORMAS_VIA[cobro.via];
@@ -187,6 +228,7 @@ export async function procesarCobro(caso: Caso, contexto: ContextoTipo): Promise
     explicacionSimple: via.resultado.texto.slice(0, 400),
     advertencias: [
       ...(aclaracion?.certeza === 'estimada' ? ['Estimación conservadora: sin fecha de corte contamos desde la operación; no cierra ninguna vía.'] : []),
+      ...(cobro.anioSupuesto ? ['Tu estado de cuenta no muestra el año: confirma con tu banco las fechas de los cargos.'] : []),
       ...(cobro.via === 'banco' && plazos?.suspensionPago ? [plazos.suspensionPago.slice(0, 200)] : []),
     ].slice(0, 3),
     origen: 'reglas',

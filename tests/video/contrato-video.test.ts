@@ -9,8 +9,10 @@ const RAIZ = join(__dirname, '..', '..');
 const VIDEO = join(RAIZ, 'scripts', 'video');
 
 type Bloque = { id: string; inicio: number; fin: number; voz: string };
-type Pieza = { archivo?: string; encaje?: string; fondo?: string; camara?: { t: number; x: number; y: number; w: number }[] };
-type Conf = { animacion?: string; piezas?: Pieza[]; huecos?: Record<string, unknown> };
+type Camara = { t: number; escala: number; fx: number; fy: number };
+type Toma = { archivo: string; desde?: number; velocidad?: number | 'ajustar'; camara?: Camara[] };
+type Pieza = { archivo?: string; encaje?: string; escena?: string; tomas?: Record<string, Toma>; audio?: string; opcional?: boolean };
+type Conf = { animacion?: string; piezas?: Pieza[] };
 
 /** El elemento i del arreglo, o falla la prueba. */
 function en<T>(xs: readonly T[], i: number): T {
@@ -47,8 +49,12 @@ const tomas = JSON.parse(readFileSync(join(VIDEO, 'tomas.json'), 'utf8')) as {
   bloques: Record<string, Conf>;
 };
 const anclas = JSON.parse(readFileSync(join(VIDEO, 'anclas.json'), 'utf8')) as Record<string, Record<string, { palabra: string }>>;
-const PAGINAS: Record<string, string> = { B: 'b-promesa', C2: 'c2-agentes', C3: 'c3-ley', D: 'd-por-dentro', E: 'e-cinco-caminos', G: 'g-como-lo-hicimos' };
-const DURACIONES: Record<string, number> = { B: 5, C2: 20, C3: 7, D: 20, E: 14, G: 8 };
+const PAGINAS: Record<string, string> = {
+  B: 'b-promesa', C1: 'c1-pedir', C2: 'c2-agentes', C3: 'c3-aprobar', C4: 'c4-resultado', D: 'd-por-dentro',
+  E: 'e-cinco-caminos', G: 'g-como-lo-hicimos', H: 'h-cierre',
+};
+const DURACIONES: Record<string, number> = { B: 5, C1: 9, C2: 20, C3: 7, C4: 11, D: 20, E: 14, G: 8, H: 6 };
+const render = readFileSync(join(VIDEO, 'render.py'), 'utf8');
 
 describe('contrato del video', () => {
   const bloques = bloquesDelGuion();
@@ -69,9 +75,10 @@ describe('contrato del video', () => {
 
   it('las animaciones tienen página y duran lo que dice el guion', () => {
     for (const [id, pagina] of Object.entries(PAGINAS)) {
-      // B, D, E y G son el bloque entero; C2 y C3 son el fondo de la toma del teléfono
-      const fondos = (conf(id).piezas ?? []).map(p => p.fondo);
-      expect(conf(id).animacion === id || fondos.includes(id)).toBe(true);
+      // B, D, G y H son el bloque entero; C1 a C4 y E son escenas que ponen las tomas reales en el marco de teléfono
+      const escenas = (conf(id).piezas ?? []).map(p => p.escena);
+      expect(conf(id).animacion === id || escenas.includes(id)).toBe(true);
+      expect(render).toContain(`"${id}": "${pagina}"`);
       const html = readFileSync(join(VIDEO, 'animaciones', `${pagina}.html`), 'utf8');
       expect(html).toContain(`RL.registrar({ id: '${id}', dur: ${DURACIONES[id]}`);
       const b = bloques.find(x => x.id === id);
@@ -90,28 +97,28 @@ describe('contrato del video', () => {
     }
   });
 
-  it('los huecos de E son los cinco caminos de la animación', () => {
+  it('las tomas de E son los cinco caminos de la animación', () => {
     const html = readFileSync(join(VIDEO, 'animaciones', 'e-cinco-caminos.html'), 'utf8');
-    const huecos = Object.keys(conf('E').huecos ?? {});
-    for (const id of huecos) expect(html).toContain(`id: '${id}'`);
-    expect(huecos).toHaveLength(5);
+    const caminos = Object.keys(en(conf('E').piezas ?? [], 0).tomas ?? {});
+    for (const id of caminos) expect(html).toContain(`id: '${id}'`);
+    expect(caminos).toHaveLength(5);
   });
 
-  it('C2 conserva la forma que lee el grabador y C3 acerca la cámara dentro del cuadro', () => {
-    const c2 = en(conf('C2').piezas ?? [], 0);
-    expect(c2.archivo).toBe('c2.mp4');
-    expect(c2.encaje).toBe('telefono');
-    const c3 = en(conf('C3').piezas ?? [], 0);
-    const claves = c3.camara ?? [];
-    // con fondo, la cámara se mueve solo sobre la mitad del teléfono (780 × 1080); sin fondo, sobre el cuadro entero
-    const lienzo = c3.fondo ? 780 : 1920;
+  it('las escenas usan los archivos que deja el grabador y la cámara de C3 no sale del teléfono', () => {
+    const toma = (id: string) => en(conf(id).piezas?.filter(p => p.escena === id) ?? [], 0).tomas?.telefono;
+    expect(toma('C1')?.archivo).toBe('c1.mp4');
+    expect(toma('C2')?.archivo).toBe('c2.mp4');
+    expect(toma('C3')?.archivo).toBe('c3.mp4');
+    expect(toma('C4')?.archivo).toBe('c4.mp4');
+    const claves = toma('C3')?.camara ?? [];
     expect(claves.length).toBeGreaterThanOrEqual(2);
     for (const k of claves) {
-      expect(k.w).toBeGreaterThan(0);
-      expect(k.x).toBeGreaterThanOrEqual(0);
-      expect(k.y).toBeGreaterThanOrEqual(0);
-      expect(k.x + k.w).toBeLessThanOrEqual(lienzo);
-      expect(k.y + (k.w * 1080) / lienzo).toBeLessThanOrEqual(1080);
+      expect(k.escala).toBeGreaterThanOrEqual(1);
+      expect(k.escala).toBeLessThanOrEqual(2);
+      for (const f of [k.fx, k.fy]) {
+        expect(f).toBeGreaterThanOrEqual(0);
+        expect(f).toBeLessThanOrEqual(1);
+      }
     }
   });
 
@@ -122,7 +129,7 @@ describe('contrato del video', () => {
     };
     const norma = caso.normas.find(n => n.id === caso.derecho.normaPrincipal);
     if (!norma) throw new Error('el caso no tiene su norma principal');
-    const html = readFileSync(join(VIDEO, 'animaciones', 'c3-ley.html'), 'utf8');
+    const html = readFileSync(join(VIDEO, 'animaciones', 'c3-aprobar.html'), 'utf8');
     const numero = /artículo (\d+)/.exec(norma.cita)?.[1] ?? '';
     expect(html).toContain(`Artículo ${numero}`);
     expect(html).toContain(norma.resumen);

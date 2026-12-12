@@ -17,7 +17,7 @@ describe('lector de movimientos', () => {
   });
 
   it('real y fábrica usan el modelo principal, esquema limitado, imagen y señal de corrida', async () => {
-    const modelo = modeloEnOrden({ objeto: lectura });
+    const modelo = modeloEnOrden({ objeto: { ...lectura, anioVisible: true } });
     const { c, eventos } = contexto();
     const agentes = crearAgentes({ main: modelo, fast: modelo });
     expect(await agentes.lectorMovimientos!({ imagen, pais: 'MX' }, c)).toEqual(lectura);
@@ -118,7 +118,12 @@ describe('lector de movimientos', () => {
     expect(fallo).toMatchObject({ codigo: 'ERROR_INTERNO', agente: 'lector', seRecupera: true });
     expect(String(fallo)).not.toContain(secreto);
     expect(fallo).not.toHaveProperty('cause');
-    const invalido = modeloEnOrden({ objeto: { ...lectura, titular: secreto } });
+    // A field the schema does not know is dropped, never kept: the reading survives without it.
+    const campoDeMas = modeloEnOrden({ objeto: { ...lectura, titular: secreto } });
+    const leida = await crearLectorMovimientos(campoDeMas)({ imagen, pais: 'MX' }, contexto().c);
+    expect(leida).not.toHaveProperty('titular');
+    expect(JSON.stringify(leida)).not.toContain(secreto);
+    const invalido = modeloEnOrden({ objeto: { legible: 'sí', movimientos: secreto } });
     const datos = await crearLectorMovimientos(invalido)({ imagen, pais: 'MX' }, contexto().c).catch((e: unknown) => e);
     expect(datos).toMatchObject({ codigo: 'DATOS_INVALIDOS' });
     expect(String(datos)).not.toContain(secreto);

@@ -6,6 +6,7 @@ import {
 import type { Env, EnvFalso } from '@/lib/env';
 import type { RepositorioEntradas } from './persistencia';
 import { clasificarConTope, type ClasificarConSenal } from './clasificador';
+import { clasificarConRapido, type OpcionesJev } from './jev';
 import { ConfirmacionPendiente } from './http';
 
 type BanderasEntrada = Pick<Env | EnvFalso,
@@ -26,12 +27,17 @@ interface OpcionesEntradas {
   clasificar: ClasificarConSenal;
   banderas: BanderasEntrada;
   contenedor: Contenedor;
+  /** Clasificador rápido (Jev). null: bandera apagada o sin clave, clasifica solo Claude. */
+  jev?: OpcionesJev | null;
 }
 
-export function crearServicioEntradas({ repo, clasificar, banderas, contenedor }: OpcionesEntradas) {
+export function crearServicioEntradas({ repo, clasificar, banderas, contenedor, jev = null }: OpcionesEntradas) {
   return {
     async crear(foto: ArchivoFoto, nombreArchivo: string, zonaHoraria?: string) {
-      let clasificacion = await clasificarConTope(clasificar, { imagen: foto, nombreArchivo, zonaHoraria });
+      // Primero Jev (tope propio de 3 s); si duda, Claude con su presupuesto completo de 8 s.
+      let { clasificacion } = await clasificarConRapido({ imagen: foto, zonaHoraria }, {
+        jev, claude: () => clasificarConTope(clasificar, { imagen: foto, nombreArchivo, zonaHoraria }),
+      });
       if (!documentoHabilitado(clasificacion.tipo, banderas)) {
         clasificacion = { ...clasificacion, tipo: 'otro', confianza: 0 };
       }

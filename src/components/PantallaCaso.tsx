@@ -24,7 +24,8 @@ import { cobroPideAlgo } from './cobros/pideAlgo';
 import { VistaCobro } from './cobros/VistaCobro';
 import { EnviadoCobro } from './cobros/EnviadoCobro';
 import { hoyEn } from '@/lib/fechas';
-import { preguntasVuelo } from '@/services/vuelos/datos';
+import { pideFechaVuelo, preguntasVuelo } from '@/services/vuelos/datos';
+import { AerolineaNoDisponible } from './vuelo/AerolineaNoDisponible';
 import { AprobacionVuelo } from './vuelo/AprobacionVuelo';
 import { PreguntasVuelo } from './vuelo/PreguntasVuelo';
 
@@ -37,7 +38,6 @@ type Props = {
 // Contenido a lo ancho del marco: máximo 1120 px y margen de 16, 24 o 32 px (docs/spec/v2/02-ui-responsiva.md §1).
 const CONTENEDOR = 'mx-auto flex w-full overflow-x-clip max-w-[1120px] flex-col gap-5 px-4 pt-3 pb-12 md:px-6 lg:gap-8 lg:px-8 lg:pt-4 lg:pb-16';
 
-/** `/caso/[id]`: una sola página que cambia según el estado del caso. */
 /** En un vuelo, «no pudimos leer el ticket» no aplica: lo que falta es una foto del pase de abordar. */
 function errorDelTipo(caso: { tipo: string }, error: { codigo: CodigoError; mensaje: string }) {
   return caso.tipo === 'vuelo' && error.codigo === 'BOLETA_ILEGIBLE'
@@ -45,6 +45,7 @@ function errorDelTipo(caso: { tipo: string }, error: { codigo: CodigoError; mens
     : error;
 }
 
+/** `/caso/[id]`: una sola página que cambia según el estado del caso. */
 export function PantallaCaso({ id, plazos = false }: Props) {
   const { caso, eventos, estadoConexion, seguimientoPrevisto, error, envio, aprobar, aplicarCaso, responder, reintentar } = useCaso(id);
   // «¿Ya te respondieron?»: pasa a la pregunta de seguimiento sin esperar la fecha.
@@ -59,7 +60,8 @@ export function PantallaCaso({ id, plazos = false }: Props) {
   }, [yaEnviado]);
 
   // C8 · Vuelos: mientras faltan datos, el FALTAN_DATOS del motor no es un problema para la persona.
-  const faltanDatosVuelo = caso?.tipo === 'vuelo' && caso.estado === 'recibido' && preguntasVuelo(caso).length > 0;
+  // También cuando la corrida terminó en FALTA_FECHA: el pase no traía fecha y se le pregunta a la persona.
+  const faltanDatosVuelo = caso?.tipo === 'vuelo' && (caso.estado === 'recibido' || pideFechaVuelo(caso)) && preguntasVuelo(caso).length > 0;
   const vista = vistaDelCaso({ caso, hayError: error !== null && !faltanDatosVuelo, quiereResponder });
 
   // Cada pantalla nueva empieza arriba.
@@ -120,7 +122,11 @@ export function PantallaCaso({ id, plazos = false }: Props) {
   let contenido;
   // C8 · Vuelos: datos que faltan antes de la corrida (el motor ve FALTAN_DATOS mientras tanto).
   if (faltanDatosVuelo) {
-    contenido = <PreguntasVuelo caso={caso} onRespondido={() => void reintentar()} />;
+    // Una ronda por versión de datos: tras FALTA_FECHA la pregunta de la fecha empieza limpia (sin el candado del envío anterior).
+    contenido = <PreguntasVuelo key={caso.versionDatos} caso={caso} onRespondido={() => void reintentar()} />;
+  } else if (error && caso.tipo === 'vuelo' && error.codigo === 'CAMINO_NO_DISPONIBLE') {
+    // C8: pase leído de una aerolínea que no está en la lista de canales; no es una foto ilegible.
+    contenido = <AerolineaNoDisponible />;
   } else if (error) {
     contenido = (
       <PantallaError error={errorDelTipo(caso, error)} onReintentar={reintentar}>

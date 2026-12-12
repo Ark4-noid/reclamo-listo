@@ -13,6 +13,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "humo": "tsx scripts/humo.ts",
+    "evaluar-movimientos": "tsx scripts/evaluar-movimientos.ts",
     "caso": "tsx scripts/caso.ts",
     "retirar-avisos": "tsx scripts/retirar-avisos.ts",
     "e2e": "playwright test",
@@ -31,6 +32,7 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "resend": "6.43.2",
+    "sharp": "0.35.6",
     "zod": "4.6.7"
   },
   "devDependencies": {
