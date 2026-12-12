@@ -1,6 +1,6 @@
 import { parrafosSolicitud, type Persona, type SolicitudCancelacion } from '@/contracts';
 import { fechaLarga } from '@/lib/fechas';
-import { NotaFlujo } from '../flujos/NotaFlujo';
+import { NotaAgente } from '../marca/NotaAgente';
 import { HojaPapel } from '../ui/HojaPapel';
 
 /** `persona` nula: suscripción `preparada`, todavía sin nombre ni correo para firmar. */
@@ -26,9 +26,9 @@ export function HojaSolicitud({ solicitud, persona }: Props) {
           <p className="mt-8 text-muted">Firma con tu nombre y tu correo.</p>
         )}
       </HojaPapel>
-      <NotaFlujo agente="revisor" tam={40} className="text-[15px]">
+      <NotaAgente agente="revisor" tam={40} className="text-[15px]">
         <b>Solicitud estándar</b> · datos iguales a tu captura · sin datos de pago
-      </NotaFlujo>
+      </NotaAgente>
     </div>
   );
 }

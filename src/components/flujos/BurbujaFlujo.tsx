@@ -25,9 +25,9 @@ function conCursiva(pregunta: ReactNode, destacada?: string): ReactNode {
 }
 
 /**
- * Burbuja de pregunta de los flujos fuera de maqueta (versión local de `BurbujaAgente`, que crea el bloque A en
- * paralelo): el personaje en un círculo con su tinte y la pregunta en una burbuja de papel.
- * En celular el personaje va arriba; desde 640 px, a la izquierda.
+ * Burbuja con la pregunta que titula una pantalla (cobros y vuelos): el personaje en un círculo con su tinte y
+ * la pregunta, que es el H1, en una burbuja de papel. No es `BurbujaAgente` (marca/): esa lleva texto corrido, no
+ * el título de la pantalla ni su foco. En celular el personaje va arriba; desde 640 px, a la izquierda.
  */
 export function BurbujaFlujo({ agente, pregunta, destacada, bajada, idTitulo, refTitulo }: Props) {
   return (
