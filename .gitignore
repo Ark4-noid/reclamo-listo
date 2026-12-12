@@ -1,6 +1,6 @@
+
 # Secretos: nunca se suben
-.env
-.env.*
+.env*
 !.env.example
 
 # Dependencias y compilación
@@ -9,24 +9,22 @@ node_modules/
 out/
 .vercel/
 coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# Resultados de pruebas
 test-results/
 playwright-report/
-*.tsbuildinfo
-.vercel
-.env*
-!.env.example
+
+# Herramientas locales de agentes (Orca, Engram)
+.worktreeinclude
 .atl/
 
-# Video sources and recordings stay outside Git.
+# Video: renders, cuadros, voz y tomas van fuera de git (scripts/video/README.md)
 *.mp4
 *.wav
 *.webm
 .video-production-runs.json*
-
-# Next
-next-env.d.ts
-
-# Video: renders, cuadros, voz y tomas van fuera de git (scripts/video/README.md)
 video-salida/
 scripts/video/**/__pycache__/
 scripts/video/**/*.mp3
