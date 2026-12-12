@@ -2,7 +2,7 @@
 
 import { ChevronDown, Download, FlaskConical } from 'lucide-react';
 import type { Caso } from '@/contracts';
-import { fechaSinAnio, hoyEn } from '@/lib/fechas';
+import { fechaSinAnio, hoyEn, monto } from '@/lib/fechas';
 import { clasesBoton } from '@/components/ui/clasesBoton';
 import { EnlaceCaso } from './caso/EnlaceCaso';
 import { Kicker } from './caso/Kicker';
@@ -33,11 +33,22 @@ export function PantallaEnviado({ caso, onYaRespondieron }: Props) {
   const tramite = TRAMITE[escalamiento.organismo];
   const fechaRecordatorio = fechaSinAnio(hoyEn(caso.pais, new Date(seguimiento.programadoPara)));
   const plazos = plazosVisibles(caso);
+  // Lo que está en juego (dirección v2 §4.7): el precio del producto en los reclamos por producto. Nunca «recuperado».
+  const enJuego = (caso.tipo === 'defecto' || caso.tipo === 'retracto') && hechos.precio !== null ? hechos.precio : null;
 
   return (
     <div className="grid animate-aparecer items-start gap-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-8">
       <div className="flex min-w-0 flex-col gap-5 lg:gap-7">
         <TituloPantalla>Listo. Tu reclamo fue enviado.</TituloPantalla>
+        {enJuego !== null && (
+          <section aria-labelledby="titulo-en-juego" className="flex flex-col gap-1.5">
+            <h2 id="titulo-en-juego" className="font-sans text-[15px] font-bold tracking-normal text-muted">En juego con {hechos.tienda}</h2>
+            <p className="font-display text-[2.75rem] leading-none font-extrabold tracking-display tabular-nums lg:text-6xl">
+              {monto(enJuego, hechos.moneda)} <span className="font-sans text-lg font-bold tracking-normal text-muted">{hechos.moneda}</span>
+            </p>
+            {hechos.producto && <p className="text-[15px] text-muted">Lo que pagaste por {hechos.producto}.</p>}
+          </section>
+        )}
         <LineaTiempo
           hitos={[
             { estado: 'hecho', cuando: cuandoSeEnvio(envio.enviadoEn ?? caso.actualizadoEn, caso.pais, new Date()), texto: `Carta enviada a ${envio.para}` },
