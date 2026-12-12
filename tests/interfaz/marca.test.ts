@@ -3,8 +3,11 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const tokens = readFileSync('src/app/tokens.css', 'utf8');
-const globales = readFileSync('src/app/globals.css', 'utf8');
+/** Lee una fuente con saltos de línea \n: en Windows, core.autocrlf la deja en disco con CRLF. */
+const leer = (ruta: string): string => readFileSync(ruta, 'utf8').replace(/\r\n/g, '\n');
+
+const tokens = leer('src/app/tokens.css');
+const globales = leer('src/app/globals.css');
 
 function archivos(dir: string): string[] {
   return readdirSync(dir).flatMap(n => {
@@ -66,7 +69,7 @@ describe('sin blancos escritos a mano (EV-35)', () => {
     const usos = archivos('src')
       .filter(f => /\.(tsx?|css)$/.test(f))
       .flatMap(f =>
-        readFileSync(f, 'utf8')
+        leer(f)
           .split('\n')
           .map((l, i) => ({ f, i: i + 1, l }))
           .filter(({ l }) => /\b(text-white|bg-white)\b/.test(l)),
@@ -80,12 +83,12 @@ describe('sin colores fijos en los estilos de marca', () => {
   const hojas = archivos('src').filter(f => f.endsWith('.css') && !f.endsWith('tokens.css'));
 
   it('ningún var(--ui-*) lleva un color de respaldo escrito a mano', () => {
-    const usos = hojas.filter(f => /var\(--ui-[a-z0-9-]+,\s*#/i.test(readFileSync(f, 'utf8')));
+    const usos = hojas.filter(f => /var\(--ui-[a-z0-9-]+,\s*#/i.test(leer(f)));
     expect(usos).toEqual([]);
   });
 
   it('el anillo de «Aprobar y enviar» sale de --ui-accent, no de un rgb fijo', () => {
-    for (const f of hojas) expect(readFileSync(f, 'utf8'), f).not.toMatch(/rgb\(255 122 89/);
+    for (const f of hojas) expect(leer(f), f).not.toMatch(/rgb\(255 122 89/);
     expect(globales).toMatch(/\.rl-btn--aprobar \{[^}]*color-mix\(in srgb, var\(--ui-accent\) 30%, transparent\)/);
   });
 
@@ -101,14 +104,14 @@ describe('sin colores fijos en los estilos de marca', () => {
 
 describe('favicon (EV-36)', () => {
   it('public/icono.svg es el ticket de la marca en tinta sobre coral', () => {
-    const icono = readFileSync('public/icono.svg', 'utf8');
+    const icono = leer('public/icono.svg');
     expect(icono).toContain('fill="#FF7A59"');
     expect(icono).toContain('fill="#1B1A17"');
   });
 });
 
 describe('personajes del equipo (marca 2.0)', () => {
-  const personajes = readFileSync('src/components/marca/Personaje.tsx', 'utf8');
+  const personajes = leer('src/components/marca/Personaje.tsx');
   const agentes = ['coordinador', 'escucha', 'lector', 'derechos', 'detective', 'redactor', 'revisor'];
   for (const agente of agentes) {
     it(`${agente} tiene dibujo, color y tinte en los dos modos`, () => {
