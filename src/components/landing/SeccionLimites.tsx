@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { EncabezadoSeccion } from './EncabezadoSeccion';
 import { Seccion } from './Seccion';
-import { CONFIANZA, NOTA_LIMITES } from './textosLanding';
+import { CONFIANZA } from './textosLanding';
 import css from './landing.module.css';
 
 /** Confianza: los límites de siempre, una frase por columna. */
@@ -30,7 +30,6 @@ export function SeccionLimites() {
           </div>
         ))}
       </div>
-      <p className={css.pie}>{NOTA_LIMITES}</p>
     </Seccion>
   );
 }

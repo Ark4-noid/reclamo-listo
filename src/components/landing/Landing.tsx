@@ -1,30 +1,29 @@
 import type { ConfigEntrada } from '../entrada/motorEntrada';
+import { CarruselReclamos } from './CarruselReclamos';
+import { EscenasHeroe } from './EscenasHeroe';
 import { MovimientoLanding } from './MovimientoLanding';
-import { SeccionCaminos } from './SeccionCaminos';
-import { SeccionCarta } from './SeccionCarta';
 import { SeccionCierre } from './SeccionCierre';
-import { SeccionComo } from './SeccionComo';
 import { SeccionEquipo } from './SeccionEquipo';
 import { SeccionLimites } from './SeccionLimites';
+import { SeccionPestanas } from './SeccionPestanas';
+import { ALCANCE } from './textosLanding';
 import css from './landing.module.css';
 
 type Props = { config: ConfigEntrada };
 
 /**
- * La landing debajo de la entrada (decisión 2 de docs/diseno/decisiones-alineacion.md): manifiesto, equipo,
- * cómo trabaja, carta, para qué sirve, confianza y cierre. Una idea por bloque. Las secciones son del servidor;
- * el movimiento lo pone MovimientoLanding, que busca los `data-revela` y no pinta nada.
+ * La landing debajo de la entrada: las escenas ilustradas que enmarcan el héroe, las pestañas por tipo de reclamo,
+ * la cinta de cosas que se reclaman, el equipo y su hilo, la confianza y el cierre. Una idea por bloque.
+ * Las secciones son del servidor; el movimiento lo pone MovimientoLanding, que busca las marcas `data-*`.
  */
 export function Landing({ config }: Props) {
   return (
     <div className={css.landing} data-landing>
-      <p className={css.manifiesto} data-revela>
-        No es un chat. Es un <em className="rl-em">equipo</em> que revisa cada dato y escribe por ti.
-      </p>
+      <EscenasHeroe />
+      <p className={css.alcance}>{ALCANCE}</p>
+      <SeccionPestanas config={config} />
+      <CarruselReclamos config={config} />
       <SeccionEquipo />
-      <SeccionComo />
-      <SeccionCarta />
-      <SeccionCaminos config={config} />
       <SeccionLimites />
       <SeccionCierre />
       <MovimientoLanding />
