@@ -164,7 +164,9 @@ export function crearMensajeroFalso(o: OpcionesMensajeroFalso): { aprobarYEnviar
         caso = await deps.casos.guardar(casoId, { seguimiento });
       }
 
-      caso = await deps.casos.guardar(casoId, { estado: 'enviado' });
+      // Igual que el mensajero real: la queja queda con el nombre firmado y la fecha del envío.
+      const escalamiento = escalamientoTrasEnvio(caso);
+      caso = await deps.casos.guardar(casoId, { estado: 'enviado', ...(escalamiento ? { escalamiento } : {}) });
       return { caso, pasos: pasosDe(caso) };
     } finally {
       await deps.casos.soltarCandadoEnvio(casoId, candado);
