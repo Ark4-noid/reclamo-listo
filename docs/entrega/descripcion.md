@@ -1,6 +1,6 @@
 # Descripción de la entrega — Reclamo Listo
 
-> **Vigente, corregido el 12-12-2026.** Texto para «Mi equipo» (Deskathon 2026, equipo Shinsekai), cotejado con el código de `main` (`99022d3`). Las capacidades disponibles dependen de las banderas del despliegue. Detalle y límites: [arquitectura técnica](../tecnica/arquitectura.md).
+> **Vigente, cotejado el 12-12-2026 con `main` (`b210f34`, PR #125).** Texto para «Mi equipo» (Deskathon 2026, equipo Shinsekai). Las capacidades disponibles dependen de las banderas del despliegue. Detalle y límites: [arquitectura técnica](../tecnica/arquitectura.md).
 
 ## Texto para pegar
 
@@ -9,6 +9,7 @@
 **Qué problema resuelve.** Cuando una compra sale mal, reclamar es un trámite que casi nadie termina. Hay que saber qué ley aplica, a quién escribirle, cómo decirlo y hasta cuándo se puede. Reclamo Listo no te explica cómo reclamar: prepara el reclamo por ti y te acompaña hasta el final.
 
 **Cómo se usa.** Subes una foto y cuentas qué pasó, por escrito o con una nota de voz. La app reconoce qué tipo de caso es:
+
 - un ticket o una compra con problema;
 - una suscripción o prueba gratis que quieres cancelar a tiempo;
 - un vuelo retrasado o cancelado;
@@ -36,6 +37,8 @@ Son siete roles, no siete llamadas a modelos por cada caso: el Coordinador usa c
 **No es asesoría legal.** La carta cita lo que dispone la ley y lo que la persona solicita. No promete resultados.
 
 **Más información.** Guía completa con video: https://reclamo-listo-omega.vercel.app/guia
+
+**Para probar sin documentos propios.** El [kit de la guía](https://reclamo-listo-omega.vercel.app/guia#kit-pruebas) ofrece «Probar este caso»: carga imagen y relato de compra, suscripción, vuelo o cobro. Incluye Plazos, pase sin fecha y zip descargable con instrucciones. La landing, la guía, Cómo funciona y Privacidad usan encabezado y pie sin barra lateral; la navegación de los casos está dentro de la app.
 
 Hecho con Next.js 15, Vercel AI SDK v5 con modelos de Anthropic, Upstash Redis, Resend y ElevenLabs.
 

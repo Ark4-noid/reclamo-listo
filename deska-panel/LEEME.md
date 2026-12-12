@@ -1,6 +1,6 @@
 # Panel de Deska «Mis reclamos»
 
-> **Vigente, corregido el 12-12-2026.** Paquetes cotejados con `main` (`99022d3`): Mis reclamos `0.1.2`, Plazos del consumidor `0.1.1`. Este documento explica los archivos y las pruebas disponibles. La carga, el envío y la aprobación del Marketplace se comprueban en Deska; no se deducen del repositorio. [Arquitectura y límites actuales](../docs/tecnica/arquitectura.md).
+> **Vigente, cotejado el 12-12-2026 con `main` (`b210f34`).** Mis reclamos `0.1.2`, Plazos del consumidor `0.1.1`. Este documento explica los archivos y las pruebas disponibles. La carga, el envío y la aprobación del Marketplace se comprueban en Deska; no se deducen del repositorio. [Arquitectura y límites actuales](../docs/tecnica/arquitectura.md).
 
 Panel comunitario para Deska que muestra el estado de los reclamos hechos con Reclamo Listo.
 La carpeta que se carga en Deska es **`deska-panel/mis-reclamos/`** (la que tiene `panel.json`).
@@ -32,7 +32,7 @@ Requiere la aplicación de escritorio de Deska y una cuenta.
 ## Probarlo dentro de Deska
 
 1. Recién cargado debe decir **«Pega aquí el enlace de tu reclamo»**.
-2. Abre el caso de demo en el navegador, llega a la pantalla «Enviado» y toca **«Copiar enlace»**.
+2. Abre un [ejemplo de compra](https://reclamo-listo-omega.vercel.app/app?ejemplo=compra) con datos ficticios, llega a la pantalla de envío y toca **«Copiar enlace»**. Aprobar genera correo real al buzón de prueba; no lo repitas solo para obtener el enlace. También puedes recuperar el caso desde «Mis casos».
 3. Pega el enlace en «Agregar reclamo» y toca **Agregar**. Debe aparecer la fila **{producto} — {tienda}** con su chip de estado (ícono y palabra) y el texto del estado.
 4. Cambia el estado del caso (por ejemplo, con `FOLLOWUP_SECONDS=60` espera a que pase a «Toca revisar»). El panel consulta cada 60 s mientras está a la vista y al volver a mostrarse: la fila debe cambiar sola, al chip «Te toca a ti» con la línea coral a la izquierda.
 5. Cierra y vuelve a abrir Deska: el reclamo debe seguir en la lista.

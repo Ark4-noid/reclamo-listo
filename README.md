@@ -2,7 +2,7 @@
 
 **Sube una foto. Revisa tu carta. Aprueba el envío.**
 
-Reclamo Listo te ayuda a reclamar por una compra en México. Subes una foto y cuentas qué pasó, con texto o voz. La app lee el documento, calcula con código, busca las normas y el canal de la empresa, y prepara el reclamo. Tú lo revisas y apruebas. Después puedes seguir el caso y recibir los pasos para escalarlo.
+Reclamo Listo te ayuda a preparar reclamos de consumo en México. Subes una foto y cuentas qué pasó, con texto o voz. La app lee el documento, calcula con código, busca las normas y el canal de la empresa, y prepara el reclamo. Tú lo revisas y apruebas. Después puedes seguir el caso y recibir los pasos para escalarlo.
 
 > **Demostración:** el correo sale de verdad, pero la carta va a un buzón de prueba. Las copias y los avisos solo llegan a destinatarios permitidos. No es asesoría legal. La queja ante Profeco o Condusef la presentas tú.
 
@@ -18,6 +18,8 @@ Sin documentos propios: descarga los PNG y copia los relatos del **[kit para el 
 o hazlo desde la **[guía de la app](https://reclamo-listo-omega.vercel.app/guia#kit-pruebas)**. Todo junto, con el **[paso a paso](demo/kit/PASO-A-PASO.md)**: **[kit-reclamo-listo.zip](https://reclamo-listo-omega.vercel.app/demo/kit/kit-reclamo-listo.zip)**.
 Incluye compra con falla, suscripción, vuelo (con y sin fecha), cobro repetido y Plazos. Todos los datos son ficticios;
 puedes llegar a las preguntas o revisar el trabajo del equipo sin aprobar ningún envío.
+
+En la guía, **«Probar este caso»** abre la app con el documento y el relato cargados. También puedes usar los enlaces **Ticket · Suscripción · Vuelo · Cobro** bajo la entrada de la [landing](https://reclamo-listo-omega.vercel.app) o de `/app`. Para Plazos, elige **«Solo guardar mis plazos»** después de cargar el ticket. No necesitas descomprimir el kit para usar estos ejemplos.
 
 ## Qué puedes hacer
 
@@ -133,4 +135,14 @@ La app no lee tu correo, no confirma por sí sola la respuesta de la empresa y n
 
 ![Entrada de Reclamo Listo](docs/capturas/marca2/entrada-1440-claro.png)
 
-Más capturas: [`docs/capturas/marca2/`](docs/capturas/marca2/). Para entender la implementación empieza por la [arquitectura vigente](docs/tecnica/arquitectura.md). Para conocer cómo trabajó el equipo, lee [metodología](docs/metodologia.md). El [inventario](docs/README.md) conserva y fecha las especificaciones y revisiones del hackathon como documentos históricos.
+![Landing con entrada única y ejemplos](docs/capturas/marca2/landing-1440-claro.png)
+
+La landing, la guía, Cómo funciona y Privacidad usan encabezado y pie sin barra lateral. La app y los casos conservan su navegación propia. Títulos Instrument Serif, tinta, papel y coral de acento: [tokens y rutas implementados](docs/tecnica/arquitectura.md#interfaz-marca-y-rutas).
+
+Más capturas y su procedencia: [registro de capturas](docs/capturas/README.md). Para entender la implementación empieza por la [arquitectura vigente](docs/tecnica/arquitectura.md). Para conocer cómo trabajó el equipo, lee [metodología](docs/metodologia.md). El [inventario por archivo](docs/README.md) conserva y fecha las especificaciones y revisiones del hackathon como documentos históricos.
+
+Para verificar los enlaces relativos y las imágenes de todos los Markdown versionados, sin instalar dependencias:
+
+```sh
+node scripts/verificar-enlaces-docs.mjs
+```
