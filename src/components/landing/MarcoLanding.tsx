@@ -20,11 +20,11 @@ export function MarcoLanding({ children }: { children: ReactNode }) {
         Saltar al contenido
       </a>
       <header className="border-b border-line bg-bg">
-        <div className="mx-auto flex w-full max-w-[1120px] flex-wrap items-center gap-x-2 px-4 py-1.5 md:px-6 lg:px-8 lg:py-3">
+        <div className="mx-auto flex w-full max-w-[1120px] flex-nowrap items-center gap-x-2 px-3 py-1.5 min-[400px]:px-4 md:px-6 lg:px-8 lg:py-3">
           <Link href="/" aria-label="Reclamo Listo, inicio" className="inline-flex min-h-11 shrink-0 items-center no-underline">
-            <Logo />
+            <Logo className="max-[379px]:[&>span:last-child]:text-[1.05rem]" />
           </Link>
-          <Accesos className="ml-auto" />
+          <Accesos className="ml-auto flex-nowrap" />
         </div>
       </header>
       <div id="contenido" tabIndex={-1} className="flex-1 outline-none">

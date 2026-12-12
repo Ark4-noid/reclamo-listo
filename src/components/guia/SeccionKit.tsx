@@ -25,10 +25,14 @@ export function SeccionKit() {
         copia el relato en «Escribirlo» o dilo en «Hablarlo». Puedes recorrer los cuatro caminos y Plazos en unos cinco minutos.
       </p>
       <p className="text-muted">
-        Los documentos y sus datos son ficticios. No apruebes envíos para probarlos. La compra usa el nombre
+        Los documentos y sus datos son ficticios. Si apruebas una carta, llega a un buzón de prueba, nunca a la empresa. La compra usa el nombre
         de Coppel para encontrar su canal; no es un comprobante real ni tiene relación con la tienda.
         Los caminos disponibles dependen de esta demostración.
       </p>
+      <a href="/demo/kit/kit-reclamo-listo.zip" download className="rl-btn rl-btn--primary justify-self-start">
+        Descargar todo el kit (.zip)
+      </a>
+      <p className="text-sm text-muted">Trae las imágenes, los relatos y un paso a paso para recorrer los cuatro caminos y Plazos.</p>
       <div className="divide-y divide-line">
         {casos.map(caso => (
           <article key={caso.id} aria-labelledby={`kit-${caso.id}`} className="grid min-w-0 gap-5 py-6 sm:grid-cols-[140px_minmax(0,1fr)]">

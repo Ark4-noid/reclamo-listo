@@ -3,6 +3,8 @@ import Link from 'next/link';
 export const NOTA_DEMOSTRACION = 'Versión de demostración: los correos van a un buzón de prueba, no a las empresas.';
 export const AVISO_LEGAL_CORTO = 'Reclamo Listo no es un estudio de abogados y esto no es asesoría legal.';
 
+export const REPOSITORIO = 'https://github.com/Ark4-noid/reclamo-listo';
+
 const ENLACE = 'inline-flex min-h-11 min-w-11 items-center font-bold text-text underline underline-offset-4';
 
 type Props = {
@@ -10,7 +12,7 @@ type Props = {
   conMisCasos?: boolean;
 };
 
-/** Pie común: Guía, Cómo funciona, Privacidad, la nota del buzón de prueba y el aviso legal. */
+/** Pie común: Guía, Cómo funciona, Privacidad, el kit de prueba, el código, la nota del buzón de prueba y el aviso legal. */
 export function Pie({ conMisCasos = false }: Props) {
   return (
     <footer className="border-t border-line text-sm text-muted">
@@ -25,6 +27,12 @@ export function Pie({ conMisCasos = false }: Props) {
           <Link href="/privacidad" className={ENLACE}>
             Privacidad
           </Link>
+          <Link href="/guia#kit-pruebas" className={ENLACE}>
+            Kit de prueba
+          </Link>
+          <a href={REPOSITORIO} className={ENLACE} target="_blank" rel="noopener noreferrer">
+            Código en GitHub
+          </a>
           {conMisCasos && (
             <Link href="/mis-casos" className={`${ENLACE} sm:hidden`}>
               Mis casos

@@ -1,0 +1,31 @@
+# Reclamo Listo · paso a paso para probarlo completo
+
+App: https://reclamo-listo-omega.vercel.app/app
+Todo es una demostración: los documentos y las personas son ficticios, y si apruebas una carta llega a un **buzón de prueba**, nunca a la empresa.
+
+## Antes de empezar
+En esta carpeta hay una imagen por camino y un relato en texto (`*-relato.txt`). En cada camino:
+1. Abre la app y toca **«Subir una foto»**. Elige la imagen del camino (o arrástrala, en el computador).
+2. Cuando te pida contar qué pasó, usa el relato:
+   - **«Escribirlo»**: copia y pega el texto del `.txt`;
+   - **«Hablarlo»**: toca el micrófono, lee el texto en voz alta y toca «Detener». La app transcribe la nota.
+3. Mira al equipo de 7 agentes de IA trabajar: leen el documento, buscan la ley, el canal de la empresa y redactan.
+4. Revisa la carta. Para aprobarla te pide un nombre y un correo, y recién ahí se envía (al buzón de prueba).
+5. En **«Mis casos»** queda el caso con su seguimiento y sus plazos.
+
+## Los cuatro caminos y Plazos
+
+| Camino | Imagen | Relato | Qué hace la app |
+|---|---|---|---|
+| Compra con falla | `ticket-coppel.png` | `compra-relato.txt` | Lee el ticket, cita la Ley Federal de Protección al Consumidor y redacta la carta de cambio. |
+| Prueba gratis | `bienvenida-cine-demo.png` | `suscripcion-relato.txt` (opcional) | Detecta la prueba de Cine Demo y el primer cobro. Ofrece avisarte antes del cobro o pedir la baja. |
+| Vuelo | `pase-aero-demo.png` | `vuelo-relato.txt` | Lee el pase y hace preguntas cortas: precio (1749), qué pasó, causa y qué prefieres. Redacta el reclamo a la aerolínea. |
+| Vuelo sin fecha | `pase-aero-demo-sin-fecha.png` | `vuelo-sin-fecha-relato.txt` | Igual que el anterior, pero además te pregunta la fecha que falta (responde 11/12/2026). |
+| Cobro repetido | `estado-cuenta-banco-demo.png` | `cobro-relato.txt` | Lee los movimientos, encuentra los dos cargos de Tienda Centro por $1,299 y te deja elegir el repetido. Redacta la aclaración al banco. |
+| Plazos | `ticket-coppel.png` | `plazos-relato.txt` (opcional) | Tras subir el ticket, toca **«Solo guardar mis plazos»**: muestra hasta cuándo puedes reclamar, sin carta. |
+
+## Bueno saber
+- Cada camino tarda entre 15 s y 90 s, según cuánto lea el equipo.
+- Si recargas a mitad de las preguntas del vuelo, la app recuerda tus respuestas.
+- Si nadie responde en el plazo, la app deja lista la queja ante Profeco para que **tú** la presentes.
+- Hay un máximo de subidas por hora para cuidar la demostración.

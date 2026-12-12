@@ -58,6 +58,8 @@ test.describe('Entrada única · escritorio', () => {
     await page.getByRole('button', { name: 'Escribirlo', exact: true }).click();
     const relato = page.getByRole('textbox', { name: 'Cuéntanos qué pasó' });
     await expect(relato).toBeFocused();
+    // Sin foto, el relato no basta para empezar: la tarjeta pide el documento.
+    await expect(page.getByText('Ahora sube la foto del ticket', { exact: false })).toHaveCount(0);
     await page.evaluate(() => {
       const datos = new DataTransfer();
       datos.setData('text/plain', 'Se rompió a la semana.');
