@@ -1,11 +1,12 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { z } from 'zod';
 import {
   AlarmClock, ArrowLeft, Ban, Banknote, CalendarClock, Clock, Cloud, Hourglass, Info, PlaneTakeoff, Timer, Users, Wrench,
   type LucideIcon,
 } from 'lucide-react';
-import type { AgenteId, Caso, RespuestasDatos } from '@/contracts';
+import { RespuestasDatos, type AgenteId, type Caso } from '@/contracts';
 import {
   OPCIONES_CAUSA, OPCIONES_DURACION, OPCIONES_ELECCION, preguntasPendientes, situacionParcial, type CampoVuelo,
 } from '@/services/vuelos/datos';
@@ -78,6 +79,27 @@ const PREGUNTA_DE: Record<CampoVuelo, AgenteId> = {
   eleccion: 'derechos',
 };
 
+const RespuestasLocales = RespuestasDatos.pick({
+  fechaVuelo: true, precioBoleto: true, tipoVuelo: true, minutosRetraso: true, causa: true, eleccion: true,
+});
+const ProgresoVuelo = z.strictObject({ locales: RespuestasLocales, historial: z.array(RespuestasLocales).max(5) });
+
+/** Keep only answers that the current case still needs, including conditional questions. */
+function respuestasVigentes(caso: Caso, respuestas: RespuestasDatos): RespuestasDatos {
+  const vigentes: RespuestasDatos = {};
+  for (const campo of ['fechaVuelo', 'precioBoleto', 'minutosRetraso', 'causa', 'eleccion'] as const) {
+    if (!preguntasPendientes(caso, vigentes).some(p => p.campo === campo)) continue;
+    if (campo === 'minutosRetraso') {
+      if (respuestas.tipoVuelo === 'cancelacion') vigentes.tipoVuelo = 'cancelacion';
+      else if (respuestas.tipoVuelo === 'retraso' && respuestas.minutosRetraso !== undefined) {
+        vigentes.tipoVuelo = 'retraso';
+        vigentes.minutosRetraso = respuestas.minutosRetraso;
+      }
+    } else if (respuestas[campo] !== undefined) Object.assign(vigentes, { [campo]: respuestas[campo] });
+  }
+  return vigentes;
+}
+
 /**
  * Vuelo: los datos que faltan (07 §5, R17). Una pregunta por pantalla; las respuestas se juntan aquí y
  * se envían de una vez, así el equipo trabaja una sola vez con todo.
@@ -85,17 +107,54 @@ const PREGUNTA_DE: Record<CampoVuelo, AgenteId> = {
 export function PreguntasVuelo({ caso, onRespondido }: Props) {
   const [locales, setLocales] = useState<RespuestasDatos>({});
   const [historial, setHistorial] = useState<RespuestasDatos[]>([]);
+  const [revision, setRevision] = useState<RespuestasDatos>({});
+  const [claveRestaurada, setClaveRestaurada] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /** DATOS_INVALIDOS con `campo`: se vuelve a esa pregunta, se marca y se enfoca. */
   const [errorCampo, setErrorCampo] = useState<{ campo: CampoVuelo; mensaje: string; valor?: RespuestasDatos[CampoVuelo] } | null>(null);
   const titulo = useRef<HTMLHeadingElement>(null);
   const enviado = useRef(false);
+  const completado = useRef<string | null>(null);
+  const clave = `rl:vuelo:preguntas:${caso.id}:${caso.versionDatos}`;
 
   const pendientes = preguntasPendientes(caso, locales);
   const actual = pendientes[0]?.campo ?? null;
   const total = historial.length + pendientes.length;
   const s = situacionParcial({ ...caso, respuestas: { ...caso.respuestas, ...locales } });
+
+  useEffect(() => {
+    if (claveRestaurada === clave) return;
+    let respuestas: RespuestasDatos = {};
+    let pasos: RespuestasDatos[] = [];
+    try {
+      const texto = window.localStorage.getItem(clave);
+      const progreso = ProgresoVuelo.safeParse(texto === null ? null : JSON.parse(texto));
+      if (progreso.success) {
+        respuestas = respuestasVigentes(caso, progreso.data.locales);
+        const filtrados = progreso.data.historial.map(paso => respuestasVigentes(caso, paso));
+        pasos = filtrados.filter((paso, i) => JSON.stringify(paso) !== JSON.stringify(filtrados[i + 1] ?? respuestas));
+      }
+    } catch { /* Storage can be unavailable or contain invalid JSON. */ }
+    setLocales(respuestas);
+    setHistorial(pasos);
+    setRevision({});
+    setErrorCampo(null);
+    setError(Object.keys(respuestas).length > 0 && preguntasPendientes(caso, respuestas).length === 0
+      ? 'Tus respuestas están guardadas. Intenta enviarlas de nuevo.' : null);
+    enviado.current = false;
+    completado.current = null;
+    setClaveRestaurada(clave);
+  }, [caso, clave, claveRestaurada]);
+
+  useEffect(() => {
+    // Wait for restoration before writing; never recreate a successfully submitted draft.
+    if (claveRestaurada !== clave || completado.current === clave) return;
+    try {
+      if (Object.keys(locales).length === 0 && historial.length === 0) window.localStorage.removeItem(clave);
+      else window.localStorage.setItem(clave, JSON.stringify({ locales, historial }));
+    } catch { /* Answers still work in memory when storage is unavailable. */ }
+  }, [clave, claveRestaurada, locales, historial]);
 
   useEffect(() => { titulo.current?.focus(); }, [actual]);
   // Después del título: el campo que falló se lleva el foco.
@@ -110,6 +169,8 @@ export function PreguntasVuelo({ caso, onRespondido }: Props) {
     setError(null);
     try {
       await enviarDatosVuelo(caso.id, respuestas, caso.versionDatos);
+      completado.current = clave;
+      try { window.localStorage.removeItem(clave); } catch { /* Submission must not depend on storage. */ }
       onRespondido();
     } catch (e) {
       enviado.current = false;
@@ -136,6 +197,7 @@ export function PreguntasVuelo({ caso, onRespondido }: Props) {
 
   function responder(cambio: RespuestasDatos) {
     setErrorCampo(null);
+    setRevision({});
     const siguiente = { ...locales, ...cambio };
     if (cambio.tipoVuelo === 'cancelacion') delete siguiente.minutosRetraso;
     setHistorial(h => [...h, locales]);
@@ -144,6 +206,7 @@ export function PreguntasVuelo({ caso, onRespondido }: Props) {
   }
 
   function atras() {
+    setRevision(locales);
     setLocales(historial[historial.length - 1] ?? {});
     setHistorial(h => h.slice(0, -1));
     setError(null);
@@ -181,7 +244,10 @@ export function PreguntasVuelo({ caso, onRespondido }: Props) {
         </div>
       ) : (
         <div className="grid gap-4">
-          <p className="text-[15px] font-bold text-muted">Pregunta {historial.length + 1} de {total}</p>
+          <div>
+            <p className="text-[15px] font-bold text-muted">Pregunta {historial.length + 1} de {total}</p>
+            <p className="text-sm text-muted">Tus respuestas se guardan en este dispositivo.</p>
+          </div>
           <BurbujaFlujo
             agente={PREGUNTA_DE[actual]}
             idTitulo="titulo-vuelo-pregunta"
@@ -195,11 +261,11 @@ export function PreguntasVuelo({ caso, onRespondido }: Props) {
             <p id={`campo-${actual}`} tabIndex={-1} role="alert" className="rl-aviso rl-aviso--error outline-none" data-error-campo={actual}>{errorFuera}</p>
           )}
           {actual === 'fechaVuelo' && (
-            <CampoFechaVuelo key="fecha" inicial={locales.fechaVuelo ?? (errorCampo?.campo === 'fechaVuelo' && typeof errorCampo.valor === 'string' ? errorCampo.valor : null)} errorExterno={errorDe('fechaVuelo')}
+            <CampoFechaVuelo key="fecha" inicial={locales.fechaVuelo ?? revision.fechaVuelo ?? (errorCampo?.campo === 'fechaVuelo' && typeof errorCampo.valor === 'string' ? errorCampo.valor : null)} errorExterno={errorDe('fechaVuelo')}
               onResponder={fechaVuelo => responder({ fechaVuelo })} />
           )}
           {actual === 'precioBoleto' && (
-            <CampoPrecio key="precio" inicial={locales.precioBoleto ?? (errorCampo?.campo === 'precioBoleto' && typeof errorCampo.valor === 'number' ? errorCampo.valor : null)} errorExterno={errorDe('precioBoleto')}
+            <CampoPrecio key="precio" inicial={locales.precioBoleto ?? revision.precioBoleto ?? (errorCampo?.campo === 'precioBoleto' && typeof errorCampo.valor === 'number' ? errorCampo.valor : null)} errorExterno={errorDe('precioBoleto')}
               onResponder={precioBoleto => responder({ precioBoleto })} />
           )}
           {actual === 'minutosRetraso' && (
@@ -207,6 +273,7 @@ export function PreguntasVuelo({ caso, onRespondido }: Props) {
               {OPCIONES_DURACION.map(o => (
                 <li key={o.id}>
                   <OpcionVuelo valor={o.id} titulo={o.titulo} detalle={o.detalle} Icono={ICONO_DURACION[o.id]}
+                    elegida={revision.tipoVuelo === o.tipo && (o.tipo === 'cancelacion' || revision.minutosRetraso === o.minutos)}
                     onElegir={() => responder(o.tipo === 'cancelacion' ? { tipoVuelo: 'cancelacion' } : { tipoVuelo: 'retraso', minutosRetraso: o.minutos! })} />
                 </li>
               ))}
@@ -217,7 +284,7 @@ export function PreguntasVuelo({ caso, onRespondido }: Props) {
               {OPCIONES_CAUSA.map(o => (
                 <li key={o.causa}>
                   <OpcionVuelo valor={o.causa} titulo={o.titulo} detalle={o.detalle} Icono={ICONO_CAUSA[o.causa]}
-                    elegida={locales.causa === o.causa} onElegir={() => responder({ causa: o.causa })} />
+                    elegida={(locales.causa ?? revision.causa) === o.causa} onElegir={() => responder({ causa: o.causa })} />
                 </li>
               ))}
             </ul>
@@ -227,7 +294,7 @@ export function PreguntasVuelo({ caso, onRespondido }: Props) {
               {OPCIONES_ELECCION.map(o => (
                 <li key={o.eleccion}>
                   <OpcionVuelo valor={o.eleccion} titulo={o.titulo} detalle={o.detalle} Icono={ICONO_ELECCION[o.eleccion]}
-                    elegida={locales.eleccion === o.eleccion} onElegir={() => responder({ eleccion: o.eleccion })} />
+                    elegida={(locales.eleccion ?? revision.eleccion) === o.eleccion} onElegir={() => responder({ eleccion: o.eleccion })} />
                 </li>
               ))}
             </ul>
