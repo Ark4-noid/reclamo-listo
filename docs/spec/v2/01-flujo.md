@@ -1,5 +1,7 @@
 # 01 · Flujo: entrada única y menos toques
 
+> **Nota del 12-12-2026: §2.1 está desactualizada.** El código (`src/components/entrada/ZonaFoto.tsx`) muestra un solo botón: «Tomar o subir una foto» en pantallas táctiles y «Subir una foto» con puntero fino, más la pista de arrastrar o pegar con Ctrl+V. No hay botón con `capture="environment"` ni enlace «Elegir de mis fotos», y la diferencia entre celular y escritorio se hace con CSS (`@media (pointer: coarse) and (not (any-pointer: fine))`), no con `matchMedia`. Manda el código.
+
 > **Modificado por la revisión:** conteo de toques (R19), suscripción en la primera visita (R7), lectura tolerante y aprobación (R5), completar datos y editar (R17), «parte solo» (R18). Ver [10-cambios-de-revision.md](10-cambios-de-revision.md), que manda sobre este documento.
 
 ## 1. Conteo de toques
