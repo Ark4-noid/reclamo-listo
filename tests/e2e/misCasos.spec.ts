@@ -120,6 +120,29 @@ test.describe('Mis casos', () => {
     }
   });
 
+  test('Envíame mis enlaces · un correo mal escrito no se envía: el campo lo dice y recibe el foco (N4)', async ({ page }) => {
+    await page.goto('/mis-casos');
+    let pedidos = 0;
+    page.on('request', r => { if (r.url().includes('/api/mis-enlaces')) pedidos += 1; });
+    const campo = page.getByLabel('Tu correo');
+    await campo.fill('mal escrito');
+    await page.getByRole('button', { name: 'Envíame mis enlaces' }).click();
+
+    await expect(campo).toHaveAttribute('aria-invalid', 'true');
+    await expect(campo).toBeFocused();
+    await expect(campo).toHaveAccessibleDescription(/Escribe un correo válido, por ejemplo nombre@correo\.com\./);
+    await expect(page.getByText(MENSAJE)).toHaveCount(0);
+    expect(pedidos).toBe(0);
+
+    // Al corregirlo, el error se va y el envío sale como siempre.
+    await campo.fill('nadie@example.com');
+    await expect(campo).not.toHaveAttribute('aria-invalid', 'true');
+    const respuesta = page.waitForResponse('**/api/mis-enlaces');
+    await campo.press('Enter');
+    expect((await respuesta).status()).toBe(202);
+    await expect(page.getByRole('status').filter({ hasText: MENSAJE })).toBeVisible();
+  });
+
   test('Este navegador no guarda la lista: lo explica', async ({ page }) => {
     await page.addInitScript(() => {
       Storage.prototype.setItem = () => { throw new DOMException('bloqueado', 'SecurityError'); };

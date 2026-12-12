@@ -31,3 +31,15 @@ describe('rótulo del paso que sigue a «Arrepentirme»', () => {
     expect(rotuloCartaArrepentimiento('CL')).toBe('Preparar mi carta de retracto');
   });
 });
+
+describe('«Envíame mis enlaces»: formato del correo (N4)', () => {
+  it('lo que no tiene forma de correo da un error y no promete nada', async () => {
+    const { ERROR_CORREO, errorDeCorreo } = await import('@/components/misCasos/correoEnlaces');
+    for (const malo of ['mal escrito', 'sin-arroba.com', 'a@b', '@correo.com', 'a b@correo.com', '']) {
+      expect(errorDeCorreo(malo), malo).toBe(ERROR_CORREO);
+    }
+    for (const bueno of ['nadie@example.com', '  mariana@example.com  ', 'a.b+c@sub.correo.cl']) {
+      expect(errorDeCorreo(bueno), bueno).toBeUndefined();
+    }
+  });
+});
