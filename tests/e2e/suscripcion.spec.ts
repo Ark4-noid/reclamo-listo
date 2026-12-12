@@ -155,6 +155,7 @@ test.describe('Suscripciones · «Cancela a tiempo» con servicios falsos', () =
       const buenas: DecidirRespuesta[] = [];
       for (const r of respuestas) {
         expect([200, 409], await r.text()).toContain(r.status());
+        expect(await r.text()).not.toContain(BUZON_DEMO);
         if (r.status() === 200) buenas.push(DecidirRespuesta.parse(await r.json()));
         else expect(await codigoDe(r)).toBe('ENVIO_EN_CURSO');
       }
@@ -162,7 +163,7 @@ test.describe('Suscripciones · «Cancela a tiempo» con servicios falsos', () =
 
       const enviada = (await hasta(request, id, ['solicitud_enviada'], 20)).suscripcion;
       expect(enviada.decision).toMatchObject({
-        opcion: 'cancelar', para: BUZON_DEMO, asunto: 'Solicitud de cancelación de mi suscripción a Cine Demo',
+        opcion: 'cancelar', para: 'buzon-de-prueba@example.invalid', asunto: 'Solicitud de cancelación de mi suscripción a Cine Demo',
         correo: { estado: 'hecho', clave: `cancelacion:${id}` },
       });
       for (const b of buenas) expect(b.suscripcion.decision).toEqual(enviada.decision);
@@ -335,7 +336,7 @@ test.describe('Suscripciones · «Cancela a tiempo» con servicios falsos', () =
       await expect(page.getByText(/En la vida real: el .+, un día antes del cobro\./)).toBeVisible();
       await expect(page.getByText('Cine Demo').first()).toBeVisible();
       await expect(page.getByText('$149.00').first()).toBeVisible();
-      await expect(page.getByText(`Te escribimos a ${PERSONA.correo}.`)).toBeVisible();
+      await expect(page.getByText('El aviso se envía al buzón de prueba.')).toBeVisible();
       expect(llamadasProcesar, 'la página llamó una sola vez a procesar').toHaveLength(1);
       expect(llamadasDecidir, 'CS-09: nada se decide solo').toHaveLength(0);
       await sinDesbordeHorizontal(page);
@@ -366,7 +367,7 @@ test.describe('Suscripciones · «Cancela a tiempo» con servicios falsos', () =
       const enviada = (await leer(page.request, id)).suscripcion;
       expect(enviada).toMatchObject({
         estado: 'solicitud_enviada',
-        decision: { opcion: 'cancelar', para: BUZON_DEMO, correo: { estado: 'hecho', clave: `cancelacion:${id}` } },
+        decision: { opcion: 'cancelar', para: 'buzon-de-prueba@example.invalid', correo: { estado: 'hecho', clave: `cancelacion:${id}` } },
       });
 
       // --- Solicitud enviada ---
@@ -376,7 +377,10 @@ test.describe('Suscripciones · «Cancela a tiempo» con servicios falsos', () =
       await expect(irACancelar).toHaveAttribute('target', '_blank');
       await expect(page.getByText(/Servicio de demostración: esta página de ayuda la publicamos nosotros\./)).toBeVisible();
       for (const paso of enviada.canal!.pasos) await expect(page.getByText(paso).first()).toBeVisible();
-      await expect(page.getByText(BUZON_DEMO).first()).toBeVisible();
+      expect(await (await page.request.get(`/api/suscripciones/${id}`)).text()).not.toContain(BUZON_DEMO);
+      await expect(page.getByText('Para: El buzón de prueba', { exact: true })).toBeVisible();
+      await expect(page.locator('body')).not.toContainText(BUZON_DEMO);
+      await expect(page.locator('body')).not.toContainText('buzon-de-prueba@example.invalid');
       await expect(page.getByText('Solicitud de cancelación de mi suscripción a Cine Demo').first()).toBeVisible();
       await expect(page.getByText(enviada.solicitud!.parrafoSolicitud).first()).toBeVisible();
       await expect(page.getByRole('link', { name: /¿Te cobraron igual\? Haz un reclamo/ })).toHaveAttribute('href', '/');

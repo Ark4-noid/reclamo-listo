@@ -150,7 +150,7 @@ describe('flujo completo con servicios falsos', () => {
     expect(primera.pasos.map(p => [p.paso, p.ok])).toEqual([['pdf', true], ['correo', true], ['seguimiento', true]]);
     expect(primera.caso).toMatchObject({
       estado: 'enviado',
-      envio: { modo: 'demo', para: 'buzon-demo@reclamolisto.test', cartaVersion: 1, correo: { estado: 'hecho', clave: `correo:${id}:v1` } },
+      envio: { modo: 'demo', para: 'buzon-de-prueba@example.invalid', cartaVersion: 1, correo: { estado: 'hecho', clave: `correo:${id}:v1` } },
       seguimiento: { programadoPara: '2026-12-18T15:00:00.000Z', respuesta: 'pendiente', aviso: { estado: 'hecho', clave: `aviso:${id}` } },
     });
     const [carta, aviso] = contenedor.correo.enviados;

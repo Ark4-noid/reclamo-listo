@@ -41,7 +41,7 @@ export function EnviadoCobro({ caso, onYaRespondieron }: Props) {
           hitos={[
             banco
               ? { estado: 'hecho', cuando, texto: envio.copiaALaPersona ? `Guardamos tu solicitud y te mandamos una copia a ${caso.persona.correo}` : 'Guardamos tu solicitud. Descárgala en PDF para presentarla.' }
-              : { estado: 'hecho', cuando, texto: `Carta enviada a ${envio.para}` },
+              : { estado: 'hecho', cuando, texto: 'Carta enviada al buzón de prueba' },
             banco
               ? { estado: 'pendiente', cuando: 'Ahora', texto: 'Preséntala en tu banco: su aplicación, su sitio o una sucursal.' }
               : { estado: 'pendiente', cuando: recordatorio, texto: textoRecordatorio(seguimiento) },
@@ -54,7 +54,7 @@ export function EnviadoCobro({ caso, onYaRespondieron }: Props) {
       <div className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-6 lg:self-start">
         <section aria-labelledby="titulo-correo-cobro" className="rl-card flex flex-col gap-1.5 p-4 text-[15px] break-words lg:p-5">
           <Kicker id="titulo-correo-cobro" className="mb-1">El correo que salió</Kicker>
-          <p><b>Para:</b> {envio.para} (buzón de prueba)</p>
+          <p><b>Para:</b> El buzón de prueba</p>
           <p><b>Asunto:</b> {envio.asunto}</p>
           <p><b>Adjuntos:</b> reclamo.pdf (sin tu captura)</p>
           {/* B2: solo se dice que hubo copia si de verdad salió hacia la persona. */}

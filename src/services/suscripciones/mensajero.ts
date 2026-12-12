@@ -104,7 +104,7 @@ function pasosDe(s: Suscripcion): PasoDecision[] {
   }];
   if (s.decision?.opcion === 'cancelar') {
     const hecho = s.decision.correo?.estado === 'hecho';
-    pasos.push({ paso: 'solicitud', ok: hecho, texto: hecho ? `Solicitud enviada a ${s.decision.para}` : 'Solicitud sin enviar' });
+    pasos.push({ paso: 'solicitud', ok: hecho, texto: hecho ? 'Solicitud enviada al buzón de prueba' : 'Solicitud sin enviar' });
   }
   return pasos;
 }

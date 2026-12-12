@@ -50,7 +50,7 @@ export function PantallaSolicitudEnviada({ suscripcion }: Props) {
       <div className="grid gap-4 lg:sticky lg:top-6">
         <Tarjeta como="section" className="grid gap-1.5 text-[15px] break-words" aria-labelledby="titulo-correo">
           <Kicker id="titulo-correo" className="mb-1">El correo que enviamos</Kicker>
-          {decision?.para && <p><b>Para:</b> {decision.para} <span className="text-muted">(buzón de prueba)</span></p>}
+          {decision?.para && <p><b>Para:</b> El buzón de prueba</p>}
           <p><b>Asunto:</b> {decision?.asunto ?? solicitud.asunto}</p>
           {persona && <p><b>Te responden a:</b> {persona.correo}</p>}
         </Tarjeta>

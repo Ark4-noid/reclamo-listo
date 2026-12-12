@@ -54,7 +54,7 @@ export function PantallaEnviado({ caso, onYaRespondieron }: Props) {
         )}
         <LineaTiempo
           hitos={[
-            { estado: 'hecho', cuando: cuandoSeEnvio(envio.enviadoEn ?? caso.actualizadoEn, caso.pais, new Date()), texto: `Carta enviada a ${envio.para}` },
+            { estado: 'hecho', cuando: cuandoSeEnvio(envio.enviadoEn ?? caso.actualizadoEn, caso.pais, new Date()), texto: 'Carta enviada al buzón de prueba' },
             { estado: 'pendiente', cuando: fechaRecordatorio, texto: textoRecordatorio(seguimiento) },
             { estado: 'eventual', cuando: 'Si no responden', texto: tramite.yaEscrito },
           ]}
@@ -70,7 +70,7 @@ export function PantallaEnviado({ caso, onYaRespondieron }: Props) {
         <section aria-labelledby="titulo-correo" className="rl-card flex flex-col gap-3 p-4 break-words lg:p-5">
           <h2 id="titulo-correo" className="text-[22px] leading-tight">El correo que salió</h2>
           <ListaPunteada>
-            <FilaPunteada etiqueta="Para">{envio.para} (buzón de prueba)</FilaPunteada>
+            <FilaPunteada etiqueta="Para">El buzón de prueba</FilaPunteada>
             <FilaPunteada etiqueta="Asunto">{envio.asunto}</FilaPunteada>
             <FilaPunteada etiqueta="Adjuntos">reclamo.pdf, {nombreFotoDe(caso.tipo)}.jpg</FilaPunteada>
             <FilaPunteada etiqueta="Te responden a">{caso.persona.correo}</FilaPunteada>
