@@ -13,6 +13,10 @@ describe('navegación del marco', () => {
     for (const d of DESTINOS) expect(volverDe(d.href)).toBeNull();
   });
 
+  it('la app y la guía tampoco: llevan el logo y los accesos', () => {
+    for (const ruta of ['/app', '/guia']) expect(volverDe(ruta)).toBeNull();
+  });
+
   it('un caso, una suscripción o unos plazos abiertos vuelven a «Mis casos»', () => {
     for (const ruta of ['/caso/abc', '/suscripcion/abc', '/plazos/abc']) {
       expect(volverDe(ruta)).toEqual({ href: '/mis-casos', etiqueta: 'Mis casos' });

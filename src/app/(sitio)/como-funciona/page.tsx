@@ -121,9 +121,12 @@ export default function ComoFunciona() {
         </Tarjeta>
       </div>
 
-      <div>
+      <div className="flex flex-wrap gap-3">
         <EnlaceBoton href="/" className="max-sm:w-full">
           Empezar con una foto
+        </EnlaceBoton>
+        <EnlaceBoton href="/guia" variante="secundario" className="max-sm:w-full">
+          Ver la guía completa
         </EnlaceBoton>
       </div>
     </main>

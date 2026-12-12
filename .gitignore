@@ -25,6 +25,8 @@ docs/capturas/v2-*/
 
 # Video: renders, cuadros, voz y tomas van fuera de git (scripts/video/README.md)
 *.mp4
+# Excepción: el video de la guía de uso (/guia), 720p liviano.
+!public/video/reclamo-listo.mp4
 *.wav
 *.webm
 .video-production-runs.json*

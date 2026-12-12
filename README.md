@@ -8,7 +8,8 @@ No es un chat: cuentas una vez, apruebas una vez y recibes el trámite hecho.
 
 - **Para quién:** cualquier persona que compró algo que falló, a la que le cobraron de más o le cancelaron un vuelo, y que no sabe qué ley la protege ni a quién escribirle.
 - **Producción:** <https://reclamo-listo-omega.vercel.app>
-- **Video de la entrega:** <!-- VIDEO -->
+- **Guía de uso y video:** <https://reclamo-listo-omega.vercel.app/guia> · el video también está en el repositorio: [`public/video/reclamo-listo.mp4`](public/video/reclamo-listo.mp4)
+- **La app, sin la landing:** <https://reclamo-listo-omega.vercel.app/app>
 - **Deskathon 2026**, tema «Agentes para todos». Equipo SHINSEKAI.
 
 > **Aviso.** Reclamo Listo no es un estudio de abogados y esto no es asesoría legal. En esta versión todos los correos van a un buzón de demostración: ninguna empresa real recibe nada.
