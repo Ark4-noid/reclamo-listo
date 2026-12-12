@@ -11,10 +11,17 @@
 </head>
 <body>
   <main>
-    <p id="fuera" class="aviso" role="status" hidden>Este panel funciona dentro de Deska.</p>
+    <p id="fuera" class="aviso" role="status" hidden><svg class="icono" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M12 8v5M12 16h.01"/></svg><span>Este panel funciona dentro de Deska.</span></p>
 
     <form id="formulario" class="formulario" novalidate>
-      <h1>Tus plazos</h1>
+      <div class="encabezado">
+        <!-- Derechos (tortuga con §), copiado de src/components/marca/Personaje.tsx. Decorativo: su nombre va en el texto. -->
+        <span class="avatar" aria-hidden="true"><svg class="pj" viewBox="0 0 120 120" focusable="false"><circle cx="60" cy="50" r="29" fill="#A6E0BE"/><g class="eye"><circle cx="48" cy="48" r="5" fill="#1B1A17"/><circle cx="49.7" cy="46.3" r="1.7" fill="#fff"/></g><g class="eye"><circle cx="72" cy="48" r="5" fill="#1B1A17"/><circle cx="73.7" cy="46.3" r="1.7" fill="#fff"/></g><ellipse cx="38" cy="58" rx="6" ry="3.5" fill="#FF8FA3" opacity=".45"/><ellipse cx="82" cy="58" rx="6" ry="3.5" fill="#FF8FA3" opacity=".45"/><path d="M54 60 Q60 66 66 60" fill="none" stroke="#1B1A17" stroke-width="3" stroke-linecap="round"/><path d="M16 114Q16 78 60 78Q104 78 104 114Z" fill="#3FA676"/><path d="M36 82l8 14-8 16M84 82l-8 14 8 16M44 96h32" fill="none" stroke="#7FCB9F" stroke-width="3" stroke-linecap="round"/><circle cx="60" cy="100" r="12" fill="#FFFCF6"/><text x="60" y="106.5" text-anchor="middle" font-family="Georgia,serif" font-size="18" font-weight="700" fill="#1B1A17">§</text></svg></span>
+        <div>
+          <h1>Tus <em>plazos</em></h1>
+          <p class="bajada">Derechos calcula cuánto plazo te queda.</p>
+        </div>
+      </div>
       <div class="fila-campos">
         <label>País
           <select id="pais" name="pais">
@@ -53,7 +60,7 @@
 
     <section class="consultas" aria-labelledby="titulo-consultas">
       <div class="cabecera">
-        <h2 id="titulo-consultas">Consultas de agentes</h2>
+        <h2 id="titulo-consultas">Consultas de <em>agentes</em></h2>
         <button id="borrar" type="button" class="secundario" hidden>Borrar</button>
       </div>
       <p id="sin-consultas" class="tenue">Cuando un agente de Deska use este panel, sus consultas aparecen aquí. Se guardan solo en este equipo.</p>

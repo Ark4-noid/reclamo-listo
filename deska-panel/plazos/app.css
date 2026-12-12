@@ -1,12 +1,40 @@
-/* Panel «Plazos del consumidor». Los colores vienen de las variables de Deska, que el SDK escribe en :root. */
+/* Panel «Plazos del consumidor», marca 2.0 de Reclamo Listo. Fondo, texto y bordes vienen de las
+   variables de Deska, que el SDK escribe en :root junto con color-scheme. Los colores de la marca
+   (la cursiva de los títulos, los chips de estado y el tinte de Derechos) siguen ese mismo modo con
+   light-dark(). El botón principal es de tinta: texto de Deska como fondo, fondo de Deska como texto. */
 
 :root {
   color-scheme: dark light;
-  /* Deska no trae un color de aviso: este ámbar solo marca el chip de «quedan pocos días». */
-  --pc-aviso: #d99a00;
+  /* Deska no deja cargar fuentes: si el equipo trae Instrument Serif se usa; si no, el respaldo del libro. */
+  --pc-serif: 'Instrument Serif', Georgia, 'Times New Roman', serif;
+  /* Respaldo para motores sin light-dark() (Chromium < 123): la paleta de Deska, que ya sigue su tema.
+     Un light-dark() sin soporte invalidaría el color al sustituir la variable, así que la versión
+     de marca va dentro de @supports. Sin ella los chips quedan sin color, con su ícono y su palabra. */
+  --pc-marca-texto: var(--deska-text);
+  --pc-toca-fg: var(--deska-text);
+  --pc-toca-bg: transparent;
+  --pc-toca-linea: var(--deska-text);
+  --pc-curso-fg: var(--deska-text);
+  --pc-curso-bg: transparent;
+  --pc-error-fg: var(--deska-danger);
+  --pc-error-bg: var(--deska-surface);
+  --pc-derechos-bg: transparent;
+}
+@supports (color: light-dark(white, black)) {
+  :root {
+    --pc-marca-texto: light-dark(#A83C24, #FF9C80);
+    --pc-toca-fg: light-dark(#A23A1C, #FFB39E);
+    --pc-toca-bg: light-dark(#FFE4DA, #3D1E14);
+    --pc-toca-linea: light-dark(#D9542F, #FF8A6B);
+    --pc-curso-fg: light-dark(#2E5BC9, #8FB4FF);
+    --pc-curso-bg: light-dark(#DEE8FD, #142A52);
+    --pc-error-fg: light-dark(#B4232A, #FF9A94);
+    --pc-error-bg: light-dark(#FDE4E3, #43161A);
+    --pc-derechos-bg: light-dark(#DDF1E5, #12331F);
+  }
 }
 
-* { box-sizing: border-box; }
+* { box-sizing: border-box; min-width: 0; }
 
 html, body { height: 100%; }
 
@@ -16,7 +44,7 @@ body {
   flex-direction: column;
   background: var(--deska-bg);
   color: var(--deska-text);
-  font: 13px/1.45 var(--deska-font-ui, system-ui, sans-serif);
+  font: 14px/1.45 var(--deska-font-ui, system-ui, sans-serif);
 }
 
 [hidden] { display: none !important; }
@@ -27,16 +55,46 @@ main {
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 12px;
+  gap: 16px;
+  padding: 14px 12px;
 }
 
-h1, h2, h3 { margin: 0; font-weight: 600; }
-h1 { font-size: 15px; }
-h2 { font-size: 13px; }
-h3 { font-size: 13px; }
+/* Títulos: serif 400, con la palabra que importa en cursiva y en el coral de texto. */
+h1, h2, h3 {
+  margin: 0;
+  font-family: var(--pc-serif);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+h1 { font-size: 28px; line-height: 1.05; }
+h2 { font-size: 21px; line-height: 1.1; }
+h3 { font-size: 19px; line-height: 1.15; }
+h1 em, h2 em { font-style: italic; color: var(--pc-marca-texto); }
 
-.formulario { display: flex; flex-direction: column; gap: 8px; }
+.formulario { display: flex; flex-direction: column; gap: 10px; }
+
+/* Derechos, el personaje que calcula los plazos: una sola vez, junto al título y con su nombre al lado. */
+.encabezado { display: flex; align-items: center; gap: 10px; margin-bottom: 2px; }
+.avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--pc-derechos-bg);
+}
+.pj { width: 40px; height: 40px; }
+.pj .eye { transform-box: fill-box; transform-origin: center; animation: parpadeo 4.6s infinite; }
+@keyframes parpadeo {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pj .eye { animation: none; }
+}
+.bajada { margin: 2px 0 0; color: var(--deska-text-secondary); }
 
 .fila-campos {
   display: grid;
@@ -48,124 +106,177 @@ h3 { font-size: 13px; }
 label {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  color: var(--deska-text-secondary);
+  gap: 3px;
+  color: var(--deska-text);
+  font-weight: 600;
+  font-size: 13px;
 }
 
 label.casilla {
   flex-direction: row;
   align-items: center;
-  gap: 6px;
-  color: var(--deska-text);
+  gap: 8px;
+  min-height: 36px;
+  font-weight: 400;
 }
+label.casilla input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--deska-text); }
 
-/* El token terciario no alcanza contraste AA de texto en temas claros: se usa el secundario. */
-.opcional { color: var(--deska-text-secondary); }
+/* El terciario de Deska no alcanza contraste AA de texto en temas claros: se usa el secundario. */
+.opcional { color: var(--deska-text-secondary); font-weight: 400; }
 
 input, select, button {
   font: inherit;
   color: inherit;
-  border-radius: var(--deska-radius-small, 6px);
 }
 
+/* Campos: radio de 10 px y un borde que llega a 3:1 frente al fondo (el secundario de Deska). */
 input:not([type="checkbox"]), select {
-  height: 30px;
-  min-width: 0;
+  width: 100%;
+  height: 36px;
   padding: 0 8px;
-  border: 1px solid var(--deska-border);
+  border: 1.5px solid var(--deska-text-secondary);
+  border-radius: 10px;
   background: var(--deska-surface);
   color: var(--deska-text);
+  font-weight: 400;
+  font-size: 14px;
 }
 
-button { cursor: pointer; }
+button { cursor: pointer; border-radius: 999px; }
 
+/* Botón principal: píldora de tinta. Uno solo en el panel. */
 #calcular {
   align-self: flex-start;
-  height: 32px;
-  padding: 0 16px;
+  min-height: 38px;
+  padding: 0 22px;
   border: 0;
-  background: var(--deska-accent);
-  color: var(--deska-on-accent);
-  font-weight: 600;
+  background: var(--deska-text);
+  color: var(--deska-bg);
+  font-weight: 700;
 }
 
 .secundario {
-  padding: 2px 8px;
-  border: 1px solid var(--deska-border);
+  min-height: 28px;
+  padding: 0 12px;
+  border: 1.5px solid var(--deska-text-secondary);
   background: transparent;
-  color: var(--deska-text-secondary);
+  color: var(--deska-text);
+  font-weight: 600;
+  font-size: 13px;
 }
 
 :focus-visible {
-  outline: 2px solid var(--deska-focus);
-  outline-offset: 1px;
+  outline: 3px solid var(--deska-focus);
+  outline-offset: 2px;
 }
 
-.mensaje { min-height: 1.45em; margin: 0; color: var(--deska-text-secondary); }
+.mensaje { margin: 0; color: var(--deska-text-secondary); }
+.mensaje:empty { display: none; }
 
+.icono {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Aviso de problema: ícono y frase, con el par de error del libro. */
 .aviso {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
   margin: 0;
-  padding: 8px 10px;
-  border: 1px solid var(--deska-border);
-  border-left: 3px solid var(--deska-danger);
-  border-radius: var(--deska-radius-small, 6px);
-  background: var(--deska-surface);
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--pc-error-bg);
+  color: var(--deska-text);
 }
+.aviso .icono { margin-top: 2px; color: var(--pc-error-fg); }
 
-.resultado { display: flex; flex-direction: column; gap: 8px; }
+.resultado { display: flex; flex-direction: column; gap: 10px; }
 
+/* Tarjeta de plazo: título en serif, la fecha como cifra y el chip con ícono y palabra. */
 .tarjeta {
-  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 14px;
   border: 1px solid var(--deska-border);
-  border-radius: var(--deska-radius, 10px);
+  border-radius: 16px;
   background: var(--deska-surface);
 }
-.tarjeta p { margin: 4px 0 0; overflow-wrap: anywhere; }
+.tarjeta p { margin: 0; overflow-wrap: anywhere; }
+/* Vence pronto: te toca a ti. La franja acompaña al chip, que lo dice con palabras. */
+.tarjeta.por_vencer { border-left: 4px solid var(--pc-toca-linea); }
 /* Plazo pasado: en gris, sin rojo (regla D7). */
 .tarjeta.vencido, .tarjeta.pudo_terminar { background: var(--deska-bg); }
-.tarjeta.vencido .fecha, .tarjeta.pudo_terminar .fecha { color: var(--deska-text-secondary); }
+.tarjeta.vencido .fecha, .tarjeta.pudo_terminar .fecha { color: var(--deska-text-secondary); font-size: 18px; }
 
-.cabeza { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.cabeza { align-self: stretch; }
 
-.fecha { font-weight: 600; }
+.fecha {
+  font-family: var(--pc-serif);
+  font-size: 22px;
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
 .pregunta { color: var(--deska-text); }
 
 .chip {
-  flex: none;
-  padding: 1px 8px;
-  border-radius: 999px;
-  border: 1px solid var(--deska-border);
-  color: var(--deska-text-secondary);
-  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 4px 12px 4px 8px;
+  border-radius: 14px;
+  font-weight: 700;
+  font-size: 13px;
+  line-height: 1.2;
 }
-.chip.pronto { border-color: var(--pc-aviso); color: var(--deska-text); }
+.chip.curso { background: var(--pc-curso-bg); color: var(--pc-curso-fg); }
+.chip.toca { background: var(--pc-toca-bg); color: var(--pc-toca-fg); }
+.chip.pasado { border: 1px solid var(--deska-border); color: var(--deska-text-secondary); }
 
 .tenue { margin: 0; color: var(--deska-text-secondary); }
-.ley { color: var(--deska-text-secondary); font-size: 12px; }
-.url { font-family: var(--deska-font-mono, monospace); user-select: all; overflow-wrap: anywhere; }
+.ley {
+  align-self: stretch;
+  padding-top: 8px;
+  border-top: 1px solid var(--deska-border);
+  color: var(--deska-text-secondary);
+  font-size: 13px;
+}
+li .ley { padding: 0; border: 0; }
+.url { font-family: var(--deska-font-mono, monospace); font-size: 12px; user-select: all; overflow-wrap: anywhere; }
 
-.pasos { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
+.pasos { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
 
 .consultas {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding-top: 10px;
+  gap: 8px;
+  padding-top: 14px;
   border-top: 1px solid var(--deska-border);
 }
 
-.cabecera { display: flex; justify-content: space-between; align-items: center; }
+.cabecera { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 
 .lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 
 .consulta {
-  padding: 8px 10px;
+  padding: 10px 12px;
   border: 1px solid var(--deska-border);
-  border-radius: var(--deska-radius-small, 6px);
+  border-radius: 14px;
   background: var(--deska-surface);
 }
 .consulta p { margin: 0; overflow-wrap: anywhere; }
-.consulta .titulo { font-weight: 600; }
+.consulta .titulo { font-weight: 700; }
+.consulta .tenue { font-size: 13px; }
 
 .pie {
   padding: 8px 12px;
