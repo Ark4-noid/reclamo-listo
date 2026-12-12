@@ -234,6 +234,10 @@ test.describe('Navegador · caso de México en 390 px', () => {
     // --- Escalado ---
     await page.getByRole('button', { name: 'No me han respondido' }).click();
     await expect(page.getByRole('heading', { name: 'Sigamos: tu queja ante Profeco está lista' })).toBeVisible();
+    // N5: el botón tocado ya no está; el foco pasa al título de la pantalla nueva.
+    await expect(page.getByRole('heading', { level: 1, name: 'Sigamos: tu queja ante Profeco está lista' })).toBeFocused();
+    // N1: quien dijo «No me han respondido» lleva esa frase en la queja.
+    await expect(page.getByText(/envié un reclamo por escrito a la empresa y no he recibido respuesta\./)).toBeVisible();
     await expect(page.getByText('Profeco cita a la empresa a conciliar en línea. Es gratis. La presentas tú desde tu cuenta de Concilianet; nosotros te dejamos todo escrito.')).toBeVisible();
     await expect(page.getByText(/Mi domicilio: \[TU DOMICILIO\]/)).toBeVisible();
     await expect(page.getByText('Entra a Concilianet y crea tu cuenta.')).toBeVisible();
@@ -275,8 +279,10 @@ test.describe('Navegador · caso de México en 390 px', () => {
 
     // Sin esperar la fecha: «¿Ya te respondieron?» lleva al seguimiento.
     await page.getByText('¿Ya te respondieron?').click();
+    await expect(page.getByRole('heading', { level: 1, name: /¿Ya te respondió/ })).toBeFocused();
     await page.getByRole('button', { name: 'Sí, se resolvió' }).click();
     await expect(page.getByText('¡Qué bueno! Reclamo resuelto.')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: '¡Qué bueno! Reclamo resuelto.' })).toBeFocused();
     await expect(page.getByText('Guardamos tu carta 14 días por si la necesitas.')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Descargar PDF' })).toBeVisible();
     await expect(page.getByText('Hacer otro reclamo')).toBeVisible();
@@ -291,4 +297,33 @@ test.describe('Navegador · caso de México en 390 px', () => {
     await expect(page).toHaveURL(/\/$/);
     await expect(botonPrincipal(page)).toBeVisible();
   });
+});
+
+// QA del 12-12, N1: la tercera respuesta se registra como lo que es y la queja no afirma un hecho falso.
+test('«Me respondieron, pero no me sirve»: la queja dice que la empresa respondió, no que no hubo respuesta', async ({ page }) => {
+  await abrirInicio(page);
+  await llenarFormulario(page);
+  await botonPrincipal(page).click();
+  await page.waitForURL(/\/caso\/[^/]+$/);
+  const id = idDelCaso(page);
+
+  await expect(page.getByRole('heading', { name: 'Tu carta está lista.' })).toBeVisible({ timeout: 60_000 });
+  await page.getByRole('button', { name: 'Aprobar y enviar' }).click();
+  await expect(page.getByRole('heading', { name: 'Tu carta va en camino.' })).toBeVisible({ timeout: 20_000 });
+
+  await page.getByText('¿Ya te respondieron?').click();
+  await page.getByRole('button', { name: 'Me respondieron, pero no me sirve' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Sigamos: tu queja ante Profeco está lista' })).toBeFocused();
+
+  await expect(page.getByText(/La empresa me respondió, pero su respuesta no resuelve el problema\./)).toBeVisible();
+  await expect(page.getByText(/no he recibido respuesta/)).toHaveCount(0);
+  const { caso } = await leer(page.request, id);
+  expect(caso.estado).toBe('escalado');
+  expect(caso.seguimiento?.respuesta).toBe('no_sirve');
+  expect(caso.escalamiento?.texto).not.toMatch(/no he recibido respuesta/);
+  // N1b: la queja lleva el nombre con que se firmó, no el marcador.
+  expect(caso.escalamiento?.texto).not.toContain('[Tu nombre]');
+
+  await page.goto('/mis-casos');
+  await expect(page.locator(`[data-caso="${id}"]`)).toContainText('La respuesta no te sirvió');
 });

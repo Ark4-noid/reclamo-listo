@@ -89,16 +89,25 @@ test.describe('Mis casos', () => {
     await expect(vencida).toContainText('Este caso ya no está guardado.');
     await vencida.getByRole('button', { name: 'Quitar Casa Norte de este dispositivo' }).click();
     await expect(filas(page)).toHaveCount(2);
+    // N5: la fila se fue con su botón; el foco queda en el título de la página, no en <body>.
+    await expect(page.getByRole('heading', { level: 1, name: 'Mis casos' })).toBeFocused();
   });
 
   test('EV-43 · quitar de este dispositivo no borra el caso', async ({ page, request }) => {
     const id = await crearCaso(request);
     await abrirCaso(page, id);
     await page.goto('/mis-casos');
-    await page.getByRole('button', { name: 'Quitar casos de este dispositivo' }).click();
+    // N5: el foco sigue a la persona en cada paso; nunca cae en <body>.
+    const quitar = page.getByRole('button', { name: 'Quitar casos de este dispositivo' });
+    await quitar.click();
     await expect(page.getByText('No se borran del servidor', { exact: false })).toBeVisible();
+    await expect(page.getByRole('group', { name: /¿Quitar todos los casos de este dispositivo\?/ })).toBeFocused();
+    await page.getByRole('button', { name: 'Cancelar' }).click();
+    await expect(quitar).toBeFocused();
+    await quitar.click();
     await page.getByRole('button', { name: 'Sí, quitarlos de aquí' }).click();
     await expect(page.getByRole('heading', { name: 'Todavía no tienes casos en este dispositivo.' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Mis casos' })).toBeFocused();
     await expect(page.getByRole('main').getByRole('link', { name: 'Nuevo caso' }).first()).toBeVisible();
     expect(await guardados(page)).toBeNull();
     expect((await request.get(`/api/casos/${id}`)).status()).toBe(200);

@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { ChevronRight, Clock } from 'lucide-react';
 import type { CasoGuardado } from '@/contracts';
 import { Boton } from '@/components/ui/Boton';
+import { enfocarTitulo } from '@/components/foco';
 import { ChipEstado } from '@/components/ui/ChipEstado';
 import { Tarjeta } from '@/components/ui/Tarjeta';
 import { teToca, tipoTexto, urlCaso, type EstadoFila } from './estadoCaso';
@@ -57,7 +58,7 @@ export function FilaCaso({ caso, estado, onQuitar }: Props) {
       </p>
 
       {vencido ? (
-        <Boton variante="secundario" pequeno className="justify-self-start lg:justify-self-end" onClick={() => onQuitar(caso)} aria-label={`Quitar ${titulo} de este dispositivo`}>
+        <Boton variante="secundario" pequeno className="justify-self-start lg:justify-self-end" onClick={() => { onQuitar(caso); enfocarTitulo(); /* N5: la fila desaparece con su botón */ }} aria-label={`Quitar ${titulo} de este dispositivo`}>
           Quitar
         </Boton>
       ) : (

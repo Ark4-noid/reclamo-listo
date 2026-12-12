@@ -19,7 +19,9 @@ type Props = {
 
 /**
  * Seguimiento: tarjeta de tinta centrada, de 560 px, con las tres respuestas reales: botón claro, botón con borde y
- * enlace. Cada una se registra como lo que es: «Me respondieron, pero no me sirve» no es «No me han respondido» (N1). En celular van apilados; en escritorio, los dos botones lado a lado.
+ * enlace. Cada una se registra como lo que es: «Me respondieron, pero no me sirve» no es «No me han respondido» (N1).
+ * En celular van apilados; en escritorio, los dos botones lado a lado. Al responder, la pantalla cambia y
+ * PantallaCaso lleva el foco al título nuevo (N5).
  */
 export function PantallaSeguimiento({ caso, onResponder }: Props) {
   const [enviando, setEnviando] = useState(false);
