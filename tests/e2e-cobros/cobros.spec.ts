@@ -6,18 +6,24 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 const FOTO = readFileSync('demo/mx/estado-cuenta-banco-demo.png');
 const PERSONA = { nombre: 'Mariana Torres', correo: 'mariana@example.com' };
 
-async function crearCobro(request: APIRequestContext, relato: string): Promise<string> {
+const ZONAS = ['America/Mexico_City', 'America/Santiago'] as const;
+/** Fecha de corte impresa en la imagen de demo y su plazo de aclaración: 90 días naturales desde el corte (R14). */
+const CORTE = '2026-11-30';
+const LIMITE = '2027-02-28';
+
+async function crearCobro(request: APIRequestContext, relato: string, zonaHoraria: string = ZONAS[0]): Promise<string> {
   const entrada = await request.post('/api/entradas', {
     multipart: {
       foto: { name: 'estado-cuenta-banco-demo.png', mimeType: 'image/png', buffer: FOTO },
-      zonaHoraria: 'America/Mexico_City',
+      zonaHoraria,
     },
   });
   expect(entrada.status(), await entrada.text()).toBe(201);
   const { id, clasificacion } = await entrada.json();
-  expect(clasificacion.tipo).toBe('estado_cuenta');
-  // El doble del clasificador busca «cl» en los bytes de la imagen: se confirma el país como lo haría la persona.
-  const inicio = await request.post(`/api/entradas/${id}/iniciar`, { multipart: { relato, pais: 'MX' } });
+  // La imagen trae Ciudad de México y MXN: México por documento, también con el navegador en Santiago.
+  expect(clasificacion).toMatchObject({ tipo: 'estado_cuenta', pais: 'MX', paisOrigen: 'documento' });
+  // Sin confirmar el país: nadie preguntó «¿Dónde fue?».
+  const inicio = await request.post(`/api/entradas/${id}/iniciar`, { multipart: { relato } });
   expect(inicio.ok(), await inicio.text()).toBe(true);
   const destino = await inicio.json();
   expect(destino.tipo).toBe('cobro');
@@ -44,43 +50,53 @@ async function leerCaso(request: APIRequestContext, id: string) {
   return (await r.json()).caso;
 }
 
-test('recorrido mínimo: cobro repetido → carta al comercio → aprobar → enviado', async ({ page, request }, info) => {
-  const id = await crearCobro(request, 'Me cobraron dos veces en Tienda Centro, quiero que me devuelvan uno.');
-  await page.goto(`/caso/${id}`);
-  // El relato nunca selecciona: la persona marca a mano el cobro repetido (nada viene marcado).
-  await elegir(page, /^Movimiento 4: Tienda Centro/);
-  await expect(page.getByRole('heading', { level: 1, name: 'Encontramos el cobro repetido' })).toBeVisible({ timeout: 90_000 });
-  await expect(page.getByText('Dos cobros de $1,299.00 de Tienda Centro')).toBeVisible();
-  // La fila reclamada se distingue con palabra e ícono, no solo con color.
-  await expect(page.getByText('Repetido', { exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Va al comercio' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Tu plazo con el banco' })).toBeVisible();
-  await expect(page.getByText('No guardamos tu número de cuenta ni tu saldo')).toBeVisible();
-  await expect(page.getByText(/buzón de prueba/).first()).toBeVisible();
-  await sinInfraccionesSerias(page);
-  await page.screenshot({ path: `docs/capturas/v2-c9/cobro-${info.project.name === 'celular' ? 375 : 1280}-claro.png`, fullPage: true });
-  await page.emulateMedia({ colorScheme: 'dark' });
-  await sinInfraccionesSerias(page);
-  await page.screenshot({ path: `docs/capturas/v2-c9/cobro-${info.project.name === 'celular' ? 375 : 1280}-oscuro.png`, fullPage: true });
-  await page.emulateMedia({ colorScheme: 'light' });
+for (const zona of ZONAS) test.describe(zona, () => {
+  test.use({ timezoneId: zona });
+  test(`recorrido mínimo en ${zona}: cobro repetido → carta al comercio → aprobar → enviado`, async ({ page, request }, info) => {
+    const id = await crearCobro(request, 'Me cobraron dos veces en Tienda Centro, quiero que me devuelvan uno.', zona);
+    await page.goto(`/caso/${id}`);
+    // El relato nunca selecciona: la persona marca a mano el cobro repetido (nada viene marcado).
+    await elegir(page, /^Movimiento 4: Tienda Centro/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Encontramos el cobro repetido' })).toBeVisible({ timeout: 90_000 });
+    await expect(page.getByText('Dos cobros de $1,299.00 de Tienda Centro')).toBeVisible();
+    // La fila reclamada se distingue con palabra e ícono, no solo con color.
+    await expect(page.getByText('Repetido', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Va al comercio' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Tu plazo con el banco' })).toBeVisible();
+    // La imagen trae año y fecha de corte: el plazo sale confirmado, nunca como estimación.
+    await expect(page.getByText('(90 días naturales desde la fecha de corte).')).toBeVisible();
+    await expect(page.locator('main')).not.toContainText(/estimaci[oó]n/i);
+    await expect(page.locator('main')).not.toContainText('¿Dónde fue?');
+    await expect(page.getByText('No guardamos tu número de cuenta ni tu saldo')).toBeVisible();
+    await expect(page.getByText(/buzón de prueba/).first()).toBeVisible();
+    await sinInfraccionesSerias(page);
+    const capturar = zona === ZONAS[0];
+    if (capturar) await page.screenshot({ path: `docs/capturas/v2-c9/cobro-${info.project.name === 'celular' ? 375 : 1280}-claro.png`, fullPage: true });
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await sinInfraccionesSerias(page);
+    if (capturar) await page.screenshot({ path: `docs/capturas/v2-c9/cobro-${info.project.name === 'celular' ? 375 : 1280}-oscuro.png`, fullPage: true });
+    await page.emulateMedia({ colorScheme: 'light' });
 
-  // Áreas táctiles de al menos 44 px en el botón principal y el cambio de vía.
-  for (const control of [page.getByRole('button', { name: 'Aprobar y enviar' }), page.getByRole('button', { name: 'No hice esa compra' })]) {
-    expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  }
+    // Áreas táctiles de al menos 44 px en el botón principal y el cambio de vía.
+    for (const control of [page.getByRole('button', { name: 'Aprobar y enviar' }), page.getByRole('button', { name: 'No hice esa compra' })]) {
+      expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
 
-  await page.getByLabel('Tu nombre').fill(PERSONA.nombre);
-  await page.getByLabel('Tu correo').fill(PERSONA.correo);
-  await page.getByRole('button', { name: 'Aprobar y enviar' }).click();
-  await expect.poll(async () => (await leerCaso(request, id)).estado, { timeout: 30_000 }).toBe('enviado');
+    await page.getByLabel('Tu nombre').fill(PERSONA.nombre);
+    await page.getByLabel('Tu correo').fill(PERSONA.correo);
+    await page.getByRole('button', { name: 'Aprobar y enviar' }).click();
+    await expect.poll(async () => (await leerCaso(request, id)).estado, { timeout: 30_000 }).toBe('enviado');
 
-  const caso = await leerCaso(request, id);
-  expect(caso.cobro).toMatchObject({ via: 'comercio', montoReclamado: 1299, senalados: [4] });
-  expect(caso.envio.para).toBe('tienda-demo@example.com');
-  // EV-90: ningún dato del caso lleva 8 dígitos seguidos. Se excluyen solo identificadores técnicos aleatorios
-  // (id, corrida, claves de envío y la huella del PDF), que pueden traer dígitos por azar.
-  const TECNICOS = new Set(['id', 'runId', 'pdfSha256', 'clave', 'idProveedor']);
-  expect(JSON.stringify(caso, (k, v) => (TECNICOS.has(k) ? undefined : v))).not.toMatch(/\d{8,}/);
+    const caso = await leerCaso(request, id);
+    expect(caso.cobro).toMatchObject({ via: 'comercio', montoReclamado: 1299, senalados: [4], fechaCorte: CORTE, limite: LIMITE });
+    expect(caso.cobro.anioSupuesto).toBeUndefined();
+    expect(caso.pais).toBe('MX');
+    expect(caso.envio.para).toBe('tienda-demo@example.com');
+    // EV-90: ningún dato del caso lleva 8 dígitos seguidos. Se excluyen solo identificadores técnicos aleatorios
+    // (id, corrida, claves de envío y la huella del PDF), que pueden traer dígitos por azar.
+    const TECNICOS = new Set(['id', 'runId', 'pdfSha256', 'clave', 'idProveedor']);
+    expect(JSON.stringify(caso, (k, v) => (TECNICOS.has(k) ? undefined : v))).not.toMatch(/\d{8,}/);
+  });
 });
 
 test('revísalo tú: sin señal clara, la persona elige el cobro y la vía del banco', async ({ page, request }) => {
@@ -111,6 +127,7 @@ test('revísalo tú: sin señal clara, la persona elige el cobro y la vía del b
   expect(caso.escalamiento.organismo).toBe('CONDUSEF');
   // EV-125: con fecha de corte, el plazo cuenta desde el corte.
   expect(caso.cobro.limite).toBe(new Date(Date.parse(`${caso.cobro.fechaCorte}T00:00:00Z`) + 90 * 86_400_000).toISOString().slice(0, 10));
+  expect(caso.cobro).toMatchObject({ fechaCorte: CORTE, limite: LIMITE });
   expect(JSON.stringify(caso)).not.toMatch(/profeco/i);
 });
 

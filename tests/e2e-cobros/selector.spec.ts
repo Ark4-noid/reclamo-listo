@@ -29,12 +29,12 @@ async function entrarPorSelector(page: Page, o: { elegir?: boolean } = {}): Prom
     await expect(page.getByText('Estado de cuenta de Banco Demo').first()).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText(/Ticket de Tienda Centro|8,999/)).toHaveCount(0);
   }
-  // El doble del clasificador mira bytes de la imagen para el país: si pregunta, la persona confirma México.
-  const mexico = page.getByRole('button', { name: 'Compré en México' });
+  // La imagen trae Ciudad de México y MXN: México por documento, sin preguntar «¿Dónde fue?» en ninguna zona.
   const seguir = page.getByRole('button', { name: /Hacer mi reclamo|Seguir/ }).first();
-  await expect(seguir.or(mexico).first()).toBeVisible({ timeout: 30_000 });
-  if (await mexico.isVisible()) await mexico.click();
-  if (await seguir.isVisible().catch(() => false)) await seguir.click();
+  await expect(seguir).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/¿Dónde fue\?/)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Compré en México' })).toHaveCount(0);
+  await seguir.click();
   await page.waitForURL(/\/caso\/[^/]+$/, { timeout: 90_000 });
   return new URL(page.url()).pathname.split('/').pop()!;
 }
@@ -45,7 +45,14 @@ async function leerCaso(request: APIRequestContext, id: string) {
   return (await r.json()).caso;
 }
 
-for (const elegir of [false, true]) {
+const CASOS = [
+  { elegir: false, zona: 'America/Mexico_City' },
+  { elegir: true, zona: 'America/Mexico_City' },
+  { elegir: false, zona: 'America/Santiago' },
+] as const;
+
+for (const { elegir, zona } of CASOS) test.describe(zona, () => {
+  test.use({ timezoneId: zona });
   test(`por el selector real (${elegir ? 'corrección manual' : 'clasificación automática'}): carta a Tienda Centro por $1,299.00, nunca un ticket por 8999`, async ({ page, request }) => {
     test.setTimeout(300_000);
     const id = await entrarPorSelector(page, { elegir });
@@ -58,10 +65,13 @@ for (const elegir of [false, true]) {
     await expect(page.getByText(/8,999|8999/)).toHaveCount(0);
     await sinInfraccionesSerias(page);
     const caso = await leerCaso(request, id);
-    expect(caso.cobro).toMatchObject({ via: 'comercio', montoReclamado: 1299, senalados: [4] });
+    // Con año y fecha de corte impresos, el plazo con el banco sale confirmado: 90 días desde el corte (R14).
+    await expect(page.getByText('(90 días naturales desde la fecha de corte).')).toBeVisible();
+    await expect(page.locator('main')).not.toContainText(/estimaci[oó]n/i);
+    expect(caso.cobro).toMatchObject({ via: 'comercio', montoReclamado: 1299, senalados: [4], fechaCorte: '2026-11-30', limite: '2027-02-28' });
     const carta = JSON.stringify(caso.carta);
     expect(caso.carta.destinatario).toContain('Tienda Centro');
     expect(caso.carta.bloqueCompra).toContain('1,299.00');
     expect(carta).not.toMatch(/8,?999/);
   });
-}
+});

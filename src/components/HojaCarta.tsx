@@ -20,7 +20,7 @@ export function HojaCarta({ carta, firma, pais, documento }: Props) {
     <section className="flex flex-col gap-3" aria-labelledby="titulo-carta">
       <h2 id="titulo-carta" className="sr-only">Tu carta</h2>
 
-      <HojaPapel className="flex flex-col gap-4 break-words">
+      <HojaPapel className="rl-carta-3d flex flex-col gap-4 break-words">
         <p className="border-b-[1.5px] border-primary pb-2.5 text-right font-sans text-[15px] text-muted">{fechaLarga(carta.fecha)}</p>
         <div>
           <p className="font-bold">{carta.destinatario}</p>
