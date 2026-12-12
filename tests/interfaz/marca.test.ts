@@ -48,16 +48,25 @@ describe('tokens de color (EV-30)', () => {
   });
 });
 
-describe('alias de los colores del MVP', () => {
+describe('alias de los colores del MVP (solo los del formulario clásico)', () => {
   const alias: Record<string, string> = {
-    fondo: 'bg', papel: 'surface', tinta: 'text', 'tinta-suave': 'muted', borde: 'line', acento: 'primary',
-    'acento-suave': 'primary-soft', ambar: 'turn-fg', 'ambar-suave': 'turn-bg', rojo: 'error-fg', 'rojo-suave': 'error-bg',
+    papel: 'surface', 'tinta-suave': 'muted', borde: 'line', acento: 'primary', 'acento-fuerte': 'primary', 'acento-suave': 'primary-soft',
   };
   for (const [viejo, nuevo] of Object.entries(alias)) {
     it(`--color-${viejo} apunta a --ui-${nuevo}`, () => {
       expect(globales).toContain(`--color-${viejo}: var(--ui-${nuevo});`);
     });
   }
+
+  it('los alias retirados no vuelven (limpieza E5)', () => {
+    for (const viejo of ['fondo', 'tinta', 'ambar', 'ambar-suave', 'ambar-borde', 'rojo', 'rojo-suave', 'rojo-borde']) {
+      expect(globales).not.toContain(`--color-${viejo}:`);
+    }
+  });
+
+  it('ni la luz ni el vidrio siguen en los estilos (decisión 9)', () => {
+    for (const hoja of [tokens, globales]) expect(hoja).not.toMatch(/--ui-(glow|glass|blur-glass)|rl-(glow|stage|glass)\b|backdrop-filter/);
+  });
 
   it('los alias van en @theme inline, para que data-theme="light" los cambie dentro de un contenedor', () => {
     expect(globales).toMatch(/@theme inline\s*\{[\s\S]*--color-papel: var\(--ui-surface\)/);

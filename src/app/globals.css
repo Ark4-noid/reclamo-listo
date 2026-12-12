@@ -45,36 +45,23 @@
   --color-error-bg: var(--ui-error-bg);
   /* Marca 2.0: text-brand (coral para texto) y el color de cada personaje del equipo */
   --color-brand: var(--ui-brand-text);
-  /* v2 · La luz de Maíz: bg-glass, border-glass-line, border-live, bg-gain, text-on-gain */
-  --color-glass: var(--ui-glass);
-  --color-glass-line: var(--ui-glass-line);
+  /* border-live, bg-live: la línea de «te toca» y del agente activo */
   --color-live: var(--ui-live);
-  --color-gain: var(--ui-gain-bg);
-  --color-on-gain: var(--ui-gain-fg);
 
-  /* Alias de los colores del MVP: las pantallas que aún no se rehacen toman la marca
-     y el modo oscuro sin tocar sus clases (docs/spec/v2/03-marca-en-app.md §2). */
-  --color-fondo: var(--ui-bg);
+  /* Alias de los colores del MVP: solo los que usa el formulario clásico (ENTRADA_UNICA apagada,
+     decisión 9: FormularioRelato y SelectorFoto quedan tal cual). El resto de la app usa los tokens. */
   --color-papel: var(--ui-surface);
-  --color-tinta: var(--ui-text);
   --color-tinta-suave: var(--ui-muted);
   --color-borde: var(--ui-line);
   --color-acento: var(--ui-primary);
   --color-acento-fuerte: var(--ui-primary);
   --color-acento-suave: var(--ui-primary-soft);
-  --color-ambar: var(--ui-turn-fg);
-  --color-ambar-suave: var(--ui-turn-bg);
-  --color-ambar-borde: var(--ui-accent);
-  --color-rojo: var(--ui-error-fg);
-  --color-rojo-suave: var(--ui-error-bg);
-  --color-rojo-borde: color-mix(in srgb, var(--ui-error-fg) 45%, transparent);
 
   /* Tipografías: font-display, font-sans, font-serif, font-mono */
   --font-display: var(--ui-font-display);
   --font-sans: var(--ui-font-body);
   --font-serif: var(--ui-font-serif);
   --font-mono: var(--ui-font-mono);
-  --font-carta: var(--ui-font-serif);
 
   /* Escala: text-base, text-3xl… (16 px es el mínimo en la app) */
   --text-xs: var(--ui-text-xs);
@@ -121,7 +108,6 @@
   --shadow-lg: var(--ui-shadow-lg);
   --shadow-paper: var(--ui-shadow-paper);
   --shadow-glow: var(--ui-shadow-glow);
-  --shadow-3d: var(--ui-shadow-3d);
 
   /* Movimiento */
   --ease-out: var(--ui-ease-out);
@@ -137,13 +123,7 @@
 @keyframes rl-spin { to { transform: rotate(360deg); } }
 @keyframes rl-pulse { 0% { transform: scale(.92); opacity: .6; } 100% { transform: scale(1.25); opacity: 0; } }
 @keyframes rl-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-/* v2 · Aprobación (dirección §4.5, §4.6 y §11): la carta entra en 3D, el anillo late una vez,
-   la barra de «enviando» barre y el visto se dibuja. */
-/* Sin opacidad: la hoja se lee entera desde el primer cuadro (axe no la mide a medio fundido). */
-@keyframes rl-carta-entra {
-  from { transform: perspective(1400px) rotateX(14deg) translateY(40px) scale(.96); box-shadow: var(--ui-shadow-paper); }
-  to { transform: none; box-shadow: var(--ui-shadow-3d); }
-}
+/* v2 · Aprobación: el anillo late una vez, la barra de «enviando» barre y el visto se dibuja. */
 @keyframes rl-anillo {
   from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ui-accent) 55%, transparent), var(--ui-shadow-glow); }
   60% { box-shadow: 0 0 0 10px transparent, var(--ui-shadow-glow); }
@@ -152,18 +132,12 @@
 @keyframes rl-barrido { from { background-position: -60% 0; } to { background-position: 160% 0; } }
 @keyframes rl-trazo { to { stroke-dashoffset: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  /* La carta aparece plana y el visto, quieto. */
-  .rl-carta-3d { animation: none; }
+  /* El visto, quieto. */
   .rl-visto path { animation: none; stroke-dashoffset: 0; }
 }
 @keyframes aparecer {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
-}
-/* v2: el resplandor deriva y respira (dirección §4.1) */
-@keyframes rl-respirar {
-  0%   { transform: translate3d(-4%, 2%, 0) rotate(-6deg) scale(1); }
-  100% { transform: translate3d(4%, -3%, 0) rotate(8deg) scale(1.12); }
 }
 @keyframes latir {
   0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ui-primary) 28%, transparent); }
@@ -335,59 +309,9 @@
   .is-done .rl-av { background: var(--ui-done-bg); color: var(--ui-done-fg); }
   .rl-agent-n { font: 400 21px/1.15 var(--ui-font-display); }
   .rl-agent-o { font-size: 14px; color: var(--ui-muted); }
-  .rl-steps { display: grid; gap: 6px; font-size: 15px; padding-left: 56px; }
-  .rl-steps li { display: flex; gap: 8px; align-items: flex-start; }
-  .rl-steps svg { width: 16px; height: 16px; margin-top: 3px; flex: none; color: var(--ui-muted); }
-
-  .rl-mic { position: relative; width: 72px; height: 72px; border-radius: 50%; border: 0; display: grid; place-items: center; background: var(--ui-primary); color: var(--ui-on-primary); cursor: pointer; box-shadow: var(--ui-shadow-md); flex: none; }
-  .rl-mic svg { width: 30px; height: 30px; }
-  .rl-mic.is-ready { background: var(--ui-done-bg); color: var(--ui-done-fg); box-shadow: none; border: 2px solid var(--ui-done-fg); }
 
   /* La hoja de la carta: siempre blanca. Su componente la marca con data-theme="light". */
   .rl-paper { background: var(--ui-paper); color: var(--ui-text); border-radius: 6px; box-shadow: var(--ui-shadow-paper); }
-  /* La carta entra en 3D al llegar a Aprobación y se queda con la sombra 3D (dirección §4.5). */
-  .rl-carta-3d { transform-origin: 50% 0; box-shadow: var(--ui-shadow-3d); animation: rl-carta-entra var(--ui-dur-scene) var(--ui-ease-enter) both; }
-
-  /* =========================================================
-     v2 · La luz de Maíz (docs de dirección de arte v2, §4)
-     ========================================================= */
-  /* Escenario: contiene el resplandor detrás de su protagonista. */
-  .rl-stage { position: relative; isolation: isolate; }
-  /* El resplandor: UNO por pantalla, detrás de lo que te toca mirar. Va con aria-hidden. */
-  .rl-glow {
-    position: absolute; inset: -18% -12%; z-index: -1; pointer-events: none;
-    filter: blur(56px) saturate(125%); opacity: .95;
-  }
-  .rl-glow::before, .rl-glow::after {
-    content: ""; position: absolute; inset: 0; border-radius: 50%;
-    background:
-      radial-gradient(38% 46% at 38% 44%, var(--ui-glow-a), transparent 70%),
-      radial-gradient(30% 40% at 64% 58%, var(--ui-glow-b), transparent 72%),
-      radial-gradient(46% 52% at 52% 86%, var(--ui-glow-c), transparent 70%);
-    animation: rl-respirar var(--ui-dur-breathe) var(--ui-ease-breathe) infinite alternate;
-    will-change: transform;
-  }
-  .rl-glow::after { transform: rotate(180deg) scale(.8); opacity: .55; animation-delay: -4.5s; }
-
-  /* El vidrio: lo que hace el sistema (agentes, encabezado, fichas). El borde es decorativo:
-     un control dentro conserva su propio borde --ui-control. */
-  .rl-glass {
-    background: var(--ui-glass);
-    -webkit-backdrop-filter: blur(var(--ui-blur-glass)) saturate(140%);
-    backdrop-filter: blur(var(--ui-blur-glass)) saturate(140%);
-    border: 1px solid var(--ui-glass-line);
-    box-shadow: inset 0 1px 0 var(--ui-glass-hi), var(--ui-shadow-md);
-    border-radius: var(--ui-radius-xl);
-  }
-
-  /* La cifra «en juego»: nunca «recuperado». Subrayado Maíz con tinta encima (9,96:1). */
-  .rl-gain {
-    font: 400 var(--ui-text-6xl)/1 var(--ui-font-display);
-    letter-spacing: var(--ui-tracking-display);
-    font-variant-numeric: tabular-nums;
-    color: var(--ui-text);
-    background: linear-gradient(transparent 78%, var(--ui-gain-bg) 78% 92%, transparent 92%);
-  }
 
   /* H1 del héroe de la landing: escala de héroe. Queda fuera de la regla de títulos de pantalla. */
   .rl-hero-title {
@@ -398,7 +322,7 @@
     letter-spacing: var(--ui-tracking-hero);
   }
 
-  /* ── v2 · Equipo (dirección §4.4 con la addenda §11: sin luz ni brillos; el vidrio solo aquí) ── */
+  /* ── v2 · Equipo (sin luz, sin brillos y sin vidrio: decisión 9) ── */
   /* Marcador: el segmento del agente activo va en --ui-live. */
   .rl-seg--live { background: var(--ui-live); }
 
@@ -407,16 +331,6 @@
   .rl-ahora { font: 400 22px/1.3 var(--ui-font-display); letter-spacing: -0.01em; color: var(--ui-text); }
   .rl-ahora::before { content: attr(data-ahora); }
 
-  /* Tarjeta activa: vidrio («el sistema trabajando») y borde --ui-live. Sin sombra de color ni desplazamiento. */
-  .rl-agent.is-working {
-    background: var(--ui-glass);
-    -webkit-backdrop-filter: blur(var(--ui-blur-glass)) saturate(140%);
-    backdrop-filter: blur(var(--ui-blur-glass)) saturate(140%);
-    border-color: var(--ui-live);
-    box-shadow: inset 0 1px 0 var(--ui-glass-hi), var(--ui-shadow-sm);
-  }
-  /* El aro del avatar pasa de spinner a órbita: un arco de 90° en --ui-live. */
-  .is-working .rl-av::after { border-color: transparent; border-top-color: var(--ui-live); }
   /* En espera: sin sombra y con el avatar atenuado. El texto conserva su contraste (AA): la opacidad ,62
      de la dirección sobre toda la tarjeta dejaría el oficio por debajo de 4,5:1. */
   .rl-agent[data-estado="espera"] { box-shadow: none; }
@@ -436,7 +350,8 @@
   .rl-rail-i[data-etapa="activa"]::before { background: var(--ui-live); }
 
   /* =========================================================
-     Clases del MVP, ya con la marca. Las pantallas las cambian por .rl-* al rehacer su layout.
+     Formulario clásico (ENTRADA_UNICA apagada, decisión 9): las únicas clases del MVP que quedan.
+     Las usan FormularioRelato, SelectorFoto y la nota de voz clásica de GrabadorVoz. Nada nuevo las usa.
      ========================================================= */
   .boton {
     @apply inline-flex min-h-13 w-full items-center justify-center gap-2 rounded-full bg-primary px-5 py-3 text-center text-lg font-bold text-on-primary shadow-sm transition-colors;
@@ -466,20 +381,9 @@
   .boton-icono:disabled {
     @apply cursor-not-allowed border-line text-muted;
   }
-  .enlace {
-    @apply inline-flex min-h-11 items-center font-bold text-primary underline underline-offset-4;
-  }
-  .bloque {
-    @apply rounded-lg border border-line bg-surface p-4;
-  }
-  .bloque-titulo {
-    @apply text-sm font-bold uppercase tracking-wide text-muted;
-  }
-  .aviso-ambar {
-    @apply rounded-md border border-ambar-borde bg-turn-bg p-3 text-turn-fg;
-  }
   .aviso-rojo {
-    @apply rounded-md border border-rojo-borde bg-error-bg p-3 text-error-fg;
+    @apply rounded-md border bg-error-bg p-3 text-error-fg;
+    border-color: color-mix(in srgb, var(--ui-error-fg) 45%, transparent);
   }
 }
 
@@ -502,8 +406,6 @@
     transition-duration: 0.01ms !important;
   }
   .is-working .rl-av::after { animation: none; border-style: dashed; }
-  /* El resplandor se congela, no salta al último cuadro. */
-  .rl-glow::before, .rl-glow::after { animation: none; }
 }
 
 /* =========================================================
@@ -526,7 +428,7 @@
 
 /* =========================================================
    Bloque E · flujos fuera de maqueta (suscripciones, cobros, vuelos, plazos, acciones y estados)
-   Reglas nuevas, solo con tokens. Reemplazan en estos flujos a .aviso-ambar, .aviso-rojo y .enlace del MVP.
+   Reglas nuevas, solo con tokens. Reemplazan a .aviso-ambar, .aviso-rojo y .enlace del MVP.
    ========================================================= */
 @layer components {
   /* Aviso dentro de una tarjeta: tinte del estado, texto del estado y borde del mismo tono. */
@@ -573,9 +475,6 @@
   /* ── Tarjeta de agente (decisiones 9 y 12): sin vidrio ni órbita. La activa lleva un anillo de 2 px del
      color de su agente (--rl-ag, que pone TarjetaAgente); el estado también va escrito en el chip. ── */
   .rl-agent.is-working {
-    background: var(--ui-surface);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
     border-color: var(--rl-ag, var(--ui-live));
     box-shadow: 0 0 0 2px var(--rl-ag, var(--ui-live)), var(--ui-shadow-sm);
   }
