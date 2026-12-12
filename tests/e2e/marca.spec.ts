@@ -158,10 +158,10 @@ test.describe('Marco común', () => {
             expect(Math.round(caja.width)).toBe(ancho);
             expect(Math.round(caja.y + caja.height), 'pegada al borde de abajo').toBe(812);
           }
-          // «Nuevo reclamo»: solo en la barra lateral, secundario, y no en Inicio (la entrada ya está ahí).
+          // «Nuevo reclamo»: solo en la barra lateral, y secundario. La landing, donde no va, ya no lleva barra.
           const nuevo = banner.getByRole('link', { name: 'Nuevo reclamo' });
-          await expect(nuevo).toBeVisible({ visible: enEscritorio && ruta !== '/' });
-          if (enEscritorio && ruta !== '/') {
+          await expect(nuevo).toBeVisible({ visible: enEscritorio });
+          if (enEscritorio) {
             expect(await nuevo.evaluate(el => getComputedStyle(el).backgroundColor), 'no es el botón principal').not.toBe(PRIMARIO.light);
           }
 
