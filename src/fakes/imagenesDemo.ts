@@ -1,4 +1,5 @@
-import { Boleta, type Fecha, type TipoDocumento } from '@/contracts';
+import { Boleta, type Fecha, type LecturaMovimientos, type TipoDocumento } from '@/contracts';
+import { estadoCuentaDemo } from '@/services/tipos/cobro/demo';
 import { resultadoEjemplo } from './casoEjemplo';
 
 /**
@@ -42,6 +43,32 @@ export function documentoDemo(bytes: Uint8Array): TipoDocumento | null {
 /** El pase de demo sin fecha impresa: el módulo de vuelo tiene que preguntarla, nunca inventarla. */
 export function paseDemoSinFecha(bytes: Uint8Array): boolean {
   return demoDe(bytes)?.sinFecha === true;
+}
+
+/** Corte impreso en demo/mx/estado-cuenta-banco-demo.png (scripts/generar-estado-cuenta-demo.ts). */
+export const CORTE_ESTADO_CUENTA_DEMO = '2026-11-30';
+
+/**
+ * Lo que muestra el estado de cuenta de demo: Banco Demo, Ciudad de México, MXN, periodo del 1 al 30 de noviembre
+ * de 2026 con año impreso. Antes de su fecha de corte, la imagen sería del futuro: se usa la lectura relativa a hoy.
+ */
+export function estadoCuentaDemoImagen(hoy: Fecha): LecturaMovimientos {
+  if (hoy < CORTE_ESTADO_CUENTA_DEMO) return estadoCuentaDemo(hoy);
+  const fila = (n: number, fecha: Fecha, comercio: string, monto: number) => ({
+    n, fecha, comercio, comercioNormalizado: comercio.toUpperCase(), monto, moneda: 'MXN' as const,
+  });
+  return {
+    legible: true,
+    fechaCorte: CORTE_ESTADO_CUENTA_DEMO,
+    movimientos: [
+      fila(1, '2026-11-03', 'Super del Valle', 642.5),
+      fila(2, '2026-11-07', 'Gasolinera Ruta Cinco', 800),
+      fila(3, '2026-11-12', 'Tienda Centro', 1299),
+      fila(4, '2026-11-12', 'Tienda Centro', 1299),
+      fila(5, '2026-11-18', 'Cine Demo', 149),
+      fila(6, '2026-11-24', 'Farmacia Sur', 215.9),
+    ],
+  };
 }
 
 /** Lo que muestra el pase de demo (sin pasajero ni reservación: la imagen los trae como [OCULTO]). */

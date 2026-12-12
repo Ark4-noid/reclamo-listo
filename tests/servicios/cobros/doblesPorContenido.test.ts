@@ -30,4 +30,24 @@ describe('cobros: dobles por contenido', () => {
     expect(leida.movimientos.map(m => m.comercio)).toContain('Tienda Centro');
     expect(await lector({ imagen: { mime: 'image/png', bytes: TICKET }, pais: 'MX' }, hoy)).toEqual({ legible: false, movimientos: [], fechaCorte: null });
   });
+
+  it('la imagen de demo es de México y de noviembre de 2026: país por documento y fecha de corte impresa', async () => {
+    const clasificar = crearClasificadorFalso({ cobros: true });
+    for (const zonaHoraria of ['America/Santiago', 'America/Mexico_City']) {
+      for (const bytes of [ESTADO, JPEG_ESTADO]) {
+        expect(await clasificar({ imagen: { mime: 'image/png', bytes }, nombreArchivo: 'ticket.jpg', zonaHoraria }))
+          .toMatchObject({ tipo: 'estado_cuenta', pais: 'MX', paisOrigen: 'documento' });
+      }
+    }
+    const lector = crearAgentesFalsos({ ...casoEjemplo(), tipo: 'cobro' }).lectorMovimientos!;
+    const leida = await lector({ imagen: { mime: 'image/png', bytes: ESTADO }, pais: 'MX' }, hoy);
+    expect(leida.fechaCorte).toBe('2026-11-30');
+    expect(leida.anioSupuesto).toBeUndefined();
+    expect(leida.movimientos.every(m => m.fecha >= '2026-11-01' && m.fecha <= '2026-11-30' && m.moneda === 'MXN')).toBe(true);
+    // Mismos movimientos que antes: el cargo repetido de Tienda Centro por 1,299.00 sigue en las filas 3 y 4.
+    expect(leida.movimientos.map(m => [m.n, m.comercio, m.monto])).toEqual([
+      [1, 'Super del Valle', 642.5], [2, 'Gasolinera Ruta Cinco', 800], [3, 'Tienda Centro', 1299],
+      [4, 'Tienda Centro', 1299], [5, 'Cine Demo', 149], [6, 'Farmacia Sur', 215.9],
+    ]);
+  });
 });
