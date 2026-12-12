@@ -278,6 +278,40 @@ test.describe('C4a · pantallas de reclamo', () => {
     }
   });
 
+  // QA del 12-12, C3: con un comercio de nombre largo, el ícono de sonido bajaba a una segunda línea.
+  test('Encabezado a 375 px · con un comercio de nombre largo, el ícono de sonido no se mueve', async ({ page }) => {
+    await page.setViewportSize(CELULAR);
+    for (const tienda of ['TIENDA CENTRO DEPARTAMENTAL', 'COMERCIALIZADORA INTERNACIONAL DE ELECTRODOMÉSTICOS DEL CENTRO SA DE CV']) {
+      await page.unrouteAll({ behavior: 'wait' });
+      await page.route(`**/api/casos/${enviado}?*`, async (route: Route) => {
+        const real = await route.fetch();
+        const cuerpo = await real.json();
+        cuerpo.caso.estado = 'enviado';
+        cuerpo.caso.seguimiento.programadoPara = new Date(Date.now() + 5 * 86_400_000).toISOString();
+        cuerpo.caso.hechos.tienda = tienda;
+        await route.fulfill({ response: real, json: cuerpo });
+      });
+      await abrir(page, `/caso/${enviado}`, 'light');
+      const nombre = page.locator('main').getByText(`Reclamo a ${tienda}`);
+      const sonido = page.getByRole('button', { name: 'Silenciar sonidos' });
+      // Con el chip corto («Enviado») y con el largo («Te toca a ti»).
+      for (const chip of ['Enviado', 'Te toca a ti']) {
+        if (chip === 'Te toca a ti') await page.getByRole('button', { name: '¿Ya te respondieron?' }).click();
+        await expect(page.locator('main .rl-chip').first()).toHaveText(chip);
+        const n = await caja(page, nombre);
+        const s = await caja(page, sonido);
+        const donde = `«${tienda}» con el chip «${chip}»`;
+        expect(s.x + s.width, `el ícono queda pegado a la derecha en ${donde}`).toBeGreaterThan(CELULAR.width - 16 - 2);
+        expect(s.x, `el ícono va a la derecha del nombre en ${donde}`).toBeGreaterThanOrEqual(n.x + n.width - 1);
+        expect(s.y, `el ícono no baja a otra línea en ${donde}`).toBeLessThan(n.y + n.height);
+        expect(n.height, `el nombre ocupa dos líneas como máximo en ${donde}`).toBeLessThanOrEqual(2 * 22 * 1.25 + 2);
+        await sinDesbordeHorizontal(page, donde);
+        expect(await controlesChicos(page), `EV-24 en ${donde}`).toEqual([]);
+      }
+    }
+    await page.unrouteAll({ behavior: 'wait' });
+  });
+
   test('Seguimiento · tarjeta de 560 px; botones lado a lado en escritorio y apilados en celular', async ({ page }) => {
     await mantenerEnviado(page, enviado);
     for (const vista of [ESCRITORIO, CELULAR]) {
