@@ -7,6 +7,13 @@ const FOTO = 'demo/mx/estado-cuenta-banco-demo.png';
 const RELATO = 'Me cobraron dos veces en Tienda Centro, quiero que me devuelvan uno.';
 
 async function sinInfraccionesSerias(page: Page) {
+  // Se mide el estado final: un fundido de entrada o la transición de color al cambiar de tema dejan, por unos
+  // cuadros, un contraste menor que el real. Solo se esperan las animaciones cortas: ni el parpadeo de los
+  // personajes (no termina nunca) ni una cuenta regresiva (dura segundos y la pantalla cambia al terminar).
+  await page.waitForFunction(() => document.getAnimations().every(a => {
+    const fin = Number(a.effect?.getComputedTiming().endTime ?? 0);
+    return a.playState !== 'running' || !Number.isFinite(fin) || fin > 1500;
+  }));
   const r = await new AxeBuilder({ page }).analyze();
   const serias = r.violations.filter(v => v.impact === 'serious' || v.impact === 'critical');
   expect(serias.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(', ')}`)).toEqual([]);
