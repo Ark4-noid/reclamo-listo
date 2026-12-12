@@ -204,10 +204,12 @@ test.describe('Navegador · caso de México en 390 px', () => {
     expect(repetido.seguimiento).toEqual(enviado.caso.seguimiento);
 
     // --- Enviado ---
-    const destino = enviado.caso.envio!.para;
-    expect(destino).toBe(BUZON_DEMO);
-    await expect(page.getByText(/Carta enviada a/)).toBeVisible();
-    await expect(page.getByText(destino).first()).toBeVisible();
+    expect(enviado.caso.envio!.para).toBe('buzon-de-prueba@example.invalid');
+    expect(await (await page.request.get(`/api/casos/${id}`)).text()).not.toContain(BUZON_DEMO);
+    await expect(page.getByText('Carta enviada al buzón de prueba', { exact: true })).toBeVisible();
+    await expect(page.getByText('El buzón de prueba', { exact: true })).toBeVisible();
+    await expect(page.locator('body')).not.toContainText(BUZON_DEMO);
+    await expect(page.locator('body')).not.toContainText('buzon-de-prueba@example.invalid');
     await expect(page.getByText(/Te recordamos revisar si te respondieron/)).toBeVisible();
     await expect(page.getByText(/reclamo\.pdf, ticket\.jpg/)).toBeVisible();
     await expect(page.getByText(PERSONA.correo).first()).toBeVisible();

@@ -80,7 +80,9 @@ test.describe('API · caso de México con servicios falsos', () => {
     expect((await leer(request, id)).caso).toMatchObject({ estado: 'listo_para_aprobar', envio: null });
 
     // CA-03: una sola acción, «Aprobar y enviar».
-    const { caso: enviado, pasos: pasosEnvio } = await aprobacion(await aprobar(request, id));
+    const respuestaAprobacion = await aprobar(request, id);
+    expect(await respuestaAprobacion.text()).not.toContain(BUZON_DEMO);
+    const { caso: enviado, pasos: pasosEnvio } = await aprobacion(respuestaAprobacion);
     expect(pasosEnvio.map(p => [p.paso, p.ok])).toEqual([['pdf', true], ['correo', true], ['seguimiento', true]]);
     expect(enviado).toMatchObject({
       estado: 'enviado',
@@ -90,8 +92,8 @@ test.describe('API · caso de México con servicios falsos', () => {
       },
       seguimiento: { respuesta: 'pendiente', respondidoEn: null },
     });
-    // CA-17: el destino es el buzón de demostración, nunca la tienda.
-    expect(enviado.envio?.para).toBe(BUZON_DEMO);
+    // The public transport snapshot exposes a placeholder, never the operational inbox.
+    expect(enviado.envio?.para).toBe('buzon-de-prueba@example.invalid');
     expect(enviado.envio?.pdfSha256).toMatch(/^[0-9a-f]{64}$/);
     expect(Date.parse(enviado.seguimiento!.programadoPara)).toBeGreaterThan(Date.parse(enviado.envio!.enviadoEn!));
 
@@ -184,11 +186,14 @@ test.describe('API · caso de México con servicios falsos', () => {
 
     // Todas las respuestas 200 de la carrera traen el mismo envío y el mismo recordatorio.
     const simultaneas = [];
-    for (const r of [a, b]) if (r.status() === 200) simultaneas.push(await aprobacion(r));
+    for (const r of [a, b]) if (r.status() === 200) {
+      expect(await r.text()).not.toContain(BUZON_DEMO);
+      simultaneas.push(await aprobacion(r));
+    }
     const primero = simultaneas[0]!.caso;
     expect(primero).toMatchObject({
       estado: 'enviado',
-      envio: { para: BUZON_DEMO, correo: { estado: 'hecho', clave: `correo:${id}:v1` } },
+      envio: { para: 'buzon-de-prueba@example.invalid', correo: { estado: 'hecho', clave: `correo:${id}:v1` } },
     });
     expect(primero.envio?.correo.idProveedor).toBeTruthy();
     for (const { caso, pasos } of simultaneas) {
