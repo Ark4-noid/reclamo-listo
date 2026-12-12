@@ -20,9 +20,16 @@ describe('detección determinista de cobros', () => {
   it('EV-84: dos cargos el mismo día, alta, sin reclamarlos hasta recibir señal', () => {
     const r = detectar([fila(), fila({ n: 2 })]);
     expect(r.anomalias).toEqual([{ tipo: 'duplicado', movimientos: [1, 2], confianza: 'alta',
-      texto: 'Filas 1, 2: mismo comercio, importe y moneda en 0 días.' }]);
+      texto: 'Filas 1, 2: mismo comercio, importe y moneda el mismo día.' }]);
     expect(r.senalados).toEqual([]);
     expect(r.montoReclamadoCentavos).toBe(0);
+  });
+  it('el lapso del duplicado se lee natural: «el mismo día», «en 1 día», «en 3 días»; nunca «en 0 días»', () => {
+    const texto = (dias: number) => detectar([fila(), fila({ n: 2, fecha: `2026-11-0${1 + dias}` })]).anomalias[0]!.texto;
+    expect(texto(0)).toBe('Filas 1, 2: mismo comercio, importe y moneda el mismo día.');
+    expect(texto(1)).toBe('Filas 1, 2: mismo comercio, importe y moneda en 1 día. Puede ser una preautorización y su cargo.');
+    expect(texto(3)).toBe('Filas 1, 2: mismo comercio, importe y moneda en 3 días. Puede ser una preautorización y su cargo.');
+    for (const dias of [0, 1, 2, 3]) expect(texto(dias)).not.toMatch(/en 0 días|en 1 días/);
   });
   it.each([[1, true], [2, true], [3, true], [4, false]])('duplicado a %i días: %s', (dias, duplicado) => {
     const r = detectar([fila(), fila({ n: 2, fecha: `2026-11-0${1 + dias}` })]);

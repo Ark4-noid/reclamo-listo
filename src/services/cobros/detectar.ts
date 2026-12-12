@@ -116,8 +116,10 @@ export function detectarAnomalias(entrada: unknown, hoy: string): ResultadoDetec
     const dias = diasEntre(grupo[0]!.fecha, grupo[grupo.length - 1]!.fecha);
     const advertencia = hayAbono(grupo[0]!) ? ' Hay un abono: revisa si ya te lo devolvieron.' :
       dias > 0 ? ' Puede ser una preautorización y su cargo.' : '';
+    // «el mismo día», no «en 0 días»; y «en 1 día», en singular.
+    const lapso = dias === 0 ? 'el mismo día' : dias === 1 ? 'en 1 día' : `en ${dias} días`;
     anomalias.push({ tipo: 'duplicado', movimientos: grupo.map(m => m.n), confianza: dias === 0 ? 'alta' : 'media',
-      texto: `${etiqueta(grupo)}: mismo comercio, importe y moneda en ${dias} días.${advertencia}` });
+      texto: `${etiqueta(grupo)}: mismo comercio, importe y moneda ${lapso}.${advertencia}` });
   }
   for (const grupo of gruposRecurrentes(movimientos)) anomalias.push({
     tipo: 'recurrente', movimientos: grupo.map(m => m.n), confianza: 'media',
