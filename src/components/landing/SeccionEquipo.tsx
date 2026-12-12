@@ -6,7 +6,7 @@ import { Seccion } from './Seccion';
 import { EQUIPO } from './textosLanding';
 import css from './landing.module.css';
 
-/** El equipo: una ficha por agente con tres niveles de texto (quién, qué hace, cómo habla). Ficha 78 del mapeo. */
+/** El equipo: una ficha por agente, en el orden en que trabajan: quién es y qué hace. */
 export function SeccionEquipo() {
   return (
     <Seccion id="equipo" etiqueta="titulo-equipo">
@@ -18,22 +18,16 @@ export function SeccionEquipo() {
             Conoce a quienes llevan <em>tu caso</em>.
           </>
         }
-      >
-        Cada uno hace una sola cosa. Se pasan tu caso de mano en mano hasta que la carta está lista para que la leas.
-      </EncabezadoSeccion>
+      />
       <ol className={css.equipo}>
-        {EQUIPO.map(({ agente, frase }, i) => {
+        {EQUIPO.map(agente => {
           const { nombre, oficio } = AGENTES[agente];
           return (
-            <li key={agente} className={css.ficha} style={{ '--tinte': colorPersonaje(agente).tinte } as CSSProperties}>
+            <li key={agente} className={css.ficha} style={{ '--tinte': colorPersonaje(agente).tinte } as CSSProperties} data-revela>
               <Personaje agente={agente} tam={96} />
               <div className={css.fichaTexto}>
-                <p className={css.orden}>
-                  {i + 1} de {EQUIPO.length}
-                </p>
                 <h3 className={css.nombre}>{nombre}</h3>
                 <p className={css.oficio}>{oficio}</p>
-                <p className={css.frase}>{frase}</p>
               </div>
             </li>
           );

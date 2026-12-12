@@ -65,6 +65,40 @@ test.describe('Acceso a la app', () => {
   });
 });
 
+test.describe('Marco de la landing', () => {
+  test('la landing no lleva barra lateral ni pestañas; la app sí', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+    await expect(page.getByRole('navigation', { name: 'Principal' })).toHaveCount(0);
+    const cabeza = (await page.getByRole('banner').boundingBox())!;
+    expect(cabeza.width, 'encabezado superior, a todo el ancho').toBe(1440);
+    expect(cabeza.height).toBeLessThan(100);
+    await expect(page.getByRole('contentinfo')).toBeVisible();
+    await sinDesbordeHorizontal(page);
+
+    await page.goto('/app');
+    await expect(page.getByRole('navigation', { name: 'Principal' })).toBeVisible();
+    expect((await page.getByRole('banner').boundingBox())!.width, 'barra lateral').toBe(260);
+  });
+
+  test('«Saltar al contenido» es lo primero que toma el foco en la landing', async ({ page }) => {
+    await page.goto('/');
+    await page.keyboard.press('Tab');
+    const salto = page.getByRole('link', { name: 'Saltar al contenido' });
+    await expect(salto).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#contenido')).toBeFocused();
+  });
+
+  test('en celular «Mis casos» va en el pie de la landing', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/');
+    await expect(page.getByRole('navigation', { name: 'Principal' })).toHaveCount(0);
+    await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Mis casos' })).toHaveAttribute('href', '/mis-casos');
+    await sinDesbordeHorizontal(page);
+  });
+});
+
 test.describe('Guía de uso', () => {
   test('el video va arriba, con póster, subtítulos y sin descargarse antes de tiempo', async ({ page, request }) => {
     await page.goto('/guia');
