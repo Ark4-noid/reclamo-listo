@@ -138,6 +138,30 @@ test('revísalo tú: sin señal clara, la persona elige el cobro y la vía del b
   expect(JSON.stringify(caso)).not.toMatch(/profeco/i);
 });
 
+// QA del 12-12, B1: con el teclado, Enter en «Tu nombre» pasa a «Tu correo» (antes el correo quedaba pegado al nombre).
+test('teclado: Enter en «Tu nombre» pasa a «Tu correo» y Enter en «Tu correo» aprueba', async ({ page, request }) => {
+  const id = await crearCobro(request, 'Me cobraron dos veces en Tienda Centro, quiero que me devuelvan uno.');
+  await page.goto(`/caso/${id}`);
+  await elegir(page, /^Movimiento 4: Tienda Centro/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Encontramos el cobro repetido' })).toBeVisible({ timeout: 90_000 });
+  const nombre = page.getByLabel('Tu nombre');
+  const correo = page.getByLabel('Tu correo');
+  await expect(nombre).toHaveAttribute('enterkeyhint', 'next');
+  await expect(correo).toHaveAttribute('enterkeyhint', 'send');
+  await nombre.click();
+  await page.keyboard.type(PERSONA.nombre);
+  await page.keyboard.press('Enter');
+  await expect(correo).toBeFocused();
+  await page.keyboard.type(PERSONA.correo);
+  await expect(nombre).toHaveValue(PERSONA.nombre);
+  await expect(correo).toHaveValue(PERSONA.correo);
+  // La firma de la carta lleva solo el nombre.
+  await expect(page.locator('main')).not.toContainText(`${PERSONA.nombre}${PERSONA.correo}`);
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => (await leerCaso(request, id)).estado, { timeout: 30_000 }).toBe('enviado');
+  expect((await leerCaso(request, id)).persona).toEqual(PERSONA);
+});
+
 // Revisión #80, hallazgo 5: después de aprobar la vía del banco, la confirmación dice la verdad.
 test('vía del banco: la confirmación pide presentarla y no promete respuesta de la tienda', async ({ page, request }) => {
   const id = await crearCobro(request, 'No hice esa compra de Cine Demo.');

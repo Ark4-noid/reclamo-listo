@@ -6,6 +6,7 @@ import { Persona, type Caso, type Fecha, type PasoEnvio } from '@/contracts';
 import { ErrorApi } from '@/components/clienteApi';
 import { Kicker } from '@/components/caso/Kicker';
 import { TituloPantalla } from '@/components/caso/TituloPantalla';
+import { camposPersona } from '@/components/aprobacion/camposPersona';
 import { PasosEnvio } from '@/components/PasosEnvio';
 import { Boton } from '@/components/ui/Boton';
 import { Campo } from '@/components/ui/Campo';
@@ -47,6 +48,7 @@ export function AprobacionCobro({ caso, hoy, alCambiar }: Props) {
     }
   }
   async function aprobar() {
+    if (ocupado) return;
     const persona = caso.persona ?? Persona.safeParse({ nombre: nombre.trim(), correo: correo.trim() }).data ?? null;
     if (!persona) { setError('Escribe tu nombre y un correo válido para firmar la carta.'); return; }
     setOcupado(true);
@@ -60,6 +62,8 @@ export function AprobacionCobro({ caso, hoy, alCambiar }: Props) {
       setOcupado(false);
     }
   }
+  // B1: el mismo teclado que la aprobación de ticket y vuelo. Enter en el nombre pasa al correo; en el correo, aprueba.
+  const campos = camposPersona(() => void aprobar());
 
   return (
     <div className="flex flex-col gap-5 lg:gap-8">
@@ -88,8 +92,8 @@ export function AprobacionCobro({ caso, hoy, alCambiar }: Props) {
           <p className="flex items-start gap-2 text-[15px] text-muted"><Lock aria-hidden className="mt-0.5 size-4 shrink-0" />{AVISO_PRIVACIDAD}</p>
           {!caso.persona && (
             <div className="flex flex-col gap-3">
-              <Campo etiqueta="Tu nombre" autoComplete="name" value={nombre} onChange={e => setNombre(e.target.value)} />
-              <Campo etiqueta="Tu correo" type="email" autoComplete="email" value={correo} onChange={e => setCorreo(e.target.value)}
+              <Campo {...campos.nombre} etiqueta="Tu nombre" value={nombre} onChange={e => setNombre(e.target.value)} />
+              <Campo {...campos.correo} etiqueta="Tu correo" value={correo} onChange={e => setCorreo(e.target.value)}
                 ayuda="Te mandamos una copia y el recordatorio." />
             </div>
           )}

@@ -6,6 +6,7 @@ import { Boton } from '../ui/Boton';
 import { Campo } from '../ui/Campo';
 import { ChipEstado } from '../ui/ChipEstado';
 import { Tarjeta } from '../ui/Tarjeta';
+import { ID_CAMPO_CORREO, ID_CAMPO_NOMBRE, camposPersona } from './camposPersona';
 import { NOMBRE_MAX, faltantesPersona, type BorradorPersona } from './reglasAprobacion';
 
 type Props = {
@@ -41,10 +42,12 @@ export function TarjetaTuTurno({
   const correoMal = errorPersona !== null && (localCompleto || faltan.some(f => f !== 'nombre'));
   useEffect(() => {
     if (errorPersona === null) return;
-    document.getElementById(nombreMal || !correoMal ? 'campo-nombre' : 'campo-correo')?.focus();
+    document.getElementById(nombreMal || !correoMal ? ID_CAMPO_NOMBRE : ID_CAMPO_CORREO)?.focus();
     // Solo cuando llega un error nuevo del servidor, no a cada tecla.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [errorPersona]);
+  // Enter en «Tu nombre» pasa a «Tu correo»; Enter en «Tu correo» aprueba. Igual que en cobros.
+  const campos = camposPersona(onListo);
 
   return (
     // Marca 2.0: sin luz detrás (decisión 10). La tarjeta se distingue por su borde de «te toca».
@@ -55,46 +58,22 @@ export function TarjetaTuTurno({
         {borrador ? (
           <>
             <Campo
-              id="campo-nombre"
+              {...campos.nombre}
               etiqueta="Tu nombre"
-              name="name"
-              autoComplete="name"
-              autoCapitalize="words"
-              enterKeyHint="next"
               placeholder="Como va en la carta"
               maxLength={NOMBRE_MAX}
               value={borrador.nombre}
               error={nombreMal ? 'Revisa tu nombre.' : undefined}
               onChange={e => onCambiar({ ...borrador, nombre: e.target.value })}
-              onKeyDown={e => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  document.getElementById('campo-correo')?.focus();
-                }
-              }}
             />
             <Campo
-              id="campo-correo"
+              {...campos.correo}
               etiqueta="Tu correo"
-              name="email"
-              type="email"
-              inputMode="email"
-              autoComplete="email"
-              autoCapitalize="none"
-              spellCheck={false}
-              enterKeyHint="send"
               placeholder={quienResponde}
-              maxLength={254}
               value={borrador.correo}
               ayuda={`Lo guardamos en este navegador para la próxima vez. No pedimos ${documentos} ni otros datos.`}
               error={correoMal ? 'Revisa tu correo.' : undefined}
               onChange={e => onCambiar({ ...borrador, correo: e.target.value })}
-              onKeyDown={e => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  onListo();
-                }
-              }}
             />
             {errorPersona && <p role="alert" className="rounded-md bg-error-bg p-3 text-error-fg">{errorPersona}</p>}
             {onOlvidar && (
