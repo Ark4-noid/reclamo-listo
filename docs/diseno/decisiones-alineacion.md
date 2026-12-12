@@ -1,5 +1,7 @@
 # Decisiones para alinear la app a la marca 2.0
 
+> **Histórico:** describe el encargo o la decisión de diseño del día 11-12-2026; el comportamiento actual está en [la arquitectura técnica](../tecnica/arquitectura.md). Las rutas y los componentes pueden haber cambiado después.
+
 Daniel aprobó estas respuestas a las 14 dudas abiertas de `mapeo-componentes.md` (§5) el 11-12-2026. Mandan sobre las maquetas V3 cuando chocan.
 
 1. **Libro contra maquetas:** manda el libro. La palabra en cursiva de los títulos va en `--ui-brand-text`, no en coral. Las etiquetas de agente van en `--ui-text` con peso 800, no en el color del agente. Todo par de colores cumple AA.

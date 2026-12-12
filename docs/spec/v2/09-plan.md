@@ -1,5 +1,7 @@
 # 09 · Plan de construcción
 
+> **Histórico:** describe el plan del día 11-12-2026; el comportamiento actual está en [la arquitectura técnica](../../tecnica/arquitectura.md). Sus estimaciones, banderas de despliegue y contratos propuestos no son una descripción del estado actual.
+
 > **Modificado por la revisión:** hitos por ruta crítica y corte duro del sábado 06:00 (R15), corte C0b e integrador (R16), política de secretos (R9). Las olas de §2 y la línea de corte de §4 quedan reemplazadas. Ver [10-cambios-de-revision.md](10-cambios-de-revision.md), que manda sobre este documento.
 
 Entrega oficial: sábado 12-12 a las 15:00 de Santiago. Entrega interna: 13:00. **Congelamiento del código: sábado a las 09:00**; desde ahí solo ensayo, video y correcciones de una línea.

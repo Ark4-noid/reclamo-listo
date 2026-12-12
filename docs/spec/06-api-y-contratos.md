@@ -1,5 +1,7 @@
 # 06 · API y contratos
 
+> **Histórico:** describe el plan del día 10-12-2026; el comportamiento actual está en [la arquitectura técnica](../tecnica/arquitectura.md). Sus estimaciones, banderas de despliegue y contratos propuestos no son una descripción del estado actual.
+
 Todo lo de este documento vive en `src/contracts/` y lo crea el paquete 0. Después del paquete 0 **no se cambia sin pasar por el integrador** (`07-plan-construccion.md`, «Cambios de contrato»).
 
 ```

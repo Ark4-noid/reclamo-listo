@@ -1,5 +1,7 @@
 # 06 · Función 1: garantía y retracto («Tus plazos»)
 
+> **Histórico:** describe el plan del día 11-12-2026; el comportamiento actual está en [la arquitectura técnica](../../tecnica/arquitectura.md). Sus estimaciones, banderas de despliegue y contratos propuestos no son una descripción del estado actual.
+
 > **Modificado por la revisión:** avisos y cron (R2, R3), plazos durables (R8), certeza de los plazos de México (R10), Chile apagado (R11). Ver [10-cambios-de-revision.md](10-cambios-de-revision.md), que manda sobre este documento.
 
 Bandera: `PLAZOS=1`. Estimado: 5 a 7 h. Prioridad 1: se construye sí o sí.

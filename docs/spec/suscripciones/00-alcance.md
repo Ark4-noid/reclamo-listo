@@ -1,5 +1,7 @@
 # 00 · Alcance del módulo «Cancela a tiempo» (núcleo)
 
+> **Histórico:** describe el plan del día 10-12-2026; el comportamiento actual está en [la arquitectura técnica](../../tecnica/arquitectura.md). Sus estimaciones, banderas de despliegue y contratos propuestos no son una descripción del estado actual.
+
 > Segundo trámite de Reclamo Listo. Versión recortada tras la revisión (`../../revision/03-revision-gpt-suscripciones.md` y `04-respuesta-revision-suscripciones.md`). El flujo de reclamos ya funciona en producción y **no se toca**.
 
 ## 1. Objetivo

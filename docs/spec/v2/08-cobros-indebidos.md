@@ -1,5 +1,7 @@
 # 08 · Función 3: cobros indebidos o duplicados
 
+> **Histórico:** describe el plan del día 11-12-2026; el comportamiento actual está en [la arquitectura técnica](../../tecnica/arquitectura.md). Sus estimaciones, banderas de despliegue y contratos propuestos no son una descripción del estado actual.
+
 > **Modificado por la revisión:** Chile (R13), México y fecha de corte (R14). Cobros se intenta con su propio worker (§0). Ver [10-cambios-de-revision.md](10-cambios-de-revision.md), que manda sobre este documento.
 
 Bandera: `COBROS=1`. Estimado: 10 a 13 h. Prioridad 3: **es la primera que se corta** si falta tiempo.

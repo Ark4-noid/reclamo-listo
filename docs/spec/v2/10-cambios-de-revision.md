@@ -1,5 +1,7 @@
 # 10 · Cambios tras la revisión de la spec
 
+> **Histórico:** describe el plan del día 11-12-2026; el comportamiento actual está en [la arquitectura técnica](../../tecnica/arquitectura.md). Sus estimaciones, banderas de despliegue y contratos propuestos no son una descripción del estado actual.
+
 Fecha: 11-12-2026. Este documento recoge las correcciones de la revisión cruzada de la spec y las decisiones de Daniel de esa mañana. **Manda sobre los documentos 00 a 09 en todo lo que aquí se dice.** Cada sección nombra lo que reemplaza. Los escenarios nuevos se numeran EV-100 en adelante.
 
 ## 0. Decisiones de Daniel (11-12, 10:15)
