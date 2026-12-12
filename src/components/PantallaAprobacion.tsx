@@ -301,7 +301,7 @@ export function PantallaAprobacion({
       </div>
 
       {!escritorio && (
-        <div ref={barra} className="sticky bottom-0 z-10 -mx-4 border-t border-line bg-surface px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] md:-mx-6 md:px-6">
+        <div ref={barra} data-barra-accion className="sticky bottom-0 z-10 -mx-4 border-t border-line bg-surface px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] md:-mx-6 md:px-6">
           {accion}
         </div>
       )}
